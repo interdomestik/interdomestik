@@ -10,6 +10,7 @@ const hoisted = vi.hoisted(() => ({
   getAgentUsersCore: vi.fn(),
   readAgentHomeCrmContact: vi.fn(),
   getAgentLeadsCore: vi.fn(),
+  getAgentPendingLeadCount: vi.fn(),
   getSessionMock: vi.fn(),
   getTranslationsMock: vi.fn(() => Promise.resolve((key: string) => key)),
   headersMock: vi.fn(() => Promise.resolve(new Headers())),
@@ -81,6 +82,7 @@ vi.mock('@/adapters/crm/agent-home-contact-repository', () => ({
 }));
 vi.mock('@/app/[locale]/(agent)/agent/leads/_core', () => ({
   getAgentLeadsCore: hoisted.getAgentLeadsCore,
+  getAgentPendingLeadCount: hoisted.getAgentPendingLeadCount,
 }));
 vi.mock('@/components/crm/log-activity-dialog', () => ({
   LogActivityDialog: ({
@@ -123,9 +125,11 @@ vi.mock('@/i18n/routing', () => ({
   Link: ({
     children,
     href,
+    prefetch: _prefetch,
     ...props
   }: Omit<ComponentProps<'a'>, 'href'> & {
     href: string | { pathname: string; query: Record<string, string> };
+    prefetch?: boolean;
   }) => (
     <a
       {...props}
@@ -172,6 +176,7 @@ beforeEach(() => {
   hoisted.branchFindFirstMock.mockResolvedValue({ name: 'Prishtina' });
   hoisted.getAgentUsersCore.mockResolvedValue([]);
   hoisted.getAgentLeadsCore.mockResolvedValue([]);
+  hoisted.getAgentPendingLeadCount.mockResolvedValue(0);
   hoisted.readAgentHomeCrmContact.mockResolvedValue(null);
   hoisted.getAgentLeaderboardCoreMock.mockResolvedValue({
     success: true,

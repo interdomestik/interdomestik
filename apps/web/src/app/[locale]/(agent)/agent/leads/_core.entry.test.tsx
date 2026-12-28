@@ -12,6 +12,7 @@ const hoisted = vi.hoisted(() => ({
   getSessionMock: vi.fn<() => Promise<unknown>>(async () => null),
   authorizeSessionTenantMock: vi.fn(),
   getAgentLeadsCoreMock: vi.fn(),
+  getAgentPendingLeads: vi.fn(),
   withTenantContextMock: vi.fn(),
 }));
 
@@ -46,6 +47,7 @@ vi.mock('@/features/agent/leads/components/AgentLeadsProPage', () => ({
 
 vi.mock('./_core', () => ({
   getAgentLeadsCore: hoisted.getAgentLeadsCoreMock,
+  getAgentPendingLeads: hoisted.getAgentPendingLeads,
 }));
 
 import AgentLeadsEntry from './_core.entry';
@@ -71,16 +73,17 @@ const injected = {
   tenantId: 'tenant-2',
 };
 
-function render(page: Page) {
+function render(page: Page, status?: string) {
   const props = {
     params: Promise.resolve(injected),
-    searchParams: Promise.resolve({ ...injected }),
+    searchParams: Promise.resolve({ ...injected, status }),
   };
   return page(props as never);
 }
 
 function expectNoLeadRead() {
   expect(hoisted.getAgentLeadsCoreMock).not.toHaveBeenCalled();
+  expect(hoisted.getAgentPendingLeads).not.toHaveBeenCalled();
   expect(hoisted.withTenantContextMock).not.toHaveBeenCalled();
 }
 
@@ -190,5 +193,27 @@ describe.each([
       { tenantId: 'tenant-1', agentId: 'agent-1', branchId: 'branch-1' },
       { db: { tx: true } }
     );
+  });
+
+  it('uses only the authorized session and authority for the payment filter', async () => {
+    authorizeAs(agentUser);
+    const leads = [{ id: 'pending-lead' }];
+    hoisted.getAgentPendingLeads.mockResolvedValueOnce(leads);
+    const result = await render(page, 'payment_pending');
+
+    expect(hoisted.getAgentLeadsCoreMock).not.toHaveBeenCalled();
+    expect(hoisted.getAgentPendingLeads).toHaveBeenCalledExactlyOnceWith({
+      session: { user: agentUser },
+      authority,
+    });
+    expect(result.props).toMatchObject({ leads, paymentPending: true });
+  });
+
+  it('marks a filtered read failure separately from an empty queue', async () => {
+    authorizeAs(agentUser);
+    hoisted.getAgentPendingLeads.mockRejectedValueOnce(new Error('read failed'));
+    const result = await render(page, 'payment_pending');
+
+    expect(result.props).toMatchObject({ leads: [], paymentPending: true, readFailed: true });
   });
 });

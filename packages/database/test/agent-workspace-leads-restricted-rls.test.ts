@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { inArray } from 'drizzle-orm';
 
-import { branches, memberLeads, user } from '../src/schema';
+import { agentCommissions, branches, memberLeads, user } from '../src/schema';
 import {
   byText,
   actorIn,
@@ -31,6 +31,7 @@ test('the agent leads read shows an agent only its own leads in its branch', asy
     agentA: fixture.newId('awlrls_agent_a'),
     agentB: fixture.newId('awlrls_agent_b'),
     agentMk: fixture.newId('awlrls_agent_mk'),
+    member: fixture.newId('awlrls_member'),
     leadA: fixture.newId('awlrls_lead_a'),
     leadA2: fixture.newId('awlrls_lead_a_branch_2'),
     leadB: fixture.newId('awlrls_lead_b'),
@@ -54,11 +55,18 @@ test('the agent leads read shows an agent only its own leads in its branch', asy
     [ids.leadMk]: { branch: ids.branchMk, agent: ids.agentMk },
   };
   const leadIds = Object.keys(leadSeed);
+  const extraLeadIds = ['new', 'paid', 'converted'].map(status =>
+    fixture.newId(`awlrls_${status}`)
+  );
+  const commissionIds = Array.from({ length: 7 }, (_, i) =>
+    fixture.newId(`awlrls_commission_${i}`)
+  );
   let revokeGrants = async () => {};
   // Every delete is registered before the first write, so partial seeding still cleans up.
   const removeSeed: Cleanups = [
-    () => adminDb.delete(memberLeads).where(inArray(memberLeads.id, leadIds)),
-    () => adminDb.delete(user).where(inArray(user.id, Object.keys(agentSeed))),
+    () => adminDb.delete(agentCommissions).where(inArray(agentCommissions.id, commissionIds)),
+    () => adminDb.delete(memberLeads).where(inArray(memberLeads.id, [...leadIds, ...extraLeadIds])),
+    () => adminDb.delete(user).where(inArray(user.id, [...Object.keys(agentSeed), ids.member])),
     () => adminDb.delete(branches).where(inArray(branches.id, Object.keys(branchSeed))),
     () => revokeGrants(),
     () => session.close(),
@@ -70,6 +78,7 @@ test('the agent leads read shows an agent only its own leads in its branch', asy
       revokeGrants = await grantTablePrivileges(adminDb, [
         ['select', 'branches'],
         ['select', 'member_leads'],
+        ['select', 'agent_commissions'],
       ]);
       const seededAt = new Date();
       const branchRows = Object.entries(branchSeed).map(([id, tenantId]) => ({
@@ -95,12 +104,18 @@ test('the agent leads read shows an agent only its own leads in its branch', asy
         createdAt: seededAt,
         updatedAt: seededAt,
       }));
-      await adminDb.insert(user).values(agentRows);
+      await adminDb
+        .insert(user)
+        .values([
+          ...agentRows,
+          { ...agentRows[0], id: ids.member, email: `${ids.member}@example.test`, role: 'member' },
+        ]);
       const leadRows = Object.entries(leadSeed).map(([id, owner]) => ({
         id,
         branchId: owner.branch,
         agentId: owner.agent,
         tenantId: tenantOfBranch(owner.branch),
+        status: 'payment_pending' as const,
         firstName: 'Lead',
         lastName: id,
         email: `${id}@example.test`.toLowerCase(),
@@ -160,6 +175,113 @@ test('the agent leads read shows an agent only its own leads in its branch', asy
       const scopeMk = { tenantId: MK_TENANT_ID, agentId: ids.agentMk, branchId: ids.branchMk };
       assert.deepEqual(await seeded(agentMk, scopeMk), [ids.leadMk], 'MK agent, MK authority');
       assert.deepEqual(await seeded(agentA, scopeMk), [], 'MK arguments under KS authority');
+
+      const ownLeadSeed = leadRows.find(row => row.id === ids.leadA);
+      assert.ok(ownLeadSeed);
+      await adminDb.insert(memberLeads).values(
+        (['new', 'paid', 'payment_pending'] as const).map((status, index) => ({
+          ...ownLeadSeed,
+          id: extraLeadIds[index],
+          email: `${extraLeadIds[index]}@example.test`,
+          status,
+          convertedUserId: status === 'payment_pending' ? ids.member : null,
+        }))
+      );
+
+      await t.test(
+        'the payment queue shares its count and list under the restricted role',
+        async () => {
+          const { getAgentPendingLeadCount, getAgentPendingLeads } =
+            await import('../../../apps/web/src/app/[locale]/(agent)/agent/leads/_core');
+          const injected = { ...agentA, request: scopeMk, ...scopeMk };
+          for (const [actor, expected] of [
+            [injected, ids.leadA],
+            [agentB, ids.leadB],
+            [agentAInBranch2, ids.leadA2],
+            [agentMk, ids.leadMk],
+          ] as const) {
+            const list = await getAgentPendingLeads(actor);
+            assert.deepEqual(
+              list.map(lead => lead.id),
+              [expected]
+            );
+            assert.equal(await getAgentPendingLeadCount(actor), list.length);
+          }
+          for (const refused of [
+            ksActor(ids.member, 'member', ids.branch1),
+            ksActor(ids.agentA, 'agent', '  '),
+            { session: agentMk.session, authority: agentA.authority },
+          ]) {
+            await assert.rejects(getAgentPendingLeads(refused), /matching session authority/);
+            await assert.rejects(getAgentPendingLeadCount(refused), /matching session authority/);
+          }
+        }
+      );
+
+      await t.test(
+        'personal commissions preserve currency and branch-independent history',
+        async () => {
+          const { getMyCommissionSummaryCore } =
+            await import('../../domain-membership-billing/src/commissions/summary');
+          const { getMyCommissionsCore } =
+            await import('../../domain-membership-billing/src/commissions/get-my');
+          await assertRestrictedPosture(agentA.authority, ['agent_commissions']);
+          await adminDb.insert(agentCommissions).values(
+            (
+              [
+                [ids.agentA, KS_TENANT_ID, 'EUR', 'paid', '140.00'],
+                [ids.agentA, KS_TENANT_ID, 'EUR', 'approved', '40.00'],
+                [ids.agentA, KS_TENANT_ID, 'MKD', 'approved', '200.00'],
+                [ids.agentA, KS_TENANT_ID, 'MKD', 'pending', '20.00'],
+                [ids.agentA, KS_TENANT_ID, 'EUR', 'void', '999.00'],
+                [ids.agentB, KS_TENANT_ID, 'EUR', 'paid', '888.00'],
+                [ids.agentMk, MK_TENANT_ID, 'MKD', 'paid', '777.00'],
+              ] as const
+            ).map(([agentId, tenantId, currency, status, amount], index) => ({
+              id: commissionIds[index],
+              type: 'renewal' as const,
+              agentId,
+              tenantId,
+              currency,
+              status,
+              amount,
+            }))
+          );
+          const args = (actor: typeof agentA) => ({
+            authority: actor.authority,
+            session: { user: { ...actor.session.user, email: 'fixture@example.test' } },
+            request: scopeMk,
+          });
+          for (const actor of [agentA, agentAInBranch2, ksActor(ids.agentA, 'agent', null)]) {
+            const result = await getMyCommissionSummaryCore(args(actor));
+            assert.ok(result.success);
+            assert.deepEqual(
+              result.data?.map(row => [
+                row.currency,
+                row.totalPaid,
+                row.totalApproved,
+                row.totalPending,
+              ]),
+              [
+                ['EUR', 140, 40, 0],
+                ['MKD', 0, 200, 20],
+              ]
+            );
+          }
+          const list = await getMyCommissionsCore(args(agentA));
+          assert.ok(list.success && list.data);
+          assert.deepEqual(
+            list.data.map(row => row.id).sort(byText),
+            commissionIds.slice(0, 5).sort(byText)
+          );
+          assert.equal(list.data.find(row => row.status === 'void')?.currency, 'EUR');
+          assert.equal((await getMyCommissionSummaryCore(args(agentB))).data?.[0]?.totalPaid, 888);
+          assert.equal((await getMyCommissionSummaryCore(args(agentMk))).data?.[0]?.totalPaid, 777);
+          const member = ksActor(ids.member, 'member', ids.branch1);
+          assert.equal((await getMyCommissionSummaryCore(args(member))).success, false);
+          assert.equal((await getMyCommissionsCore(args(member))).success, false);
+        }
+      );
     },
     () => removeSeed
   );

@@ -1,6 +1,11 @@
 {
   "agent": {
     "home": {
+      "today": "Danas",
+      "waitingForPayment": "Čekaju uplatu",
+      "paymentQueueReadFailed": "Lista kontakata koji čekaju uplatu nije učitana.",
+      "paymentQueueEmpty": "Nema kontakata koji čekaju uplatu.",
+      "showAmounts": "Prikaži iznose",
       "title": "Prodajni predstavnik",
       "logConversation": "Zabeleži razgovor",
       "selectedContact": "Izabrani kontakt",
@@ -163,12 +168,15 @@
       "activityHistory": "Istorija aktivnosti"
     },
     "commissions": {
+      "earned": "Ukupna zarada",
+      "undated": "Datum nije utvrđen",
+      "paymentHistory": "Istorija isplata",
       "title": "Provizije",
       "summary": "Pregled provizija",
       "summaryReadFailed": "Pregled provizija nije mogao da se učita.",
-      "pending": "Na čekanju",
-      "approved": "Odobreno",
-      "paid": "Isplaćeno",
+      "pending": "Na proveri",
+      "approved": "Odobrene, neisplaćene",
+      "paid": "Isplaćene",
       "items": "stavki",
       "recentCommissions": "Nedavne provizije",
       "noCommissions": "Još nema provizija",
@@ -180,12 +188,13 @@
         "b2b": "B2B dogovor"
       },
       "status": {
-        "pending": "Na čekanju",
-        "approved": "Odobreno",
-        "paid": "Isplaćeno",
+        "pending": "Na proveri",
+        "approved": "Odobrene, neisplaćene",
+        "paid": "Isplaćene",
         "void": "Poništeno"
       },
       "referralLink": {
+        "copy": "Kopiraj vezu",
         "title": "Vaš referalni link",
         "description": "Podelite ovaj link da biste zaradili provizije na nova članstva.",
         "copied": "Kopirano!",

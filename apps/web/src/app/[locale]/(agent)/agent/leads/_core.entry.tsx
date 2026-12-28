@@ -4,11 +4,12 @@ import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
-import { getAgentLeadsCore } from './_core';
+import { getAgentLeadsCore, getAgentPendingLeads } from './_core';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
 type Props = {
   params: Promise<{ locale: string }>;
+  searchParams?: Promise<{ status?: string | string[] }>;
 };
 
 /**
@@ -16,7 +17,7 @@ type Props = {
  * Role, agent, branch and tenant all come from one authorization result (the session and the
  * authority minted from it), never from the request or from a second session read (R-37).
  */
-export default async function AgentLeadsEntry({ params }: Readonly<Props>) {
+export default async function AgentLeadsEntry({ params, searchParams }: Readonly<Props>) {
   const { locale } = await params;
   const authorized = await authorizeSessionTenant(await headers());
 
@@ -34,6 +35,16 @@ export default async function AgentLeadsEntry({ params }: Readonly<Props>) {
   const branchId = session.user.branchId;
   if (!branchId?.trim()) {
     notFound();
+  }
+
+  if ((await searchParams)?.status === 'payment_pending') {
+    try {
+      const leads = await getAgentPendingLeads({ session, authority });
+      return <AgentLeadsProPage leads={leads} paymentPending />;
+    } catch (error) {
+      console.error('Agent payment queue read failed', error);
+      return <AgentLeadsProPage leads={[]} paymentPending readFailed />;
+    }
   }
 
   const { tenantId } = readTenantAuthority(authority);

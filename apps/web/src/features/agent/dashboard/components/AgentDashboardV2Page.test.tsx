@@ -22,7 +22,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     expect(more.querySelector('a[href="/agent/toolkit/campaign"]')).toBeInTheDocument();
     expect(more.querySelector('a[href="/agent/toolkit/guides"]')).toBeInTheDocument();
     for (const id of ['agent-leaderboard', 'agent-branch', 'agent-verification']) {
-      expect(container.querySelector(`#${id}`)?.closest('details')).toBe(more);
+      expect(container.querySelector(`#${id}`)?.parentElement?.closest('details')).toBe(more);
     }
   });
 
@@ -73,11 +73,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
       sessionAuthority,
       expect.any(Function)
     );
-    expect(hoisted.getAgentLeaderboardCoreMock).toHaveBeenCalledWith({
-      session: expect.anything(),
-      authority: sessionAuthority,
-      period: 'month',
-    });
+    expect(hoisted.getAgentLeaderboardCoreMock).not.toHaveBeenCalled();
     expect(hoisted.statsCoreMock).toHaveBeenCalledWith(
       { agentId: 'agent-1', tenantId: 'tenant-1' },
       expect.objectContaining({ db: expect.any(Object) })
@@ -220,5 +216,37 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     expect(screen.queryByRole('heading', { name: 'home.firstContact' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('agent-home-member-count')).not.toBeInTheDocument();
     expect(screen.getAllByRole('alert')).toHaveLength(2);
+  });
+
+  it('links to the payment queue and leaves commission amounts out of the home', async () => {
+    hoisted.getAgentPendingLeadCount.mockResolvedValueOnce(17);
+    const { container } = render(await AgentDashboardV2Page({ locale: 'en', tier: 'pro' }));
+    const queue = within(screen.getByTestId('agent-home-payment-queue'));
+    const link = queue.getByRole('link', { name: /home.waitingForPayment/ });
+    expect(link).toHaveTextContent('17');
+    expect(link).toHaveAttribute('href', '/agent/leads?status=payment_pending');
+    const commissions = within(screen.getByTestId('agent-home-commissions'));
+    expect(commissions.getByRole('link', { name: 'home.showAmounts' })).toHaveAttribute(
+      'href',
+      '/agent/commissions?view=amounts'
+    );
+    expect(container).not.toHaveTextContent(/EUR|MKD|€/);
+  });
+
+  it('keeps a failed payment count distinct from zero', async () => {
+    hoisted.getAgentPendingLeadCount.mockRejectedValueOnce(new Error('count unavailable'));
+    render(await AgentDashboardV2Page({ locale: 'en' }));
+    const queue = within(screen.getByTestId('agent-home-payment-queue'));
+    expect(queue.getByRole('alert')).toHaveTextContent('home.paymentQueueReadFailed');
+    expect(queue.queryByText('0')).not.toBeInTheDocument();
+  });
+
+  it('skips the payment queue for a blank branch', async () => {
+    hoisted.getSessionMock.mockResolvedValue({
+      user: { id: 'agent-1', role: 'agent', branchId: '  ' },
+    });
+    render(await AgentDashboardV2Page({ locale: 'en' }));
+    expect(hoisted.getAgentPendingLeadCount).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('agent-home-payment-queue')).not.toBeInTheDocument();
   });
 });

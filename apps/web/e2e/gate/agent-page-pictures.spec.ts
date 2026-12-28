@@ -19,7 +19,7 @@ import { getProjectUrlInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
 import { signInFixtureAgent, withAgentMessageFixture } from './agent-message-visibility.fixture';
-import { capture, MISSING, RAW_KEY, SIZES } from './agent-page-pictures.fixture';
+import { capture, captureAgentMoney, MISSING, RAW_KEY, SIZES } from './agent-page-pictures.fixture';
 import { countryOf } from './member-upload-steps.fixture';
 
 const OUT = process.env.VIS_OUT;
@@ -216,6 +216,14 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
         routes.agentWorkspaceLeads(info)
       );
       await capture(page, workspace, 'workspace', locale, directory);
+      await captureAgentMoney({
+        page,
+        info,
+        locale,
+        directory,
+        fixture: { tenantId, agentId },
+        ownLead,
+      });
       expect(translationErrors).toEqual([]);
     } catch (error) {
       firstError = { cause: error };

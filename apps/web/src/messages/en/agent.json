@@ -1,6 +1,11 @@
 {
   "agent": {
     "home": {
+      "today": "Today",
+      "waitingForPayment": "Awaiting payment",
+      "paymentQueueReadFailed": "The contacts awaiting payment could not be loaded.",
+      "paymentQueueEmpty": "No contacts are awaiting payment.",
+      "showAmounts": "Show amounts",
       "title": "Agent",
       "logConversation": "Log conversation",
       "selectedContact": "Selected contact",
@@ -112,11 +117,14 @@
       "readFailed": "We couldn't load the notes. Try again."
     },
     "commissions": {
+      "earned": "Total earned",
+      "undated": "No date recorded",
+      "paymentHistory": "Payment history",
       "title": "Commissions",
       "summary": "Commission Summary",
       "summaryReadFailed": "The commission summary could not be loaded.",
-      "pending": "Pending",
-      "approved": "Approved",
+      "pending": "In review",
+      "approved": "Approved, unpaid",
       "paid": "Paid",
       "items": "items",
       "recentCommissions": "Recent Commissions",
@@ -129,12 +137,13 @@
         "b2b": "B2B Deal"
       },
       "status": {
-        "pending": "Pending",
-        "approved": "Approved",
+        "pending": "In review",
+        "approved": "Approved, unpaid",
         "paid": "Paid",
         "void": "Void"
       },
       "referralLink": {
+        "copy": "Copy link",
         "title": "Your Referral Link",
         "description": "Share this link to earn commissions on new memberships.",
         "copied": "Copied!",

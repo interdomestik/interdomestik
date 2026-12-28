@@ -1,6 +1,11 @@
 {
   "agent": {
     "home": {
+      "today": "Sot",
+      "waitingForPayment": "Presin pagesën",
+      "paymentQueueReadFailed": "Lista e kontakteve që presin pagesën nuk u ngarkua.",
+      "paymentQueueEmpty": "Asnjë kontakt nuk pret pagesën.",
+      "showAmounts": "Shfaq shumat",
       "title": "Agjenti",
       "logConversation": "Shëno bisedën",
       "selectedContact": "Kontakti i zgjedhur",
@@ -112,12 +117,15 @@
       "readFailed": "Shënimet nuk u ngarkuan. Provoni përsëri."
     },
     "commissions": {
+      "earned": "Fitime gjithsej",
+      "undated": "Pa datë të caktuar",
+      "paymentHistory": "Historiku i pagesave",
       "title": "Komisionet",
       "summary": "Përmbledhje Komisionesh",
       "summaryReadFailed": "Përmbledhja e komisioneve nuk mund të ngarkohej.",
-      "pending": "Në Pritje",
-      "approved": "Të Aprovuara",
-      "paid": "Të Paguara",
+      "pending": "Në shqyrtim",
+      "approved": "Të miratuara, pa paguar",
+      "paid": "Të paguara",
       "items": "artikuj",
       "recentCommissions": "Komisionet e Fundit",
       "noCommissions": "Ende nuk keni komisione",
@@ -129,12 +137,13 @@
         "b2b": "Marrëveshje B2B"
       },
       "status": {
-        "pending": "Në Pritje",
-        "approved": "Aprovuar",
-        "paid": "Paguar",
+        "pending": "Në shqyrtim",
+        "approved": "Të miratuara, pa paguar",
+        "paid": "Të paguara",
         "void": "Anuluar"
       },
       "referralLink": {
+        "copy": "Kopjo lidhjen",
         "title": "Linku Juaj i Referimit",
         "description": "Shpërndani këtë lidhje për të fituar komisione nga anëtarësimet e reja.",
         "copied": "U kopjua!",

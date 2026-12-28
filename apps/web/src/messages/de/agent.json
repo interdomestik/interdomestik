@@ -1,6 +1,11 @@
 {
   "agent": {
     "home": {
+      "today": "Heute",
+      "waitingForPayment": "Warten auf Zahlung",
+      "paymentQueueReadFailed": "Die Liste der Kontakte mit ausstehender Zahlung konnte nicht geladen werden.",
+      "paymentQueueEmpty": "Keine Kontakte warten auf Zahlung.",
+      "showAmounts": "Beträge anzeigen",
       "title": "Vertriebsagent",
       "logConversation": "Gespräch festhalten",
       "selectedContact": "Ausgewählter Kontakt",
@@ -112,11 +117,14 @@
       "readFailed": "Die Notizen konnten nicht geladen werden. Versuchen Sie es erneut."
     },
     "commissions": {
+      "earned": "Gesamtverdienst",
+      "undated": "Kein Datum erfasst",
+      "paymentHistory": "Auszahlungsverlauf",
       "title": "Provisionen",
       "summary": "Provisionsübersicht",
       "summaryReadFailed": "Die Provisionsübersicht konnte nicht geladen werden.",
-      "pending": "Ausstehend",
-      "approved": "Genehmigt",
+      "pending": "In Prüfung",
+      "approved": "Genehmigt, unbezahlt",
       "paid": "Ausgezahlt",
       "items": "Einträge",
       "recentCommissions": "Letzte Provisionen",
@@ -129,12 +137,13 @@
         "b2b": "B2B-Deal"
       },
       "status": {
-        "pending": "Ausstehend",
-        "approved": "Genehmigt",
+        "pending": "In Prüfung",
+        "approved": "Genehmigt, unbezahlt",
         "paid": "Ausgezahlt",
         "void": "Storniert"
       },
       "referralLink": {
+        "copy": "Link kopieren",
         "title": "Ihr Empfehlungslink",
         "description": "Teilen Sie diesen Link, um Provisionen für neue Mitgliedschaften zu erhalten.",
         "copied": "Kopiert!",

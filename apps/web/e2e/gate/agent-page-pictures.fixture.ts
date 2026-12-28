@@ -1,8 +1,14 @@
-import type { Locator, Page } from '@playwright/test';
+import { agentCommissions, and, dbAdmin, eq, memberLeads } from '@interdomestik/database';
+import type { SQL } from 'drizzle-orm';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import mkAgent from '../../src/messages/mk/agent.json';
+import sqAgent from '../../src/messages/sq/agent.json';
 import { expect } from '../fixtures/auth.fixture';
+import { gotoApp } from '../utils/navigation';
+import type { AgentMessageFixture } from './agent-message-visibility.fixture';
 
 export const SIZES = [
   { width: 320, height: 700 },
@@ -162,4 +168,93 @@ export async function capture(
     }
   }
   await page.evaluate(() => document.documentElement.style.removeProperty('font-size'));
+}
+
+export async function captureAgentMoney({
+  page,
+  info,
+  locale,
+  directory,
+  fixture,
+  ownLead,
+}: {
+  page: Page;
+  info: TestInfo;
+  locale: 'sq' | 'mk';
+  directory: string;
+  fixture: Pick<AgentMessageFixture, 'tenantId' | 'agentId'>;
+  ownLead: SQL | undefined;
+}) {
+  const home = `/${locale}/agent`;
+  const queueUrl = `${home}/leads?status=payment_pending`;
+  const commissionsUrl = `${home}/commissions?view=amounts`;
+  const label = (locale === 'mk' ? mkAgent : sqAgent).agent.home;
+  const commissions = page.getByTestId('agent-commissions-view');
+
+  await gotoApp(page, commissionsUrl, info, { marker: 'agent-commissions-view' });
+  await capture(page, commissions, 'commissions-empty', locale, directory);
+  await gotoApp(page, queueUrl, info, { marker: 'agent-leads-pro' });
+  await expect(page.getByText(label.paymentQueueEmpty)).toBeVisible();
+  await capture(page, page.getByTestId('agent-leads-pro'), 'pending-empty', locale, directory);
+
+  if (!ownLead) throw new Error('The payment picture requires the scoped registration fixture.');
+  const commissionOwner = and(
+    eq(agentCommissions.tenantId, fixture.tenantId),
+    eq(agentCommissions.agentId, fixture.agentId)
+  );
+  try {
+    await dbAdmin.update(memberLeads).set({ status: 'payment_pending' }).where(ownLead);
+    await dbAdmin.insert(agentCommissions).values(
+      (
+        [
+          ['EUR', 'paid', '8123.45', new Date('2026-12-20T10:00:00Z')],
+          ['EUR', 'paid', '40.00', null],
+          ['EUR', 'approved', '42.00', null],
+          ['EUR', 'pending', '17.00', null],
+          ['EUR', 'void', '99.00', null],
+          ['MKD', 'approved', '200.00', null],
+        ] as const
+      ).map(([currency, status, amount, paidAt], index) => ({
+        ...fixture,
+        id: `${fixture.agentId}-money-picture-${index}`,
+        type: 'renewal' as const,
+        currency,
+        status,
+        amount,
+        paidAt,
+      }))
+    );
+
+    const response = await gotoApp(page, home, info, { marker: 'agent-home-view' });
+    if (!response) throw new Error('The home picture requires the initial HTML response.');
+    const initialHtml = await response.text();
+    expect(initialHtml).not.toMatch(
+      /8123[.,]45|8[.,\s]123[.,]45|"totalEarned"|"totalPaidCommission"/
+    );
+
+    const homeView = page.getByTestId('agent-home-view');
+    const queue = homeView.getByRole('link', { name: new RegExp(label.waitingForPayment) });
+    await expect(queue).toHaveAttribute('href', queueUrl);
+    await expect(queue).toContainText('1');
+    const showAmounts = homeView.getByRole('link', { name: label.showAmounts });
+    await expect(showAmounts).toHaveAttribute('href', commissionsUrl);
+    await capture(page, homeView, 'today-amounts-hidden', locale, directory);
+
+    await queue.click();
+    await expect(page.getByTestId(/^lead-row-/).filter({ visible: true })).toHaveCount(1);
+    await capture(page, page.getByTestId('agent-leads-pro'), 'pending', locale, directory);
+
+    await gotoApp(page, home, info, { marker: 'agent-home-view' });
+    await showAmounts.click();
+    await expect(commissions.getByTestId('agent-commission-summary')).toBeVisible();
+    await expect(
+      commissions.getByText((locale === 'mk' ? mkAgent : sqAgent).agent.commissions.undated)
+    ).toBeVisible();
+    await capture(page, commissions, 'commissions-mixed-history', locale, directory);
+    await page.goBack();
+    await expect(showAmounts).toBeVisible();
+    await expect(page.getByTestId('agent-commission-summary')).toHaveCount(0);
+  } finally {
+    await dbAdmin.delete(agentCommissions).where(commissionOwner);
+  }
 }

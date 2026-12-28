@@ -9,11 +9,11 @@ import { isMember } from '@/lib/roles';
 import { formatNumber } from '@/lib/utils/number';
 import { ensureTenantId } from '@interdomestik/shared-auth';
 import { Button, PageHead, Row, RowList } from '@interdomestik/ui';
-import { ArrowRight, UsersRound } from 'lucide-react';
+import { ArrowRight, Clock, Eye, UsersRound } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 
-import { readAgentHomeContacts } from './agent-dashboard-v2-reads';
+import { getAgentPendingLeadCount, readAgentHomeContacts } from './agent-dashboard-v2-reads';
 import {
   AgentHomeDisclosure,
   AgentHomeMembersList,
@@ -45,13 +45,14 @@ export async function AgentDashboardV2Page({
   const isPro = ['pro', 'office'].includes(tier);
   const branchId = session.user.branchId;
   const canUseContacts = isAgent && isPro && Boolean(branchId?.trim());
-  const [[contacts, roster], tools] = await Promise.all([
+  const [[contacts, roster, pending], tools] = await Promise.all([
     Promise.allSettled([
       canUseContacts && branchId
         ? readAgentHomeContacts({ agentId: session.user.id, authority, branchId })
         : null,
       // The list permits wider access for admins. The home preview is only the agent's own members.
       isAgent ? getAgentUsersCore({ session, authority }) : null,
+      isAgent && branchId?.trim() ? getAgentPendingLeadCount({ session, authority }) : null,
     ] as const),
     AgentHomeTools({ session, authority, locale, isPro, isAgent }),
   ]);
@@ -59,6 +60,10 @@ export async function AgentDashboardV2Page({
     contacts.status === 'rejected' || roster.status === 'rejected'
       ? await AgentHomeReadError({ locale })
       : null;
+
+  if (pending.status === 'rejected') {
+    console.error('Agent payment count read failed', pending.reason);
+  }
 
   const contact = contacts.status === 'fulfilled' ? contacts.value?.contact : null;
   const contactName = contact?.name || t('leads_page.detailTitleFallback');
@@ -121,6 +126,48 @@ export async function AgentDashboardV2Page({
           )}
         </div>
         <div className={styles.column}>
+          {(pending.status === 'rejected' || pending.value !== null) && (
+            <section
+              className="min-w-0 rounded-panel border bg-card p-4"
+              data-testid="agent-home-payment-queue"
+            >
+              <h2>{t('home.today')}</h2>
+              <RowList>
+                <Row
+                  title={t('home.waitingForPayment')}
+                  icon={<Clock />}
+                  href="/agent/leads?status=payment_pending"
+                  linkAs={Link}
+                  status={
+                    pending.status === 'fulfilled' && pending.value !== null ? (
+                      <strong>{formatNumber(pending.value, locale)}</strong>
+                    ) : undefined
+                  }
+                />
+              </RowList>
+              {pending.status === 'rejected' && (
+                <p role="alert">{t('home.paymentQueueReadFailed')}</p>
+              )}
+            </section>
+          )}
+          {isAgent && (
+            <section
+              className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 rounded-panel border bg-card p-4 [overflow-wrap:anywhere]"
+              data-testid="agent-home-commissions"
+            >
+              <h2>{t('commissions.title')}</h2>
+              <Button
+                asChild
+                variant="ghost"
+                className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal"
+              >
+                <Link href="/agent/commissions?view=amounts" prefetch={false}>
+                  <Eye aria-hidden="true" className="size-4 shrink-0" />
+                  {t('home.showAmounts')}
+                </Link>
+              </Button>
+            </section>
+          )}
           {roster.status === 'rejected' && readError}
           {members && (
             <AgentHomeDisclosure

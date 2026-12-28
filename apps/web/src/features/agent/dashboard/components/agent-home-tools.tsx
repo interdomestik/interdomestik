@@ -1,7 +1,5 @@
 import type { getActionContext } from '@/actions/commissions/context';
-import { getAgentLeaderboardCore } from '@/actions/leaderboard/get';
 import { AgentVerifiedID } from '@/components/agent/agent-verified-id';
-import { LeaderboardCard } from '@/components/agent/leaderboard-card';
 import { PipelineChart } from '@/components/agent/pipeline-chart';
 import { MatteAnchorCard } from '@/components/dashboard/matte-anchor-card';
 import { Link } from '@/i18n/routing';
@@ -10,6 +8,7 @@ import { Row, RowList } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 
 import { readAgentDashboardBranch, readAgentDashboardV2Stats } from './agent-dashboard-v2-reads';
+import { AgentHomeLeaderboard } from './agent-home-leaderboard';
 import { AgentHomeReadError } from './agent-home-parts';
 
 export async function AgentHomeTools({
@@ -28,15 +27,14 @@ export async function AgentHomeTools({
   const agentId = session.user.id;
   const t = await getTranslations('agent');
   const tToolkit = await getTranslations('agent-toolkit');
-  const [stats, branch, leaderboard] = await Promise.allSettled([
+  const [stats, branch] = await Promise.allSettled([
     isPro ? readAgentDashboardV2Stats({ agentId, authority }) : null,
     session.user.branchId
       ? readAgentDashboardBranch({ branchId: session.user.branchId, authority })
       : null,
-    getAgentLeaderboardCore({ session, authority, period: 'month' }),
   ] as const);
   const readError =
-    stats.status === 'rejected' || branch.status === 'rejected' || leaderboard.status === 'rejected'
+    stats.status === 'rejected' || branch.status === 'rejected'
       ? await AgentHomeReadError({ locale })
       : null;
 
@@ -76,17 +74,19 @@ export async function AgentHomeTools({
                   {stats.value.newLeads + stats.value.contactedLeads}
                 </span>
               </p>
-              <PipelineChart data={stats.value} />
+              <PipelineChart
+                data={{
+                  newLeads: stats.value.newLeads,
+                  contactedLeads: stats.value.contactedLeads,
+                  wonDeals: stats.value.wonDeals,
+                }}
+              />
               <RowList>
                 <Row title={t('crm')} href="/agent/crm" linkAs={Link} />
               </RowList>
             </>
           )}
-          {leaderboard.status === 'fulfilled' && (
-            <section id="agent-leaderboard">
-              <LeaderboardCard initialResult={leaderboard.value} />
-            </section>
-          )}
+          <AgentHomeLeaderboard label={t('leaderboard.title')} />
         </div>
         <div className="min-w-0 lg:col-span-4">
           <section id="agent-verification">

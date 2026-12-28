@@ -30,8 +30,13 @@ const LOCALIZED_STATUSES = new Set([
   'expired',
 ]);
 
-export function AgentLeadsProPage({ leads }: Readonly<{ leads: AgentLeadPro[] }>) {
+export function AgentLeadsProPage({
+  leads,
+  paymentPending,
+  readFailed,
+}: Readonly<{ leads: AgentLeadPro[]; paymentPending?: boolean; readFailed?: boolean }>) {
   const t = useTranslations('agent.leads_pro');
+  const tHome = useTranslations('agent.home');
   const locale = useLocale();
   const localizeLeadStatus = (status: string | null | undefined) =>
     status && LOCALIZED_STATUSES.has(status) ? t(`statuses.${status}`) : t('statuses.none');
@@ -148,24 +153,24 @@ export function AgentLeadsProPage({ leads }: Readonly<{ leads: AgentLeadPro[] }>
       data-testid="agent-leads-pro"
     >
       <Link
-        href="/agent/members"
+        href={paymentPending ? '/agent/leads' : '/agent/members'}
         data-slot="page-head-back"
         data-testid="agent-pro-back-button"
         className="inline-flex min-h-11 w-fit items-center gap-2"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
-        {t('back_to_members')}
+        {paymentPending ? t('tabs.all') : t('back_to_members')}
       </Link>
       <PageHead
-        title={t('title')}
-        description={t('subtitle')}
+        title={paymentPending ? tHome('waitingForPayment') : t('title')}
+        description={paymentPending ? undefined : t('subtitle')}
         action={<CreateLeadDialog />}
         className="max-[899.9px]:[&>p]:hidden"
       />
 
       <OpsFiltersBar
         appearance="office"
-        tabs={tabs}
+        tabs={paymentPending ? [] : tabs}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         searchQuery={searchQuery}
@@ -178,8 +183,12 @@ export function AgentLeadsProPage({ leads }: Readonly<{ leads: AgentLeadPro[] }>
         <OpsQueryState
           appearance="office"
           isEmpty={filteredLeads.length === 0}
-          emptyTitle={t('empty_title')}
-          emptySubtitle={t('empty_subtitle')}
+          error={readFailed}
+          errorTitle={tHome('paymentQueueReadFailed')}
+          emptyTitle={
+            paymentPending && !searchQuery ? tHome('paymentQueueEmpty') : t('empty_title')
+          }
+          emptySubtitle={paymentPending ? undefined : t('empty_subtitle')}
         >
           <OpsTable
             mobileCards
