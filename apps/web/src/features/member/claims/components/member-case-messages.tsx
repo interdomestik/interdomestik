@@ -5,7 +5,7 @@ import { MessageCircle } from 'lucide-react';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { Button, Textarea } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useId, useState, type RefObject } from 'react';
+import { useId, useRef, type RefObject } from 'react';
 import { MemberClaimSection } from './member-claim-section';
 import { useMemberCaseMessagesScroll } from './member-case-messages-scroll';
 import { useMemberCaseMessages } from './member-case-messages-state';
@@ -36,12 +36,8 @@ function CaseMessages({ claimId, currentUser, disclosure }: MemberCaseMessagesPr
   const locale = useLocale();
   const inputId = useId();
   const tNotifications = useTranslations('notifications.types');
-  const [unseen, setUnseen] = useState(false);
-  const sectionRef = disclosure?.sectionRef;
-  const onUnread = useCallback(() => {
-    if (sectionRef?.current?.closest('details:not([open])')) setUnseen(true);
-  }, [sectionRef]);
-  const state = useMemberCaseMessages(claimId, currentUser.id, onUnread, sectionRef);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const state = useMemberCaseMessages(claimId, currentUser.id, panelRef);
   const scroll = useMemberCaseMessagesScroll(state.messages, state.sentCount);
   let statusMessage = '';
   if (state.sending) statusMessage = t('sending');
@@ -49,7 +45,11 @@ function CaseMessages({ claimId, currentUser, disclosure }: MemberCaseMessagesPr
   else if (state.loading) statusMessage = t('member.loading');
 
   const panel = (
-    <div className={`${DETAIL_CARD} space-y-4 max-sm:p-3`} data-testid="messaging-panel">
+    <div
+      ref={panelRef}
+      className={`${DETAIL_CARD} space-y-4 max-sm:p-3`}
+      data-testid="messaging-panel"
+    >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <h2 className={DETAIL_HEADING}>{t('title')}</h2>
         <Button
@@ -166,7 +166,7 @@ function CaseMessages({ claimId, currentUser, disclosure }: MemberCaseMessagesPr
     if (error) {
       return t('retry');
     }
-    if (unseen) {
+    if (state.unseen) {
       return tNotifications('newMessage');
     }
     return undefined;
@@ -179,15 +179,9 @@ function CaseMessages({ claimId, currentUser, disclosure }: MemberCaseMessagesPr
       notice={notice}
       visibleNotice
       alert={error}
-      onToggle={open => {
-        if (open) {
-          setUnseen(false);
-          state.opened();
-        }
-      }}
     >
       <section
-        ref={sectionRef}
+        ref={disclosure.sectionRef}
         id={disclosure.id}
         aria-label={disclosure.label}
         className="min-w-0 scroll-mt-24"

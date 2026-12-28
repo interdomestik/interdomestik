@@ -6,15 +6,31 @@ import {
   sendMessage,
   type MessageWithSender,
 } from '@/actions/messages';
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createClientMessageId } from '@/components/messaging/client-message-id';
+
+function canSeeConversation(mounted: boolean, panel: HTMLElement | null): boolean {
+  if (!mounted || !panel?.isConnected || document.visibilityState !== 'visible') return false;
+  if (panel.closest('[hidden], [inert], details:not([open])')) return false;
+  for (let node: HTMLElement | null = panel; node; node = node.parentElement) {
+    const { display, visibility, contentVisibility } = getComputedStyle(node);
+    if (
+      display === 'none' ||
+      visibility === 'hidden' ||
+      visibility === 'collapse' ||
+      contentVisibility === 'hidden'
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /** Mounted only within a keyed case panel: drafts and acknowledgements never cross cases. */
 export function useMemberCaseMessages(
   claimId: string,
   userId: string,
-  onUnread: () => void,
-  sectionRef?: RefObject<HTMLElement | null>
+  panelRef: RefObject<HTMLDivElement | null>
 ) {
   const [messages, setMessages] = useState<MessageWithSender[]>([]);
   const [draft, setDraft] = useState('');
@@ -25,7 +41,7 @@ export function useMemberCaseMessages(
   const [sentCount, setSentCount] = useState(0);
   const [sendStatus, setSendStatus] = useState<'idle' | 'sent' | 'error'>('idle');
   const [unreadIds, setUnreadIds] = useState<string[]>([]);
-  const [opening, setOpening] = useState(0);
+  const [unseen, setUnseen] = useState(false);
   const mounted = useRef(false);
   const request = useRef(0);
   const fetching = useRef(false);
@@ -59,7 +75,6 @@ export function useMemberCaseMessages(
     const current = () => mounted.current && sequence === request.current;
     setLoading(true);
     setLoadError(false);
-    if (!sectionRef) setReadError(false);
     try {
       const result = await getMessagesForClaim(claimId);
       if (!current()) return;
@@ -81,12 +96,10 @@ export function useMemberCaseMessages(
         .filter(message => message.senderId !== userId && !message.readAt)
         .map(message => message.id)
         .filter(id => !markedRead.current.has(id));
-      if (sectionRef) {
-        setUnreadIds(unread);
-        if (unread.length) onUnread();
-        else setReadError(false);
-      } else if (unread.length) {
-        await markRead(unread);
+      setUnreadIds(unread);
+      if (unread.length === 0) {
+        setReadError(false);
+        setUnseen(false);
       }
     } catch {
       if (current()) setLoadError(true);
@@ -96,10 +109,16 @@ export function useMemberCaseMessages(
         setLoading(false);
       }
     }
-  }, [claimId, markRead, onUnread, publicMessage, sectionRef, userId]);
+  }, [claimId, publicMessage, userId]);
+
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
-    mounted.current = true;
     void refresh();
     const interval = setInterval(() => {
       if (document.visibilityState !== 'hidden' && !fetching.current) void refresh();
@@ -107,31 +126,25 @@ export function useMemberCaseMessages(
     return () => {
       clearInterval(interval);
       fetching.current = false;
-      mounted.current = false;
       request.current++;
     };
   }, [refresh]);
 
-  useEffect(() => {
-    if (!sectionRef || unreadIds.length === 0) return;
+  useLayoutEffect(() => {
+    if (unreadIds.length === 0) return;
     let active = true;
     let attempted = false;
-    const canMarkRead = () => {
-      const section = sectionRef.current;
-      return (
-        active &&
-        mounted.current &&
-        !attempted &&
-        document.visibilityState !== 'hidden' &&
-        section &&
-        !section.closest('details:not([open])')
-      );
-    };
     const markShownRead = async () => {
-      if (!canMarkRead()) return;
+      if (!canSeeConversation(mounted.current, panelRef.current)) {
+        attempted = false;
+        if (unreadIds.some(id => !markedRead.current.has(id))) setUnseen(true);
+        return;
+      }
+      if (attempted) return;
       if (readInFlight.current) await readInFlight.current;
-      // A refresh, close or departure may have replaced the visible messages while waiting.
-      if (!canMarkRead()) return;
+      // A refresh, concealment or departure may have occurred while another receipt was pending.
+      if (!active || attempted || !canSeeConversation(mounted.current, panelRef.current)) return;
+      setUnseen(false);
       const ids = unreadIds.filter(id => !markedRead.current.has(id));
       if (!ids.length) return;
       attempted = true;
@@ -140,14 +153,20 @@ export function useMemberCaseMessages(
       await pending;
       readInFlight.current = null;
     };
-    const onVisibilityChange = () => void markShownRead();
-    void markShownRead();
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    const checkVisibility = () => void markShownRead();
+    const observer = new MutationObserver(checkVisibility);
+    // The guard changes ancestor attributes even when the tab and disclosure stay open.
+    for (let node: HTMLElement | null = panelRef.current; node; node = node.parentElement) {
+      observer.observe(node, { attributeFilter: ['hidden', 'inert', 'open', 'class', 'style'] });
+    }
+    document.addEventListener('visibilitychange', checkVisibility);
+    checkVisibility();
     return () => {
       active = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', checkVisibility);
     };
-  }, [markRead, opening, sectionRef, unreadIds]);
+  }, [markRead, panelRef, unreadIds]);
 
   const send = async () => {
     const content = draft.trim();
@@ -198,7 +217,7 @@ export function useMemberCaseMessages(
     sending,
     sendStatus,
     sentCount,
-    opened: () => setOpening(count => count + 1),
+    unseen,
     refresh,
     send,
   };
