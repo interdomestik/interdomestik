@@ -11,26 +11,25 @@ import type {
   Screen,
   Start,
 } from './member-import-rules-types';
-import { heldOf } from './member-import-standing';
+import type { Held } from './member-import-sealed';
 import { mergeStatuses } from './member-import-status';
 
 export { permits, standingOf } from './member-import-standing';
 export type { Core, Listed, Owed, Parts, Permit } from './member-import-rules-types';
 
-// The two rules of both import screens, each written once. Every answer of either screen passes
-// through `listed` or `answered`, and only this module writes the owed write of a state.
-//
-// (a) What stays on the screen after a fresh list answer is what that answer allows again. The card
-//     is rebuilt by the screen's `allow` from nothing but the person's own selection and the fresh
-//     lists; what answers said of an owed write goes with every list answer.
-// (b) A write without a known outcome is owed a check, for the same person and through any loss of
-//     access or of the screen itself, until an outcome, an explicit Leave or another session. Nothing
-//     else ends it, and nothing else is sent meanwhile.
+// (a) A fresh list allows only what it confirms. (b) A write with an unknown outcome stays owed
+// until an outcome, explicit Leave or another session. Only these rules write the owed state.
 
 export function rulesOf<P extends Parts>(screen: Screen<P>) {
   type State = Core<P>;
   const { first, blank, notes } = screen;
   const { unread, focusOn, pagesOf, isIdle, isRecovery, canSend, startRead } = readsOf<P>();
+  /** The original write and its viewer are the only content that can outlive the screen. */
+  const heldOf = ({
+    viewer,
+    owed,
+  }: Pick<State, 'viewer' | 'owed'>): Held<P['original'], P['about']> | null =>
+    viewer !== null && owed ? { viewer, sent: owed.sent, about: owed.about } : null;
   const initial: State = { ...unread(first, blank(null, null)), owed: null };
 
   /** Makes this the one request whose answer counts. (b) Beside an owed write nothing is sent. */

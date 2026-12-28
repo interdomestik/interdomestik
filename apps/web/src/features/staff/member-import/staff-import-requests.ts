@@ -99,7 +99,7 @@ async function check(
   const form = formOf(sheet, { mode: 'new' });
   if (!maySend()) return null;
   const answer = await preview(form, null).catch(() => LOST);
-  return maySend() ? { answer, copy } : null;
+  return { answer, copy };
 }
 
 /** The only answer that brings the name of an earlier file back, and only for its own epoch. */

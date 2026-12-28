@@ -87,8 +87,16 @@ function AccountTabContent({ viewer, landing, children }: Props) {
       readAccountTabMarker() === confirmedMarker.current,
     []
   );
+  const checkedListeners = useRef(new Set<(sameViewer: boolean) => void>());
+  const onChecked = useCallback((listener: (sameViewer: boolean) => void) => {
+    const listeners = checkedListeners.current;
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }, []);
   const ready = view === 'ready';
-  const scope = useMemo(() => ({ ready, canSend }), [ready, canSend]);
+  const scope = useMemo(() => ({ ready, canSend, onChecked }), [ready, canSend, onChecked]);
 
   useLayoutEffect(() => {
     let controller: AbortController | undefined;
@@ -101,6 +109,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
 
     function leave(destination: 'login' | 'dashboard') {
       leaving.current = true;
+      checkedListeners.current.forEach(listener => listener(false));
       flushSync(() => show(wasConfirmed(currentView.current) ? 'leaving-hidden' : 'left'));
       disarmAccountTabUnloadWarning();
       queryClient.clear();
@@ -149,6 +158,7 @@ function AccountTabContent({ viewer, landing, children }: Props) {
         if (marker !== viewer) writeAccountTabMarker(viewer);
         confirmedMarker.current = readAccountTabMarker() === null ? null : viewer;
         show('ready');
+        checkedListeners.current.forEach(listener => listener(true));
       } finally {
         if (controller === request) controller = undefined;
       }

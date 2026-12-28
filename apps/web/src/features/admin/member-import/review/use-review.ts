@@ -39,18 +39,21 @@ export function useReview(): readonly [State, Dispatch<Event>] {
     if (!ready || !reading) return;
     const scope = bind();
     const { id, pages } = reading;
-    // A mount whose effects React immediately replays has not started its list read yet.
-    queueMicrotask(() => {
+    const read = () => {
       if (!scope.currentRead() || !scope.mayReceive() || sent.current.reading === id) return;
       sent.current.reading = id;
-      void readLists(pages).then(answer => {
-        if (!scope.currentRead()) return;
-        // Invalidate before React commits the new list, even if both promises settle together.
-        invalidateRequest();
-        if (scope.mayReceive()) dispatch({ type: 'listed', id, answer });
-        else dispatch({ type: 'retry' });
-      });
-    });
+      void readLists(pages).then(answer =>
+        scope.receive(() => {
+          if (!scope.currentRead()) return;
+          // Invalidate sends before React commits this list. The reducer orders answers itself.
+          invalidateRequest();
+          dispatch({ type: 'listed', id, answer });
+        })
+      );
+    };
+    // Strict Mode can replay the opening effects before the initial read starts.
+    if (id === 1) queueMicrotask(read);
+    else read();
   }, [reading, ready, bind, invalidateRequest]);
 
   useEffect(() => {
@@ -66,8 +69,12 @@ export function useReview(): readonly [State, Dispatch<Event>] {
     };
     void perform(request, beforeSend).then(answer => {
       if (!scope.mounted()) return;
-      if (answer && scope.maySend()) dispatch({ type: 'answered', id, answer });
-      else dispatch({ type: 'interrupted', id, unsent: answer === null });
+      // A prepared decision would dispatch a new write. Confirmation cannot be deferred.
+      if (!answer || (request.kind === 'prepare' && !scope.mayReceive())) {
+        dispatch({ type: 'interrupted', id, unsent: answer === null });
+        return;
+      }
+      scope.receive(() => dispatch({ type: 'answered', id, answer }));
     });
   }, [request, bind, viewer, owed]);
 

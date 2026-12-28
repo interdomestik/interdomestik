@@ -1,10 +1,18 @@
-import { guardedScreen, marker, staff } from '@/components/shell/account-tab-guard.test-support';
+import {
+  announceMarker,
+  guardedScreen,
+  holdResponse,
+  marker,
+  response,
+  staff,
+} from '@/components/shell/account-tab-guard.test-support';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   check,
+  confirm,
   copy,
   deferred,
   file,
@@ -12,6 +20,7 @@ import {
   installScreenMocks,
   mocks,
   Personal,
+  recorded,
   resume,
   screenOf,
   settle,
@@ -31,6 +40,29 @@ async function open(first: string, next: string) {
 }
 const picker = () => screen.getByLabelText<HTMLInputElement>(copy.file);
 const second = (patch = {}) => imports({ viewer: 'viewer-2', ...patch });
+
+it('keeps a sent submission answer until the guard confirms the same account', async () => {
+  marker(staff);
+  const submitted = deferred();
+  mocks.submit.mockReturnValueOnce(submitted.promise);
+  render(guardedScreen(staff, screenOf()));
+  const user = userEvent.setup();
+  await screen.findByTestId('staff-member-import');
+  await check(user);
+  await confirm(user);
+  expect(mocks.submit).toHaveBeenCalledOnce();
+
+  const finishCheck = holdResponse();
+  await announceMarker();
+  await settle(submitted, recorded());
+  expect(screen.queryByTestId('staff-import-result-recorded')).not.toBeInTheDocument();
+  expect(mocks.list).toHaveBeenCalledOnce();
+
+  mocks.list.mockResolvedValueOnce(imports({ submissions: [submission('list-1')] }));
+  await finishCheck(response(staff));
+  expect(await screen.findByTestId('staff-import-result-recorded')).toBeVisible();
+  expect(mocks.submit).toHaveBeenCalledOnce();
+});
 
 describe('another person under the open screen', () => {
   it.each(['marker', 'remount', 'assignment'] as const)(

@@ -14,11 +14,22 @@ export function useMemberImportScope(state: ScreenScope) {
   const account = useAccountTabScope();
   const mount = useRef<AbortSignal | null>(null);
   const current = useRef<ScreenScope | null>(null);
+  const afterCheck = useRef<(() => void)[]>([]);
+  const onChecked = account?.onChecked;
   useLayoutEffect(() => {
     const opening = new AbortController();
     mount.current = opening.signal;
-    return () => opening.abort();
-  }, []);
+    const unsubscribe = onChecked?.(sameViewer => {
+      const waiting = afterCheck.current.splice(0);
+      if (sameViewer) waiting.forEach(deliver => deliver());
+      else opening.abort();
+    });
+    return () => {
+      opening.abort();
+      afterCheck.current.length = 0;
+      unsubscribe?.();
+    };
+  }, [onChecked]);
   useLayoutEffect(() => {
     current.current = state;
   }, [state]);
@@ -32,18 +43,25 @@ export function useMemberImportScope(state: ScreenScope) {
     const opening = mount.current;
     const scope = current.current;
     const mounted = () => opening !== null && !opening.aborted;
-    const mayReceive = () =>
-      mounted() &&
-      scope !== null &&
-      current.current?.viewer === scope.viewer &&
-      accountAllows?.() === true;
+    const sameViewer = () =>
+      mounted() && scope !== null && current.current?.viewer === scope.viewer;
+    const mayReceive = () => sameViewer() && accountAllows?.() === true;
+    function receive(deliver: () => void) {
+      if (!sameViewer()) return;
+      if (mayReceive()) deliver();
+      // Hold an already-sent answer until the guard confirms this account.
+      else
+        afterCheck.current.push(() => {
+          if (mayReceive()) deliver();
+        });
+    }
     const currentRead = () => mounted() && current.current?.reading === scope?.reading;
     const maySend = () =>
       mayReceive() &&
       current.current?.epochNo === scope?.epochNo &&
       current.current?.request === scope?.request &&
       current.current?.listNo === scope?.request?.after;
-    return { mounted, mayReceive, currentRead, maySend };
+    return { mounted, mayReceive, receive, currentRead, maySend };
   }, [accountAllows]);
 
   return { ready: account?.ready === true, bind, invalidateRequest };

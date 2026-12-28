@@ -41,18 +41,21 @@ export function useStaffImport(): readonly [State, Dispatch<Event>] {
     if (!ready || !reading) return;
     const scope = bind();
     const { id, pages } = reading;
-    // A mount whose effects React immediately replays has not started its list read yet.
-    queueMicrotask(() => {
+    const read = () => {
       if (!scope.currentRead() || !scope.mayReceive() || sent.current.reading === id) return;
       sent.current.reading = id;
-      void readImports(pages).then(answer => {
-        if (!scope.currentRead()) return;
-        // Invalidate before React commits the new list, even if both promises settle together.
-        invalidateRequest();
-        if (scope.mayReceive()) dispatch({ type: 'listed', id, answer });
-        else dispatch({ type: 'retry' });
-      });
-    });
+      void readImports(pages).then(answer =>
+        scope.receive(() => {
+          if (!scope.currentRead()) return;
+          // Invalidate sends before React commits this list. The reducer orders answers itself.
+          invalidateRequest();
+          dispatch({ type: 'listed', id, answer });
+        })
+      );
+    };
+    // Strict Mode can replay the opening effects before the initial read starts.
+    if (id === 1) queueMicrotask(read);
+    else read();
   }, [reading, ready, bind, invalidateRequest]);
 
   useEffect(() => {
@@ -67,9 +70,8 @@ export function useStaffImport(): readonly [State, Dispatch<Event>] {
       return true;
     };
     void perform(request, beforeSend).then(done => {
-      if (!scope.mounted()) return;
-      if (done && scope.maySend()) dispatch({ type: 'answered', id, ...done });
-      else dispatch({ type: 'interrupted', id, unsent: done === null });
+      if (done) scope.receive(() => dispatch({ type: 'answered', id, ...done }));
+      else if (scope.mounted()) dispatch({ type: 'interrupted', id, unsent: true });
     });
   }, [request, bind, viewer, owed]);
 

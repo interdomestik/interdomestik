@@ -142,21 +142,37 @@ describe('the requests of the staff screen over the real answers', () => {
   it('reads the tag from check, submission, outcome and format, always the same', async () => {
     const viewer = await staffTag();
     const source = { file: sheet(), entity, predecessor: null };
-    const { answer: checked } = await perform({ id: 1, after: 0, kind: 'check', source });
-    if (checked.status !== 'eligible') throw new Error(checked.status);
+    const maySend = () => true;
+    const checked = (await perform({ id: 1, after: 0, kind: 'check', source }, maySend))?.answer;
+    if (checked?.status !== 'eligible') throw new Error('Expected an eligible check');
     expect(checked.viewer).toBe(viewer);
     const { key, intent, proof } = checked.ready;
     const sent = seal({ ...source, key, intent });
 
-    const outcome = await perform({ id: 2, after: 0, kind: 'outcome', sent });
-    expect(outcome.answer).toEqual({ status: 'unknown', viewer });
+    const outcome = await perform({ id: 2, after: 0, kind: 'outcome', sent }, maySend);
+    expect(outcome?.answer).toEqual({ status: 'unknown', viewer });
     // The receipt is already there, so the submission answers without a write.
     reads.readRecorded.mockResolvedValue([list]);
-    const submitted = await perform({ id: 3, after: 0, kind: 'write', sent, proof, first: source });
-    expect(submitted.answer).toMatchObject({ status: 'found', kind: 'recorded', viewer });
+    const submitted = await perform(
+      { id: 3, after: 0, kind: 'write', sent, proof, first: source },
+      maySend
+    );
+    expect(submitted?.answer).toMatchObject({ status: 'found', kind: 'recorded', viewer });
     reads.evaluateUpload.mockResolvedValue({ status: 'format', preview: { ok: false, lines: [] } });
-    const format = await perform({ id: 4, after: 0, kind: 'check', source });
-    expect(format.answer).toMatchObject({ status: 'format', viewer });
+    const format = await perform({ id: 4, after: 0, kind: 'check', source }, maySend);
+    expect(format?.answer).toMatchObject({ status: 'format', viewer });
+  });
+
+  it('sends nothing when the mounted screen cannot send', async () => {
+    const file = sheet();
+    const read = vi.spyOn(file, 'arrayBuffer');
+    const source = { file, entity, predecessor: null };
+
+    await expect(
+      perform({ id: 1, after: 0, kind: 'check', source }, () => false)
+    ).resolves.toBeNull();
+    expect(read).not.toHaveBeenCalled();
+    expect(reads.evaluateUpload).not.toHaveBeenCalled();
   });
 
   it('refuses without a tag when the key is absent', async () => {

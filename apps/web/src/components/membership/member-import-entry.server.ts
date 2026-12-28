@@ -3,9 +3,14 @@ import 'server-only';
 import { releaseClass } from '@/lib/runtime-environment';
 import { ensureTenantId, type Role, type SessionWithTenant } from '@interdomestik/shared-auth';
 
+type ImportEntryUser = Pick<
+  NonNullable<NonNullable<SessionWithTenant>['user']>,
+  'role' | 'tenantId' | 'accessTenantId'
+>;
+
 /** Shared eligibility for the synthetic import pages and their navigation links. */
 export async function hasMemberImportEntry(
-  user: NonNullable<SessionWithTenant>['user'],
+  user: ImportEntryUser | null | undefined,
   admitted: Role
 ): Promise<boolean> {
   const tenant = user?.tenantId;

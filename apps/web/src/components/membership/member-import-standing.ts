@@ -1,16 +1,4 @@
 import type { Core, Parts } from './member-import-rules-types';
-import type { Held } from './member-import-sealed';
-
-/** The original write and its viewer, the only content that can outlive the screen. */
-export function heldOf<Original, About>({
-  viewer,
-  owed,
-}: Readonly<{
-  viewer: string | null;
-  owed: Omit<Held<Original, About>, 'viewer'> | null;
-}>): Held<Original, About> | null {
-  return viewer !== null && owed ? { viewer, sent: owed.sent, about: owed.about } : null;
-}
 
 // What an owed write means for the person, read from the state. `member-import-rules` alone writes
 // that state.

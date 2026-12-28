@@ -149,7 +149,7 @@ function keep(state: State) {
   const draft = draftOf(state);
   const checked = flow.at === 'checked' || flow.at === 'blocked' || request?.kind === 'check';
   const own = draft && {
-    file: request?.kind === 'check' ? null : draft.file,
+    file: draft.file,
     entity: draft.entity,
     predecessor: draft.predecessor?.listId ?? null,
   };
