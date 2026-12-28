@@ -6,19 +6,16 @@ import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { isMember } from '@/lib/roles';
 import { formatLastCoveredDay } from '@/lib/utils/last-covered-day';
 import { membershipStatusKey } from '@/lib/utils/membership-status';
-import { Button, cn } from '@interdomestik/ui';
+import { Button, cn, Status, type StatusTone } from '@interdomestik/ui';
 import { Avatar, AvatarFallback, AvatarImage } from '@interdomestik/ui/components/avatar';
-import { Badge } from '@interdomestik/ui/components/badge';
 import { ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 
-const membershipStatusStyles: Record<string, string> = {
-  active: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  past_due: 'bg-amber-100 text-amber-700 border-amber-200',
-  paused: 'bg-slate-100 text-slate-700 border-slate-200',
-  canceled: 'bg-rose-100 text-rose-700 border-rose-200',
-  none: 'bg-muted text-muted-foreground border-transparent',
+const membershipStatusTones: Record<string, StatusTone> = {
+  active: 'done',
+  past_due: 'attention',
+  canceled: 'failed',
 };
 
 type User = {
@@ -77,7 +74,7 @@ function Section({ title, count, defaultOpen = true, children }: Readonly<Sectio
           className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')}
         />
       </button>
-      {open && <div className="border-t p-4">{children}</div>}
+      {open && <div className="border-t min-[900px]:p-4">{children}</div>}
     </section>
   );
 }
@@ -120,6 +117,7 @@ export function AgentUsersSections({
   ) => (
     <div className="min-w-0 space-y-4 [&_tr:has([data-client-attention])]:bg-warning-soft">
       <OfficeTable
+        flatOnMobile
         caption={t('headers.user')}
         columns={[
           { key: 'user', label: t('headers.user') },
@@ -131,39 +129,39 @@ export function AgentUsersSections({
         rowTestId="agent-client-row"
         rows={rows.map(member => {
           const profileSegment = canOpenProfiles ? toLinkPathSegment(member.id, ['new']) : null;
+          const status = membershipStatusKey(member.subscription?.status);
           return {
             key: member.id,
             cells: {
               user: (
                 <div
-                  className="flex min-w-0 flex-wrap items-center gap-3"
+                  className="flex min-w-0 flex-wrap items-center gap-3 max-[899.9px]:flex-nowrap max-[899.9px]:items-start"
                   data-client-attention={member.unreadCount ? '' : undefined}
                 >
-                  <Avatar>
+                  <Avatar className="shrink-0 max-[899.9px]:size-8">
                     <AvatarImage src={member.image || ''} />
                     <AvatarFallback>{member.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
                   </Avatar>
-                  <div className="flex min-w-0 flex-[1_1_8rem] flex-col">
-                    <span className="font-medium text-foreground">{member.name}</span>
-                    <span className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  <div className="flex min-w-0 flex-[1_1_8rem] flex-col max-[899.9px]:gap-1">
+                    <span className="font-medium text-foreground max-[899.9px]:text-base max-[899.9px]:font-semibold">
+                      {member.name}
+                    </span>
+                    <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
                       {member.email}
                     </span>
                   </div>
                 </div>
               ),
               status: (
-                <div className="min-w-0">
-                  <Badge
-                    className={cn(
-                      'max-w-full whitespace-normal break-words font-medium text-[10px] uppercase tracking-wider',
-                      membershipStatusStyles[member.subscription?.status || 'none']
-                    )}
-                    variant="outline"
+                <div className="grid min-w-0 max-w-full justify-items-start gap-1">
+                  <Status
+                    tone={membershipStatusTones[status] ?? 'waiting'}
+                    className="[&>span:last-child]:min-w-0 [&>span:last-child]:[overflow-wrap:anywhere]"
                   >
-                    {tStatus(membershipStatusKey(member.subscription?.status))}
-                  </Badge>
+                    {tStatus(status)}
+                  </Status>
                   {member.membershipSource ? (
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="text-sm text-muted-foreground">
                       {t('headers.source')}: {t(`source.${member.membershipSource}`)}
                     </span>
                   ) : null}
@@ -174,12 +172,14 @@ export function AgentUsersSections({
                   {member.subscription.planId.replace('_', ' ')}
                 </span>
               ) : (
-                <span className="opacity-30">-</span>
+                <span className="text-muted-foreground">-</span>
               ),
               periodEnd: (
                 <span
                   className={
-                    member.subscription?.currentPeriodEnd ? 'min-w-0 font-medium' : 'opacity-30'
+                    member.subscription?.currentPeriodEnd
+                      ? 'min-w-0 font-medium'
+                      : 'text-muted-foreground'
                   }
                 >
                   {formatLastCoveredDay(
@@ -196,7 +196,7 @@ export function AgentUsersSections({
                     asChild
                     size="sm"
                     variant="outline"
-                    className="ml-auto h-auto min-h-11 min-w-0 max-w-full whitespace-normal py-2 text-start shadow-sm [overflow-wrap:anywhere]"
+                    className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal py-2 text-start shadow-sm [overflow-wrap:anywhere] max-[899.9px]:w-full min-[900px]:ml-auto"
                   >
                     <Link href={`/agent/clients/${profileSegment}`}>{t('view_profile')}</Link>
                   </Button>

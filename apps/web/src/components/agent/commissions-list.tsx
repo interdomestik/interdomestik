@@ -56,21 +56,24 @@ function CommissionRows({ title, rows }: Readonly<{ title: string; rows: Commiss
               t('undated')
             );
             return (
-              <li key={row.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
-                <div className="min-w-0">
-                  <p className="font-medium">{row.memberName || type}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {row.memberName ? `${type} · ${date}` : date}
-                  </p>
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <Badge variant="secondary" className="whitespace-normal">
+              <li
+                key={row.id}
+                className="grid grid-cols-[minmax(0,1fr)_fit-content(50%)] items-start gap-x-2 py-3"
+              >
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                  <div className="min-w-0">
+                    <p className="font-medium">{row.memberName || type}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {row.memberName ? `${type} · ${date}` : date}
+                    </p>
+                  </div>
+                  <Badge variant="secondary" className="min-w-0 max-w-full whitespace-normal">
                     {t(`status.${row.status}`)}
                   </Badge>
-                  <span className="font-semibold">
-                    {formatClaimAmount(row.amount, row.currency, locale) ?? row.currency}
-                  </span>
                 </div>
+                <span className="min-w-0 text-end font-semibold">
+                  {formatClaimAmount(row.amount, row.currency, locale) ?? row.currency}
+                </span>
               </li>
             );
           })}
