@@ -1,10 +1,4 @@
-import {
-  acceptSupportHandoff,
-  closeSupportHandoff,
-  reassignSupportHandoff,
-} from '@/actions/support-handoffs/lifecycle';
 import { getSessionSafe, requireSessionOrRedirect } from '@/components/shell/session';
-import { Link } from '@/i18n/routing';
 import { resolveStaffSupportSessionBranch } from '@/lib/support-handoffs/staff-session';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { and, eq, user } from '@interdomestik/database';
@@ -14,34 +8,14 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { getStaffSupportHandoffQueue } from '@interdomestik/domain-claims/support-handoffs/queue';
-import { Button } from '@interdomestik/ui';
-import { MessageSquareText } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
-import {
-  ATTENTION_FILTERS,
-  CLAIM_LINK_FILTERS,
-  STATUS_FILTERS,
-  URGENCY_FILTERS,
-  buildSupportHandoffsHref,
-  getFilterOptions,
-  parseAssignmentFilter,
-  parseAttentionFilter,
-  parseClaimLinkFilter,
-  parseSearchTerm,
-  parseStatusFilter,
-  parseUrgencyFilter,
-} from './support-handoff-filters';
-import { SupportHandoffAttentionRow } from './support-handoff-attention-row';
-import { SupportHandoffClaimLink } from './support-handoff-claim-link';
-import { SupportHandoffDetailPanel } from './support-handoff-detail-panel';
-import { SupportHandoffFollowUpBadge } from './support-handoff-followup-badge';
-import { SupportHandoffList } from './support-handoff-list';
-import { SupportHandoffMemberCell } from './support-handoff-member-cell';
+import { readSupportHandoffFilters } from './support-handoff-filters';
+import { SupportHandoffFilterForm } from './support-handoff-filter-form';
+import { SupportHandoffQueue } from './support-handoff-queue';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import styles from './support-handoffs-workspace.module.css';
-import { buildSupportHandoffDetailLabels } from './support-handoff-detail-labels';
 
 export { generateMetadata, generateViewport } from '@/app/_segment-exports';
 
@@ -74,7 +48,10 @@ async function getAssignableStaff(args: { branchId: string | null; authority: Te
 export default async function StaffSupportHandoffsPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations('agent-claims.claims.support_handoffs');
+  const [t, tClaims] = await Promise.all([
+    getTranslations('agent-claims.claims.support_handoffs'),
+    getTranslations('agent-claims.claims'),
+  ]);
 
   const session = requireSessionOrRedirect(
     await getSessionSafe('StaffSupportHandoffsPage'),
@@ -91,27 +68,18 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
     return notFound();
   }
 
-  const resolvedSearchParams = await searchParams;
-  const currentAssignment = parseAssignmentFilter(
-    resolvedSearchParams.assigned,
-    staffSession.user.role
-  );
-  const currentUrgency = parseUrgencyFilter(resolvedSearchParams.urgency);
-  const currentClaim = parseClaimLinkFilter(resolvedSearchParams.claim);
-  const currentAttention = parseAttentionFilter(resolvedSearchParams.attention);
-  const currentStatus = parseStatusFilter(resolvedSearchParams.status, currentAttention);
-  const currentSearch = parseSearchTerm(resolvedSearchParams.search);
+  const filters = readSupportHandoffFilters(await searchParams, staffSession.user.role);
   const queue = await getStaffSupportHandoffQueue({
-    assignment: currentAssignment,
-    attention: currentAttention,
+    assignment: filters.assigned,
+    attention: filters.attention,
     branchId: staffSession.user.branchId,
-    claimLink: currentClaim,
+    claimLink: filters.claim,
     limit: 30,
-    search: currentSearch,
+    search: filters.search,
     staffId: staffSession.user.id,
-    status: currentStatus,
+    status: filters.status,
     authority: authorized.authority,
-    urgency: currentUrgency,
+    urgency: filters.urgency,
     viewerRole: staffSession.user.role,
   });
   const hasAcceptedHandoffs = queue.some(handoff => handoff.status === 'accepted');
@@ -123,126 +91,8 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
         })
       : [];
 
-  const assignmentLabels = {
-    all:
-      staffSession.user.role === 'branch_manager'
-        ? t('filters.assignment.all_branch')
-        : t('filters.assignment.all_staff'),
-    mine: t('filters.assignment.mine'),
-    unassigned: t('filters.assignment.unassigned'),
-  };
-  const statusLabels = {
-    all: t('filters.status.all'),
-    open: t('status.open'),
-    accepted: t('status.accepted'),
-    closed: t('status.closed'),
-  };
-  const urgencyLabels = {
-    all: t('filters.urgency.all'),
-    critical: t('urgency.critical'),
-    high: t('urgency.high'),
-    normal: t('urgency.normal'),
-    low: t('urgency.low'),
-  };
-  const claimLabels = {
-    all: t('filters.claim.all'),
-    linked: t('filters.claim.linked'),
-    unlinked: t('filters.claim.unlinked'),
-  };
-  const attentionLabels = {
-    all: t('filters.attention.all'),
-    needs_follow_up: t('filters.attention.needs_follow_up'),
-  };
-  const assignmentValues =
-    staffSession.user.role === 'staff'
-      ? (['all', 'mine', 'unassigned'] as const)
-      : (['all', 'unassigned'] as const);
-  const assignmentOptions = getFilterOptions({
-    current: currentAssignment,
-    labels: assignmentLabels,
-    values: assignmentValues,
-    testPrefix: 'staff-support-handoffs-assigned-filter',
-    toHref: assigned =>
-      buildSupportHandoffsHref({
-        assigned,
-        attention: currentAttention,
-        claim: currentClaim,
-        search: currentSearch,
-        status: currentStatus,
-        urgency: currentUrgency,
-      }),
-  });
-  const statusOptions = getFilterOptions({
-    current: currentStatus,
-    labels: statusLabels,
-    values: currentAttention === 'needs_follow_up' ? (['accepted'] as const) : STATUS_FILTERS,
-    testPrefix: 'staff-support-handoffs-status-filter',
-    toHref: status =>
-      buildSupportHandoffsHref({
-        assigned: currentAssignment,
-        attention: currentAttention,
-        claim: currentClaim,
-        search: currentSearch,
-        status,
-        urgency: currentUrgency,
-      }),
-  });
-  const urgencyOptions = getFilterOptions({
-    current: currentUrgency,
-    labels: urgencyLabels,
-    values: URGENCY_FILTERS,
-    testPrefix: 'staff-support-handoffs-urgency-filter',
-    toHref: urgency =>
-      buildSupportHandoffsHref({
-        assigned: currentAssignment,
-        attention: currentAttention,
-        claim: currentClaim,
-        search: currentSearch,
-        status: currentStatus,
-        urgency,
-      }),
-  });
-  const claimOptions = getFilterOptions({
-    current: currentClaim,
-    labels: claimLabels,
-    values: CLAIM_LINK_FILTERS,
-    testPrefix: 'staff-support-handoffs-claim-filter',
-    toHref: claim =>
-      buildSupportHandoffsHref({
-        assigned: currentAssignment,
-        attention: currentAttention,
-        claim,
-        search: currentSearch,
-        status: currentStatus,
-        urgency: currentUrgency,
-      }),
-  });
-  const attentionOptions = getFilterOptions({
-    current: currentAttention,
-    labels: attentionLabels,
-    values: ATTENTION_FILTERS,
-    testPrefix: 'staff-support-handoffs-attention-filter',
-    toHref: attention =>
-      buildSupportHandoffsHref({
-        assigned: currentAssignment,
-        attention,
-        claim: currentClaim,
-        search: currentSearch,
-        status: currentStatus,
-        urgency: currentUrgency,
-      }),
-  });
-  const hiddenFields: Array<{ name: string; value: string }> = [];
-  if (currentAssignment !== 'all')
-    hiddenFields.push({ name: 'assigned', value: currentAssignment });
-  if (currentAttention !== 'all') hiddenFields.push({ name: 'attention', value: currentAttention });
-  if (currentStatus !== 'open') hiddenFields.push({ name: 'status', value: currentStatus });
-  if (currentUrgency !== 'all') hiddenFields.push({ name: 'urgency', value: currentUrgency });
-  if (currentClaim !== 'all') hiddenFields.push({ name: 'claim', value: currentClaim });
-  const detailLabels = buildSupportHandoffDetailLabels(t);
-
   return (
-    <div className="space-y-6" data-testid="staff-page-ready">
+    <div className="space-y-4 md:space-y-6" data-testid="staff-page-ready">
       <header className={styles.heading}>
         <h1 className="text-3xl font-bold tracking-tight" data-testid="page-title">
           {t('title')}
@@ -258,279 +108,21 @@ export default async function StaffSupportHandoffsPage({ params, searchParams }:
         ) : null}
       </header>
 
-      <div
-        className={`${styles.filters} rounded-lg border bg-white p-4 shadow-sm`}
-        data-testid="staff-support-handoffs-filters"
-      >
-        <form
-          action={`/${locale}/staff/support-handoffs`}
-          className="flex flex-col gap-3 md:flex-row"
-          data-testid="staff-support-handoffs-search-form"
-        >
-          {hiddenFields.map(field => (
-            <input key={field.name} type="hidden" name={field.name} value={field.value} />
-          ))}
-          <input
-            className="h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm"
-            name="search"
-            defaultValue={currentSearch ?? ''}
-            placeholder={t('filters.search_placeholder')}
-            aria-label={t('filters.search_placeholder')}
-            data-testid="staff-support-handoffs-search-input"
-          />
-          <Button
-            type="submit"
-            variant="outline"
-            data-testid="staff-support-handoffs-search-submit"
-          >
-            {t('filters.search')}
-          </Button>
-        </form>
-        <div className="mt-4 grid gap-3 md:grid-cols-5">
-          {[
-            {
-              label: t('filters.assignment.label'),
-              options: assignmentOptions,
-              testId: 'staff-support-handoffs-assignment-filters',
-            },
-            {
-              label: t('filters.status.label'),
-              options: statusOptions,
-              testId: 'staff-support-handoffs-status-filters',
-            },
-            {
-              label: t('filters.urgency.label'),
-              options: urgencyOptions,
-              testId: 'staff-support-handoffs-urgency-filters',
-            },
-            {
-              label: t('filters.claim.label'),
-              options: claimOptions,
-              testId: 'staff-support-handoffs-claim-filters',
-            },
-            {
-              label: t('filters.attention.label'),
-              options: attentionOptions,
-              testId: 'staff-support-handoffs-attention-filters',
-            },
-          ].map(group => (
-            <div key={group.testId} className="space-y-2" data-testid={group.testId}>
-              <p className="text-xs font-semibold uppercase text-muted-foreground">{group.label}</p>
-              <div className="flex flex-wrap gap-2">
-                {group.options.map(option => (
-                  <Button
-                    key={option.value}
-                    asChild
-                    size="sm"
-                    variant={option.isActive ? 'default' : 'outline'}
-                    data-testid={option.testId}
-                  >
-                    <Link href={option.href}>{option.label}</Link>
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div
-        className={`${styles.queue} rounded-lg border bg-white shadow-sm`}
-        data-testid="staff-support-handoffs-queue"
-      >
-        <div className={styles.columnHeadings} aria-hidden="true">
-          <span>{t('table.request')}</span>
-          <span>{t('table.member')}</span>
-          <span>{t('table.relationship')}</span>
-          <span>{t('table.risk')}</span>
-          <span>{t('table.owner')}</span>
-          <span className="text-right">{t('table.actions')}</span>
-        </div>
-        <SupportHandoffList emptyLabel={t('empty')} isEmpty={queue.length === 0} label={t('title')}>
-          {queue.map(handoff => (
-            <SupportHandoffAttentionRow
-              key={handoff.id}
-              handoffId={handoff.id}
-              isAttentionQueue={currentAttention === 'needs_follow_up'}
-            >
-              <div className={styles.request}>
-                <div
-                  className="font-medium text-slate-900"
-                  data-testid="staff-support-handoff-subject"
-                >
-                  {handoff.subject}
-                </div>
-                <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                  {handoff.message}
-                </div>
-                {handoff.publicResponseAt ? (
-                  <div
-                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-900"
-                    data-testid="staff-support-handoff-public-response-badge"
-                  >
-                    <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t('table.public_response_sent')}</span>
-                  </div>
-                ) : null}
-                {handoff.needsFollowUp ? (
-                  <SupportHandoffFollowUpBadge
-                    collapseLabel={detailLabels.collapse}
-                    expandLabel={detailLabels.expand}
-                    label={t('table.needs_follow_up')}
-                  />
-                ) : null}
-                <SupportHandoffClaimLink
-                  claim={handoff.claim}
-                  fallbackLabel={t('table.claim_link')}
-                  noClaimLabel={t('table.no_claim')}
-                />
-              </div>
-              <div>
-                <span className={styles.cellLabel}>{t('table.member')}</span>
-                <SupportHandoffMemberCell
-                  member={handoff.member}
-                  noMemberNumberLabel={t('table.no_member_number')}
-                />
-              </div>
-              <div
-                className="space-y-1 text-xs text-muted-foreground"
-                data-testid="staff-support-handoff-relationship"
-              >
-                <span className={styles.cellLabel}>{t('table.relationship')}</span>
-                <div>{handoff.relationship.branchName || t('table.no_branch')}</div>
-                <div>{handoff.relationship.planName || t('table.no_plan')}</div>
-                <div>{handoff.relationship.agentName || t('table.no_agent')}</div>
-              </div>
-              <div>
-                <span className={styles.cellLabel}>{t('table.risk')}</span>
-                <div className="inline-flex rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-900">
-                  {t(`urgency.${handoff.urgency}`)}
-                </div>
-                <div className="mt-2 text-xs font-medium text-slate-700">
-                  {t(`trust_risk.${handoff.trustRisk}`)}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {t(`status.${handoff.status}`)}
-                </div>
-              </div>
-              <div>
-                <span className={styles.cellLabel}>{t('table.owner')}</span>
-                <div className="font-medium text-slate-900">
-                  {handoff.staffName || t('table.unassigned')}
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {new Date(handoff.createdAt).toLocaleDateString(locale)}
-                </div>
-              </div>
-              <div className={`${styles.actions} space-y-3`}>
-                {staffSession.user.role === 'staff' && handoff.status === 'open' ? (
-                  <form
-                    action={acceptSupportHandoff}
-                    data-testid="staff-support-handoff-accept-form"
-                  >
-                    <input type="hidden" name="handoffId" value={handoff.id} />
-                    <input type="hidden" name="expectedVersion" value={handoff.lifecycleVersion} />
-                    <Button type="submit" size="sm" data-testid="staff-support-handoff-accept">
-                      {t('actions.accept')}
-                    </Button>
-                  </form>
-                ) : null}
-                {staffSession.user.role === 'staff' &&
-                handoff.status === 'accepted' &&
-                handoff.staffId === staffSession.user.id ? (
-                  <form
-                    action={reassignSupportHandoff}
-                    className="space-y-2"
-                    data-testid="staff-support-handoff-reassign-form"
-                  >
-                    <input type="hidden" name="handoffId" value={handoff.id} />
-                    <input type="hidden" name="expectedVersion" value={handoff.lifecycleVersion} />
-                    <select
-                      name="nextStaffId"
-                      aria-label={t('table.owner')}
-                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
-                      defaultValue={handoff.staffId ?? staffSession.user.id}
-                      data-testid="staff-support-handoff-reassign-staff"
-                    >
-                      {staffOptions
-                        .filter(staff => staff.role === 'staff')
-                        .map(staff => (
-                          <option key={staff.id} value={staff.id}>
-                            {staff.name || staff.email}
-                          </option>
-                        ))}
-                    </select>
-                    <input
-                      name="reason"
-                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
-                      placeholder={t('actions.reassign_reason')}
-                      aria-label={t('actions.reassign_reason')}
-                      required
-                      data-testid="staff-support-handoff-reassign-reason"
-                    />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant="outline"
-                      data-testid="staff-support-handoff-reassign"
-                    >
-                      {t('actions.reassign')}
-                    </Button>
-                  </form>
-                ) : null}
-                {staffSession.user.role === 'staff' &&
-                handoff.status === 'accepted' &&
-                handoff.staffId === staffSession.user.id ? (
-                  <form
-                    action={closeSupportHandoff}
-                    className="space-y-2"
-                    data-testid="staff-support-handoff-close-form"
-                  >
-                    <input type="hidden" name="handoffId" value={handoff.id} />
-                    <input type="hidden" name="expectedVersion" value={handoff.lifecycleVersion} />
-                    <input
-                      name="reason"
-                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
-                      placeholder={t('actions.close_reason')}
-                      aria-label={t('actions.close_reason')}
-                      required
-                      data-testid="staff-support-handoff-close-reason"
-                    />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant="outline"
-                      data-testid="staff-support-handoff-close"
-                    >
-                      {t('actions.close')}
-                    </Button>
-                  </form>
-                ) : null}
-                {staffSession.user.role === 'branch_manager' ? (
-                  <span
-                    className="text-xs font-medium text-muted-foreground"
-                    data-testid="staff-support-handoff-readonly"
-                  >
-                    {t('actions.readonly')}
-                  </span>
-                ) : null}
-              </div>
-              <SupportHandoffDetailPanel
-                canRespond={
-                  staffSession.user.role === 'staff' &&
-                  handoff.status === 'accepted' &&
-                  handoff.staffId === staffSession.user.id
-                }
-                createdAt={handoff.createdAt}
-                handoffId={handoff.id}
-                labels={detailLabels}
-                locale={locale}
-                message={handoff.message}
-              />
-            </SupportHandoffAttentionRow>
-          ))}
-        </SupportHandoffList>
-      </div>
+      <SupportHandoffFilterForm
+        filters={filters}
+        filtersLabel={tClaims('staff_queue.filters_label')}
+        locale={locale}
+        role={staffSession.user.role}
+        t={t}
+      />
+      <SupportHandoffQueue
+        attention={filters.attention}
+        locale={locale}
+        queue={queue}
+        staffOptions={staffOptions}
+        t={t}
+        viewer={staffSession.user}
+      />
     </div>
   );
 }

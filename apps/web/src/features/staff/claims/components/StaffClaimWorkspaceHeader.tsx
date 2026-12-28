@@ -1,4 +1,5 @@
-import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { SECTION_MESSAGES } from './staff-claim-workspace-view';
 import styles from './staff-claim-dossier.module.css';
 import type { StaffClaimDossier } from './staff-claim-workspace-view';
 import { StaffQueueBackLink } from './staff-queue-back-link';
@@ -20,6 +21,8 @@ export function StaffClaimWorkspaceHeader({
   collapseIndex = false,
   dossier,
   navLabel,
+  handoffsLabel,
+  lateLabel,
   referenceLabel,
   sections,
   statusLabel,
@@ -31,10 +34,13 @@ export function StaffClaimWorkspaceHeader({
   collapseIndex?: boolean;
   dossier: StaffClaimDossier;
   navLabel: string;
+  handoffsLabel?: string;
+  lateLabel?: string;
   referenceLabel: string;
   statusLabel: string;
   sections: readonly StaffClaimSectionLink[];
 }>) {
+  const messages = sections.find(section => section.id === SECTION_MESSAGES);
   const facts = (
     <>
       <dl className={styles.summary} data-testid="staff-claim-dossier-summary">
@@ -58,6 +64,7 @@ export function StaffClaimWorkspaceHeader({
               <li className="max-w-full" key={section.id}>
                 <a
                   data-section={section.id}
+                  data-claim-row-jump={section.id === SECTION_MESSAGES ? true : undefined}
                   data-testid="staff-claim-workspace-nav-link"
                   href={`#${section.id}`}
                 >
@@ -78,8 +85,9 @@ export function StaffClaimWorkspaceHeader({
           className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-primary underline underline-offset-4"
           locale={back.locale}
           policy={staffQueueReturnPolicy(back.role)}
+          role={back.role}
+          handoffsLabel={handoffsLabel}
         >
-          <ArrowLeft aria-hidden="true" className="me-2 size-4 shrink-0" />
           {backLabel}
         </StaffQueueBackLink>
         <div className={styles.reference}>
@@ -119,6 +127,27 @@ export function StaffClaimWorkspaceHeader({
           )}
         </div>
       </div>
+      {collapseIndex && (messages || lateLabel) && (
+        <div className={styles.shortcuts}>
+          {messages && (
+            <a
+              href={`#${messages.id}`}
+              data-claim-row-jump
+              data-testid="staff-claim-messages-entry"
+            >
+              {messages.label}
+            </a>
+          )}
+          {lateLabel && (
+            <Link
+              href={`/${back.locale}/staff/claims?view=late`}
+              data-testid="staff-claim-late-link"
+            >
+              {lateLabel}
+            </Link>
+          )}
+        </div>
+      )}
       {collapseIndex ? (
         <div className={`${styles.index} sr-only focus-within:not-sr-only`}>{facts}</div>
       ) : (

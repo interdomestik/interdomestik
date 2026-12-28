@@ -19,6 +19,42 @@ describe('StaffSupportHandoffsPage', () => {
     expect(screen.queryByTestId('staff-support-handoff-readonly')).not.toBeInTheDocument();
   });
 
+  it('keeps search and active filters behind a closed phone disclosure', async () => {
+    await renderPage({ assigned: 'mine', search: 'Arta Berisha', attention: 'needs_follow_up' });
+
+    const toggle = screen.getByTestId('staff-support-handoffs-filter-toggle');
+    const filters = screen.getByTestId('staff-support-handoffs-filters');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveTextContent('3');
+    expect(toggle).toHaveAttribute('aria-controls', filters.id);
+    expect(toggle.compareDocumentPosition(screen.getByTestId('staff-support-handoffs-queue'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId('staff-support-handoffs-search-input')).toHaveValue('Arta Berisha');
+    expect(screen.getByTestId('staff-support-handoffs-search-form')).toHaveAttribute(
+      'action',
+      '/en/staff/support-handoffs'
+    );
+  });
+
+  it('renders the empty list while keeping the phone filters available', async () => {
+    mocks.getQueue.mockResolvedValueOnce([]);
+    await renderPage({ search: 'Driton Gashi' });
+
+    expect(screen.getByTestId('staff-support-handoffs-empty')).toBeVisible();
+    expect(screen.queryByTestId('staff-support-handoffs-row')).not.toBeInTheDocument();
+    expect(screen.getByTestId('staff-support-handoffs-filter-toggle')).toHaveTextContent('1');
+  });
+
+  it('propagates a failed queue read to the existing error boundary', async () => {
+    mocks.getQueue.mockRejectedValueOnce(new Error('handoff queue read failed'));
+
+    await expect(renderPage()).rejects.toThrow('handoff queue read failed');
+    expect(screen.queryByTestId('staff-support-handoffs-empty')).not.toBeInTheDocument();
+  });
+
   it('loads and renders detail context on demand for staff', async () => {
     await renderPage();
 

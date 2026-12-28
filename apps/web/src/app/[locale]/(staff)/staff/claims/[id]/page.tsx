@@ -1,5 +1,5 @@
-import { ClaimSectionScope } from '@/features/member/claims/components/member-claim-section';
-import { staffCaseContext } from './staff-case-context';
+import { StaffClaimSectionScope } from '@/features/staff/claims/components/staff-claim-section-scope';
+import { staffCaseContext, staffCaseLinks } from './staff-case-context';
 import { staffCaseRequestRows } from './staff-case-requests';
 import { StaffCaseOverview } from './staff-case-overview';
 import { deniesClaimMessageContent } from '@/lib/branch-manager-message-boundary';
@@ -9,7 +9,6 @@ import { StaffClaimWorkspaceHeader } from '@/features/staff/claims/components/St
 import {
   SECTION_CONTEXT,
   buildDossier,
-  buildStaffClaimSections,
   canRequestInformation,
   findAssigneeLabel,
   hasSuccessfulMessageRead,
@@ -36,7 +35,6 @@ import {
   readStaffClaimRegisterPages,
   type StaffClaimRegisterSearchParams,
 } from './staff-claim-register';
-
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
   searchParams?: Promise<StaffClaimRegisterSearchParams>;
@@ -48,11 +46,14 @@ export default async function StaffClaimDetailsPage({
   const { id, locale } = await params;
   const pages = readStaffClaimRegisterPages(await searchParams);
   setRequestLocale(locale);
-  const tClaims = await getTranslations({ locale, namespace: 'agent-claims.claims' });
-  const tStatus = await getTranslations({ locale, namespace: 'claims-tracking.status' });
-  const tEvidence = await getTranslations({ locale, namespace: 'claims' });
-  const tCommon = await getTranslations({ locale, namespace: 'common' });
-  const tCorrespondence = await getTranslations({ locale, namespace: 'staff-correspondence.list' });
+  const [tClaims, tStatus, tEvidence, tCommon, tCorrespondence, tHandoffs] = await Promise.all([
+    getTranslations({ locale, namespace: 'agent-claims.claims' }),
+    getTranslations({ locale, namespace: 'claims-tracking.status' }),
+    getTranslations({ locale, namespace: 'claims' }),
+    getTranslations({ locale, namespace: 'common' }),
+    getTranslations({ locale, namespace: 'staff-correspondence.list' }),
+    getTranslations({ locale, namespace: 'agent-claims.claims.support_handoffs' }),
+  ]);
   const session = requireSessionOrRedirect(await getSessionSafe('StaffClaimDetailsPage'), locale);
   if (session.user.role !== 'staff' && session.user.role !== 'branch_manager') {
     return refuseStaffCase(session.user.id, id);
@@ -109,17 +110,13 @@ export default async function StaffClaimDetailsPage({
     ? tClaims('details.verification_guidance')
     : tClaims(`details.sla_phase.${slaPhase}`);
   const statusLabel = tStatus(claimStatus);
-  const sections = buildStaffClaimSections(isStaff, {
-    context: tClaims('details.workspace.context'),
-    handling: tClaims('details.workspace.handling'),
-    history: tClaims('details.workspace.history'),
-    messages: tClaims('details.messages'),
-    basis: tClaims('details.workspace.basis'),
-    procedure: tClaims('details.workspace.procedure'),
-    requests: tClaims('details.workspace.requests'),
-    documents: isAssignedStaff ? tEvidence('detail.evidence') : undefined,
+  const { sections, lateLabel } = staffCaseLinks({
+    status: claimStatus,
+    isStaff,
+    isAssignedStaff,
+    tClaims,
+    tEvidence,
   });
-
   const contextGroups = staffCaseContext({
     agent: detail.agent,
     tClaims,
@@ -171,16 +168,13 @@ export default async function StaffClaimDetailsPage({
     />
   ) : null;
   const latest = statusHistory[0];
-  function publicStatusNote() {
-    const noteStatus = latest?.toStatus ? toClaimStatus(latest.toStatus) : claimStatus;
-    return (
-      latest?.note ||
-      (noteStatus === 'resolved' ? tEvidence('memberCase.phase.resolved') : tStatus(noteStatus))
-    );
-  }
-  const publicNote = publicStatusNote();
+  const noteStatus = latest?.toStatus ? toClaimStatus(latest.toStatus) : claimStatus;
+  const publicNote =
+    latest?.note ||
+    (noteStatus === 'resolved' ? tEvidence('memberCase.phase.resolved') : tStatus(noteStatus));
   return (
-    <ClaimSectionScope
+    <StaffClaimSectionScope
+      key={id}
       className={`${styles.workspace} min-w-0 space-y-3 [&_section]:scroll-mt-4 md:[&_section]:scroll-mt-20`}
       data-wp18-theme="staff"
       data-testid="staff-claim-detail-ready"
@@ -192,6 +186,8 @@ export default async function StaffClaimDetailsPage({
         caseTitle={detail.claim.title?.trim()}
         collapseIndex
         navLabel={tClaims('details.workspace.nav_label')}
+        handoffsLabel={tHandoffs('title')}
+        lateLabel={lateLabel}
         referenceLabel={tClaims('details.workspace.reference_label')}
         sections={sections}
         statusLabel={statusLabel}
@@ -284,6 +280,6 @@ export default async function StaffClaimDetailsPage({
           />
         </div>
       </div>
-    </ClaimSectionScope>
+    </StaffClaimSectionScope>
   );
 }

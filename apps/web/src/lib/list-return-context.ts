@@ -86,6 +86,14 @@ export function findOpenedFromListQuery(
     origin: string;
   }>
 ): string | null {
+  const url = findOpenedFromListUrl(history, target);
+  return url ? sanitizeListQuery(url.search, target.policy) || null : null;
+}
+
+export function findOpenedFromListUrl(
+  history: HistoryLike,
+  target: Readonly<{ listPath: string; detailPath: string; origin: string }>
+): URL | null {
   const current = history.currentEntry;
   if (!current || current.index < 0) return null;
   const entries = history.entries();
@@ -103,9 +111,7 @@ export function findOpenedFromListQuery(
     if (url.origin !== target.origin) return null;
     const route = routeOf(url.pathname);
     if (route === detail) continue;
-    return route === routeOf(target.listPath)
-      ? sanitizeListQuery(url.search, target.policy) || null
-      : null;
+    return route === routeOf(target.listPath) ? url : null;
   }
   return null;
 }
