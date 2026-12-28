@@ -12,12 +12,13 @@ const heldCases = new Set(['claimed', 'failed', 'redriven', 'touched']);
 
 async function seedLegacyRows(admin: Sql, tenant: string) {
   const user = `${tenant}-user`;
+  const email = `${user}@example.test`;
   const claim = `${tenant}-claim`;
   const delivery = (key: (typeof cases)[number]) => `${tenant}-${key}`;
   await admin`insert into tenants (id,name,legal_name,country_code)
     values (${tenant},${tenant},${tenant},'MK')`;
   await admin`insert into "user" (id, tenant_id, name, email, "emailVerified", "createdAt", "updatedAt")
-    values (${user}, ${tenant}, 'Test user', ${`${user}@example.test`}, false, now(), now())`;
+    values (${user}, ${tenant}, 'Test user', ${email}, false, now(), now())`;
   await admin`insert into claim (id, tenant_id, "userId", title, category, "companyName", case_lifecycle_state)
     values (${claim}, ${tenant}, ${user}, 'Test claim', 'vehicle', 'Test company', 'submitted')`;
   await admin`insert into notification_deliveries
@@ -169,9 +170,10 @@ export async function proveLegacyHold(admin: Sql, owner: Sql, journal: string, b
   assert.ok(migration);
   assert.match(migration.sql[0] ?? '', /CREATE TABLE "notification_delivery_outcomes"/u);
   await runSequentially([home, foreign], tenant => seedLegacyRows(admin, tenant));
+  const homeFreshDeliveryId = `${home}-fresh`;
   await admin`insert into audit_log (id, tenant_id, action, entity_type, entity_id)
     values ('wrong-tenant-redrive-audit', ${foreign}, 'notification.delivery_redriven',
-      'notification_delivery', ${`${home}-fresh`})`;
+      'notification_delivery', ${homeFreshDeliveryId})`;
   const readRows = () => Promise.all([legacyRows(admin, home), legacyRows(admin, foreign)]);
   const [beforeHome, beforeForeign] = await readRows();
   const beforeRights = await runtimeRights(admin);
