@@ -1,11 +1,15 @@
-import type { TenantTransaction } from '@interdomestik/database';
+import {
+  PROVEN_NOT_ACCEPTED,
+  provesNotAccepted,
+  type TenantTransaction,
+} from '@interdomestik/database';
 import { notificationDeliveries as deliveries } from '@interdomestik/database/schema';
-import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import { accessTenant, deliveryRanks, safeFailureCause, type DeliveryPage } from './delivery-list';
 import { recordDeliveryAudit } from './store';
 import { claimDeliveryCodes } from './transport';
 
-const heldCodes = Object.values(claimDeliveryCodes);
+const proven = inArray(deliveries.lastErrorCode, PROVEN_NOT_ACCEPTED);
 
 export async function projectClaimDeliveries(tx: TenantTransaction, page: DeliveryPage) {
   const rank = deliveryRanks.claim;
@@ -21,11 +25,12 @@ export async function projectClaimDeliveries(tx: TenantTransaction, page: Delive
       terminalAt: sql<string | null>`coalesce(${deliveries.terminalAt}, ${deliveries.leaseUntil})`,
       redrive: sql<boolean>`(
         ${deliveries.state} = 'failed'
-        and (${deliveries.lastErrorCode} in ${heldCodes}) is not true
+        and ${proven}
         and ${deliveries.createdAt} + interval '72 hours' > statement_timestamp()
         and ${deliveries.lastErrorCode} is distinct from 'subscription_gone'
       ) is true`,
       code: deliveries.lastErrorCode,
+      state: deliveries.state,
     })
     .from(deliveries)
     .where(
@@ -33,13 +38,13 @@ export async function projectClaimDeliveries(tx: TenantTransaction, page: Delive
         eq(deliveries.tenantId, accessTenant),
         status === 'unconfirmed'
           ? sql`(
-              (${deliveries.state} = 'failed' and ${deliveries.lastErrorCode} in ${heldCodes})
+              (${deliveries.state} = 'failed' and (${proven}) is not true)
               or (${deliveries.state} = 'claimed'
                 and ${deliveries.lastErrorCode} = ${claimDeliveryCodes.authorized}
                 and ${deliveries.leaseUntil} <= statement_timestamp())
             )`
           : sql`${deliveries.state} = 'failed'
-            and (${deliveries.lastErrorCode} in ${heldCodes}) is not true`,
+            and ${proven}`,
         cursor &&
           or(
             lt(deliveries.createdAt, cursor.createdAt),
@@ -55,17 +60,21 @@ export async function projectClaimDeliveries(tx: TenantTransaction, page: Delive
     )
     .orderBy(desc(deliveries.createdAt), desc(sql`(${deliveries.id}::text) COLLATE "C"`))
     .limit(page.limit + 1);
-  return rows.map(({ code, ...row }) => ({
+  return rows.map(({ code, state, ...row }) => ({
     ...row,
     rank,
-    cause: page.status === 'failed' ? safeFailureCause(code) : unconfirmedCause(code),
+    cause:
+      page.status === 'failed' && provesNotAccepted(code)
+        ? safeFailureCause(code)
+        : unconfirmedCause(code, state),
   }));
 }
 
-function unconfirmedCause(code: string | null) {
-  return code === 'acceptance_unknown'
-    ? ('acceptance_unknown' as const)
-    : ('finish_missing' as const);
+function unconfirmedCause(code: string | null, state: string) {
+  return code === claimDeliveryCodes.missing ||
+    (state === 'claimed' && code === claimDeliveryCodes.authorized)
+    ? claimDeliveryCodes.missing
+    : claimDeliveryCodes.unknown;
 }
 
 export async function listFailedNotificationDeliveries(
@@ -109,7 +118,7 @@ export async function redriveNotificationDelivery(
         eq(deliveries.tenantId, accessTenant),
         eq(deliveries.id, id),
         eq(deliveries.state, 'failed'),
-        sql`(${deliveries.lastErrorCode} in ${heldCodes}) is not true`,
+        proven,
         sql`${deliveries.createdAt} + interval '72 hours' > statement_timestamp()`,
         sql`${deliveries.lastErrorCode} IS DISTINCT FROM 'subscription_gone'`
       )

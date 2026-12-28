@@ -178,3 +178,4 @@ export {
   type ScheduledJobRunState,
 } from './scheduled-job-runs';
 export { insertDeliveryOutcomeReservation } from './notification-delivery-outcome-insert';
+export { PROVEN_NOT_ACCEPTED, provesNotAccepted, type ProvenNotAccepted } from './delivery-codes';

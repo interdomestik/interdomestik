@@ -1,3 +1,4 @@
+import { provesNotAccepted } from '@interdomestik/database';
 import type { DeliveryFailure } from '../delivery-outcome';
 import type { EmailTransport } from '../email';
 import type { ClaimedDelivery, Delivery, DeliveryTransport } from './types';
@@ -21,21 +22,22 @@ export function chooseTransport(
   return configured.includes(preferred) ? preferred : (configured[0] ?? null);
 }
 
-export function deliveryFailure(code: string, retryable: boolean): DeliveryFailure {
-  return { ok: false, retryable, ambiguous: false, preAcceptance: false, code, detail: code };
+export function deliveryFailure(
+  code: DeliveryFailure['code'],
+  retryable: boolean
+): DeliveryFailure {
+  return { ok: false, retryable, code, detail: code };
 }
 
 export function failureTransition(
-  row: ClaimedDelivery,
+  row: Pick<ClaimedDelivery, 'attempts' | 'transport' | 'avoidTransport'>,
   failure: DeliveryFailure,
   transport: DeliveryTransport | null,
   configured: readonly EmailTransport[]
 ) {
-  const unknown = transport !== null && !provesNonSend(transport, failure);
+  const unknown = !provesNotAccepted(failure.code);
   const refused =
-    !unknown && !row.transport && transport && transport !== 'webpush' && failure.preAcceptance
-      ? transport
-      : null;
+    !unknown && !row.transport && transport && transport !== 'webpush' ? transport : null;
   const hasAlternate = refused !== null && configured.some(item => item !== refused);
   const retry = !unknown && row.attempts < 8 && (failure.retryable || hasAlternate);
   const delayMs =
@@ -50,19 +52,4 @@ export function failureTransition(
     transport: refused ? null : (transport ?? row.transport),
     avoidTransport: refused ?? row.avoidTransport,
   };
-}
-
-function provesNonSend(transport: DeliveryTransport, failure: DeliveryFailure) {
-  if (failure.ambiguous !== false) return false;
-  if (transport === 'webpush') {
-    return (
-      failure.code === 'missing_vapid' ||
-      (failure.preAcceptance === true &&
-        ['subscription_gone', 'push_failed'].includes(failure.code))
-    );
-  }
-  if (['email_unconfigured', 'email_suppressed'].includes(failure.code)) return true;
-  if (failure.preAcceptance !== true) return false;
-  if (transport === 'smtp') return failure.code === 'smtp_pre_acceptance';
-  return ['resend_rejected', 'resend_pre_acceptance'].includes(failure.code);
 }

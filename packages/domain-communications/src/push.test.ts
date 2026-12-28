@@ -111,8 +111,7 @@ describe('sendPushOutcome', () => {
       mocks.sendNotification.mockResolvedValue(receipt);
       await expect(sendPushOutcome(subscription, payload, options)).resolves.toMatchObject({
         ok: false,
-        ambiguous: true,
-        preAcceptance: false,
+        code: 'push_unknown',
       });
     }
   );
@@ -122,12 +121,26 @@ describe('sendPushOutcome', () => {
     await expect(sendPushOutcome(subscription, payload, options)).resolves.toEqual({
       ok: false,
       retryable: false,
-      ambiguous: false,
-      preAcceptance: true,
       code: 'subscription_gone',
       detail: `web-push ${statusCode}`,
     });
     expect(mocks.tx.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ statusCode: 400 }, 'push_rejected', false],
+    [{ statusCode: 429 }, 'push_rejected', true],
+    [{ statusCode: 500 }, 'push_unknown', true],
+    [new Error('Socket timeout'), 'push_unknown', true],
+    [{ code: 'ECONNRESET' }, 'push_unknown', true],
+  ])('classifies push failure %o', async (error, code, retryable) => {
+    mocks.sendNotification.mockRejectedValue(error);
+    await expect(sendPushOutcome(subscription, payload, options)).resolves.toMatchObject({
+      ok: false,
+      code,
+      retryable,
+    });
+    expect(mocks.sendNotification).toHaveBeenCalledOnce();
   });
 
   it('returns an ambiguous and retryable outcome at the timeout', async () => {
@@ -140,7 +153,6 @@ describe('sendPushOutcome', () => {
       await expect(result).resolves.toMatchObject({
         ok: false,
         retryable: true,
-        ambiguous: true,
         code: 'timeout',
       });
       expect(destroyAgent).toHaveBeenCalledOnce();

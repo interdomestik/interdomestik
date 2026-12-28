@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
+import { provesNotAccepted } from './delivery-codes';
 import { tenantSettings } from './schema/tenants';
 import type { TenantTransaction } from './tenant';
 import { readTenantAuthority, type TenantAuthority } from './tenant-authority';
@@ -13,24 +14,21 @@ export const SCHEDULED_JOB_RUN_CATEGORY = 'scheduled_job_runs';
 const MAX_CAUSES = 10;
 
 /**
- * Every cause a run may store. A new job adds its codes here; anything else is stored as
+ * Causes outside the delivery proof list that a run may store. Anything else is stored as
  * `unknown`, so no name, address or provider text can reach the row.
  */
-const KNOWN_CAUSES: ReadonlySet<string> = new Set([
+const OTHER_RUN_CAUSES: ReadonlySet<string> = new Set([
   // The run itself.
   'budget_exhausted',
   'database_error',
   'outcome_not_stored',
   'unexpected_error',
   // Sending: the recipient, the provider and the delivery record.
+  'acceptance_unknown',
+  'finish_missing',
   'email_failed',
-  'email_suppressed',
-  'email_unconfigured',
   'expiry_operational_failure',
-  'facts_unavailable',
-  'lease_expired',
   'lease_lost',
-  'missing_vapid',
   'needs_reconciliation',
   'authorization_exists',
   'gate_closed',
@@ -38,22 +36,11 @@ const KNOWN_CAUSES: ReadonlySet<string> = new Set([
   'provider_failed',
   'push_failed',
   'push_unknown',
-  'recipient_changed',
-  'recipient_locale_unavailable',
-  'recipient_missing',
-  'recipient_unverified',
-  'render_failed',
   'resend_ambiguous',
-  'resend_pre_acceptance',
-  'resend_rejected',
   'resend_unknown',
   'smtp_ambiguous',
-  'smtp_pre_acceptance',
-  'subscription_gone',
   'tenant_without_origin',
   'timeout',
-  'transport_deadline_elapsed',
-  'transport_unavailable',
   // Steps of the company membership job.
   'provisioning',
   'handovers',
@@ -77,7 +64,9 @@ export type ScheduledJobRunState = Readonly<{
 }>;
 
 function storedCauses(causes: readonly string[]): string[] {
-  const codes = causes.map(cause => (KNOWN_CAUSES.has(cause) ? cause : 'unknown'));
+  const codes = causes.map(cause =>
+    provesNotAccepted(cause) || OTHER_RUN_CAUSES.has(cause) ? cause : 'unknown'
+  );
   return [...new Set(codes)].slice(0, MAX_CAUSES);
 }
 

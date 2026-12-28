@@ -17,3 +17,4 @@ export type {
   SkipReason,
 } from './types';
 export { CLAIM_MAIL_COPY } from '../claim-mail';
+export { isAdapterFailureCode } from '../delivery-outcome';

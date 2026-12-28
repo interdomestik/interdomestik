@@ -73,7 +73,11 @@ it.each([1, 7])('audits an unconfirmed Resend HTTP 404 once at attempt %d', asyn
   const respond = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
   vi.stubGlobal('fetch', respond);
 
-  const row = delivery({ attempts: attempts - 1, transport: 'resend' });
+  const row = delivery({
+    attempts: attempts - 1,
+    lastErrorCode: attempts > 1 ? 'lease_expired' : null,
+    transport: 'resend',
+  });
   const h = harness(mocks.withAuthority, mocks.prepare, [row]);
   h.emailTransports.mockReturnValue(['resend']);
   mocks.prepare.mockResolvedValue({

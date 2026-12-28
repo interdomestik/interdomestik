@@ -58,8 +58,6 @@ async function provePushRetirement(
         return {
           ok: false,
           retryable: false,
-          ambiguous: false,
-          preAcceptance: true,
           code: 'subscription_gone',
           detail: refreshed ? 'web-push 410' : 'web-push 404',
         };
@@ -203,7 +201,7 @@ async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
   });
 
   await client`update notification_deliveries set state='failed', attempts=8,
-      terminal_at=clock_timestamp(), last_error_code='smtp_rejected' where id=${anotherId}`;
+      terminal_at=clock_timestamp(), last_error_code='smtp_pre_acceptance' where id=${anotherId}`;
   const admin = mintTenantAuthority({
     tenantId: a.tenant,
     purpose: 'session',

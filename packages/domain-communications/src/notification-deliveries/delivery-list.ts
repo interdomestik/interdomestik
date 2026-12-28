@@ -1,3 +1,4 @@
+import type { ProvenNotAccepted } from '@interdomestik/database';
 import { sql } from 'drizzle-orm';
 
 export const deliveryRanks = {
@@ -15,13 +16,12 @@ export type DeliveryPage = { status: DeliveryView; limit: number; cursor?: Deliv
 
 export const accessTenant = sql<string>`(select current_setting('app.current_access_tenant_id', true))::text`;
 
-export function safeFailureCause(code: string | null) {
+export function safeFailureCause(code: ProvenNotAccepted) {
   switch (code) {
     case 'smtp_pre_acceptance':
-    case 'smtp_rejected':
     case 'resend_pre_acceptance':
     case 'resend_rejected':
-    case 'push_failed':
+    case 'push_rejected':
     case 'subscription_gone':
       return 'provider_refused';
     case 'recipient_missing':
@@ -41,7 +41,7 @@ export function safeFailureCause(code: string | null) {
     case 'lease_expired':
     case 'transport_deadline_elapsed':
       return 'schedule_expired';
-    default:
-      return 'acceptance_unknown';
   }
+  const unhandled: never = code;
+  return unhandled;
 }

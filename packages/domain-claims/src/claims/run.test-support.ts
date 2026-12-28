@@ -1,3 +1,4 @@
+import { provesNotAccepted } from '@interdomestik/domain-communications/notification-deliveries';
 import type { TenantTransaction } from '@interdomestik/database';
 import { auditLog, notificationDeliveries } from '@interdomestik/database/schema';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
@@ -99,21 +100,22 @@ export function harness(
   const audit: unknown[] = [];
   const deletedSubscriptions: Harness['deletedSubscriptions'] = [];
   const remainingLifetime = (row: Delivery) => Date.parse(row.createdAt) + 259_200_000 - clock;
-
   const matches = (where: SQL, row: Delivery) => {
     const query = dialect.sqlToQuery(where);
     if (!query.params.includes(row.id)) return false;
     const authorized = row.lastErrorCode === 'dispatch_authorized';
     if (query.sql.includes('"last_error_code" is distinct from') && authorized) return false;
     if (query.sql.includes('"last_error_code" =') && !authorized) return false;
-    const code = row.lastErrorCode ?? '';
     const failed = query.params.includes('failed');
-    if (failed && (code === 'subscription_gone' || query.params.includes(code))) return false;
+    if (
+      failed &&
+      (row.lastErrorCode === 'subscription_gone' || !provesNotAccepted(row.lastErrorCode))
+    )
+      return false;
     if (!query.sql.includes('"lease_until" =')) return !failed || row.state === 'failed';
     const live = row.leaseUntil !== null && Date.parse(row.leaseUntil) > clock;
     return row.state === 'claimed' && query.params.includes(row.leaseUntil) && live;
   };
-
   function lockDueDelivery(where: SQL) {
     const query = dialect.sqlToQuery(where);
     queries.push(query.sql);
@@ -130,7 +132,6 @@ export function harness(
       )[0];
     return Promise.resolve(candidate ? [{ ...candidate }] : []);
   }
-
   function selectDeliveries(where: SQL, selection?: object) {
     return {
       orderBy: () => ({
@@ -148,7 +149,6 @@ export function harness(
         ),
     };
   }
-
   function insertUniqueDelivery(fields: Delivery) {
     if (
       deliveries.some(

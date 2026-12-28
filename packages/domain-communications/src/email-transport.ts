@@ -64,8 +64,6 @@ export async function sendEmailOutcome(
     return {
       ok: false,
       retryable: false,
-      ambiguous: false,
-      preAcceptance: false,
       code: suppressedEmailResult.error,
       detail: suppressedEmailResult.error,
     };
@@ -82,8 +80,6 @@ export async function sendEmailOutcome(
   const unavailable = {
     ok: false,
     retryable: true,
-    ambiguous: false,
-    preAcceptance: false,
     code: 'email_unconfigured',
     detail: 'email_unconfigured',
   } as const;
@@ -118,8 +114,6 @@ export async function sendEmailOutcome(
         : {
             ok: false,
             retryable: true,
-            ambiguous: true,
-            preAcceptance: false,
             code: 'email_failed',
             detail: transport,
           };

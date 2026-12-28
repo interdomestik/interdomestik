@@ -34,12 +34,12 @@ describe('delivery state and leases', () => {
   });
 
   it('holds timeouts and untyped failures, including on a later kick', async () => {
-    const retry = delivery({ attempts: 2 });
+    const retry = delivery({ attempts: 2, lastErrorCode: 'lease_expired' });
     const terminal = delivery({ id: 'terminal' });
     const h = setup(retry, terminal);
     h.sendEmail
       .mockResolvedValueOnce(ambiguous)
-      .mockResolvedValueOnce(deliveryFailure('rejected', false));
+      .mockResolvedValueOnce({ ok: false, code: 'rejected', retryable: false });
     expect(await h.schedule()).toMatchObject({ unconfirmed: 2, queued: 0 });
     expect(retry).toMatchObject({
       state: 'failed',
@@ -55,7 +55,7 @@ describe('delivery state and leases', () => {
   });
 
   it('keeps the eighth provider failure and audits once even when it was a definite refusal', async () => {
-    const row = delivery({ attempts: 7 });
+    const row = delivery({ attempts: 7, lastErrorCode: 'lease_expired' });
     const h = setup(row);
     h.sendEmail.mockResolvedValue(refused);
     expect(await h.schedule()).toMatchObject({ failed: 1 });
@@ -161,7 +161,7 @@ describe('delivery state and leases', () => {
       expect(h.audit).toMatchObject([
         {
           action: 'notification.delivery_failed',
-          metadata: { code: 'lease_expired', disposition: 'unconfirmed' },
+          metadata: { code: 'finish_missing', disposition: 'unconfirmed' },
         },
       ]);
       expect(h.sendEmail).not.toHaveBeenCalled();
@@ -187,7 +187,7 @@ describe('delivery state and leases', () => {
   });
 
   it('audits a timeout on the eighth attempt once across repeated passes', async () => {
-    const h = setup(delivery({ attempts: 7 }));
+    const h = setup(delivery({ attempts: 7, lastErrorCode: 'lease_expired' }));
     h.sendEmail.mockResolvedValue(ambiguous);
     await expectUnconfirmedOnce(h.schedule);
     expect(h.audit).toMatchObject([

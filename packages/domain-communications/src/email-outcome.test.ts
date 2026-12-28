@@ -1,3 +1,4 @@
+import { provesNotAccepted } from '@interdomestik/database';
 import { EventEmitter } from 'node:events';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +18,6 @@ vi.mock('node:net', async importOriginal => ({
   ...(await importOriginal<typeof import('node:net')>()),
   createConnection,
 }));
-
 const recipient = 'member@example.com';
 const rendered = { subject: 'Claim\r\n update', html: '<p>Update</p>', text: 'Update' };
 const options = { idempotencyKey: 'dlv-42', timeoutMs: 50 };
@@ -38,7 +38,6 @@ describe('sendEmailOutcome', () => {
     vi.stubEnv('RESEND_API_KEY', 'mock-key');
     vi.stubEnv('RESEND_FROM_EMAIL', 'sender@example.com');
   });
-
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
@@ -52,14 +51,12 @@ describe('sendEmailOutcome', () => {
     vi.stubEnv('INTERDOMESTIK_AUTOMATED', '1');
     expect(configuredEmailTransports()).toEqual([]);
   });
-
   it('uses the validated automated SMTP target even when production transports are configured', async () => {
     vi.stubEnv('PLAYWRIGHT', '1');
     vi.stubEnv('SMTP_HOST', 'smtp.example.com');
     vi.stubEnv('E2E_SMTP_HOST', ' 127.0.0.1 ');
     vi.stubEnv('E2E_SMTP_PORT', ' 2525 ');
     sendMail.mockResolvedValue({ accepted: [recipient], rejected: [] });
-
     expect(configuredEmailTransports()).toEqual(['smtp']);
     await expect(sendEmailOutcome('smtp', recipient, rendered, options)).resolves.toEqual({
       ok: true,
@@ -82,7 +79,6 @@ describe('sendEmailOutcome', () => {
     expect(sendMail).toHaveBeenCalledOnce();
     expect(fetchEmail).not.toHaveBeenCalled();
   });
-
   it.each([
     ['smtp.example.com', '2525'],
     ['127.0.0.1', '65536'],
@@ -90,7 +86,6 @@ describe('sendEmailOutcome', () => {
     vi.stubEnv('INTERDOMESTIK_AUTOMATED', '1');
     vi.stubEnv('E2E_SMTP_HOST', host);
     vi.stubEnv('E2E_SMTP_PORT', port);
-
     expect(configuredEmailTransports()).toEqual([]);
     await expect(sendEmailOutcome('smtp', recipient, rendered, options)).resolves.toMatchObject({
       ok: false,
@@ -100,7 +95,6 @@ describe('sendEmailOutcome', () => {
     expect(sendMail).not.toHaveBeenCalled();
     expect(fetchEmail).not.toHaveBeenCalled();
   });
-
   it('uses only SMTP and strips subject line breaks', async () => {
     sendMail.mockResolvedValue({ accepted: [recipient], rejected: [] });
     await expect(sendEmailOutcome('smtp', recipient, rendered, options)).resolves.toEqual({
@@ -115,7 +109,6 @@ describe('sendEmailOutcome', () => {
     });
     expect(fetchEmail).not.toHaveBeenCalled();
   });
-
   it('uses only Resend and sends the stable idempotency key', async () => {
     fetchEmail.mockResolvedValue(Response.json({ id: 'receipt' }));
     await expect(sendEmailOutcome('resend', recipient, rendered, options)).resolves.toEqual({
@@ -135,7 +128,6 @@ describe('sendEmailOutcome', () => {
     });
     expect(sendMail).not.toHaveBeenCalled();
   });
-
   it.each([
     ['smtp', sendMail, 'smtp_ambiguous'],
     ['resend', fetchEmail, 'resend_unknown'],
@@ -147,7 +139,6 @@ describe('sendEmailOutcome', () => {
         code: 'PROVIDER_REF_123',
       })
     );
-
     await expect(sendEmailOutcome(transport, recipient, rendered, options)).resolves.toMatchObject({
       ok: false,
       code,
@@ -155,31 +146,28 @@ describe('sendEmailOutcome', () => {
     expect(provider).toHaveBeenCalledOnce();
     expect(logger.mock.calls).toEqual([[{ code }]]);
   });
-
   it.each([
     [{ code: 'ECONNREFUSED', command: 'CONN' }, true],
     [{ code: 'EDNS' }, true],
     [{ code: 'ETLS' }, true],
     [{ code: 'EAUTH' }, true],
     [{ code: 'EENVELOPE', command: 'RCPT TO', responseCode: 550 }, true],
+    [{ code: 'EENVELOPE' }, false],
     [{ code: 'EENVELOPE', command: 'DATA', responseCode: 550 }, false],
     [{ code: 'ETIMEDOUT', command: 'RCPT TO' }, false],
     [{ code: 'ECONNRESET', command: 'CONN' }, false],
-  ])('classifies SMTP %o without calling Resend', async (error, preAcceptance) => {
+  ])('classifies SMTP %o without calling Resend', async (error, proven) => {
     sendMail.mockRejectedValue(error);
-    await expect(sendEmailOutcome('smtp', recipient, rendered, options)).resolves.toMatchObject({
-      ok: false,
-      preAcceptance,
-      ambiguous: !preAcceptance,
-    });
+    const outcome = await sendEmailOutcome('smtp', recipient, rendered, options);
+    if (outcome.ok) throw new Error('SMTP error unexpectedly produced a receipt');
+    expect(provesNotAccepted(outcome.code)).toBe(proven);
     expect(fetchEmail).not.toHaveBeenCalled();
   });
-
-  it.each([400, 401, 403, 422, 429, 409, 500])('classifies Resend HTTP %i', async status => {
+  it.each([400, 401, 403, 422, 429, 404, 409, 500])('classifies Resend HTTP %i', async status => {
     fetchEmail.mockResolvedValue(new Response('private response text', { status }));
     await expect(sendEmailOutcome('resend', recipient, rendered, options)).resolves.toMatchObject({
       ok: false,
-      preAcceptance: [400, 401, 403, 422, 429].includes(status),
+      code: [400, 401, 403, 422, 429].includes(status) ? 'resend_rejected' : 'resend_ambiguous',
       detail: `resend ${status}`,
     });
     expect(sendMail).not.toHaveBeenCalled();
@@ -191,12 +179,11 @@ describe('sendEmailOutcome', () => {
       await expect(sendEmailOutcome('resend', recipient, rendered, options)).resolves.toMatchObject(
         {
           ok: false,
-          preAcceptance: code !== 'ECONNRESET',
+          code: code === 'ECONNRESET' ? 'resend_unknown' : 'resend_pre_acceptance',
         }
       );
     }
   );
-
   it.each([undefined, { accepted: recipient }])(
     'holds missing or malformed receipts: %j',
     async receipt => {
@@ -207,27 +194,48 @@ describe('sendEmailOutcome', () => {
           sendEmailOutcome(transport, recipient, rendered, options)
         ).resolves.toMatchObject({
           ok: false,
-          ambiguous: true,
-          preAcceptance: false,
+          code: transport === 'smtp' ? 'smtp_ambiguous' : 'resend_unknown',
         });
       }
     }
   );
+  it.each([
+    [
+      'read error',
+      {
+        ok: true,
+        json: () =>
+          Promise.reject(
+            new Error('body', {
+              cause: { code: 'ECONNREFUSED' },
+            })
+          ),
+      },
+    ],
+    ['missing receipt', Response.json({})],
+    ['invalid JSON', new Response('not JSON')],
+  ])('holds an HTTP 200 with %s without falling back', async (_case, response) => {
+    fetchEmail.mockResolvedValue(response);
+    await expect(sendEmailOutcome('resend', recipient, rendered, options)).resolves.toMatchObject({
+      ok: false,
+      code: 'resend_unknown',
+    });
+    expect(fetchEmail).toHaveBeenCalledOnce();
+    expect(sendMail).not.toHaveBeenCalled();
+  });
   it('keeps Resend unknown outcomes independent across calls', async () => {
     const logger = vi.spyOn(console, 'error').mockImplementation(() => {});
     fetchEmail
       .mockResolvedValueOnce(Response.json({}))
       .mockRejectedValueOnce(new Error('private provider error'));
-    const expected = { ok: false, code: 'resend_unknown', ambiguous: true };
-
+    const expected = { ok: false, code: 'resend_unknown' };
     const first = await sendEmailOutcome('resend', recipient, rendered, options);
     expect(first).toMatchObject(expected);
-    Object.assign(first, { code: 'changed', ambiguous: false });
+    Object.assign(first, { code: 'changed' });
     const second = await sendEmailOutcome('resend', recipient, rendered, options);
     expect(second).toMatchObject(expected);
     expect(logger.mock.calls).toEqual([[{ code: 'resend_unknown' }]]);
   });
-
   it('times out one Resend call without switching transport', async () => {
     const logger = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.useFakeTimers();
@@ -236,15 +244,12 @@ describe('sendEmailOutcome', () => {
     await vi.advanceTimersByTimeAsync(options.timeoutMs);
     await expect(result).resolves.toMatchObject({
       ok: false,
-      ambiguous: true,
-      preAcceptance: false,
       code: 'timeout',
     });
     expect(fetchEmail.mock.calls[0][1].signal.aborted).toBe(true);
     expect(sendMail).not.toHaveBeenCalled();
     expect(logger.mock.calls).toEqual([[{ code: 'timeout' }]]);
   });
-
   it('aborts the SMTP socket at the absolute deadline and keeps the outcome ambiguous', async () => {
     vi.useFakeTimers();
     vi.stubEnv('SMTP_PORT', '2527');
@@ -255,14 +260,10 @@ describe('sendEmailOutcome', () => {
         () => new Promise(() => transportOptions.getSocket?.(transportOptions, () => {}))
       ),
     }));
-
     const result = sendEmailOutcome('smtp', recipient, rendered, options);
     await vi.advanceTimersByTimeAsync(options.timeoutMs);
-
     await expect(result).resolves.toMatchObject({
       ok: false,
-      ambiguous: true,
-      preAcceptance: false,
       code: 'timeout',
     });
     expect(createConnection).toHaveBeenCalledExactlyOnceWith({
@@ -272,7 +273,6 @@ describe('sendEmailOutcome', () => {
     });
     expect(fetchEmail).not.toHaveBeenCalled();
   });
-
   it('suppresses invalid addresses and refuses an unconfigured named provider', async () => {
     await expect(
       sendEmailOutcome('smtp', 'member@example.invalid', rendered, options)

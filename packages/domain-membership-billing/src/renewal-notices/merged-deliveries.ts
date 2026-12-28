@@ -1,3 +1,4 @@
+import { provesNotAccepted } from '@interdomestik/database';
 import {
   membershipRenewalNotices as notices,
   sponsorMailOutbox as outbox,
@@ -142,7 +143,8 @@ function individualDeliveryStatus(status: DeliveryPage['status']) {
 }
 
 function individualDeliveryCause(status: DeliveryPage['status'], code: string | null) {
-  if (status === 'failed') return safeFailureCause(code);
+  if (status === 'failed')
+    return provesNotAccepted(code) ? safeFailureCause(code) : 'acceptance_unknown';
   return code === null ? ('finish_missing' as const) : ('acceptance_unknown' as const);
 }
 

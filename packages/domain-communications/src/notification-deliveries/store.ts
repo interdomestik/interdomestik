@@ -1,13 +1,12 @@
 import type { TenantTransaction } from '@interdomestik/database';
 import {
-  auditLog,
   notificationDeliveries as deliveries,
   pushSubscriptions,
 } from '@interdomestik/database/schema';
-import { and, eq, getTableColumns, inArray, not, or, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, not, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
-import { randomUUID } from 'node:crypto';
 import type { EmailTransport } from '../email';
+import { recordDeliveryAudit } from './claim-store';
 import { deliveryFailureFields } from './finish-fields';
 import { claimDeliveryCodes } from './transport';
 import type {
@@ -17,10 +16,6 @@ import type {
   DeliveryTransport,
   PushDeliverySubscription,
 } from './types';
-
-type ClaimResult =
-  | { status: 'claimed'; row: ClaimedDelivery }
-  | { status: 'failed' | 'unconfirmed'; id: string; code: string };
 
 function dispatchMarker(expected: boolean) {
   return expected
@@ -54,100 +49,22 @@ export async function readDeliveryUnderLease(tx: TenantTransaction, lease: Claim
   return row;
 }
 
-export async function recordDeliveryAudit(
-  tx: TenantTransaction,
-  row: Pick<Delivery, 'id' | 'kind' | 'tenantId'>,
-  action: 'notification.delivery_failed' | 'notification.delivery_redriven',
-  extras: { code?: string; actorId?: string; actorRole?: string; disposition?: 'unconfirmed' }
-) {
-  await tx.insert(auditLog).values({
-    id: randomUUID(),
-    tenantId: row.tenantId,
-    action,
-    entityType: 'notification_delivery',
-    entityId: row.id,
-    actorId: extras.actorId,
-    actorRole: extras.actorRole,
-    metadata: {
-      kind: row.kind,
-      ...(extras.code && { code: extras.code }),
-      ...(extras.disposition && { disposition: extras.disposition }),
-    },
-  });
-}
-
-export async function claimNotificationDelivery(
-  tx: TenantTransaction,
-  tenantId: string,
-  ids?: readonly string[]
-): Promise<ClaimResult | null> {
-  if (ids?.length === 0) return null;
-  const [row] = await tx
-    .select()
-    .from(deliveries)
-    .where(
-      and(
-        eq(deliveries.tenantId, tenantId),
-        or(
-          and(eq(deliveries.state, 'queued'), sql`${deliveries.nextAttemptAt} <= now()`),
-          and(eq(deliveries.state, 'claimed'), sql`${deliveries.leaseUntil} < now()`)
-        ),
-        ids && inArray(deliveries.id, ids)
-      )
-    )
-    .orderBy(deliveries.nextAttemptAt, deliveries.id)
-    .limit(1)
-    .for('update', { skipLocked: true });
-  if (!row) return null;
-  const selected = and(eq(deliveries.tenantId, tenantId), eq(deliveries.id, row.id));
-  const authorized = row.lastErrorCode === claimDeliveryCodes.authorized;
-  if (authorized || row.attempts >= 8) {
-    const status = authorized ? 'unconfirmed' : 'failed';
-    const code = authorized ? claimDeliveryCodes.missing : 'lease_expired';
-    await tx
-      .update(deliveries)
-      .set({
-        state: 'failed',
-        leaseUntil: null,
-        terminalAt: sql`clock_timestamp()`,
-        lastErrorCode: code,
-        lastErrorDetail: null,
-      })
-      .where(selected);
-    await recordDeliveryAudit(tx, row, 'notification.delivery_failed', {
-      code: 'lease_expired',
-      disposition: authorized ? 'unconfirmed' : undefined,
-    });
-    return { status, id: row.id, code };
-  }
-
-  const [claimed] = await tx
-    .update(deliveries)
-    .set({
-      state: 'claimed',
-      leaseUntil: sql`clock_timestamp() + interval '10 minutes'`,
-      attempts: row.attempts + 1,
-    })
-    .where(selected)
-    .returning();
-  if (!claimed?.leaseUntil) throw new Error('Claimed delivery has no lease');
-  return { status: 'claimed', row: { ...claimed, leaseUntil: claimed.leaseUntil } };
-}
-
 export async function refundNotificationAttempt(
   tx: TenantTransaction,
   row: ClaimedDelivery,
   restoreTransport = false
 ) {
+  const attempts = row.attempts - 1;
+  const code = row.lastErrorCode ?? (attempts > 0 ? 'lease_expired' : null);
   const [refunded] = await tx
     .update(deliveries)
     .set({
       state: 'queued',
       leaseUntil: null,
-      attempts: row.attempts - 1,
+      attempts,
       nextAttemptAt: sql`clock_timestamp()`,
       transport: restoreTransport ? row.transport : undefined,
-      lastErrorCode: restoreTransport ? row.lastErrorCode : undefined,
+      lastErrorCode: code,
     })
     .where(and(underLease(row), dispatchMarker(restoreTransport)))
     .returning({ id: deliveries.id });
@@ -291,3 +208,5 @@ export async function finishNotificationDelivery(
   });
   return unknown ? 'unconfirmed' : finishedState;
 }
+
+export { claimNotificationDelivery, recordDeliveryAudit } from './claim-store';

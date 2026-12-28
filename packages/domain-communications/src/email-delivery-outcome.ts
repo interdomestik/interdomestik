@@ -11,7 +11,6 @@ const SMTP_PRE_ACCEPTANCE_CODES = new Set([
   'EOAUTH2',
   'EDNS',
   'ETLS',
-  'EENVELOPE',
   'ECONNREFUSED',
   'ENOTFOUND',
   'EAI_AGAIN',
@@ -30,33 +29,35 @@ export function smtpDeliveryFailure(error: unknown): DeliveryFailure {
   }
   const reportedCode =
     typeof code === 'string' &&
-    (SMTP_PRE_ACCEPTANCE_CODES.has(code) || SMTP_NETWORK_CODES.has(code))
+    (code === 'EENVELOPE' || SMTP_PRE_ACCEPTANCE_CODES.has(code) || SMTP_NETWORK_CODES.has(code))
       ? code
       : undefined;
   const smtpCommand = typeof command === 'string' ? command : '';
   // Nodemailer also reports CONN for a socket error or close after DATA.
-  const beforeAcceptance =
-    !/^DATA\b/.test(smtpCommand) &&
-    (syscall === 'connect' ||
-      SMTP_PRE_ACCEPTANCE_COMMANDS.test(smtpCommand) ||
-      (reportedCode !== undefined && SMTP_PRE_ACCEPTANCE_CODES.has(reportedCode)));
+  const beforeAcceptance = isBeforeSmtpAcceptance(code, smtpCommand, syscall);
 
   return {
     ok: false,
     retryable: !beforeAcceptance || status === undefined || status < 500,
-    ambiguous: !beforeAcceptance,
-    preAcceptance: beforeAcceptance,
     code: beforeAcceptance ? 'smtp_pre_acceptance' : 'smtp_ambiguous',
     detail: ['smtp', reportedCode, status].filter(value => value !== undefined).join(' '),
   };
+}
+
+function isBeforeSmtpAcceptance(code: unknown, command: string, syscall: unknown) {
+  if (code === 'EENVELOPE') return /^(?:MAIL FROM|RCPT TO)(?:[ :]|$)/.test(command);
+  if (/^DATA\b/.test(command)) return false;
+  return (
+    syscall === 'connect' ||
+    SMTP_PRE_ACCEPTANCE_COMMANDS.test(command) ||
+    (typeof code === 'string' && SMTP_PRE_ACCEPTANCE_CODES.has(code))
+  );
 }
 
 export function emailTimeoutFailure(transport?: 'smtp' | 'resend'): DeliveryFailure {
   return {
     ok: false,
     retryable: true,
-    ambiguous: true,
-    preAcceptance: false,
     code: 'timeout',
     detail: transport ? `${transport} timeout` : 'email timeout',
   };
@@ -81,8 +82,6 @@ function resendUnknown(): DeliveryFailure {
   return {
     ok: false,
     retryable: true,
-    ambiguous: true,
-    preAcceptance: false,
     code: 'resend_unknown',
     detail: 'resend',
   };
@@ -94,53 +93,49 @@ export async function sendResendOutcome(
   idempotencyKey: string,
   signal: AbortSignal
 ): Promise<DeliveryOutcome<'resend'>> {
+  // The SDK replaces connection failures with application_error, losing the cause.
+  const request: RequestInit = {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': idempotencyKey,
+    },
+    body: JSON.stringify({ ...mail, to: Array.isArray(mail.to) ? mail.to : [mail.to] }),
+    signal,
+    redirect: 'error',
+  };
+  let response: Response;
   try {
-    // The SDK replaces connection failures with application_error, losing the cause.
-    // The endpoint is fixed: the API key is never sent to a host taken from configuration.
-    const response = await fetch(RESEND_EMAILS_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': idempotencyKey,
-      },
-      body: JSON.stringify({ ...mail, to: Array.isArray(mail.to) ? mail.to : [mail.to] }),
-      signal,
-      redirect: 'error',
-    });
-    if (!response.ok) {
-      const { status } = response;
-      const preAcceptance = RESEND_PRE_ACCEPTANCE_STATUSES.has(status);
-      return {
-        ok: false,
-        retryable: status >= 500 || [408, 409, 429].includes(status),
-        ambiguous: !preAcceptance,
-        preAcceptance,
-        // A retryable provider refusal and an unknown acceptance must never share a code.
-        code: preAcceptance ? 'resend_rejected' : 'resend_ambiguous',
-        detail: `resend ${status}`,
-      };
-    }
-    if (resendReceipt.safeParse(await response.json()).success) {
-      return { ok: true, transport: 'resend' };
-    }
+    response = await fetch(RESEND_EMAILS_URL, request);
   } catch (error) {
     signal.throwIfAborted();
-    const code =
-      providerField(providerField(error, 'cause'), 'code') ?? providerField(error, 'code');
-    const failure: DeliveryFailure =
-      typeof code === 'string' && RESEND_PRE_REQUEST_CODES.has(code)
-        ? {
-            ok: false,
-            retryable: true,
-            ambiguous: false,
-            preAcceptance: true,
-            code: 'resend_pre_acceptance',
-            detail: `resend ${code}`,
-          }
-        : resendUnknown();
+    const failure = resendFetchFailure(error);
     console.error({ code: failure.code });
     return failure;
   }
+  try {
+    if (!response.ok) return resendHttpFailure(response.status);
+    if (resendReceipt.safeParse(await response.json()).success) {
+      return { ok: true, transport: 'resend' };
+    }
+  } catch {
+    return resendUnknown();
+  }
   return resendUnknown();
+}
+
+function resendHttpFailure(status: number): DeliveryFailure {
+  return {
+    ok: false,
+    retryable: status >= 500 || [408, 409, 429].includes(status),
+    code: RESEND_PRE_ACCEPTANCE_STATUSES.has(status) ? 'resend_rejected' : 'resend_ambiguous',
+    detail: `resend ${status}`,
+  };
+}
+
+function resendFetchFailure(error: unknown): DeliveryFailure {
+  const code = providerField(providerField(error, 'cause'), 'code');
+  if (typeof code !== 'string' || !RESEND_PRE_REQUEST_CODES.has(code)) return resendUnknown();
+  return { ok: false, retryable: true, code: 'resend_pre_acceptance', detail: `resend ${code}` };
 }

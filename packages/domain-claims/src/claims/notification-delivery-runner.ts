@@ -21,6 +21,7 @@ import {
   writeNotificationTransport,
   chooseTransport,
   deliveryFailure,
+  isAdapterFailureCode,
   type AttemptResult,
   type ClaimedDelivery,
   type DeliveryDependencies,
@@ -76,16 +77,14 @@ async function sendPreparedDelivery(
     if (result?.ok === true && result.transport === transport) return result;
     if (
       result?.ok === false &&
-      typeof result.code === 'string' &&
-      typeof result.retryable === 'boolean' &&
-      typeof result.ambiguous === 'boolean' &&
-      typeof result.preAcceptance === 'boolean'
+      isAdapterFailureCode(result.code) &&
+      typeof result.retryable === 'boolean'
     )
       return result;
-    return { ...deliveryFailure('provider_failed', true), ambiguous: true };
+    return deliveryFailure('provider_failed', true);
   } catch (error) {
     reportServerError('Notification delivery provider call failed', error);
-    return { ...deliveryFailure('provider_failed', true), ambiguous: true };
+    return deliveryFailure('provider_failed', true);
   }
 }
 
@@ -182,7 +181,7 @@ async function workClaim(ctx: WorkContext, row: ClaimedDelivery) {
   const timeoutMs = callDeadline - beforeSend;
   if (timeoutMs < 1000) return refundBudget(true);
   const outcome = await sendPreparedDelivery(deps, prepared, transport, row.id, timeoutMs);
-  if ('ok' in outcome && !outcome.ok && outcome.code === 'email_suppressed' && !outcome.ambiguous) {
+  if ('ok' in outcome && !outcome.ok && outcome.code === 'email_suppressed') {
     return finish({ skip: 'email_suppressed' }, prepared.locale, transport);
   }
   const subscription = prepared.channel === 'push' ? prepared.subscription : undefined;

@@ -141,15 +141,18 @@ export async function projectDeliveryOutcomes(tx: TenantTransaction, page: Deliv
         eq(outcomes.tenantId, accessTenant),
         or(
           eq(outcomes.state, status),
-          status === 'failed'
-            ? and(
-                eq(outcomes.state, 'reserved'),
-                sql`${outcomes.createdAt} + interval '5 minutes' <= statement_timestamp()`
+          status === 'unconfirmed'
+            ? or(
+                and(
+                  eq(outcomes.state, 'reserved'),
+                  sql`${outcomes.createdAt} + interval '5 minutes' <= statement_timestamp()`
+                ),
+                and(
+                  eq(outcomes.state, 'dispatching'),
+                  sql`${outcomes.updatedAt} + interval '2 minutes' <= statement_timestamp()`
+                )
               )
-            : and(
-                eq(outcomes.state, 'dispatching'),
-                sql`${outcomes.updatedAt} + interval '2 minutes' <= statement_timestamp()`
-              )
+            : undefined
         ),
         cursor &&
           or(
@@ -176,8 +179,7 @@ export async function projectDeliveryOutcomes(tx: TenantTransaction, page: Deliv
 }
 
 function projectedCause(state: Outcome['state'], cause: Outcome['causeCode']) {
-  if (state === 'reserved') return 'schedule_expired';
-  if (state === 'dispatching') return 'finish_missing';
+  if (state === 'reserved' || state === 'dispatching') return 'finish_missing';
   if (cause === null || cause === 'suppressed' || cause === 'expired') return 'acceptance_unknown';
   return cause;
 }

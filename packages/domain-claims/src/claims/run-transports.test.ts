@@ -92,7 +92,7 @@ describe('transport selection', () => {
         expect(a.transport).toBe('webpush');
         return Promise.resolve({ ok: true, transport: 'webpush' });
       })
-      .mockResolvedValueOnce(deliveryFailure('push_failed', true));
+      .mockResolvedValueOnce(deliveryFailure('push_unknown', true));
     await h.kick();
     expect(a.state).toBe('sent');
     expect(b).toMatchObject({

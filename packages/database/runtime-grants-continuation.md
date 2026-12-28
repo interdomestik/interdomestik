@@ -20,7 +20,24 @@ The unique index pairs `tenant_id` with `id`. The insert trigger stamps `created
 
 ### 0133 claim delivery cutover
 
-1. Before applying 0133, close and drain scheduled and targeted claim dispatchers, the failed-delivery list and count, and all old redrive requests. Let in-flight work finish. Legacy readers list every failed row and legacy redrive clears the error code.
+1. Close and drain old scheduled and targeted claim dispatchers, individual renewal senders, the failed-delivery list and count, and redrive. With those paths closed, run this read-only query as the PostgreSQL maintenance login with `BYPASSRLS` or `SUPERUSER` across all tenants. Any nonzero count stops cutover until a person has decided every matching row. The renewal count includes `resend_pre_acceptance` recorded by older senders after an HTTP 200.
+
+```sql
+select
+  (select count(*) from public.notification_deliveries d
+   where d.state in ('claimed', 'failed')
+      or (d.state = 'queued' and (d.attempts <> 0 or d.transport is not null
+        or d.last_error_code is not null or exists (
+          select from public.audit_log a
+          where a.tenant_id = d.tenant_id and a.entity_id = d.id
+            and a.action = 'notification.delivery_redriven'
+        )))) as claim_hold,
+  (select count(*) from public.membership_renewal_notices
+   where authorized_at is not null and state not in ('sent', 'skipped')) as authorized_renewals,
+  (select count(*) from public.notification_deliveries
+   where state = 'queued' and attempts > 0) as queued_with_attempt;
+```
+
 2. Apply 0133 while access is closed. Reopen dispatch, the list and count, and redrive only after all active deployments use the marker-aware reader and writer.
 3. Before rolling back the application, close and drain these paths again. Keep dispatch, the list and count, and redrive closed for the duration of the rollback. Reopen only once every active reader and writer is marker-aware again. Keep redrive closed until rows with `dispatch_authorized`, `acceptance_unknown`, or `finish_missing` are reconciled.
 

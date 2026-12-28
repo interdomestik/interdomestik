@@ -1,3 +1,4 @@
+import { proveCutoverCount } from './wp11-cutover-count.proof';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -19,6 +20,7 @@ import {
   outcomeJournal,
   proveRights,
 } from './wp11-delivery-outcomes-rls.fixture';
+import { proveClosedDeliveryCodes } from './wp11-delivery-proof-codes.proof';
 import { proveClaimDeliveryAudits } from './wp11-delivery-outcomes-claim.proof';
 import {
   restricted,
@@ -116,11 +118,13 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
         await admin`grant update (${admin(column)}) on public.${admin(table)} to ${admin(runtimeRole)}`;
       });
       await migrateJournalThrough(admin, outcomeJournal, '0132_wp12_recipient_proof');
+      await proveCutoverCount(admin);
       await proveLegacyHold(admin, admin, outcomeJournal, true);
       await proveRights((tenant, work) => restricted(admin, tenant, work));
       await withNotificationRuntime(admin, async () => {
         await proveOutcomeCommands(admin);
         await proveClaimDeliveryAudits(admin);
+        await proveClosedDeliveryCodes(admin);
       });
       await proveMapAndWrongRole(admin);
       await withE2eRuntimeGrants(admin, async e2e => {

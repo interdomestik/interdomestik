@@ -7,7 +7,7 @@ import { delivery, start, timestamp } from './run.test-support';
 
 describe('delivery send boundary', () => {
   it('refunds a short eighth lease and preserves the previous transport', async () => {
-    const row = delivery({ attempts: 7, transport: 'resend' });
+    const row = delivery({ attempts: 7, lastErrorCode: 'lease_expired', transport: 'resend' });
     const h = setup(row);
     const lease = timestamp(start + 299_999);
     mocks.prepare.mockImplementationOnce((_tx, owned) => {
@@ -93,7 +93,11 @@ describe('delivery send boundary', () => {
   );
 
   it('refunds a provisional stale decision while the database still considers the row live', async () => {
-    const row = delivery({ attempts: 7, createdAt: timestamp(start - 259_200_000 + 3_000) });
+    const row = delivery({
+      attempts: 7,
+      lastErrorCode: 'lease_expired',
+      createdAt: timestamp(start - 259_200_000 + 3_000),
+    });
     const h = setup(row);
     h.setWriteQueryDelay(2_000);
 
@@ -154,13 +158,24 @@ describe('delivery send boundary', () => {
     });
   });
 
+  it('holds an unrecognized adapter code and records provider_failed', async () => {
+    const h = setup(delivery());
+    h.sendEmail.mockResolvedValue({
+      ok: false,
+      code: 'brand_new_code',
+      retryable: true,
+    });
+    expect(await h.kick()).toMatchObject({
+      unconfirmed: 1,
+      failures: [{ code: 'provider_failed' }],
+    });
+    expect(h.sendEmail).toHaveBeenCalledOnce();
+  });
+
   it('retires only the push subscription version used for a gone response', async () => {
     const row = delivery({ channel: 'push', pushSubscriptionId: 'subscription' });
     const h = setup(row);
-    h.sendPush.mockResolvedValue({
-      ...deliveryFailure('subscription_gone', false),
-      preAcceptance: true,
-    });
+    h.sendPush.mockResolvedValue(deliveryFailure('subscription_gone', false));
 
     expect(await h.kick()).toMatchObject({ failed: 1, failures: [{ code: 'subscription_gone' }] });
     expect(h.deletedSubscriptions).toMatchObject([

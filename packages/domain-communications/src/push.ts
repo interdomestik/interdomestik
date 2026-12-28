@@ -69,8 +69,6 @@ export async function sendPushOutcome(
     return {
       ok: false,
       retryable: false,
-      ambiguous: false,
-      preAcceptance: false,
       code: 'missing_vapid',
       detail: 'missing_vapid',
     };
@@ -89,8 +87,6 @@ export async function sendPushOutcome(
       return {
         ok: false,
         retryable: true,
-        ambiguous: true,
-        preAcceptance: false,
         code: 'push_unknown',
         detail: 'web-push',
       };
@@ -102,21 +98,20 @@ export async function sendPushOutcome(
       return {
         ok: false,
         retryable: true,
-        ambiguous: true,
-        preAcceptance: false,
         code: 'timeout',
         detail: 'web-push timeout',
       };
     }
     const status = providerStatus(providerField(error, 'statusCode'));
     const gone = status === 404 || status === 410;
-    const refused = status !== undefined && [400, 401, 403, 404, 410, 413, 429].includes(status);
+    const refused = status !== undefined && [400, 401, 403, 413, 429].includes(status);
+    let code: 'subscription_gone' | 'push_rejected' | 'push_unknown' = 'push_unknown';
+    if (gone) code = 'subscription_gone';
+    else if (refused) code = 'push_rejected';
     return {
       ok: false,
       retryable: status === undefined || status === 408 || status === 429 || status >= 500,
-      ambiguous: !refused,
-      preAcceptance: refused,
-      code: gone ? 'subscription_gone' : 'push_failed',
+      code,
       detail: status === undefined ? 'web-push' : `web-push ${status}`,
     };
   } finally {

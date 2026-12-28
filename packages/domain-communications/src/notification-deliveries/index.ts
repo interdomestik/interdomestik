@@ -35,3 +35,4 @@ export {
   type DeliveryPage,
   type DeliveryView,
 } from './delivery-list';
+export { PROVEN_NOT_ACCEPTED, provesNotAccepted } from '@interdomestik/database';

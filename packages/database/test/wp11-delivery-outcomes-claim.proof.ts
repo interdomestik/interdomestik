@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Sql } from 'postgres';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
-import { withOutcomeRuntime } from './wp11-delivery-outcomes-commands.proof';
+import { withOutcomeRuntime } from './wp11-outcome-runtime.proof';
 import { home } from './wp11-delivery-outcomes-hold.proof';
 import { restricted } from './wp11-notification-deliveries-rls.fixture';
 
@@ -19,7 +19,7 @@ export async function proveClaimDeliveryAudits(admin: Sql) {
     (id, tenant_id, idempotency_key, kind, channel, recipient_user_id, claim_id, facts,
       state, attempts, lease_until, transport, last_error_code)
     values (${timeout}, ${home}, ${timeout}, 'claim_submitted', 'email', ${home + '-user'},
-      ${home + '-claim'}, '{}', 'queued', 7, null, null, null),
+      ${home + '-claim'}, '{}', 'queued', 7, null, null, 'lease_expired'),
       (${expired}, ${home}, ${expired}, 'claim_submitted', 'email', ${home + '-user'},
       ${home + '-claim'}, '{}', 'claimed', 8, clock_timestamp() - interval '1 minute', 'smtp', 'dispatch_authorized')`;
 
@@ -40,8 +40,6 @@ export async function proveClaimDeliveryAudits(admin: Sql) {
           ok: false,
           code: 'timeout',
           retryable: true,
-          ambiguous: true,
-          preAcceptance: false,
           detail: 'smtp timeout',
         },
         null,
@@ -88,7 +86,7 @@ export async function proveClaimDeliveryAudits(admin: Sql) {
   assert.equal(audits.length, 2);
   assert.deepEqual(audits.find(row => row.entity_id === expired)?.metadata, {
     kind: 'claim_submitted',
-    code: 'lease_expired',
+    code: 'finish_missing',
     disposition: 'unconfirmed',
   });
   assert.deepEqual(audits.find(row => row.entity_id === timeout)?.metadata, {

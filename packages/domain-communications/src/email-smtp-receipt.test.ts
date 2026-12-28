@@ -38,8 +38,6 @@ it.each([
   sendMail.mockResolvedValue(receipt);
   await expect(attempt()).resolves.toMatchObject({
     ok: false,
-    ambiguous: true,
-    preAcceptance: false,
     retryable: false,
   });
   expect(sendMail).toHaveBeenCalledOnce();
