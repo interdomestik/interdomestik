@@ -51,7 +51,7 @@ describe('MemberUploadReceived', () => {
     ['mk', 'Додајте уште еден документ'],
   ] as const)('offers another document for the same request in %s', (locale, label) => {
     received(locale, { requestId: 'request-1' });
-    expect(screen.getByRole('link', { name: label, exact: true })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: label })).toHaveAttribute(
       'href',
       '/member/claims/claim-1/upload?request=request-1'
     );
