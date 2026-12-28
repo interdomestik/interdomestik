@@ -15,6 +15,7 @@ import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { chooseMemberFile, sendMemberFile, uploadMemberFile } from '../utils/member-upload';
 import { gotoApp } from '../utils/navigation';
+import { openMemberCaseSection } from './member-case-section.fixture';
 import { countryOf, withUploadCase, type UploadCase } from './member-upload-steps.fixture';
 
 const pdf = {
@@ -86,7 +87,10 @@ async function expectStillWaiting(page: Page, info: TestInfo, f: UploadCase, wai
   await receipt.getByRole('link', { name: copy.received.openCase, exact: true }).click();
   const claim = page.getByTestId('member-claim-detail-page').filter({ visible: true });
   await expect(claim.getByTestId('member-claim-turn')).toHaveText(copy.phase.you);
-  await expect(claim.locator(`a[href="${href}"]`)).toHaveCount(1);
+  await expect(
+    claim.getByTestId('member-case-hero').getByTestId('member-claim-upload')
+  ).toHaveAttribute('href', href);
+  await expect(claim.locator(`a[href="${href}"]`)).toHaveCount(2);
 
   const member = routes.member(info);
   await gotoApp(page, `${member}/claims?status=your-turn`, info, {
@@ -121,6 +125,38 @@ test('a request arriving during a general upload still leads after storage', asy
     const waitingId = await addWaitingRequest(f, initial.responsibleStaffId);
     await sendMemberFile(page, general.name);
     await expectStillWaiting(page, info, f, waitingId);
+  });
+});
+
+test('the hero and each open request card link to the correct upload', async ({
+  authenticatedPage: page,
+}, info) => {
+  test.skip(
+    !memberLocaleProjects.includes(info.project.name),
+    'The two member locale lanes own this fixture'
+  );
+  await withUploadCase(countryOf(info), async f => {
+    const [initial] = await db.select().from(claimInformationRequests).where(caseScope(f));
+    const earliest = await addWaitingRequest(f, initial.responsibleStaffId);
+    const path = routes.memberClaimDetail(f.claimId, info);
+    await gotoApp(page, path, info, { marker: 'member-claim-detail-page' });
+    const detail = page.getByTestId('member-claim-detail-page').filter({ visible: true });
+    const hero = detail.getByTestId('member-case-hero').getByTestId('member-claim-upload');
+    await expect(hero).toHaveAttribute('href', `${path}/upload?request=${earliest}`);
+    await openMemberCaseSection(page, `#information-request-${earliest}`);
+    for (const [id, count] of [
+      [earliest, 2],
+      [f.requestId, 1],
+    ] as const) {
+      const href = `${path}/upload?request=${id}`;
+      await expect(detail.locator(`a[href="${href}"]`)).toHaveCount(count);
+      const card = detail.locator(`#information-request-${id}`);
+      await card.focus();
+      await page.keyboard.press('Tab');
+      const upload = card.getByTestId('member-claim-upload');
+      await expect(upload).toBeFocused();
+      await expect(upload).toHaveAttribute('href', href);
+    }
   });
 });
 

@@ -1,0 +1,27 @@
+'use client';
+
+import type { PublicInformationRequest } from '@interdomestik/domain-claims';
+import { ClaimInformationRequests } from './ClaimInformationRequests';
+import { MemberInformationRequestCard } from './member-information-request-card';
+
+export function MemberClaimInformationRequests({
+  claimId,
+  requests,
+  confirmationLabel,
+}: Readonly<{
+  claimId: string;
+  requests: PublicInformationRequest[] | null;
+  confirmationLabel?: string;
+}>) {
+  return (
+    <ClaimInformationRequests
+      audience="member"
+      claimId={claimId}
+      requests={requests}
+      confirmationLabel={confirmationLabel}
+      renderMemberRequest={request => (
+        <MemberInformationRequestCard key={request.requestId} claimId={claimId} request={request} />
+      )}
+    />
+  );
+}

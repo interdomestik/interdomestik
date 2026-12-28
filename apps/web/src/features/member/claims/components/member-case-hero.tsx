@@ -3,8 +3,6 @@
 import { memberCaseHeroState } from './member-case-hero-state';
 import { ChassisPhotoArt, DocumentRequestArt } from '@/components/dashboard/member-home-art';
 import { asksForChassisPhoto, previewWords } from '@/components/dashboard/member-home-case';
-import { Button } from '@interdomestik/ui';
-import { focusInformationRequestCard } from './information-request-arrival';
 import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import { formatPilotDate, formatPilotDateTime, formatPilotTime } from '@/lib/utils/date';
 import { ArrowRight, Upload } from 'lucide-react';
@@ -24,10 +22,9 @@ export function CaseDocumentLink({
   photo = false,
   additional = false,
 }: Readonly<{ claimId: string; requestId?: string; photo?: boolean; additional?: boolean }>) {
-  const t = useTranslations();
-  const documentLabel = additional
-    ? 'claims.memberCase.request.addAnother'
-    : 'claims.memberCase.case.addDocument';
+  const t = useTranslations('claims.memberCase');
+  const home = useTranslations('dashboard.portal.home');
+  const documentLabel = additional ? t('request.addAnother') : t('case.addDocument');
   return (
     <MemberUploadLink
       className={`${DETAIL_BUTTON} w-full min-w-0 gap-[8px]`}
@@ -37,9 +34,7 @@ export function CaseDocumentLink({
       testId="member-claim-upload"
       variant={requestId && !additional ? 'default' : 'secondary'}
     >
-      <span className="min-w-0">
-        {t(photo ? 'dashboard.portal.home.add_photo' : documentLabel)}
-      </span>
+      <span className="min-w-0">{photo ? home('add_photo') : documentLabel}</span>
       <Upload
         aria-hidden="true"
         className="size-5 shrink-0"
@@ -63,7 +58,6 @@ export function MemberCaseHero({
   const t = useTranslations('claims');
   const copy = useTranslations('claims.memberCase');
   const home = useTranslations('dashboard.portal.home');
-  const memberTurn = useTranslations('dashboard.portal.member_turn');
   const locale = useLocale();
   const state = memberCaseHeroState(claim, turn);
   const memberRequest =
@@ -124,26 +118,7 @@ export function MemberCaseHero({
           <p className="text-sm font-semibold">{copy('request.late')}</p>
         )}
         {canUpload && (
-          <Button asChild size="xl" className={DETAIL_BUTTON}>
-            <a
-              href={`#information-request-${encodeURIComponent(request.requestId)}`}
-              onClick={event => {
-                const page = event.currentTarget.closest(
-                  '[data-testid="member-claim-detail-page"]'
-                );
-                const card = Array.from(page?.querySelectorAll<HTMLElement>('[id]') ?? []).find(
-                  element => element.id === `information-request-${request.requestId}`
-                );
-                if (card) {
-                  event.preventDefault();
-                  focusInformationRequestCard(card);
-                }
-              }}
-            >
-              {memberTurn('open_request')}
-              <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-            </a>
-          </Button>
+          <CaseDocumentLink claimId={claim.id} requestId={request.requestId} photo={photo} />
         )}
       </>
     );
@@ -172,7 +147,7 @@ export function MemberCaseHero({
           {target && (
             <a
               href={`#${target}`}
-              className={`${DETAIL_BUTTON} inline-flex items-center text-primary underline`}
+              className={`${DETAIL_BUTTON} inline-flex items-center gap-2 text-primary underline`}
               onClick={event => {
                 const section = event.currentTarget.ownerDocument.getElementById(target);
                 if (section) revealClaimSection(section);

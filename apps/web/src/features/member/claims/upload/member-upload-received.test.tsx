@@ -83,6 +83,31 @@ describe('MemberUploadReceived', () => {
     ).toBeTruthy();
   });
 
+  it('puts the remaining request and its deadline inside one link to that upload', () => {
+    received('sq', {
+      requestId: 'submitted',
+      waitingRequest: {
+        requestId: 'waiting',
+        requestedInformation: 'Fotoja e numrit të shasisë',
+        explanationForMember: 'Për kontroll',
+        dueAt: '2096-12-24T10:20:00.000Z',
+        createdAt: '2096-12-23T10:20:00.000Z',
+        status: 'open',
+        fulfilledAt: null,
+        fulfilledDocumentId: null,
+        slaPosture: 'incomplete',
+        evidence: [],
+        progress: 'awaiting_evidence',
+      },
+    });
+    const row = screen.getByTestId('member-upload-still-waiting');
+    const upload = screen.getByTestId('member-upload-still-waiting-upload');
+    expect(row).toContainElement(upload);
+    expect(upload).toHaveTextContent('Fotoja e numrit të shasisë');
+    expect(upload.querySelector('time')).toHaveAttribute('datetime', '2096-12-24T10:20:00.000Z');
+    expect(upload).toHaveAttribute('href', '/member/claims/claim-1/upload?request=waiting');
+  });
+
   it('invents neither a time nor a reference', () => {
     received('sq', { receivedAt: null, reference: null });
     expect(screen.getByTestId('member-upload-received-at')).toHaveTextContent(

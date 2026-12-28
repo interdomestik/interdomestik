@@ -70,7 +70,7 @@ describe('member information request arrival', () => {
     expect(scroll).toHaveBeenCalledOnce();
   });
 
-  it('Tabs from the leading request card to its upload, ahead of the following request', async () => {
+  it('Tabs from each focused request card to its own single upload', async () => {
     window.history.replaceState(null, '', arrivalHash(request.requestId));
     const user = userEvent.setup();
     render(
@@ -93,6 +93,15 @@ describe('member information request arrival', () => {
       `/member/claims/claim-1/upload?request=${request.requestId}`
     );
     expect(within(card(other.requestId)).getByRole('link')).not.toHaveFocus();
+    const following = card(other.requestId);
+    following.focus();
+    await user.tab();
+    const followingUpload = within(following).getByRole('link');
+    expect(followingUpload).toHaveFocus();
+    expect(followingUpload).toHaveAttribute(
+      'href',
+      `/member/claims/claim-1/upload?request=${other.requestId}`
+    );
   });
 
   it('lands after a failed read recovers into the list', () => {

@@ -87,7 +87,7 @@ export function MembershipOpsPage({
         />
         <div className={styles.sidebar}>
           {showPlans && (
-            <Button asChild size="xl" className="h-auto min-h-12 whitespace-normal">
+            <Button asChild size="xl" className="h-auto min-h-12 gap-2 whitespace-normal">
               <Link href="/pricing" data-testid="membership-view-plans">
                 {t('ops.choose_plan')}
                 <ArrowRight aria-hidden="true" className="shrink-0" />

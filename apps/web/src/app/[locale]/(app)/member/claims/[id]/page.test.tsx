@@ -207,7 +207,7 @@ describe('ClaimDetailsPage', () => {
           informationRequests: expect.objectContaining({
             props: expect.objectContaining({
               requests: [second, first],
-              showConfirmation: true,
+              confirmationLabel: 'memberCase.case.whatConfirmed',
             }),
           }),
         })

@@ -89,11 +89,11 @@ function MemberClaimsViewerTable({
   });
 
   if (viewerRejected) return null;
-
   const showsUpdating = !keepsEmptyPage && Boolean(retainedResult?.data.claims.length);
   const showsLoading =
     !showsError && !keepsEmptyPage && (!data || (isPlaceholderData && !showsUpdating));
   const showsSettledEmpty = !showsError && !isPlaceholderData && data?.claims.length === 0;
+  const footerAction = newCaseAction ?? newCaseLabel;
   const showsCapped = !showsError && !isPlaceholderData && data?.memberCounts?.capped;
   const matchesPreviewCase = data?.claims.some(
     claim => claim.id === previewClaimId && claim.waitingForMember
@@ -276,9 +276,9 @@ function MemberClaimsViewerTable({
           </output>
         )}
       </section>
-      {newCaseAction && (
+      {footerAction && (
         <Link href={newCaseHref} data-testid="create-claim-button" className={PAGE_LINK}>
-          {newCaseAction}
+          {footerAction}
         </Link>
       )}
       <p aria-live="polite" className={announcementClassName}>

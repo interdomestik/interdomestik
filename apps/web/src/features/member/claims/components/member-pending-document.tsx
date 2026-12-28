@@ -2,7 +2,7 @@
 
 import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
-import { formatPilotDateTime } from '@/lib/utils/date';
+import { formatPilotDate, formatPilotTime } from '@/lib/utils/date';
 import { ChevronRight, Upload } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { hasOfficeDeadlinePassed, OfficeDeadline, RequestedDocument } from './member-case-turn-box';
@@ -47,26 +47,35 @@ export function MemberPendingDocument({
 export function MemberPendingDocumentRow({
   claimId,
   request,
+  testId = 'member-cases-next-request',
 }: Readonly<{
   claimId: string;
   request: Omit<PendingRequest, 'explanationForMember'>;
+  testId?: string;
 }>) {
   const t = useTranslations('claims.memberCase');
   const locale = useLocale();
   return (
-    <div data-testid="member-cases-next-request">
+    <div className="@container min-w-0" data-testid={testId}>
       <MemberUploadLink
         claimId={claimId}
         requestId={request.requestId}
-        testId="member-cases-next-request-upload"
+        testId={`${testId}-upload`}
         variant="outline"
         className="h-auto min-h-11 w-full justify-between whitespace-normal rounded-xl bg-card px-4 py-2 text-start"
       >
-        <span className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="min-w-0 text-left [overflow-wrap:anywhere]">
           <span className="type-label block text-muted-foreground">{t('next.label')}</span>
-          <span className="block">
-            {request.requestedInformation} ·{' '}
-            <time dateTime={request.dueAt}>{formatPilotDateTime(request.dueAt, locale, '')}</time>
+          <span className="flex items-baseline gap-1 text-sm">
+            <span className="truncate">{request.requestedInformation}</span>
+            <span aria-hidden="true">·</span>
+            <time className="shrink-0 whitespace-nowrap" dateTime={request.dueAt}>
+              {formatPilotDate(request.dueAt, locale, '')}
+              <span className="hidden @min-[28rem]:inline">
+                {' '}
+                {formatPilotTime(request.dueAt, '')}
+              </span>
+            </time>
           </span>
           {hasOfficeDeadlinePassed(request.dueAt) && (
             <span className="block text-sm">{t('case.deadlinePassed')}</span>

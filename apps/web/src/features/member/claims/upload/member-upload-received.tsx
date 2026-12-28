@@ -1,5 +1,5 @@
 import { InformationRequestReadRecovery } from '@/features/member/claims/components/information-request-read-recovery';
-import { MemberPendingDocument } from '@/features/member/claims/components/member-pending-document';
+import { MemberPendingDocumentRow } from '@/features/member/claims/components/member-pending-document';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import { Link } from '@/i18n/routing';
 import { formatPilotDateTime } from '@/lib/utils/date';
@@ -76,7 +76,7 @@ export function MemberUploadReceived({
         )}
       </ol>
       <Button asChild size="xl">
-        <Link href={caseHref}>
+        <Link href={caseHref} className="gap-2">
           {t('received.openCase')}
           <ArrowRight aria-hidden="true" />
         </Link>
@@ -109,7 +109,7 @@ export function MemberUploadReceived({
       </Card>
       <InformationRequestReadRecovery failed={Boolean(requestsUnread)}>
         {waitingRequest && (
-          <MemberPendingDocument
+          <MemberPendingDocumentRow
             claimId={claimId}
             request={waitingRequest}
             testId="member-upload-still-waiting"

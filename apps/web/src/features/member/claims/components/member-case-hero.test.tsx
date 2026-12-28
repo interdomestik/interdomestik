@@ -85,8 +85,9 @@ function hero(claim: MemberClaimDetailOpsClaim, requests: PublicInformationReque
 }
 
 describe('member case head', () => {
-  it('shows the actual missing photo, stored deadline and one request-card link', () => {
-    const card = hero(claimFor('verification'), [request]);
+  it('shows the missing photo, stored deadline and a direct upload for the earliest request', () => {
+    const later = { ...request, requestId: 'request-2', dueAt: '2000-01-02T10:00:00.000Z' };
+    const card = hero(claimFor('verification'), [later, request]);
     expect(card).toHaveAttribute('data-state', 'you');
     expect(within(card).getByText('Mungon fotoja e numrit të shasisë.')).toBeVisible();
     expect(within(card).queryByText(request.explanationForMember)).not.toBeInTheDocument();
@@ -98,8 +99,8 @@ describe('member case head', () => {
     expect(within(card).getByText(claims.claims.memberCase.request.late)).toBeVisible();
     expect(within(card).getAllByRole('link')).toHaveLength(1);
     expect(
-      within(card).getByRole('link', { name: dashboard.dashboard.portal.member_turn.open_request })
-    ).toHaveAttribute('href', '#information-request-request-1');
+      within(card).getByRole('link', { name: dashboard.dashboard.portal.home.add_photo })
+    ).toHaveAttribute('href', '/member/claims/case-1/upload?request=request-1');
   });
 
   it('shows only the date for a deadline at the end of the office day', () => {

@@ -18,7 +18,7 @@ import { MemberClaimDetailOpsPage } from '@/features/member/claims/components/Me
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { withMemberActorRoleOnSession } from '../../actor-role-on-session';
 import { getInformationRequests } from '@interdomestik/domain-claims';
-import { ClaimInformationRequests } from '@/features/member/claims/components/ClaimInformationRequests';
+import { MemberClaimInformationRequests } from '@/features/member/claims/components/member-claim-information-requests';
 import { getClaimActions } from '@/components/ops/adapters/claims';
 
 interface PageProps {
@@ -103,11 +103,10 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
       }
       hasPhaseLabel={phase !== null}
       informationRequests={
-        <ClaimInformationRequests
-          audience="member"
+        <MemberClaimInformationRequests
           claimId={id}
           requests={informationRequests}
-          showConfirmation
+          confirmationLabel={t('memberCase.case.whatConfirmed')}
         />
       }
       canUpload={canUpload}

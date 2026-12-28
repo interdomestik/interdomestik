@@ -122,7 +122,11 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(upload).toBeFocused();
       await expect(upload).toHaveAccessibleName('Shtoni dokumentin');
       await expect(upload).toHaveAttribute('href', uploadHref);
-      await expect(member.page.locator(`a[href="${uploadHref}"]`)).toHaveCount(1);
+      await expect(hero.getByRole('link', { name: 'Shtoni dokumentin' })).toHaveAttribute(
+        'href',
+        uploadHref
+      );
+      await expect(member.page.locator(`a[href="${uploadHref}"]`)).toHaveCount(2);
       await expect(member.page.getByTestId('staff-information-request-form')).toHaveCount(0);
 
       await member.page.keyboard.press('Enter');
