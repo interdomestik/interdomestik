@@ -188,9 +188,6 @@
     "gate/agent-mobile-workspace.spec.ts": [
       ["mobile agent workspace offers no claim destination and reflows"]
     ],
-    "gate/agent-page-pictures.spec.ts": [
-      ["WP-18 agent home, registration, clients and workspace pictures"]
-    ],
     "gate/agent-workspace-claims-selection.spec.ts": [
       [
         "Agent portal has no claim views",
