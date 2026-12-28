@@ -89,7 +89,7 @@ export function mapClaimsToDto(
     page: number;
     perPage: number;
     role?: string;
-    statusFilter?: ClaimStatusFilter;
+    statusFilter?: NonNullable<ClaimStatusFilter>;
     memberCounts?: MemberCaseCounts;
     memberBucket?: MemberCaseFilter;
   }

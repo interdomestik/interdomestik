@@ -51,6 +51,13 @@ function renderConversation() {
   };
 }
 
+/** Runs one step and lets the promises behind it finish. */
+const settle = (step: () => unknown) =>
+  act(() => {
+    step();
+    return Promise.resolve();
+  });
+
 describe('member case messages presentation', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -151,14 +158,14 @@ describe('member case messages presentation', () => {
       for (let poll = 0; poll < 2; poll++) {
         expect(within(summary).getByText('newMessage')).toBeVisible();
         expect(read).not.toHaveBeenCalled();
-        await act(async () => vi.advanceTimersByTime(30_000));
+        await settle(() => vi.advanceTimersByTime(30_000));
       }
       expect(get).toHaveBeenCalledTimes(3);
       expect(within(summary).getByText('newMessage')).toBeVisible();
       expect(read).not.toHaveBeenCalled();
 
       fireEvent.click(summary);
-      await act(async () => vi.advanceTimersByTime(1));
+      await settle(() => vi.advanceTimersByTime(1));
       expect(screen.getByText('Public reply')).toBeVisible();
       expect(screen.getByText('Second reply')).toBeVisible();
       expect(screen.queryByText('Internal')).not.toBeInTheDocument();
@@ -186,7 +193,7 @@ describe('member case messages presentation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'member.refresh' }));
     expect(await screen.findByText('New reply')).toBeVisible();
     expect(read).toHaveBeenCalledTimes(1);
-    await act(async () => finish({ success: true }));
+    await settle(() => finish({ success: true }));
     expect(read.mock.calls).toEqual([[['message']], [['later']]]);
     await toggle();
     await toggle();
@@ -205,7 +212,7 @@ describe('member case messages presentation', () => {
       fireEvent.click(screen.getByRole('button', { name: 'member.refresh' }));
       visibility.mockReturnValue('hidden');
       fireEvent(document, new Event('visibilitychange'));
-      await act(async () => finish({ success: true, messages: [message()] }));
+      await settle(() => finish({ success: true, messages: [message()] }));
       expect(screen.getByText('Public reply')).toBeVisible();
       expect(read).not.toHaveBeenCalled();
 
@@ -255,7 +262,7 @@ describe('member case messages presentation', () => {
     expect(await screen.findByText('Queued')).toBeVisible();
     get.mockResolvedValue({ success: true, messages: [] });
     switchMember();
-    await act(async () => finish({ success: true }));
+    await settle(() => finish({ success: true }));
     expect(screen.queryByText('Queued')).not.toBeInTheDocument();
     expect(read.mock.calls).toEqual([[['message']]]);
   });
