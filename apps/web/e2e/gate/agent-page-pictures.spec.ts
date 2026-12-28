@@ -8,7 +8,7 @@ import {
   user,
 } from '@interdomestik/database';
 import { readDisposableTargetClass } from '@interdomestik/database/seed-target-classification';
-import type { Locator, Page, TestInfo } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 
