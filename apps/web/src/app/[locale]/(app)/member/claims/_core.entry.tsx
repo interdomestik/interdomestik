@@ -3,7 +3,7 @@ import { CASE_PHASES, type CasePhaseName } from '@/components/case-phase/case-ph
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { MemberClaimsTable } from '@/components/dashboard/claims/member-claims-table';
-import { MemberPendingDocument } from '@/features/member/claims/components/member-pending-document';
+import { MemberPendingDocumentRow } from '@/features/member/claims/components/member-pending-document';
 import { InformationRequestReadRecovery } from '@/features/member/claims/components/information-request-read-recovery';
 import { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
 import * as Sentry from '@sentry/nextjs';
@@ -70,17 +70,13 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
               },
             ])
           )}
+          refreshRequestPreview
+          previewClaimId={pending?.claimId}
           nextRequest={
-            <InformationRequestReadRecovery failed={pending === undefined}>
-              {pending && (
-                <MemberPendingDocument
-                  claimId={pending.claimId}
-                  request={pending}
-                  testId="member-cases-next-request"
-                />
-              )}
-            </InformationRequestReadRecovery>
+            pending && <MemberPendingDocumentRow claimId={pending.claimId} request={pending} />
           }
+          nextRequestFailure={pending === undefined && <InformationRequestReadRecovery failed />}
+
           newCaseHref={newCase.href}
           newCaseLabel={newCase.kind === 'membership' ? newCaseLabel : undefined}
           newCaseAction={newCaseLabel}

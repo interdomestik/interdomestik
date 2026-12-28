@@ -16,14 +16,21 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ClaimsPage from './_core.entry';
 
-const { admit, pending } = vi.hoisted(() => ({ admit: vi.fn(), pending: vi.fn() }));
+const { admit, pending, refresh } = vi.hoisted(() => ({
+  admit: vi.fn(),
+  pending: vi.fn(),
+  refresh: vi.fn(),
+}));
 const loadTableMocks = vi.hoisted(
   () => () => import('@/components/dashboard/claims/member-claims-table-test-support')
 );
 
 vi.unmock('next-intl');
 vi.mock('next/navigation', async () => (await loadTableMocks()).nextNavigationMock());
-vi.mock('@/i18n/routing', async () => (await loadTableMocks()).routingMock());
+vi.mock('@/i18n/routing', async () => ({
+  ...(await loadTableMocks()).routingMock(),
+  useRouter: () => ({ push: navigation.push, refresh }),
+}));
 vi.mock('@/lib/privacy/require-member-acceptance', () => ({
   requireMemberAcceptancePage: admit,
 }));
@@ -124,16 +131,18 @@ describe('member claims list phases', () => {
     pending.mockResolvedValue(request);
     mockFetch(wireResponse(rows));
     const navigate = await renderClaims();
-    const card = screen.getByTestId('member-cases-next-request');
+    const card = await screen.findByTestId('member-cases-next-request');
     expect(card).toHaveTextContent(request.requestedInformation);
     expect(card.querySelector('time')).toHaveAttribute('datetime', request.dueAt);
+    expect(card).toHaveTextContent('Hapi i radhës');
+    expect(card).not.toHaveTextContent('Kush vepron');
     expect(screen.getByTestId('member-cases-next-request-upload')).toHaveAttribute(
       'href',
       '/member/claims/claim-1/upload?request=request-1'
     );
     expect(pending).toHaveBeenCalledExactlyOnceWith(authority);
     navigate('status=your-turn');
-    expect(card).toBeVisible();
+    expect(await screen.findByTestId('member-cases-next-request')).toBeVisible();
     navigate('status=office');
     expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
     navigate('status=your-turn&search=other');
@@ -166,13 +175,27 @@ describe('member claims list phases', () => {
     expect(rowFor('Member case')).toHaveAttribute('data-case-waiting', 'true');
   });
 
-  it('suppresses counts and rows on a failed read', async () => {
+  it('hides the stale request when a read fails and the retried list no longer reports its turn', async () => {
+    pending.mockResolvedValueOnce({
+      claimId: 'claim-1',
+      requestId: 'request-1',
+      requestedInformation: 'Foto e shasisë',
+      dueAt: '2096-12-29T11:00:00.000Z',
+    });
     mockFetch({ success: false, error: 'Request read failed' }, { ok: false });
     await renderClaims();
     await screen.findByRole('alert');
+    expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
     expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
     expect(screen.getByTestId('member-case-filter-your-turn')).toHaveTextContent(/^Radha juaj$/);
     expect(screen.getByTestId('member-case-filter-office')).toHaveTextContent(/^Punon zyra$/);
+
+    mockFetch(wireResponse(rows.slice(1)));
+    fireEvent.click(screen.getByRole('button', { name: common.common.tryAgain }));
+    await screen.findByRole('link', { name: 'Office case' });
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('member-case-filter-your-turn')).toHaveTextContent('0');
+    expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
   });
 
   it('waits for the single read before naming turns', async () => {

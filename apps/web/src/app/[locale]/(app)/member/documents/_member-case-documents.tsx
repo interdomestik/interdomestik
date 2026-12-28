@@ -60,7 +60,7 @@ function DocumentRow({ document }: Readonly<{ document: MemberDocumentItem }>) {
   const nameId = `document-name-${document.id}`;
   return (
     <li className={styles.row} data-testid="member-document-row">
-      <span data-slot="tile" aria-hidden="true">
+      <span data-slot="tile" aria-hidden="true" className="size-8 shrink-0">
         <FileText />
       </span>
       <div className={styles.text}>
@@ -77,7 +77,7 @@ function DocumentRow({ document }: Readonly<{ document: MemberDocumentItem }>) {
       </div>
       {document.sentByMember ? <Status tone="done">{t('received')}</Status> : null}
       <div className={styles.rowActions}>
-        <Button asChild size="sm" variant="outline" className="min-h-11 min-w-11">
+        <Button asChild size="sm" variant="outline" className="min-h-11 min-w-11 px-2">
           <a
             aria-describedby={nameId}
             href={`/api/documents/${encodeURIComponent(document.id)}/download?disposition=inline`}

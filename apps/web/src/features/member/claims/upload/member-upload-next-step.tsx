@@ -11,11 +11,39 @@ import { useTranslations } from 'next-intl';
 import { useTransition } from 'react';
 import type { MemberUploadRequestState } from './member-upload-steps';
 
-export function UploadNextStep({
-  checking,
+export function UploadCheckRequest({
   pinned,
   request,
-}: Readonly<{ checking: boolean; pinned: boolean; request: MemberUploadRequestState }>) {
+}: Readonly<{ pinned: boolean; request: MemberUploadRequestState }>) {
+  const t = useTranslations('claims.memberCase');
+  const open = request.kind === 'open' ? request.request : null;
+  const dueAt = request.kind === 'none' || request.kind === 'closed' ? request.dueAt : open?.dueAt;
+  return (
+    <>
+      {open && (
+        <div>
+          <dt>{t('request.from')}</dt>
+          <dd>
+            <RequestedDocument request={open} />
+          </dd>
+        </div>
+      )}
+      <div>
+        <dt>{t('next.until')}</dt>
+        <dd data-testid="member-upload-until">
+          {dueAt && <OfficeDeadline dueAt={dueAt} />}
+          {!dueAt && request.kind === 'unread' && <RequestsUnread retry={!pinned} />}
+          {!dueAt && request.kind !== 'unread' && t('upload.noDeadline')}
+        </dd>
+      </div>
+    </>
+  );
+}
+
+export function UploadNextStep({
+  pinned,
+  request,
+}: Readonly<{ pinned: boolean; request: MemberUploadRequestState }>) {
   const t = useTranslations('claims.memberCase');
   const open = request.kind === 'open' ? request.request : null;
   let until: React.ReactNode = t('upload.noDeadline');
@@ -33,8 +61,7 @@ export function UploadNextStep({
           value: (
             <>
               {open ? <RequestedDocument request={open} /> : null}
-              {!checking && <span className="block">{t('upload.chooseWhat')}</span>}
-              {checking && !open ? t('upload.check') : null}
+              <span className="block">{t('upload.chooseWhat')}</span>
             </>
           ),
         },

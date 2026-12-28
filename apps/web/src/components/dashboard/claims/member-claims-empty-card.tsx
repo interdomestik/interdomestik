@@ -46,7 +46,7 @@ export function MemberClaimsEmptyCard({
       })}
     </p>
   ) : null;
-  const canStart = showsSettledEmpty && effectivePage === 1 && !hasFilters;
+  const canStart = showsSettledEmpty && effectivePage === 1 && !hasFilters && !newCaseLabel;
 
   let action = null;
   if (pageEmptyMessage) {
@@ -63,7 +63,7 @@ export function MemberClaimsEmptyCard({
   } else if (canStart) {
     action = (
       <Link className={PAGE_LINK} href={newCaseHref}>
-        {newCaseLabel ?? t('empty.createFirst')}
+        {t('empty.createFirst')}
       </Link>
     );
   }

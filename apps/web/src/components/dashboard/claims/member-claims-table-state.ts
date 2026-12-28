@@ -103,17 +103,24 @@ function useMemberClaimsPageNavigation(
   return { getPageLinkProps, isPagePending, isPending, keepsEmptyPage };
 }
 
-function useMemberClaimsRetry(requestKey: string, refetch: () => Promise<unknown>) {
+function useMemberClaimsRetry(
+  requestKey: string,
+  refetch: () => Promise<unknown>,
+  refreshPreview: boolean
+) {
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const [retryKey, setRetryKey] = useState<string | null>(null);
   const retryInFlight = useRef(false);
-  const isRetrying = retryKey === requestKey;
+  const isRetrying = retryKey === requestKey || refreshing;
 
   async function retry() {
-    if (retryInFlight.current) return;
+    if (retryInFlight.current || refreshing) return;
     retryInFlight.current = true;
     setRetryKey(requestKey);
     try {
       await refetch();
+      if (refreshPreview) startRefresh(() => router.refresh());
     } finally {
       retryInFlight.current = false;
       setRetryKey(null);
@@ -160,7 +167,8 @@ function useMemberClaimsRetainedResult(
 export function useMemberClaimsListState(
   viewer: string,
   locale: string,
-  t: ReturnType<typeof useTranslations<'claims'>>
+  t: ReturnType<typeof useTranslations<'claims'>>,
+  refreshPreview = false
 ) {
   const searchParams = useSearchParams();
   const statusFilter = searchParams.get('status') || undefined;
@@ -208,7 +216,7 @@ export function useMemberClaimsListState(
     isPlaceholderData,
     isEmptyLaterPage
   );
-  const { isRetrying, retry } = useMemberClaimsRetry(requestKey, refetch);
+  const { isRetrying, retry } = useMemberClaimsRetry(requestKey, refetch, refreshPreview);
   const retainedResult = useMemberClaimsRetainedResult(
     requestKey,
     data,
@@ -247,7 +255,12 @@ export function useMemberClaimsListState(
     effectivePage,
     hasFilters: Boolean(searchQuery || statusFilter),
     showsNextRequest:
-      !searchQuery && (!statusFilter || statusFilter === 'all' || statusFilter === 'your-turn'),
+      !isError &&
+      !isRetrying &&
+      !isPlaceholderData &&
+      Boolean(data) &&
+      !searchQuery &&
+      (!statusFilter || statusFilter === 'all' || statusFilter === 'your-turn'),
     isPlaceholderData,
     isRetrying,
     pageEmptyMessage,

@@ -100,7 +100,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
         url => url.pathname === claimPath && url.hash === `#${requestAnchor}`
       );
       const hero = member.page.getByTestId('member-case-hero').filter({ visible: true });
-      await expect(hero.getByText('S4 member-visible assessment explanation')).toBeVisible();
+      await expect(hero.getByText('S4 repair estimate')).toBeVisible();
       const card = member.page.getByTestId('claim-information-request').filter({ visible: true });
       await expect(card).toHaveAttribute('id', requestAnchor);
       await expect(card).toBeInViewport();
@@ -115,15 +115,17 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       const html = await member.page.content();
       expect(html).not.toContain(rows[0].correlationId);
       expect(html).not.toContain(fixture.staffId);
-      const upload = member.page.getByTestId('member-claim-upload').filter({ visible: true });
+      const upload = card.getByTestId('member-claim-upload');
       const uploadHref = `${routes.memberClaimDetail(fixture.claimId, testInfo)}/upload?request=${rows[0].id}`;
-      await expect(upload).toBeVisible();
+      await expect(card).toBeFocused();
+      await member.page.keyboard.press('Tab');
+      await expect(upload).toBeFocused();
       await expect(upload).toHaveAccessibleName('Shtoni dokumentin');
       await expect(upload).toHaveAttribute('href', uploadHref);
       await expect(member.page.locator(`a[href="${uploadHref}"]`)).toHaveCount(1);
       await expect(member.page.getByTestId('staff-information-request-form')).toHaveCount(0);
 
-      await upload.click();
+      await member.page.keyboard.press('Enter');
       await uploadMemberFile(member.page, {
         name: 'request-evidence.pdf',
         mimeType: 'application/pdf',
@@ -133,6 +135,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
         .getByTestId('member-upload-received')
         .getByRole('link', { name: 'Kthehuni te rasti' })
         .click();
+      await openMemberCaseSection(member.page, `#${requestAnchor}`);
       await expect(card).toContainText('request-evidence.pdf', { timeout: 15_000 });
       await expect(card).toContainText('Radha e zyrës');
       await gotoApp(member.page, routes.member(testInfo), testInfo, {
@@ -231,7 +234,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
           .locator('details')
           .filter({ has: member.page.locator(`#${requestAnchor}`) })
           .locator(':scope > summary')
-          .getByText('Zyra e ka parë këtë dokument.', { exact: true })
+          .getByText('Çfarë është konfirmuar?', { exact: true })
       ).toBeVisible();
       await openMemberCaseSection(member.page, `#${requestAnchor}`);
       await expect(card).toContainText('Zyra e ka parë këtë dokument.');

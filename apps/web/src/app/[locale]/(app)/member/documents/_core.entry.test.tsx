@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   select: vi.fn(),
   pending: vi.fn(),
+  membership: vi.fn(),
   capture: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error('Not found');
@@ -47,7 +48,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('../claims/new-case-entry.server', () => ({
-  resolveMemberNewCaseEntry: () => Promise.resolve({ kind: 'case', href: '/member/claims/new' }),
+  resolveMemberNewCaseEntry: mocks.membership,
 }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: (
@@ -176,16 +177,19 @@ describe('member documents page inventory', () => {
     }
   );
 
-  it('falls back to starting a case, with no case link, when the member owns no case', async () => {
+  it('points to My Cases without another membership lookup when the member owns no case', async () => {
     mocks.query.mockReset();
     mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    mocks.membership.mockRejectedValueOnce(new Error('membership unavailable'));
     admit('member');
     render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
 
     expect(screen.getByTestId('member-documents-empty-state')).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'claims.memberCase.documents.startCase' })
-    ).toHaveAttribute('href', '/member/claims/new');
+    expect(screen.getByRole('link', { name: 'dashboard.portal.home.my_cases' })).toHaveAttribute(
+      'href',
+      '/member/claims'
+    );
+    expect(mocks.membership).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('link', { name: 'claims.memberCase.documents.openCase' })
     ).not.toBeInTheDocument();
@@ -230,6 +234,16 @@ describe('member documents page inventory', () => {
       '/member/claims/claim-1/upload?request=request-1'
     );
     expect(mocks.pending).toHaveBeenCalledOnce();
+  });
+
+  it('shows retry without an intake invitation when no case is known and the request read fails', async () => {
+    mocks.query.mockReset().mockResolvedValue([]);
+    mocks.pending.mockRejectedValueOnce(new Error('requests unavailable'));
+    admit('member');
+    render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
+    expect(screen.getByTestId('member-documents-turn-unread')).toBeVisible();
+    expect(screen.queryByTestId('member-documents-empty-state')).not.toBeInTheDocument();
+    expect(mocks.membership).not.toHaveBeenCalled();
   });
 
   it('keeps the documents and says so when the requests cannot be read', async () => {

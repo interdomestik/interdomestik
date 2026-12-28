@@ -19,9 +19,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { withMemberActorRoleOnSession } from '../../actor-role-on-session';
 import { getInformationRequests } from '@interdomestik/domain-claims';
 import { ClaimInformationRequests } from '@/features/member/claims/components/ClaimInformationRequests';
-import { memberCaseHeroState } from '@/features/member/claims/components/member-case-hero-state';
 import { getClaimActions } from '@/components/ops/adapters/claims';
-import { MemberInformationRequestUpload } from '@/features/member/claims/components/member-information-request-card';
 
 interface PageProps {
   params: Promise<{
@@ -82,20 +80,11 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
   };
 
   const turn = resolveMemberCaseTurn(informationRequests);
-  const officeRequests =
-    turn.kind === 'office'
-      ? informationRequests?.filter(request => request.status === 'open')
-      : undefined;
   const turnStatus = memberCaseTurnStatus(turn, claim.caseCompanionNextStep);
   const t = await getTranslations('claims');
   const canUpload = getClaimActions(serializedClaim, t).secondary.some(
     action => action.id === 'upload' && action.visible !== false
   );
-  const heroState = memberCaseHeroState(serializedClaim, turn);
-  const heroRequestId =
-    canUpload && turn.kind === 'member' && (heroState === 'you' || heroState === 'returned')
-      ? turn.request.requestId
-      : undefined;
   const phase = casePhaseFromStatus(claim.status);
   let phaseTurn: CasePhaseTurn = null;
   if (turnStatus.label === 'you') phaseTurn = 'you';
@@ -118,22 +107,10 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
           audience="member"
           claimId={id}
           requests={informationRequests}
-          uploadInEvidence={turn.kind === 'office'}
-          heroRequestId={heroRequestId}
+          showConfirmation
         />
       }
-      informationRequestUploads={officeRequests?.map(request => (
-        <div key={request.requestId}>
-          <p>{request.requestedInformation}</p>
-          <MemberInformationRequestUpload claimId={id} request={request} />
-        </div>
-      ))}
       canUpload={canUpload}
-      seenRequestDocumentName={
-        informationRequests
-          ?.flatMap(request => request.evidence)
-          .find(evidence => evidence.acknowledgedAt)?.documentName
-      }
       turn={turn}
       claim={serializedClaim}
       currentUser={{

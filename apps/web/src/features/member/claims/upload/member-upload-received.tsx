@@ -4,7 +4,7 @@ import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import { Link } from '@/i18n/routing';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { Button, Card, PageHead, Status } from '@interdomestik/ui';
-import { ArrowRight, CircleCheck, Clock, Upload } from 'lucide-react';
+import { ArrowRight, Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { MemberUploadLink } from './member-upload-link';
@@ -52,27 +52,37 @@ export function MemberUploadReceived({
         linkAs={Link}
         title={t('received.title')}
       />
-      <div
-        className="flex min-w-0 flex-wrap items-start gap-2 [&_[data-slot=status]]:max-w-full [&_[data-slot=status]]:whitespace-normal"
-        data-testid="member-upload-confirmed-facts"
-      >
-        <Status tone="done">
-          <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
-          {t('phase.sent')}
-        </Status>
-        <Status tone="done">
-          <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
-          {t('documents.received')}
-        </Status>
-        {requestId && (
-          <Status tone="waiting">
-            <Clock aria-hidden="true" className="size-4 shrink-0" />
-            {t('received.pendingReview')}
-          </Status>
+      <ol className={styles.receiptStates} data-testid="member-upload-confirmed-facts">
+        <li>
+          <Status tone="done">{t('phase.sent')}</Status>
+        </li>
+        <li>
+          <Status tone="done">{t('documents.received')}</Status>
+        </li>
+        {requestId && !seen && (
+          <li>
+            <Status tone="waiting">{t('received.pendingReview')}</Status>
+          </li>
         )}
-      </div>
+        {seen && (
+          <li>
+            <Status tone="done">{t('request.seen')}</Status>
+          </li>
+        )}
+        {closedWithFile && (
+          <li>
+            <Status tone="done">{t('request.closedWith')}</Status>
+          </li>
+        )}
+      </ol>
+      <Button asChild size="xl">
+        <Link href={caseHref}>
+          {t('received.openCase')}
+          <ArrowRight aria-hidden="true" />
+        </Link>
+      </Button>
       <Card>
-        <dl className={styles.facts}>
+        <dl className={`${styles.facts} ${styles.receiptFacts}`}>
           {reference ? (
             <div>
               <dt>{t('received.reference')}</dt>
@@ -97,14 +107,6 @@ export function MemberUploadReceived({
           </div>
         </dl>
       </Card>
-      {seen && <p>{t('request.seen')}</p>}
-      {closedWithFile && <p>{t('request.closedWith')}</p>}
-      <Button asChild size="xl">
-        <Link href={caseHref}>
-          {t('received.openCase')}
-          <ArrowRight aria-hidden="true" />
-        </Link>
-      </Button>
       <InformationRequestReadRecovery failed={Boolean(requestsUnread)}>
         {waitingRequest && (
           <MemberPendingDocument

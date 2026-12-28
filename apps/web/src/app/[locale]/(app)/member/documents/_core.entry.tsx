@@ -14,8 +14,6 @@ import { notFound } from 'next/navigation';
 import { MemberCaseDocuments } from './_member-case-documents';
 import styles from './member-documents.module.css';
 
-import { resolveMemberNewCaseEntry } from '../claims/new-case-entry.server';
-
 export default async function DocumentsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
@@ -24,10 +22,11 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
   const { authority, session } = admission.authorized;
   if (isAgent(session.user.role)) notFound();
 
-  const [t, tDocs, tNav] = await Promise.all([
+  const [t, tDocs, tNav, home] = await Promise.all([
     getTranslations('claims.memberCase'),
     getTranslations('documents'),
     getTranslations('dashboard.member_assistance.bottomNav'),
+    getTranslations('dashboard.portal.home'),
   ]);
 
   const cases = await getMemberCaseDocuments(authority).catch((error: unknown) => {
@@ -39,9 +38,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
     Sentry.captureException(error);
     return undefined;
   });
-  const newCase = cases?.length === 0 && !pending ? await resolveMemberNewCaseEntry() : null;
   const tError = await getTranslations('common.portalError');
-  const tGate = await getTranslations('claims.gate');
 
   return (
     <div
@@ -83,7 +80,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
           testId="member-documents-read-failed"
         />
       )}
-      {newCase && (
+      {cases?.length === 0 && pending === null && (
         <div data-testid="member-documents-empty-state">
           <StateBlock
             kind="empty"
@@ -91,9 +88,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ loca
             description={t('documents.noCaseHint')}
             action={
               <Button asChild size="xl" data-testid="member-documents-create-claim">
-                <Link href={newCase.href}>
-                  {newCase.kind === 'membership' ? tGate('view_plans') : t('documents.startCase')}
-                </Link>
+                <Link href="/member/claims">{home('my_cases')}</Link>
               </Button>
             }
           />

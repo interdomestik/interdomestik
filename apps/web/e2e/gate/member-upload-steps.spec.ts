@@ -79,9 +79,14 @@ test.describe('Member sends a document', () => {
       await expect(deadline).toHaveAttribute('datetime', fixture.dueAt.toISOString());
       await expect(deadline).toHaveText(formatPilotDateTime(fixture.dueAt, locale, ''));
 
-      await seen(page, 'member-claim-head')
-        .getByRole('link', { name: copy.case.addDocument })
-        .click();
+      const requestCard = detail.locator(`#information-request-${fixture.requestId}`);
+      await seen(page, 'member-claim-hero')
+        .locator(`a[href="#information-request-${fixture.requestId}"]`)
+        .press('Enter');
+      await expect(requestCard).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(requestCard.getByRole('link', { name: copy.case.addDocument })).toBeFocused();
+      await page.keyboard.press('Enter');
       await expect(page).toHaveURL(url => url.searchParams.get('request') === fixture.requestId);
       await chooseMemberFile(page, estimate);
       expect(await stored(fixture)).toEqual([]);
@@ -117,19 +122,20 @@ test.describe('Member sends a document', () => {
         .getByRole('link', { name: copy.received.openCase })
         .click();
       await expect(seen(page, 'member-claim-turn')).toHaveText(copy.phase.office);
-      await expect(seen(page, 'member-case-turn-until').locator('time')).toHaveCount(0);
-      await expect(
-        detail.getByTestId('member-case-hero').getByText(copy.upload.toDocuments)
-      ).toBeVisible();
+      const hero = detail.getByTestId('member-case-hero');
+      await expect(hero.locator('time')).toHaveCount(0);
+      await expect(hero.getByText(copy.phase.noAction)).toBeVisible();
+      await expect(hero.getByRole('link')).toHaveCount(1);
+      await openMemberCaseSection(page, '#member-claim-detail-progress');
+      await expect(seen(page, 'member-case-turn-until')).toHaveText(copy.request.officeHours);
       const uploadHref = `${routes.memberClaimDetail(fixture.claimId, locale)}/upload?request=${fixture.requestId}`;
       const uploadLinks = detail.locator('a[href="' + uploadHref + '"]');
       await expect(uploadLinks).toHaveCount(1);
       await expect(detail.locator('a[href$="/upload"]')).toHaveCount(0);
       await expect(uploadLinks).toBeHidden();
-      const evidence = '#member-claim-detail-evidence';
-      await openMemberCaseSection(page, evidence);
+      await openMemberCaseSection(page, `#information-request-${fixture.requestId}`);
       await expect(
-        detail.locator(evidence).getByRole('link', { name: copy.request.addAnother })
+        requestCard.getByRole('link', { name: copy.request.addAnother })
       ).toHaveAttribute('href', uploadHref);
     });
   });

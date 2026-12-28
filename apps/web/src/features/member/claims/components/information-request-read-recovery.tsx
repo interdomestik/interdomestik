@@ -11,7 +11,8 @@ import { useEffect, useRef, useTransition, type ReactNode } from 'react';
 export function InformationRequestReadRecovery({
   failed,
   children,
-}: Readonly<{ failed: boolean; children?: ReactNode }>) {
+  quiet = false,
+}: Readonly<{ failed: boolean; children?: ReactNode; quiet?: boolean }>) {
   const t = useTranslations('claims.informationRequests');
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -53,7 +54,7 @@ export function InformationRequestReadRecovery({
       tabIndex={-1}
       aria-label={t('title')}
       data-testid="information-request-read-region"
-      className="min-w-0 space-y-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className={`min-w-0 space-y-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${quiet ? 'sr-only focus:not-sr-only' : ''}`}
     >
       {failed ? (
         <div className="space-y-3" data-testid="information-request-read-recovery">

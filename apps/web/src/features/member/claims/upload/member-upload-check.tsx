@@ -15,6 +15,7 @@ type CheckFailure = Exclude<UploadFailure, { kind: 'badFile' }>;
 export function MemberUploadCheck({
   caseHref,
   caseTitle,
+  requestSummary,
   checking,
   choice,
   failure,
@@ -24,6 +25,7 @@ export function MemberUploadCheck({
 }: Readonly<{
   caseHref: string;
   caseTitle: string;
+  requestSummary: React.ReactNode;
   /** The answer is missing and is being looked for: nothing is claimed about the document. */
   checking: boolean;
   choice: UploadChoice & { file: File };
@@ -44,7 +46,8 @@ export function MemberUploadCheck({
   return (
     <>
       <Card>
-        <dl className={styles.facts} data-testid="member-upload-facts">
+        <dl className={`${styles.facts} ${styles.checkFacts}`} data-testid="member-upload-facts">
+          {requestSummary}
           {facts.map(([term, value]) => (
             <div key={term}>
               <dt>{term}</dt>
@@ -54,12 +57,7 @@ export function MemberUploadCheck({
         </dl>
       </Card>
 
-      {mayBeSaved || sending ? null : (
-        <div>
-          <Status tone="attention">{t('unsent')}</Status>
-          <p className="type-small mt-1">{t('unsentHint')}</p>
-        </div>
-      )}
+      {mayBeSaved || sending ? null : <Status tone="attention">{t('unsent')}</Status>}
 
       {failure ? <FailureNotice caseHref={caseHref} failure={failure} /> : null}
 
@@ -77,9 +75,12 @@ export function MemberUploadCheck({
         </Button>
       )}
       {mayBeSaved || sending ? null : (
-        <Button asChild size="xl" variant="outline">
-          <Link href={caseHref}>{t('cancel')}</Link>
-        </Button>
+        <>
+          <Button asChild size="xl" variant="outline">
+            <Link href={caseHref}>{t('cancel')}</Link>
+          </Button>
+          <p className="type-small">{t('unsentHint')}</p>
+        </>
       )}
     </>
   );

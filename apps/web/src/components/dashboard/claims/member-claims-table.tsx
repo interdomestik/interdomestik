@@ -23,6 +23,9 @@ type MemberClaimsTableProps = Readonly<{
   phases: Readonly<Partial<Record<CasePhaseName, PhaseViews>>>;
   newCaseAction?: string;
   nextRequest?: ReactNode;
+  previewClaimId?: string;
+  nextRequestFailure?: ReactNode;
+  refreshRequestPreview?: boolean;
 }>;
 
 export function MemberClaimsTable(props: MemberClaimsTableProps) {
@@ -36,6 +39,9 @@ function MemberClaimsViewerTable({
   phases,
   newCaseAction,
   nextRequest,
+  previewClaimId,
+  nextRequestFailure,
+  refreshRequestPreview,
 }: MemberClaimsTableProps) {
   const locale = useLocale();
   const t = useTranslations('claims');
@@ -62,7 +68,7 @@ function MemberClaimsViewerTable({
     totalPages,
     totalPagesLabel,
     viewerRejected,
-  } = useMemberClaimsListState(viewer, locale, t);
+  } = useMemberClaimsListState(viewer, locale, t, refreshRequestPreview);
 
   const regionRef = useRef<HTMLElement>(null);
   const removedFocusedControl = useRef<HTMLElement>(null);
@@ -84,14 +90,15 @@ function MemberClaimsViewerTable({
 
   if (viewerRejected) return null;
 
-  // A retained empty-page card already carries the updating copy; show it only once.
   const showsUpdating = !keepsEmptyPage && Boolean(retainedResult?.data.claims.length);
   const showsLoading =
     !showsError && !keepsEmptyPage && (!data || (isPlaceholderData && !showsUpdating));
   const showsSettledEmpty = !showsError && !isPlaceholderData && data?.claims.length === 0;
   const showsCapped = !showsError && !isPlaceholderData && data?.memberCounts?.capped;
+  const matchesPreviewCase = data?.claims.some(
+    claim => claim.id === previewClaimId && claim.waitingForMember
+  );
   const hasRows = !showsError && !showsLoading && Boolean(data?.claims.length);
-  // Keep the retained rows' links mounted at their original pagination endpoints.
   const controlPage = data?.page ?? effectivePage;
   // The indicator describes the rows on screen, which stay the previous page while updating.
   const controlPageLabel = isPlaceholderData
@@ -140,16 +147,9 @@ function MemberClaimsViewerTable({
             showSearch={(data?.memberCounts?.all ?? 0) > 10}
             counts={showsError || isPlaceholderData ? undefined : data?.memberCounts}
           />
-          <Link
-            href={newCaseHref}
-            data-testid="create-claim-button"
-            className="inline-flex min-h-11 min-w-11 items-center rounded-md px-3 py-2 text-sm font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {newCaseAction}
-          </Link>
         </div>
       )}
-      {showsNextRequest && nextRequest}
+      {showsNextRequest && (nextRequestFailure || (matchesPreviewCase && nextRequest))}
       <section
         aria-busy={Boolean(isPending || showsLoading)}
         aria-label={t('title')}
@@ -276,6 +276,11 @@ function MemberClaimsViewerTable({
           </output>
         )}
       </section>
+      {newCaseAction && (
+        <Link href={newCaseHref} data-testid="create-claim-button" className={PAGE_LINK}>
+          {newCaseAction}
+        </Link>
+      )}
       <p aria-live="polite" className={announcementClassName}>
         {resultStatus}
       </p>

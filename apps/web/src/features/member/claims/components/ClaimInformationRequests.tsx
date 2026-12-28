@@ -14,6 +14,8 @@ import { useEffect, useRef, useState } from 'react';
 import { formatPilotDateTime, resolveDateLocale } from '@/lib/utils/date';
 import { getRequestNextAction } from './information-request-next-action';
 import { useInformationRequestArrival } from './information-request-arrival';
+import { MemberClaimSection } from './member-claim-section';
+import { CircleCheck } from 'lucide-react';
 import { InformationRequestEvidenceReceipt } from './information-request-evidence-receipt';
 import styles from './information-request-documents.module.css';
 
@@ -37,15 +39,13 @@ export function ClaimInformationRequests({
   canAcknowledge = false,
   claimId,
   requests,
-  uploadInEvidence = false,
-  heroRequestId,
+  showConfirmation = false,
 }: {
   readonly audience: 'member' | 'staff';
   readonly canAcknowledge?: boolean;
   readonly claimId: string;
   readonly requests: PublicInformationRequest[] | null;
-  readonly uploadInEvidence?: boolean;
-  readonly heroRequestId?: string;
+  readonly showConfirmation?: boolean;
 }) {
   const t = useTranslations('claims.informationRequests');
   const tCase = useTranslations('claims.memberCase.case');
@@ -74,6 +74,13 @@ export function ClaimInformationRequests({
   // One persistent region across failure, retry and success keeps keyboard focus recoverable.
   if (displayRequests === null) return <InformationRequestReadRecovery failed />;
   if (!displayRequests.length) {
+    if (showConfirmation) {
+      return (
+        <InformationRequestReadRecovery failed={false} quiet>
+          <p data-testid="information-request-empty">{t('empty')}</p>
+        </InformationRequestReadRecovery>
+      );
+    }
     return (
       <InformationRequestReadRecovery failed={false}>
         <Card>
@@ -100,7 +107,6 @@ export function ClaimInformationRequests({
               key={request.requestId}
               claimId={claimId}
               request={request}
-              uploadInEvidence={uploadInEvidence || request.requestId === heroRequestId}
             />
           );
         }
@@ -226,11 +232,10 @@ export function ClaimInformationRequests({
   );
   return (
     <InformationRequestReadRecovery failed={false}>
-      {memberList ? (
-        <div className="space-y-3">
-          <h3 className="type-label">{tCase('whatConfirmed')}</h3>
+      {memberList && showConfirmation ? (
+        <MemberClaimSection label={tCase('whatConfirmed')} icon={CircleCheck}>
           {list}
-        </div>
+        </MemberClaimSection>
       ) : (
         list
       )}

@@ -2,9 +2,10 @@
 
 import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
-import { Upload } from 'lucide-react';
-import { useTranslations } from 'next-intl';
-import { OfficeDeadline, RequestedDocument } from './member-case-turn-box';
+import { formatPilotDateTime } from '@/lib/utils/date';
+import { ChevronRight, Upload } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { hasOfficeDeadlinePassed, OfficeDeadline, RequestedDocument } from './member-case-turn-box';
 import { MemberNextStep } from './member-next-step';
 
 type PendingRequest = Pick<
@@ -38,6 +39,40 @@ export function MemberPendingDocument({
       >
         {t('case.addDocument')}
         <Upload aria-hidden="true" className="shrink-0" />
+      </MemberUploadLink>
+    </div>
+  );
+}
+
+export function MemberPendingDocumentRow({
+  claimId,
+  request,
+}: Readonly<{
+  claimId: string;
+  request: Omit<PendingRequest, 'explanationForMember'>;
+}>) {
+  const t = useTranslations('claims.memberCase');
+  const locale = useLocale();
+  return (
+    <div data-testid="member-cases-next-request">
+      <MemberUploadLink
+        claimId={claimId}
+        requestId={request.requestId}
+        testId="member-cases-next-request-upload"
+        variant="outline"
+        className="h-auto min-h-11 w-full justify-between whitespace-normal rounded-xl bg-card px-4 py-2 text-start"
+      >
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          <span className="type-label block text-muted-foreground">{t('next.label')}</span>
+          <span className="block">
+            {request.requestedInformation} ·{' '}
+            <time dateTime={request.dueAt}>{formatPilotDateTime(request.dueAt, locale, '')}</time>
+          </span>
+          {hasOfficeDeadlinePassed(request.dueAt) && (
+            <span className="block text-sm">{t('case.deadlinePassed')}</span>
+          )}
+        </span>
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
       </MemberUploadLink>
     </div>
   );

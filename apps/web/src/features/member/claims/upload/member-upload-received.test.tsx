@@ -62,6 +62,27 @@ describe('MemberUploadReceived', () => {
     );
   });
 
+  it('renders one mark per fact in a single ordered reading sequence before the action', () => {
+    received('sq', { seen: true, closedWithFile: true });
+    const copy = sq.claims.memberCase;
+    const facts = screen.getByRole('list');
+    expect([...facts.children].map(item => item.textContent)).toEqual([
+      copy.phase.sent,
+      copy.documents.received,
+      copy.request.seen,
+      copy.request.closedWith,
+    ]);
+    for (const fact of facts.children) {
+      expect(fact.querySelectorAll('[data-slot="status-mark"]')).toHaveLength(1);
+      expect(fact.querySelector('svg')).toBeNull();
+    }
+    const back = screen.getByRole('link', { name: copy.received.openCase });
+    expect(
+      back.compareDocumentPosition(screen.getByTestId('member-upload-document')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   it('invents neither a time nor a reference', () => {
     received('sq', { receivedAt: null, reference: null });
     expect(screen.getByTestId('member-upload-received-at')).toHaveTextContent(

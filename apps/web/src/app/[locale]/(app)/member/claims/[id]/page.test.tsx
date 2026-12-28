@@ -207,22 +207,11 @@ describe('ClaimDetailsPage', () => {
           informationRequests: expect.objectContaining({
             props: expect.objectContaining({
               requests: [second, first],
-              uploadInEvidence: progress === 'submitted',
-              heroRequestId: progress === 'submitted' ? undefined : first.requestId,
+              showConfirmation: true,
             }),
           }),
-          informationRequestUploads: progress === 'submitted' ? expect.any(Array) : undefined,
         })
       );
-      if (progress === 'submitted') {
-        const props = hoisted.memberClaimDetailOpsPageMock.mock.lastCall?.[0] as {
-          informationRequestUploads: { key: string }[];
-        };
-        expect(props.informationRequestUploads.map(row => row.key)).toEqual([
-          second.requestId,
-          first.requestId,
-        ]);
-      }
     }
   );
 

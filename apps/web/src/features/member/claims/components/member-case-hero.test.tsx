@@ -85,11 +85,11 @@ function hero(claim: MemberClaimDetailOpsClaim, requests: PublicInformationReque
 }
 
 describe('member case head', () => {
-  it('shows the actual missing photo, stored deadline and one existing upload step', () => {
+  it('shows the actual missing photo, stored deadline and one request-card link', () => {
     const card = hero(claimFor('verification'), [request]);
     expect(card).toHaveAttribute('data-state', 'you');
     expect(within(card).getByText('Mungon fotoja e numrit të shasisë.')).toBeVisible();
-    expect(within(card).getByText(request.explanationForMember)).toBeVisible();
+    expect(within(card).queryByText(request.explanationForMember)).not.toBeInTheDocument();
     expect(screen.getByTestId('member-case-turn-until')).toHaveTextContent(/^01\.01\.2000 11:00$/u);
     expect(screen.getByTestId('member-case-turn-until').querySelector('time')).toHaveAttribute(
       'datetime',
@@ -97,10 +97,9 @@ describe('member case head', () => {
     );
     expect(within(card).getByText(claims.claims.memberCase.request.late)).toBeVisible();
     expect(within(card).getAllByRole('link')).toHaveLength(1);
-    expect(within(card).getByRole('link', { name: 'Shtoni foton' })).toHaveAttribute(
-      'href',
-      '/member/claims/case-1/upload?request=request-1'
-    );
+    expect(
+      within(card).getByRole('link', { name: dashboard.dashboard.portal.home.open_request })
+    ).toHaveAttribute('href', '#information-request-request-1');
   });
 
   it('shows only the date for a deadline at the end of the office day', () => {
@@ -117,7 +116,14 @@ describe('member case head', () => {
     expect(screen.getByTestId('member-claim-turn')).toHaveTextContent('Punon zyra');
     expect(card.querySelector('time')).toBeNull();
     expect(within(card).getByText(claims.claims.memberCase.phase.noAction)).toBeVisible();
-    expect(within(card).queryByTestId('member-claim-upload')).not.toBeInTheDocument();
+    expect(within(card).getAllByRole('link')).toHaveLength(1);
+    expect(
+      within(card).queryByText(claims.claims.memberCase.request.officeHours)
+    ).not.toBeInTheDocument();
+    expect(within(card).queryByText(request.explanationForMember)).not.toBeInTheDocument();
+    expect(
+      within(card).queryByText(claims.claims.memberCase.upload.toDocuments)
+    ).not.toBeInTheDocument();
   });
 
   it.each([

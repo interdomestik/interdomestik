@@ -35,8 +35,6 @@ import {
 interface MemberClaimDetailOpsPageProps {
   informationRequests?: ReactNode;
   canUpload?: boolean;
-  informationRequestUploads?: ReactNode;
-  seenRequestDocumentName?: string;
   turn: MemberCaseTurn;
   phase: ReactNode;
   hasPhaseLabel: boolean;
@@ -53,8 +51,6 @@ export function MemberClaimDetailOpsPage({
   claim,
   currentUser,
   informationRequests,
-  informationRequestUploads,
-  seenRequestDocumentName,
   turn,
   phase,
   hasPhaseLabel,
@@ -136,6 +132,8 @@ export function MemberClaimDetailOpsPage({
         }
       />
 
+      {informationRequests && <div className={styles.confirmed}>{informationRequests}</div>}
+
       <div className={styles.history}>
         <MemberClaimSection label={t('memberCase.case.history')} icon={History}>
           <aside
@@ -160,13 +158,6 @@ export function MemberClaimDetailOpsPage({
           label={tContinuity('progress')}
           icon={TrendingUp}
           notice={lateRequest ? t('memberCase.case.deadlinePassed') : notice}
-          summaryText={
-            seenRequestDocumentName && (
-              <span>
-                {seenRequestDocumentName} · <span>{t('memberCase.request.seen')}</span>
-              </span>
-            )
-          }
           alert={turn.kind === 'unread' || lateRequest}
           visibleNotice={turn.kind === 'unread' || lateRequest}
           childErrorLabel={t('informationRequests.downloadError')}
@@ -183,7 +174,9 @@ export function MemberClaimDetailOpsPage({
               progressSummary={claim.progressSummary}
             />
             {claim.status === 'submitted_to_airline' && <p>{t('status.submitted_to_airline')}</p>}
-            {informationRequests}
+            {turn.kind === 'office' && (
+              <p data-testid="member-case-turn-until">{t('memberCase.request.officeHours')}</p>
+            )}
           </section>
         </MemberClaimSection>
 
@@ -250,7 +243,6 @@ export function MemberClaimDetailOpsPage({
               className="min-w-0 scroll-mt-24"
               tabIndex={-1}
             >
-              {informationRequestUploads}
               <MemberClaimEvidenceSection
                 claimId={claim.id}
                 showGeneralUpload={turn.kind === 'lifecycle'}

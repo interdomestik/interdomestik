@@ -17,7 +17,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { MemberUploadCheck } from './member-upload-check';
 import { MemberUploadChoose, type UploadChoice } from './member-upload-choose';
 import { memberUploadReceivedHref } from './member-upload-href';
-import { UploadNextStep } from './member-upload-next-step';
+import { UploadCheckRequest, UploadNextStep } from './member-upload-next-step';
 import styles from './member-upload.module.css';
 import { classifyUploadFailure, settleUploadFailure, type UploadFailure } from './upload-outcome';
 
@@ -180,7 +180,11 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
   const pinned = upload.uploading || upload.pending !== null;
 
   return (
-    <div ref={page} className={styles.page} data-testid={`member-upload-${step}`}>
+    <div
+      ref={page}
+      className={`${styles.page} ${reviewing ? styles.checkPage : ''}`}
+      data-testid={`member-upload-${step}`}
+    >
       {reviewing && !pinned ? (
         <button type="button" data-slot="page-head-back" onClick={() => show('choose')}>
           <ArrowLeft aria-hidden="true" />
@@ -200,11 +204,12 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
           {t('requestGone')}
         </p>
       ) : null}
-      <UploadNextStep checking={reviewing} pinned={pinned} request={request} />
+      {!reviewing && <UploadNextStep pinned={pinned} request={request} />}
       {reviewing && choice.file ? (
         <MemberUploadCheck
           caseHref={caseHref}
           caseTitle={caseTitle}
+          requestSummary={<UploadCheckRequest pinned={pinned} request={request} />}
           choice={{ ...choice, file: choice.file }}
           failure={failure?.kind === 'badFile' ? null : failure}
           checking={checking}

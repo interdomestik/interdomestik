@@ -13,7 +13,7 @@ test.describe('Member Documents Upload Entry', () => {
     const claimCards = page
       .locator('[data-testid^="member-documents-claim-"]')
       .filter({ visible: true });
-    const emptyState = page.getByTestId('member-documents-create-claim');
+    const emptyState = page.getByTestId('member-documents-create-claim').filter({ visible: true });
 
     await expect
       .poll(
@@ -30,34 +30,42 @@ test.describe('Member Documents Upload Entry', () => {
 
     if (cardCount === 0) {
       await expect(emptyState).toBeVisible();
+      await emptyState.press('Enter');
+      await expect(page.getByTestId('member-cases-page').filter({ visible: true })).toBeVisible();
       return;
     }
 
-    const caseLinks = claimCards.locator('a[href*="/member/claims/"]');
+    const caseLinks = claimCards.locator('a[href*="/member/claims/"]').filter({ visible: true });
     await expect(caseLinks).toHaveCount(cardCount);
 
     const requested = page.getByTestId('member-documents-turn-upload').filter({ visible: true });
-    const entry = requested.or(caseLinks.first()).first();
-    const target = await entry.getAttribute('href');
-    expect(target).toMatch(/\/member\/claims\/[^/?]+(?:\/upload\?request=[^&]+)?$/);
-    await entry.click();
-    let href = target;
-    if (!target?.includes('/upload?')) {
-      await expect(
-        page.getByTestId('member-claim-detail-page').filter({ visible: true })
-      ).toBeVisible();
-      const heroUpload = page.getByTestId('member-claim-upload').filter({ visible: true });
-      if (!(await heroUpload.isVisible())) {
-        await openMemberCaseSection(page, '#member-claim-detail-evidence');
-      }
-      const action = heroUpload
-        .or(page.locator('#member-claim-detail-evidence:visible a[href*="/upload"]'))
-        .first();
-      href = await action.getAttribute('href');
-      expect(href).toMatch(/\/member\/claims\/[^/]+\/upload(\?request=[0-9a-f-]+)?$/);
-      expect(href).toContain(`${target}/upload`);
-      await action.click();
-    }
+    const requestHref = (await requested.isVisible()) ? await requested.getAttribute('href') : null;
+    const requestedCase = requestHref?.split('/upload?')[0];
+    const caseLink = requestedCase
+      ? caseLinks.and(page.locator(`a[href="${requestedCase}"]`))
+      : caseLinks.first();
+    const target = await caseLink.getAttribute('href');
+    expect(target).toMatch(/\/member\/claims\/[^/?]+$/);
+    await caseLink.press('Enter');
+    const detail = page.getByTestId('member-claim-detail-page').filter({ visible: true });
+    await expect(detail).toBeVisible();
+    const evidence = '#member-claim-detail-evidence';
+    const cards = detail.getByTestId('claim-information-request');
+    const requestLinks = cards.locator('a[href*="/upload?request="]');
+    const requestAction = requestHref
+      ? requestLinks.and(page.locator(`a[href="${requestHref}"]`))
+      : requestLinks.first();
+    const hasRequest = (await requestLinks.count()) > 0;
+    const action = hasRequest ? requestAction : detail.locator(`${evidence} a[href$="/upload"]`);
+    await openMemberCaseSection(
+      page,
+      hasRequest ? '[data-testid="claim-information-requests"]' : evidence
+    );
+    const href = await action.getAttribute('href');
+    expect(href).toMatch(/\/member\/claims\/[^/]+\/upload(\?request=[0-9a-f-]+)?$/);
+    expect(href).toContain(`${target}/upload`);
+    if (requestHref) expect(href).toBe(requestHref);
+    await action.press('Enter');
     await expect(uploadStep(page, 'choose')).toBeVisible();
     expect(page.url()).toContain(href!);
     await expect(uploadStep(page, 'choose').getByTestId('member-upload-chosen')).toBeEmpty();
