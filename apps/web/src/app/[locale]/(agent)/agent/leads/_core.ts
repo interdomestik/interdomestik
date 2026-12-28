@@ -13,7 +13,7 @@ type MemberLeadRow = Awaited<
 >[number];
 
 type LeadScope = { tenantId: string; agentId: string; branchId: string };
-type AgentPaymentQueueContext = {
+type AgentLeadContext = {
   session: { user: { id: string; role?: string | null; branchId?: string | null } };
   authority: TenantAuthority;
 };
@@ -58,9 +58,9 @@ export async function getAgentLeadsCore(
   });
 }
 
-function paymentQueueAgent({ session, authority }: AgentPaymentQueueContext) {
+export function agentLeadScope({ session, authority }: AgentLeadContext): LeadScope {
   const { id, role, branchId } = session.user;
-  const { principal } = readTenantAuthority(authority);
+  const { principal, tenantId } = readTenantAuthority(authority);
   if (
     role !== 'agent' ||
     !branchId?.trim() ||
@@ -68,27 +68,23 @@ function paymentQueueAgent({ session, authority }: AgentPaymentQueueContext) {
     principal.userId !== id ||
     principal.branchId !== branchId
   ) {
-    throw new Error('Agent payment queue requires matching session authority');
+    throw new Error('Agent lead read requires matching session authority');
   }
-  return { agentId: id, branchId };
+  return { tenantId, agentId: id, branchId };
 }
 
-export async function getAgentPendingLeads(context: AgentPaymentQueueContext) {
-  const agent = paymentQueueAgent(context);
-  return withTenantAuthority(context.authority, db => {
-    const { tenantId } = readTenantAuthority(context.authority);
-    return getAgentLeadsCore({ tenantId, ...agent }, { db }, true);
-  });
+export async function getAgentPendingLeads(context: AgentLeadContext) {
+  const scope = agentLeadScope(context);
+  return withTenantAuthority(context.authority, db => getAgentLeadsCore(scope, { db }, true));
 }
 
-export async function getAgentPendingLeadCount(context: AgentPaymentQueueContext) {
-  const agent = paymentQueueAgent(context);
+export async function getAgentPendingLeadCount(context: AgentLeadContext) {
+  const scope = agentLeadScope(context);
   return withTenantAuthority(context.authority, async tx => {
-    const { tenantId } = readTenantAuthority(context.authority);
     const [row] = await tx
       .select({ total: count() })
       .from(memberLeads)
-      .where(pendingPaymentWhere({ tenantId, ...agent }));
+      .where(pendingPaymentWhere(scope));
     return row.total;
   });
 }

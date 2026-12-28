@@ -1,6 +1,22 @@
 {
   "agent": {
+    "renewals": {
+      "readFailed": "Renewals could not be loaded.",
+      "empty": "No memberships expire within 14 days.",
+      "lastDay": "Last covered day {date}"
+    },
+    "contactProgress": {
+      "title": "From contact to member",
+      "current": "This month",
+      "previous": "Last month",
+      "contacts": "Contacts",
+      "becameMembers": "Became members",
+      "closed": "Closed",
+      "range": "{start} – {end}",
+      "rate": "{value} became members"
+    },
     "home": {
+      "renewals": "Expiring within 14 days",
       "today": "Today",
       "waitingForPayment": "Awaiting payment",
       "paymentQueueReadFailed": "The contacts awaiting payment could not be loaded.",

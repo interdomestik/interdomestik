@@ -1,6 +1,22 @@
 {
   "agent": {
+    "renewals": {
+      "readFailed": "Verlängerungen konnten nicht geladen werden.",
+      "empty": "Keine Mitgliedschaft läuft innerhalb von 14 Tagen ab.",
+      "lastDay": "Letzter gültiger Tag {date}"
+    },
+    "contactProgress": {
+      "title": "Vom Kontakt zum Mitglied",
+      "current": "Diesen Monat",
+      "previous": "Letzten Monat",
+      "contacts": "Kontakte",
+      "becameMembers": "Mitglied geworden",
+      "closed": "Abgeschlossen",
+      "range": "{start} – {end}",
+      "rate": "{value} wurden Mitglieder"
+    },
     "home": {
+      "renewals": "Laufen innerhalb von 14 Tagen ab",
       "today": "Heute",
       "waitingForPayment": "Warten auf Zahlung",
       "paymentQueueReadFailed": "Die Liste der Kontakte mit ausstehender Zahlung konnte nicht geladen werden.",

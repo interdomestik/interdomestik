@@ -2,12 +2,13 @@ import { getAgentUsers } from '@/actions/agent-users';
 import { AgentUsersFilters } from '@/components/agent/agent-users-filters';
 import { AgentUsersSections } from '@/components/agent/agent-users-sections';
 import { canOpenAgentClientDetail } from '@/features/agent/clients/client-detail-access';
+import { AgentRenewalsPage } from '@/features/agent/clients/components/agent-renewals-page';
 import { getCachedSession } from '@/lib/auth.server';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 type Props = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ search?: string }>;
+  searchParams: Promise<{ search?: string; filter?: string | string[] }>;
 };
 
 export default async function AgentUsersPage({
@@ -18,6 +19,12 @@ export default async function AgentUsersPage({
   setRequestLocale(locale);
 
   const query = await searchParams;
+  if (query.filter === 'renewals') {
+    return AgentRenewalsPage({
+      locale,
+      search: typeof query.search === 'string' ? query.search : undefined,
+    });
+  }
   const users = await getAgentUsers({ search: query.search });
   const session = await getCachedSession();
   const canOpenProfiles = canOpenAgentClientDetail(session?.user?.role);

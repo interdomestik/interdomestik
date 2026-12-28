@@ -1,6 +1,22 @@
 {
   "agent": {
+    "renewals": {
+      "readFailed": "Обновувањата не се вчитаа.",
+      "empty": "Ниту едно членство не истекува во следните 14 дена.",
+      "lastDay": "Последен ден {date}"
+    },
+    "contactProgress": {
+      "title": "Од контакт до член",
+      "current": "Овој месец",
+      "previous": "Минатиот месец",
+      "contacts": "Контакти",
+      "becameMembers": "Станаа членови",
+      "closed": "Затворени",
+      "range": "{start} – {end}",
+      "rate": "{value} станаа членови"
+    },
     "home": {
+      "renewals": "Истекуваат во следните 14 дена",
       "today": "Денес",
       "waitingForPayment": "Чекаат уплата",
       "paymentQueueReadFailed": "Списокот на контакти што чекаат уплата не се вчита.",

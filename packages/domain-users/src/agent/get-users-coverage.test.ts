@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { getAgentUsersCore } from './get-users';
+import { getAgentRenewals, getAgentUsersCore } from './get-users';
 import type { UserSession } from '../types';
 
 const h = vi.hoisted(() => ({
   resolve: vi.fn(),
   context: vi.fn(),
-  tx: { query: { user: { findMany: vi.fn() } } },
+  tx: { select: vi.fn(), query: { user: { findMany: vi.fn() } } },
 }));
 vi.mock('@interdomestik/database', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database')>()),
@@ -41,6 +41,81 @@ beforeEach(() => {
     callback(h.tx)
   );
   h.tx.query.user.findMany.mockResolvedValue([{ id: 'member-1', subscriptions: [row] }]);
+});
+
+describe('agent renewals', () => {
+  const branchId = 'branch-1';
+  const agent = { id: 'agent-1', role: 'agent', tenantId: 'tenant-1', branchId };
+  const agentAuthority = mintTestTenantAuthority('tenant-1', {
+    userId: agent.id,
+    role: 'agent',
+    branchId,
+  });
+  // The clock changes during this 14-day interval. The upper bound is Skopje midnight.
+  const now = new Date('2027-03-20T10:00:00Z');
+  const before = new Date('2027-04-02T22:00:00.000Z');
+
+  it('includes only a known, strictly future active direct end before the Skopje cutoff', async () => {
+    const eligible = {
+      ...row,
+      status: 'active',
+      branchId,
+      currentPeriodEnd: new Date(before.getTime() - 1),
+    };
+    const cases = {
+      eligible,
+      cutoff: { ...eligible, currentPeriodEnd: before },
+      expired: { ...eligible, currentPeriodEnd: now },
+      unknown: { ...eligible, currentPeriodEnd: null },
+      paused: { ...eligible, status: 'paused' },
+      foreignBranch: { ...eligible, branchId: 'branch-2' },
+      unknownBranch: { ...eligible, branchId: null },
+      sponsored: eligible,
+    };
+    const ids = Object.keys(cases);
+    h.tx.select.mockReturnValue({
+      from: () => ({ where: () => ids.map(memberId => ({ memberId })) }),
+    });
+    h.tx.query.user.findMany.mockResolvedValue(
+      ids.map(id => ({ id, name: id, email: `${id}@example.test`, subscriptions: [eligible] }))
+    );
+    h.resolve.mockResolvedValue(
+      new Map(
+        Object.entries(cases).map(([id, subscription]) => [
+          id,
+          id === 'sponsored' ? sponsor : { source: 'subscription', subscription },
+        ])
+      )
+    );
+    const result = await getAgentRenewals({
+      session: { user: agent },
+      authority: agentAuthority,
+      now,
+    });
+    expect(result).toEqual([
+      {
+        id: 'eligible',
+        name: 'eligible',
+        email: 'eligible@example.test',
+        end: eligible.currentPeriodEnd,
+        start: undefined,
+      },
+    ]);
+  });
+
+  it.each([{ role: 'member' }, { branchId: ' ' }, { branchId: 'branch-2' }, { id: 'other-agent' }])(
+    'refuses a nonmatching session before opening a transaction: %j',
+    async overrides => {
+      await expect(
+        getAgentRenewals({
+          session: { user: { ...agent, ...overrides } },
+          authority: agentAuthority,
+          now,
+        })
+      ).rejects.toThrow('Unauthorized');
+      expect(h.context).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('agent effective membership projection', () => {

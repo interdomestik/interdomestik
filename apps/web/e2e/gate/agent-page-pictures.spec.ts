@@ -19,6 +19,7 @@ import { getProjectUrlInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
 import { signInFixtureAgent, withAgentMessageFixture } from './agent-message-visibility.fixture';
+import { captureAgentDates } from './agent-dates-pictures.fixture';
 import { capture, captureAgentMoney, MISSING, RAW_KEY, SIZES } from './agent-page-pictures.fixture';
 import { countryOf } from './member-upload-steps.fixture';
 
@@ -67,7 +68,7 @@ async function checkClientCards(page: Page, rows: Locator, expectedHref: string,
 }
 
 test('WP-18 agent home, registration, clients and workspace pictures', async ({ page }, info) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   test.skip(
     !OUT || !['gate-ks-sq', 'gate-mk-mk'].includes(info.project.name),
     'SQ/MK with VIS_OUT'
@@ -128,6 +129,8 @@ test('WP-18 agent home, registration, clients and workspace pictures', async ({ 
       await gotoApp(page, `/${locale}/agent`, info, { marker: 'agent-home-view' });
       const decline = seen(page, 'cookie-consent-decline');
       if (await decline.isVisible()) await decline.click();
+      await captureAgentDates({ page, info, locale, directory, fixture });
+      await gotoApp(page, `/${locale}/agent`, info, { marker: 'agent-home-view' });
 
       const home = seen(page, 'agent-home-view');
       const registration = seen(home, 'agent-home-add');

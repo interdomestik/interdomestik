@@ -1,5 +1,5 @@
 import { getActionContext } from '@/actions/commissions/context';
-import { getAgentUsersCore } from '@/actions/agent-users/get';
+import { getAgentRenewals, getAgentUsersCore } from '@/actions/agent-users/get';
 import { LogActivityDialog } from '@/components/crm/log-activity-dialog';
 import { canOpenAgentClientDetail } from '@/features/agent/clients/client-detail-access';
 import { CreateLeadDialog } from '@/features/agent/leads/components/CreateLeadDialog';
@@ -9,7 +9,7 @@ import { isMember } from '@/lib/roles';
 import { formatNumber } from '@/lib/utils/number';
 import { ensureTenantId } from '@interdomestik/shared-auth';
 import { Button, PageHead, Row, RowList } from '@interdomestik/ui';
-import { ArrowRight, Clock, Eye, UsersRound } from 'lucide-react';
+import { ArrowRight, CalendarDays, Clock, Eye, UsersRound } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 
@@ -37,6 +37,7 @@ export async function AgentDashboardV2Page({
   const tNav = await getTranslations('nav');
   const tDock = await getTranslations('dashboard.member_assistance.bottomNav');
   const tMembers = await getTranslations('agent-members.members.table');
+  const tRenewals = await getTranslations('agent.renewals');
   const { session, authority } = await getActionContext();
   if (!session?.user || !authority) redirect('/auth/login');
   ensureTenantId(session);
@@ -45,14 +46,16 @@ export async function AgentDashboardV2Page({
   const isPro = ['pro', 'office'].includes(tier);
   const branchId = session.user.branchId;
   const canUseContacts = isAgent && isPro && Boolean(branchId?.trim());
-  const [[contacts, roster, pending], tools] = await Promise.all([
+  const hasAgentBranch = isAgent && Boolean(branchId?.trim());
+  const [[contacts, roster, pending, renewals], tools] = await Promise.all([
     Promise.allSettled([
       canUseContacts && branchId
         ? readAgentHomeContacts({ agentId: session.user.id, authority, branchId })
         : null,
       // The list permits wider access for admins. The home preview is only the agent's own members.
       isAgent ? getAgentUsersCore({ session, authority }) : null,
-      isAgent && branchId?.trim() ? getAgentPendingLeadCount({ session, authority }) : null,
+      hasAgentBranch ? getAgentPendingLeadCount({ session, authority }) : null,
+      hasAgentBranch ? getAgentRenewals({ session, authority }).then(rows => rows.length) : null,
     ] as const),
     AgentHomeTools({ session, authority, locale, isPro, isAgent }),
   ]);
@@ -126,28 +129,49 @@ export async function AgentDashboardV2Page({
           )}
         </div>
         <div className={styles.column}>
-          {(pending.status === 'rejected' || pending.value !== null) && (
-            <section
-              className="min-w-0 rounded-panel border bg-card p-4"
-              data-testid="agent-home-payment-queue"
-            >
+          {hasAgentBranch && (
+            <section className="min-w-0 rounded-panel border bg-card p-4">
               <h2>{t('home.today')}</h2>
-              <RowList>
-                <Row
-                  title={t('home.waitingForPayment')}
-                  icon={<Clock />}
-                  href="/agent/leads?status=payment_pending"
-                  linkAs={Link}
-                  status={
-                    pending.status === 'fulfilled' && pending.value !== null ? (
-                      <strong>{formatNumber(pending.value, locale)}</strong>
-                    ) : undefined
-                  }
-                />
+              <div data-testid="agent-home-payment-queue">
+                <RowList>
+                  <Row
+                    title={t('home.waitingForPayment')}
+                    icon={<Clock />}
+                    href="/agent/leads?status=payment_pending"
+                    linkAs={Link}
+                    status={
+                      pending.status === 'fulfilled' && pending.value !== null ? (
+                        <strong>{formatNumber(pending.value, locale)}</strong>
+                      ) : undefined
+                    }
+                  />
+                </RowList>
+                {pending.status === 'rejected' && (
+                  <p role="alert">{t('home.paymentQueueReadFailed')}</p>
+                )}
+              </div>
+              <RowList className="border-t" data-testid="agent-home-renewals">
+                {renewals.status === 'fulfilled' && renewals.value !== null && (
+                  <Row
+                    title={t('home.renewals')}
+                    icon={<CalendarDays />}
+                    href="/agent/clients?filter=renewals"
+                    linkAs={Link}
+                    status={
+                      <strong data-testid="agent-renewal-count">
+                        {formatNumber(renewals.value, locale)}
+                      </strong>
+                    }
+                  />
+                )}
+                {renewals.status === 'rejected' && (
+                  <Row
+                    title={t('home.renewals')}
+                    icon={<CalendarDays />}
+                    detail={<span role="alert">{tRenewals('readFailed')}</span>}
+                  />
+                )}
               </RowList>
-              {pending.status === 'rejected' && (
-                <p role="alert">{t('home.paymentQueueReadFailed')}</p>
-              )}
             </section>
           )}
           {isAgent && (

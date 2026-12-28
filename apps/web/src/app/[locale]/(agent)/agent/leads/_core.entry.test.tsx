@@ -25,6 +25,11 @@ vi.mock('next/navigation', () => ({
   redirect: hoisted.redirectMock,
 }));
 
+vi.mock('next-intl/server', () => ({
+  getTranslations: async () => (key: string) => key,
+}));
+vi.mock('@/i18n/routing', () => ({ Link: () => null }));
+
 vi.mock('@/lib/auth', () => ({
   auth: {
     api: {
@@ -45,7 +50,8 @@ vi.mock('@/features/agent/leads/components/AgentLeadsProPage', () => ({
   AgentLeadsProPage: () => null,
 }));
 
-vi.mock('./_core', () => ({
+vi.mock('./_core', async importOriginal => ({
+  ...(await importOriginal<typeof import('./_core')>()),
   getAgentLeadsCore: hoisted.getAgentLeadsCoreMock,
   getAgentPendingLeads: hoisted.getAgentPendingLeads,
 }));
@@ -54,8 +60,12 @@ import AgentLeadsEntry from './_core.entry';
 import AgentLeadsPage from './page';
 import AgentWorkspaceLeadsPage from '../workspace/leads/page';
 
-const authority = mintTestTenantAuthority('tenant-1');
 const agentUser = { id: 'agent-1', role: 'agent', tenantId: 'tenant-1', branchId: 'branch-1' };
+const authority = mintTestTenantAuthority('tenant-1', {
+  userId: agentUser.id,
+  role: agentUser.role,
+  branchId: agentUser.branchId,
+});
 
 type Page = typeof AgentLeadsEntry;
 
@@ -73,10 +83,10 @@ const injected = {
   tenantId: 'tenant-2',
 };
 
-function render(page: Page, status?: string) {
+function render(page: Page, status?: string, cohort?: string) {
   const props = {
     params: Promise.resolve(injected),
-    searchParams: Promise.resolve({ ...injected, status }),
+    searchParams: Promise.resolve({ ...injected, status, cohort }),
   };
   return page(props as never);
 }
@@ -215,5 +225,31 @@ describe.each([
     const result = await render(page, 'payment_pending');
 
     expect(result.props).toMatchObject({ leads: [], paymentPending: true, readFailed: true });
+  });
+
+  it('opens the cohort member list and omits a status-only conversion', async () => {
+    authorizeAs(agentUser);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-05-14T10:00:00Z'));
+    const createdAt = new Date('2027-05-13T10:00:00Z');
+    const converted = {
+      id: 'converted',
+      createdAt,
+      status: 'converted',
+      convertedUserId: 'member-1',
+    };
+    hoisted.getAgentLeadsCoreMock.mockResolvedValueOnce([
+      converted,
+      { ...converted, id: 'status-only', convertedUserId: null },
+    ]);
+    try {
+      const result = await render(page, undefined, 'currentMembers');
+      expect(result.props).toMatchObject({
+        leads: [converted],
+        cohort: { title: 'becameMembers' },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -8,6 +8,7 @@ const hoisted = vi.hoisted(() => ({
   ensureTenantIdMock: vi.fn(() => 'tenant-1'),
   getAgentLeaderboardCoreMock: vi.fn(),
   getAgentUsersCore: vi.fn(),
+  getAgentRenewals: vi.fn(),
   readAgentHomeCrmContact: vi.fn(),
   getAgentLeadsCore: vi.fn(),
   getAgentPendingLeadCount: vi.fn(),
@@ -76,7 +77,10 @@ vi.mock('@/actions/leaderboard/get', () => ({
   getAgentLeaderboardCore: hoisted.getAgentLeaderboardCoreMock,
 }));
 
-vi.mock('@/actions/agent-users/get', () => ({ getAgentUsersCore: hoisted.getAgentUsersCore }));
+vi.mock('@/actions/agent-users/get', () => ({
+  getAgentUsersCore: hoisted.getAgentUsersCore,
+  getAgentRenewals: hoisted.getAgentRenewals,
+}));
 vi.mock('@/adapters/crm/agent-home-contact-repository', () => ({
   readAgentHomeCrmContact: hoisted.readAgentHomeCrmContact,
 }));
@@ -175,6 +179,7 @@ beforeEach(() => {
   });
   hoisted.branchFindFirstMock.mockResolvedValue({ name: 'Prishtina' });
   hoisted.getAgentUsersCore.mockResolvedValue([]);
+  hoisted.getAgentRenewals.mockResolvedValue([]);
   hoisted.getAgentLeadsCore.mockResolvedValue([]);
   hoisted.getAgentPendingLeadCount.mockResolvedValue(0);
   hoisted.readAgentHomeCrmContact.mockResolvedValue(null);

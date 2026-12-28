@@ -248,5 +248,27 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     render(await AgentDashboardV2Page({ locale: 'en' }));
     expect(hoisted.getAgentPendingLeadCount).not.toHaveBeenCalled();
     expect(screen.queryByTestId('agent-home-payment-queue')).not.toBeInTheDocument();
+    expect(hoisted.getAgentRenewals).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('agent-home-renewals')).not.toBeInTheDocument();
+  });
+
+  it('uses the renewal list for the home count and destination', async () => {
+    hoisted.getAgentRenewals.mockResolvedValueOnce([{ id: 'm1' }, { id: 'm2' }]);
+    render(await AgentDashboardV2Page({ locale: 'en' }));
+    const link = screen.getByRole('link', { name: /home.renewals/ });
+    expect(link).toHaveAttribute('href', '/agent/clients?filter=renewals');
+    expect(within(link).getByTestId('agent-renewal-count')).toHaveTextContent('2');
+    expect(hoisted.getAgentRenewals).toHaveBeenCalledWith({
+      authority: sessionAuthority,
+      session: expect.objectContaining({ user: expect.objectContaining({ id: 'agent-1' }) }),
+    });
+  });
+
+  it('shows a failed renewal read without a count', async () => {
+    hoisted.getAgentRenewals.mockRejectedValueOnce(new Error('renewal read failed'));
+    render(await AgentDashboardV2Page({ locale: 'en' }));
+    const renewal = within(screen.getByTestId('agent-home-renewals'));
+    expect(renewal.getByRole('alert')).toHaveTextContent('readFailed');
+    expect(renewal.queryByTestId('agent-renewal-count')).not.toBeInTheDocument();
   });
 });

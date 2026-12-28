@@ -133,3 +133,21 @@ export function AgentLeadTimeline({ lead }: Readonly<{ lead: AgentLeadPro }>) {
     />
   );
 }
+export function filterAgentLeadRows(leads: AgentLeadPro[], activeTab: string, searchQuery: string) {
+  const query = searchQuery.toLowerCase();
+  return leads.filter(lead => {
+    if (activeTab === 'new' && lead.status !== 'new') return false;
+    if (activeTab === 'contacted' && !['contacted', 'payment_pending'].includes(lead.status ?? ''))
+      return false;
+    if (activeTab === 'converted' && lead.status !== 'converted') return false;
+    if (activeTab === 'lost' && lead.status !== 'lost') return false;
+
+    return (
+      !query ||
+      lead.firstName?.toLowerCase().includes(query) ||
+      lead.lastName?.toLowerCase().includes(query) ||
+      lead.email?.toLowerCase().includes(query) ||
+      lead.phone?.includes(query)
+    );
+  });
+}

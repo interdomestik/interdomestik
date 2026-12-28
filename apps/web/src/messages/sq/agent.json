@@ -1,6 +1,22 @@
 {
   "agent": {
+    "renewals": {
+      "readFailed": "Rinovimet nuk u ngarkuan.",
+      "empty": "Asnjë anëtarësim nuk skadon brenda 14 ditëve.",
+      "lastDay": "Dita e fundit {date}"
+    },
+    "contactProgress": {
+      "title": "Nga kontakt në anëtar",
+      "current": "Këtë muaj",
+      "previous": "Muajin e kaluar",
+      "contacts": "Kontaktet",
+      "becameMembers": "U bënë anëtarë",
+      "closed": "Të mbyllura",
+      "range": "{start} – {end}",
+      "rate": "{value} u bënë anëtarë"
+    },
     "home": {
+      "renewals": "Skadojnë brenda 14 ditëve",
       "today": "Sot",
       "waitingForPayment": "Presin pagesën",
       "paymentQueueReadFailed": "Lista e kontakteve që presin pagesën nuk u ngarkua.",

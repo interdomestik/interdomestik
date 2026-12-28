@@ -1,6 +1,22 @@
 {
   "agent": {
+    "renewals": {
+      "readFailed": "Obnove nisu učitane.",
+      "empty": "Nijedno članstvo ne ističe u narednih 14 dana.",
+      "lastDay": "Poslednji dan pokrića {date}"
+    },
+    "contactProgress": {
+      "title": "Od kontakta do člana",
+      "current": "Ovog meseca",
+      "previous": "Prošlog meseca",
+      "contacts": "Kontakti",
+      "becameMembers": "Postali članovi",
+      "closed": "Zatvoreni",
+      "range": "{start} – {end}",
+      "rate": "Učlanjeno {value} kontakata"
+    },
     "home": {
+      "renewals": "Ističu u narednih 14 dana",
       "today": "Danas",
       "waitingForPayment": "Čekaju uplatu",
       "paymentQueueReadFailed": "Lista kontakata koji čekaju uplatu nije učitana.",
