@@ -1,16 +1,15 @@
 import { bootstrapMigrationLedger } from './migration-execution-bootstrap';
 import { inspectMigrationLedgerCatalog } from './migration-ledger-catalog';
 import {
-  checkReleaseOwnerAnchor,
-  checkReleaseOwnerPrefix,
+  checkReleaseOwnerAnchors,
+  checkReleaseOwnerPrefixes,
   observeReleasePublicSchema,
 } from './release-foreign-owner-admissions';
-import { checkWp08OwnerAnchor, checkWp08OwnerPrefix } from './release-wp08-owner-admission';
-import { checkK1OwnerAnchor, verifyK1Ledger } from './release-k1-owner-admission';
-import { checkOfficeOwnerAnchor, checkOfficeOwnerPrefix } from './release-office-owner-admission';
+import { verifyK1Ledger } from './release-k1-owner-admission';
 import { consumeReleaseAttempt, verifyBackend } from './release-migration-catalog';
 import { sha256, type JournalEntry } from './release-migration-journal';
 import { verifyReleaseShape } from './release-migration-shape';
+import { verifyPrivacyOwnerRights } from './release-privacy-owner-admission';
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import { isReleasePostgresVersion } from './release-postgres-version';
 import { assertTransactionalMigration } from './release-migration-sql';
@@ -25,9 +24,7 @@ import {
   readReleaseJournal,
   unregisteredRuntimeGrantsBoundary,
 } from './release-runtime-grants-migrations';
-
 export { readReleaseJournal, sha256 };
-
 type Plan = {
   backendMarkerSha256: string;
   journalSha256: string;
@@ -40,7 +37,6 @@ type Plan = {
   expand: JournalEntry | null;
   contract: JournalEntry | null;
 };
-
 type Request =
   | { mode: 'expand'; sponsor?: SponsorExpandOptions; runtimeGrants?: RuntimeGrantsExpandOptions }
   | { mode: 'recover'; plan: Plan }
@@ -168,10 +164,7 @@ export async function runReleaseMigrations(
   request: Request & { k1BindingSha256?: string },
   scratch: boolean
 ) {
-  checkReleaseOwnerAnchor(journal.entries);
-  checkWp08OwnerAnchor(journal.entries);
-  checkK1OwnerAnchor(journal.entries);
-  checkOfficeOwnerAnchor(journal.entries);
+  checkReleaseOwnerAnchors(journal.entries);
   if (request.mode === 'expand') assertKnownRuntimeGrantsPins(request.runtimeGrants?.pins);
   const plan =
     request.mode === 'expand'
@@ -182,7 +175,6 @@ export async function runReleaseMigrations(
     (!plan?.contract || JSON.stringify(request.plan) !== JSON.stringify(plan))
   )
     throw new Error('MANIFEST_PLAN_MISMATCH');
-
   // The same session lock covers the attempt reservation and migration transactions.
   // Recovery must acquire it too. The admin preflight closes the session after its final probe.
   await sql`SET lock_timeout = '15s'`;
@@ -202,9 +194,8 @@ export async function runReleaseMigrations(
   const inspect = async (readOnly = false) => {
     const identities = await verifyAuthority();
     const ledger = await readLedger(sql, journal.entries, readOnly);
-    checkReleaseOwnerPrefix(identities.wp12, ledger.count);
-    checkWp08OwnerPrefix(identities.wp08, ledger.count);
-    checkOfficeOwnerPrefix(identities.office, ledger.count);
+    checkReleaseOwnerPrefixes(identities, ledger.count);
+    await verifyPrivacyOwnerRights(sql, ledger.count);
     await verifyK1Ledger(sql, identities.k1, ledger.count, request.k1BindingSha256, readOnly);
     return ledger;
   };

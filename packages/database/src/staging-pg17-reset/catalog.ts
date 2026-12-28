@@ -11,6 +11,10 @@ const k1ReplayRoles = [
   'interdomestik_office_billing_owner',
   'interdomestik_office_call',
   'interdomestik_office_scope_issuer',
+  'interdomestik_privacy_owner',
+  'interdomestik_privacy_lookup',
+  'interdomestik_privacy_operator',
+  'interdomestik_privacy_approver',
 ];
 
 export async function readResetCatalog(sql: Session, managed: boolean, afterReplay = false) {

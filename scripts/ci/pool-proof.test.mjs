@@ -41,6 +41,18 @@ test('all registered selectors and their transitive edges are accounted for', ()
       'packages/database/test/runtime-grants-fixture.ts:45 inspectReleaseRuntimeAcl (release ACL inspection)'
     )
   );
+  const privacy = 'packages/database/test/pg/privacy-read-release.proof.ts';
+  assert.deepEqual(
+    controls.filter(site => site.startsWith(privacy + ':')),
+    [
+      privacy + ':120 inReleaseTransaction (privacy scratch transaction)',
+      privacy + ':124 observeReleasePublicSchema (privacy catalog inspection)',
+      privacy + ':125 verifiedReleaseLedger (privacy ledger inspection)',
+      privacy + ':128 verifyPrivacyOwnerRights (privacy admission inspection)',
+      privacy + ':141 inReleaseTransaction (privacy scratch transaction)',
+      privacy + ':143 queryPrivacyRights (privacy rights measurement)',
+    ]
+  );
   assert.ok(
     controls.includes(
       'packages/database/test/e2e-runtime-role-grants.test.ts:34 inspectReleaseRuntimeAcl (release ACL inspection)'

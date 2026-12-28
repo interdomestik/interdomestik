@@ -65,7 +65,17 @@ async function proveScratch(client: ScratchClient, scratch: URL, major: 16 | 17,
  * is checked before anything is created, and only roles this case added are dropped afterwards.
  */
 export async function proveOfficePostureShape(major: 16 | 17, shape: Shape) {
-  const url = process.env.DATABASE_URL;
+  await withReleaseCatalogShape(process.env.DATABASE_URL, major, shape, (client, scratch) =>
+    proveScratch(client, scratch, major, shape)
+  );
+}
+
+export async function withReleaseCatalogShape(
+  url: string | undefined,
+  major: 16 | 17,
+  shape: Shape,
+  work: (client: ScratchClient, scratch: URL) => Promise<void>
+) {
   assert.ok(url, `DATABASE_URL must name the disposable PostgreSQL ${major} superuser endpoint`);
   await withDisposableClient(url, { applicationName: 'office_posture_cluster' }, async admin => {
     const [server] = await admin<{ version: number }[]>`
@@ -91,7 +101,7 @@ export async function proveOfficePostureShape(major: 16 | 17, shape: Shape) {
           await withDisposableClient(
             scratch.href,
             { applicationName: 'office_posture_scratch' },
-            client => proveScratch(client, scratch, major, shape)
+            client => work(client, scratch)
           );
         });
       },

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { privacyOwnerTenantReadPolicies, readPublicPolicies } from './privacy-read-policy.fixture';
 import {
   insert,
   rejected,
@@ -11,15 +12,30 @@ import {
   withFixture,
 } from './sponsor-test-fixture';
 
+const sponsorPrivacyReadTables = new Set([
+  'sponsors',
+  'sponsor_handover_intents',
+  'sponsor_roster_entries',
+  'sponsor_mail_outbox',
+  'sponsor_handover_cancel_attempts',
+  'sponsor_handover_charges',
+]);
+
 for (const table of TABLES) {
   test(`${table}: access-tenant visibility, denied writes and WITH CHECK`, async t => {
     await withFixture(t, async ({ admin, a, b }) => {
-      const policies = await admin`select cmd, qual, with_check from pg_policies
-        where schemaname = 'public' and tablename = ${table}`;
-      assert.equal(policies.length, 1, 'No additional permissive policies');
-      assert.equal(policies[0]?.cmd, 'ALL');
-      assert.match(policies[0]?.qual ?? '', /app\.current_access_tenant_id/);
-      assert.equal(policies[0]?.with_check, policies[0]?.qual);
+      const policies = await readPublicPolicies(admin, table);
+      const tenantPolicy = policies.at(-1);
+      assert.deepEqual(
+        policies.slice(0, -1),
+        sponsorPrivacyReadTables.has(table) ? privacyOwnerTenantReadPolicies : []
+      );
+      assert.equal(tenantPolicy?.name, `${table}_tenant_policy`);
+      assert.equal(tenantPolicy?.cmd, 'ALL');
+      assert.equal(tenantPolicy?.permissive, 'PERMISSIVE');
+      assert.deepEqual(tenantPolicy?.roles, ['public']);
+      assert.match(tenantPolicy?.qual ?? '', /app\.current_access_tenant_id/);
+      assert.equal(tenantPolicy?.with_check, tenantPolicy?.qual);
       await restricted(admin, a, async tx => {
         const visible = await tx`select distinct tenant_id from ${tx(table)}`;
         assert.deepEqual(

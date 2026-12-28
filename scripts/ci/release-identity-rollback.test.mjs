@@ -34,11 +34,11 @@ function restored({ input }, release, via = null) {
 test('B01 completed A1 verifies directly and refuses replay or divergent journals', async t => {
   const w = world(t);
   const { first, journal } = rollbackFixture();
-  assert.equal(journal.entries.length, 130);
-  assert.equal(journal.entries.at(-1).tag, '0129_office_registration');
+  assert.equal(journal.entries.length, 132);
+  assert.equal(journal.entries.at(-1).tag, '0131_wp13c_privacy_read_rights');
   assert.equal(
     first.expected.record.ledgerSha256,
-    '1bf8e1c9601007387e03b87b88ac3d0b8a55ef3fd2e7e3d5faa1c3acde4ffc1c'
+    'db8292358632af913819d9895290265c04f80c67d7eca82f83db37e8359cfe99'
   );
   await step(w, 'fence');
   const request = (action, count) =>
@@ -65,7 +65,7 @@ test('B02 direct verification requires all ordered entries, exact journal pins a
   await step(w, 'fence');
   const request = qualificationRequest(w, first, journal);
   const { input } = request;
-  for (const count of [114, 125, 126, 127, 128, 129]) {
+  for (const count of [114, 125, 126, 127, 128, 129, 130, 131]) {
     const partial = qualificationRequest(w, first, journal, { count }).input;
     hold(partial, 'VERIFY_LEDGER_INCOMPLETE');
   }
@@ -95,8 +95,8 @@ test('B03 a committed contract retains B and verification waits for the complete
   await step(w, 'contract', { fields: { target: target(b) } });
   const request = (release, count) => qualificationRequest(w, release, journal, { count }).input;
   hold(request(b, 114), 'VERIFY_LEDGER_INCOMPLETE');
-  eligible(request(b, 130), 'VERIFY_ELIGIBLE', b);
-  hold(request(c, 130), 'TARGET_MISMATCH');
+  eligible(request(b, journal.entries.length), 'VERIFY_ELIGIBLE', b);
+  hold(request(c, journal.entries.length), 'TARGET_MISMATCH');
   hold(contract().input, 'ACTION_NOT_ALLOWED');
   assert.deepEqual({ ...foldOf(w).contractedTarget }, target(b));
 });

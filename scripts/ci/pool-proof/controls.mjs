@@ -60,6 +60,44 @@ control(
 const k1 = database + 'k1-role-writer-catalog.fixture.ts';
 control(k1, [12, 17], 'release-journal-ledger', 'inReleaseTransaction', 'K1 catalog rollback');
 control(k1, [14, 20], 'release-k1-owner-admission', 'verifyK1ExpandShape', 'K1 catalog inspection');
+// WP-13c checks admission, rolls back injected drift, and measures rights on
+// reserved scratch sessions. These calls do not supply an application transaction.
+const privacy = 'packages/database/test/pg/privacy-read-release.proof.ts';
+control(
+  privacy,
+  [120, 141],
+  'release-journal-ledger',
+  'inReleaseTransaction',
+  'privacy scratch transaction'
+);
+control(
+  privacy,
+  [124],
+  'release-foreign-owner-admissions',
+  'observeReleasePublicSchema',
+  'privacy catalog inspection'
+);
+control(
+  privacy,
+  [125],
+  'release-journal-ledger',
+  'verifiedReleaseLedger',
+  'privacy ledger inspection'
+);
+control(
+  privacy,
+  [128],
+  'release-privacy-owner-admission',
+  'verifyPrivacyOwnerRights',
+  'privacy admission inspection'
+);
+control(
+  privacy,
+  [143],
+  'release-privacy-owner-admission',
+  'queryPrivacyRights',
+  'privacy rights measurement'
+);
 for (const [file, line] of [
   ['runtime-grants-fixture.ts', 45],
   ['e2e-runtime-role-grants.test.ts', 34],

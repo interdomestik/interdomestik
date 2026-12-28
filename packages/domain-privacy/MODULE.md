@@ -37,3 +37,8 @@ used for a real person; its banner names the known limits, and one tested databa
 it before the pilot starts (`docs/pilot-entry-criteria.md`). Its statements run in
 `privacy-rights-procedure.rls.test.ts`, and its register of tables and buckets is
 compared with the schema in `privacy-personal-data-register.test.ts`.
+
+Migration `0130` starts the command that takes the place of these statements. Its
+relations, `privacy_requests`, `privacy_request_cases`, `privacy_scope_rows`,
+`privacy_map` and `privacy_map_links`, belong to this domain; `packages/database/MODULE.md`
+describes them. The review lists candidate files named only by another account’s run with the holder outside the scope. The data protection officer checks every table listed under `not_read` and records explicit role findings before any later step uses the scope.
