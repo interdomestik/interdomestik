@@ -90,7 +90,7 @@ async function proveE2eReservation(tx: TransactionSql, role: string) {
   assert.equal(reservation.tenantId, home);
   assert.equal(reservation.state, 'reserved');
   assert.equal(reservation.attempts, 0);
-  assert.equal(reservation.updatedAt.getTime(), reservation.createdAt.getTime());
+  assert.deepEqual(reservation.updatedAt, reservation.createdAt);
   const [clock] = await tx`select ${reservation.createdAt}::timestamptz >
     transaction_timestamp() as "afterStart"`;
   assert.equal(clock.afterStart, true);
