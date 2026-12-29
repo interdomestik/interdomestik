@@ -147,6 +147,7 @@ export const MANAGED_CASES = [
   'recovers a lost acknowledgement by checking the outcome, with no second write',
   'leaves no chosen file visible when another person signs in',
   'forgets one person when another signs in under the open screen',
+  'refuses the first check after an account change without a tab signal',
   'fits 320 px with full-size targets and one focus path',
   'fits 390 px with full-size targets and one focus path',
   'fits 1440 px with full-size targets and one focus path',

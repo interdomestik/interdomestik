@@ -1,5 +1,10 @@
 import type { Page } from '@playwright/test';
-import { switchAccountAndReopenImport } from './staff-member-import-switch.fixture';
+import {
+  accountMarker,
+  exchangeAccountCookies,
+  expectNoPreviousImport,
+  switchAccountAndReopenImport,
+} from './staff-member-import-switch.fixture';
 import {
   committedEffects,
   expect,
@@ -174,6 +179,73 @@ if (managedRun) {
       await expect(region(page).getByTestId('staff-import-eligible')).toBeVisible();
       await switchAccountAndReopenImport(page, peer, sheet.name);
       expect(await committedEffects()).toEqual(before);
+    });
+
+    test('refuses the first check after an account change without a tab signal', async ({
+      openAs,
+      tenant,
+    }) => {
+      const peer = await openAs('peer', SCREEN);
+      const before = await committedEffects();
+      const page = await openAs('staff', SCREEN);
+      const sheet = syntheticSheet(tenant, 2);
+      const chosen = region(page).getByTestId('staff-import-chosen-file');
+      const history = region(page).getByTestId('staff-import-history-row').first();
+      const checkButton = region(page).getByTestId('staff-import-check');
+      await region(page).locator('input[type="file"]').setInputFiles(sheet);
+      await expect(checkButton).toBeEnabled();
+      await expect(history).toBeVisible();
+      const marker = await accountMarker(page);
+      expect(marker).toMatch(/^[a-f0-9]{24}$/u);
+
+      let accountReads = 0;
+      let importRequests = 0;
+      page.on('request', request => {
+        if (new URL(request.url()).pathname === '/account-tab') accountReads++;
+        if (isAction(request)) importRequests++;
+      });
+      const importPath = new URL(page.url()).pathname;
+      // Keep R5 visible while inspecting it, before its automatic refresh opens the peer's screen.
+      let resumeRefresh = () => {};
+      const refresh = new Promise<void>(resolve => {
+        resumeRefresh = resolve;
+      });
+      await page.route(
+        url => url.pathname === importPath,
+        async route => {
+          if (route.request().headers().rsc === '1' && route.request().method() === 'GET') {
+            await refresh;
+          }
+          await route.fallback();
+        }
+      );
+      try {
+        await exchangeAccountCookies(page, peer);
+        const focusAt = await page.evaluate(() => {
+          window.dispatchEvent(new Event('focus'));
+          return performance.now();
+        });
+        expect(focusAt).toBeLessThan(30_000);
+        expect(await accountMarker(page)).toBe(marker);
+        await expect(chosen).toBeVisible();
+        await expect(chosen).toContainText(sheet.name);
+        await expect(history).toBeVisible();
+        expect(accountReads).toBe(0);
+
+        await checkButton.click();
+        const refused = page.getByTestId('staff-import-refused');
+        await expect(refused).toBeVisible();
+        await expect(refused.getByRole('button')).toHaveCount(0);
+        await expect(region(page)).toHaveCount(0);
+        await expect(page.locator('input[type="file"]')).toHaveCount(0);
+        await expectNoPreviousImport(page, sheet.name);
+        expect(await committedEffects()).toEqual(before);
+        expect(accountReads).toBe(1);
+        expect(importRequests).toBe(0);
+        expect(await accountMarker(page)).toBe(marker);
+      } finally {
+        resumeRefresh();
+      }
     });
 
     for (const width of [320, 390, 1440]) {
