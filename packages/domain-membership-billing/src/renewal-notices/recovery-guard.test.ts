@@ -15,8 +15,8 @@ it('selects renewal proof codes compatible with the frozen 0124 guard', () => {
   };
   const compareCodes = (left: string, right: string) => left.localeCompare(right, 'en');
   const definite = array(/\bdefinite constant text\[\] := ARRAY\[([^\]]+)\]/u);
-  expect([...definiteRenewalFailureCodes].toSorted(compareCodes)).toEqual(
-    definite.toSorted(compareCodes)
+  expect([...definiteRenewalFailureCodes].sort(compareCodes)).toEqual(
+    [...definite].sort(compareCodes)
   );
   expect([...definiteAuthorizedRenewalFailureCodes].sort(compareCodes)).toEqual([
     'email_suppressed',
