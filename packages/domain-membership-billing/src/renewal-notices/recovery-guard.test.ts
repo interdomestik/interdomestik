@@ -1,4 +1,4 @@
-import { PROVEN_NOT_ACCEPTED, provesNotAccepted } from '@interdomestik/database/constants';
+import { PROVEN_NOT_ACCEPTED, provesNotAccepted } from '@interdomestik/domain-communications/types';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { definiteAuthorizedRenewalFailureCodes, definiteRenewalFailureCodes } from './recovery';

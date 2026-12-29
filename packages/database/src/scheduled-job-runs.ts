@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
-import { provesNotAccepted } from './delivery-codes';
 import { tenantSettings } from './schema/tenants';
 import type { TenantTransaction } from './tenant';
 import { readTenantAuthority, type TenantAuthority } from './tenant-authority';
@@ -14,10 +13,10 @@ export const SCHEDULED_JOB_RUN_CATEGORY = 'scheduled_job_runs';
 const MAX_CAUSES = 10;
 
 /**
- * Causes outside the delivery proof list that a run may store. Anything else is stored as
- * `unknown`, so no name, address or provider text can reach the row.
+ * This list only allows cause words to be stored and decides nothing about sending.
+ * Anything else is stored as `unknown`, so no name, address or provider text can reach the row.
  */
-const OTHER_RUN_CAUSES: ReadonlySet<string> = new Set([
+const KNOWN_CAUSES: ReadonlySet<string> = new Set([
   // The run itself.
   'budget_exhausted',
   'database_error',
@@ -25,22 +24,40 @@ const OTHER_RUN_CAUSES: ReadonlySet<string> = new Set([
   'unexpected_error',
   // Sending: the recipient, the provider and the delivery record.
   'acceptance_unknown',
-  'finish_missing',
   'email_failed',
+  'email_suppressed',
+  'email_unconfigured',
   'expiry_operational_failure',
+  'facts_unavailable',
+  'finish_missing',
+  'lease_expired',
   'lease_lost',
+  'missing_vapid',
   'needs_reconciliation',
   'authorization_exists',
   'gate_closed',
   'period_unavailable',
   'provider_failed',
   'push_failed',
+  'push_rejected',
   'push_unknown',
+  'recipient_changed',
+  'recipient_locale_unavailable',
+  'recipient_missing',
+  'recipient_unverified',
+  'render_failed',
   'resend_ambiguous',
+  'resend_pre_acceptance',
+  'resend_rejected',
   'resend_unknown',
   'smtp_ambiguous',
+  'smtp_pre_acceptance',
+  'smtp_unreachable',
+  'subscription_gone',
   'tenant_without_origin',
   'timeout',
+  'transport_deadline_elapsed',
+  'transport_unavailable',
   // Steps of the company membership job.
   'provisioning',
   'handovers',
@@ -64,9 +81,7 @@ export type ScheduledJobRunState = Readonly<{
 }>;
 
 function storedCauses(causes: readonly string[]): string[] {
-  const codes = causes.map(cause =>
-    provesNotAccepted(cause) || OTHER_RUN_CAUSES.has(cause) ? cause : 'unknown'
-  );
+  const codes = causes.map(cause => (KNOWN_CAUSES.has(cause) ? cause : 'unknown'));
   return [...new Set(codes)].slice(0, MAX_CAUSES);
 }
 

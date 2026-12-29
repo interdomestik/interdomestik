@@ -1,8 +1,8 @@
 import type { TenantTransaction } from '@interdomestik/database';
-import { provesNotAccepted } from '@interdomestik/database/constants';
 import { auditLog, notificationDeliveries as deliveries } from '@interdomestik/database/schema';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
+import { provesNotAccepted } from '../delivery-codes';
 import { claimDeliveryCodes } from './transport';
 import type { ClaimedDelivery, Delivery } from './types';
 

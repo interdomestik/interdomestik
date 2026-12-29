@@ -1,7 +1,7 @@
 import type { TenantTransaction } from '@interdomestik/database';
-import { PROVEN_NOT_ACCEPTED, provesNotAccepted } from '@interdomestik/database/constants';
 import { notificationDeliveries as deliveries } from '@interdomestik/database/schema';
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
+import { PROVEN_NOT_ACCEPTED, provesNotAccepted } from '../delivery-codes';
 import { accessTenant, deliveryRanks, safeFailureCause, type DeliveryPage } from './delivery-list';
 import { recordDeliveryAudit } from './store';
 import { claimDeliveryCodes } from './transport';

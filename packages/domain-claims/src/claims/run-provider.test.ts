@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { provesNotAccepted } from '@interdomestik/database/constants';
+import { provesNotAccepted } from '@interdomestik/domain-communications/types';
 import { sendEmailOutcome } from '@interdomestik/domain-communications/email';
 import { safeFailureCause } from '@interdomestik/domain-communications/notification-deliveries';
 import { delivery, harness } from './run.test-support';

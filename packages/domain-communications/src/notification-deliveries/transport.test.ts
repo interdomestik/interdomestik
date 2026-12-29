@@ -1,4 +1,4 @@
-import { PROVEN_NOT_ACCEPTED } from '@interdomestik/database/constants';
+import { PROVEN_NOT_ACCEPTED } from '../delivery-codes';
 import { expect, it } from 'vitest';
 import type { DeliveryFailure } from '../delivery-outcome';
 import { failureTransition } from './transport';

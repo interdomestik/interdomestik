@@ -1,4 +1,7 @@
-import { PROVEN_NOT_ACCEPTED, type ProvenNotAccepted } from '@interdomestik/database/constants';
+import {
+  PROVEN_NOT_ACCEPTED,
+  type ProvenNotAccepted,
+} from '@interdomestik/domain-communications/types';
 import { z } from 'zod';
 
 import type { NoticeObligation } from './period-plan';

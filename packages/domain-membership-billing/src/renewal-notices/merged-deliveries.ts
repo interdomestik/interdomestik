@@ -1,4 +1,4 @@
-import { provesNotAccepted } from '@interdomestik/database/constants';
+import { provesNotAccepted } from '@interdomestik/domain-communications/types';
 import {
   membershipRenewalNotices as notices,
   sponsorMailOutbox as outbox,
