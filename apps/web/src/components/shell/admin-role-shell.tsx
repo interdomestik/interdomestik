@@ -17,6 +17,11 @@ import {
 import { BranchHomeReturnContext } from '@/components/admin/branch-home-return';
 import { PortalSurfaceIndicator } from '@/components/dashboard/portal-surface-indicator';
 import { resolveUserNavLinks } from '@/components/dashboard/user-nav-links';
+import {
+  retainAuditLogQuery,
+  retainAuditPaymentQuery,
+} from '@/features/admin/audit-log/components/audit-log-query';
+import { retainQueryKeys, type LocaleQueryRetention } from '@/lib/locale-switch-href';
 import { Link, usePathname } from '@/i18n/routing';
 import { ROLES } from '@interdomestik/shared-auth';
 import { ArrowLeft, ChartColumn, Euro, FolderOpen, House, Inbox } from 'lucide-react';
@@ -32,6 +37,15 @@ import { useChromeYieldHold } from './use-chrome-yield-hold';
 
 const OVERVIEW = '/admin/overview';
 const RETAINED = [...PERSISTED_ADMIN_CONTEXT_PARAMS];
+
+function adminLocaleRetention(pathname: string, isBranchManager: boolean): LocaleQueryRetention {
+  const keys = isBranchManager ? [...RETAINED, BRANCH_HOME_ORIGIN] : RETAINED;
+  if (pathname === '/admin/audit-log') return retainAuditLogQuery;
+  if (pathname === '/admin/leads') {
+    return query => retainAuditPaymentQuery(query) ?? retainQueryKeys(query, keys);
+  }
+  return keys;
+}
 
 /** Only places and words: `useAdminSidebarNavigation` holds what the person is admitted to. */
 function useAdminMenu(
@@ -131,7 +145,7 @@ export function AdminRoleShell({
     ...entries,
     homeHref: entries.main[0]?.href ?? withAdminContext(OVERVIEW, searchParams),
     profileHref: resolveUserNavLinks(user.role, true).profileHref,
-    retainedLocaleQueryKeys: isBranchManager ? [...RETAINED, BRANCH_HOME_ORIGIN] : RETAINED,
+    retainedLocaleQueryKeys: adminLocaleRetention(pathname, isBranchManager),
   };
 
   return (

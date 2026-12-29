@@ -1,3 +1,6 @@
+import { toLinkPathSegment } from '@/lib/link-path-segment';
+import { auditLogSearchFields } from '../audit-log-search-fields';
+
 type Param = string | string[] | undefined;
 
 export type AuditLogSearchInput = Readonly<{
@@ -52,6 +55,33 @@ export function auditLogReturnHref(search: AuditLogSearchInput & { audit?: strin
   if (search.audit !== '1') return null;
   const parsed = parseAuditLogSearch(search);
   if (!parsed.success) return null;
-  const query = buildAuditLogQuery(parsed.filters, parsed.cursor).toString();
+  const query = retainAuditLogQuery(buildAuditLogQuery(parsed.filters, parsed.cursor)).toString();
   return query ? `/admin/audit-log?${query}` : '/admin/audit-log';
+}
+
+function readSingle(query: URLSearchParams, key: string): string | undefined {
+  const [value, ...duplicates] = query.getAll(key);
+  return duplicates.length ? undefined : value;
+}
+
+export function retainAuditLogQuery(query: URLSearchParams): URLSearchParams {
+  const action = auditLogSearchFields.action.safeParse(readSingle(query, 'action'));
+  const from = auditLogSearchFields.from.safeParse(readSingle(query, 'from'));
+  const to = auditLogSearchFields.to.safeParse(readSingle(query, 'to'));
+  const cursor = auditLogSearchFields.cursor.safeParse({
+    createdAt: readSingle(query, 'beforeCreatedAt'),
+    id: readSingle(query, 'beforeId'),
+  });
+  return buildAuditLogQuery({ action: action.data, from: from.data, to: to.data }, cursor.data);
+}
+
+/** The payment proof carries its audit list-return context in the URL. */
+export function retainAuditPaymentQuery(query: URLSearchParams): URLSearchParams | null {
+  if (readSingle(query, 'audit') !== '1' || query.get('view') === 'duplicates') return null;
+  const selected = readSingle(query, 'selected');
+  if (query.has('selected') && (!selected || toLinkPathSegment(selected) !== selected)) return null;
+  const retained = retainAuditLogQuery(query);
+  retained.set('audit', '1');
+  if (selected) retained.set('selected', selected);
+  return retained;
 }
