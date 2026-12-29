@@ -145,6 +145,7 @@ export async function generateAdminUploadUrl(
       fileName,
       fileSize,
       logPrefix: '[admin/claims]',
+      readClaimId: claim.id,
       mimeType: contentType,
       tenantId,
     });
@@ -210,6 +211,7 @@ export async function confirmAdminUpload(
       actorId: session.user.id,
       bucket: resolvedBucket,
       confirmation: params,
+      readClaimId: claim.id,
       logPrefix: '[admin/claims] confirmAdminUpload',
       tenantId,
     });

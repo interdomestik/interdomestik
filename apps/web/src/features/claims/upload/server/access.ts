@@ -25,7 +25,7 @@ export async function findAccessibleAdminUploadClaim(args: {
   role: string | null | undefined;
   authority: TenantAuthority;
   userId: string;
-}): Promise<(ClaimScopeRecord & { caseLifecycleState: string | null }) | null> {
+}): Promise<(ClaimScopeRecord & { id: string; caseLifecycleState: string | null }) | null> {
   if (deniesClaimDocumentContent(args.role)) return null;
   const { tenantId } = readTenantAuthority(args.authority);
   const claim = await withTenantAuthority(args.authority, tx =>
@@ -34,6 +34,7 @@ export async function findAccessibleAdminUploadClaim(args: {
       columns: {
         branchId: true,
         caseLifecycleState: true,
+        id: true,
         staffId: true,
       },
     })

@@ -76,3 +76,8 @@ Both `enqueuePaymentNotice` and `paymentMail` take a `PaymentCopy` catalogue
 as their last argument and select the recipient's stored locale in the supplied
 transaction. The web application supplies the fixed `notifications.paymentNeedsInfo`
 title and content for every supported locale.
+
+`./server-error` exports `safeErrorClass` for the upload and document diagnostics.
+It returns a fixed error name and, when recognized, a SQLSTATE, a Node network
+code or a numeric HTTP error status. It reads data properties without invoking
+getters and never includes error content or nested causes.

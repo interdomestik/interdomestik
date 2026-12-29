@@ -6,10 +6,11 @@ export {
   type ClaimUploadConfirmationInput,
 } from './confirmed-claim-upload-validation';
 export { hasPersistedClaimDocument } from './claim-document-replay';
-import { refuseUnapprovedUpload } from './refuse-unapproved-upload';
+import { validateApprovedUpload } from './refuse-unapproved-upload';
+import { isOpaqueUploadLogId } from './upload-log-id';
 export { validateStoredObject } from './stored-object-validation';
 import { LOCALES } from '@/i18n/locales';
-import { redactSignedUrlErrorDetails } from '@/lib/storage/signed-url-exposure';
+import { safeErrorClass } from '@interdomestik/domain-communications/server-error';
 import { randomUUID } from 'crypto';
 import { revalidatePath } from 'next/cache';
 
@@ -61,6 +62,7 @@ export async function createSignedUploadUrl(params: {
   informationRequestId?: string;
   logPrefix: string;
   mimeType: string;
+  readClaimId?: string;
   selfSupply?: true;
   storageContentType?: string;
   tenantId: string;
@@ -89,8 +91,8 @@ export async function createSignedUploadUrl(params: {
   ) {
     return { success: false, error: 'Forbidden', status: 403 };
   }
-  const refusal = refuseUnapprovedUpload({ fileName, fileSize, mimeType, storageContentType });
-  if (refusal) return refusal;
+  const validation = validateApprovedUpload({ fileName, fileSize, mimeType, storageContentType });
+  if (!validation.success) return validation;
 
   const fileId = randomUUID();
   let path: string;
@@ -116,8 +118,15 @@ export async function createSignedUploadUrl(params: {
     return { success: false, error: 'Invalid file name', status: 400 };
   }
 
+  const diagnostic = {
+    bucket,
+    evidenceId: fileId,
+    fileSize,
+    fileType: validation.mimeType,
+    ...(isOpaqueUploadLogId(params.readClaimId) ? { claimId: params.readClaimId } : {}),
+  };
   try {
-    const data = await requestClaimUploadSignature({ bucket, path, tenantId, logPrefix });
+    const data = await requestClaimUploadSignature({ diagnostic, path, tenantId, logPrefix });
     if (!data) return { success: false, error: 'evidence_upload_failed', status: 500 };
     return {
       success: true,
@@ -141,7 +150,10 @@ export async function createSignedUploadUrl(params: {
       }),
     };
   } catch (error) {
-    console.error(`${logPrefix} generate upload URL error`, redactSignedUrlErrorDetails(error));
+    console.error(`${logPrefix} generate upload URL error`, {
+      ...diagnostic,
+      error: safeErrorClass(error),
+    });
     return { success: false, error: 'evidence_upload_failed', status: 500 };
   }
 }

@@ -1,3 +1,5 @@
+import { safeErrorClass } from '@interdomestik/domain-communications/server-error';
+import { isOpaqueUploadLogId } from './upload-log-id';
 import type { EvidenceCheckResult } from './claim-upload-intent';
 
 function numberFromMetadata(value: unknown): number | null {
@@ -24,6 +26,8 @@ function getObjectMetadataValue(metadata: Record<string, unknown>, keys: string[
 
 export async function validateStoredObject(params: {
   bucket: string;
+  evidenceId: string;
+  readClaimId?: string;
   fileSize: number;
   logPrefix: string;
   mimeType: string;
@@ -51,8 +55,11 @@ export async function validateStoredObject(params: {
   if (error) {
     console.error(`${logPrefix} storage object verification failed`, {
       bucket,
-      storagePath,
-      detail: error.message,
+      fileSize,
+      fileType: mimeType,
+      ...(isOpaqueUploadLogId(params.evidenceId) ? { evidenceId: params.evidenceId } : {}),
+      ...(isOpaqueUploadLogId(params.readClaimId) ? { claimId: params.readClaimId } : {}),
+      error: safeErrorClass(error),
     });
     return { success: false, error: 'Failed to verify uploaded file', status: 500 };
   }

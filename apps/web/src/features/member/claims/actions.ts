@@ -78,7 +78,6 @@ export async function generateUploadUrl(
     role: session.user.role,
     userId: session.user.id,
   });
-
   if (!claim) {
     return { success: false, error: 'Claim not found', status: 404 };
   }
@@ -110,6 +109,7 @@ export async function generateUploadUrl(
     informationRequestId,
     logPrefix: '[member/claims]',
     mimeType: contentType,
+    readClaimId: claim.id,
     selfSupply: true,
     storageContentType,
     tenantId,
@@ -239,6 +239,7 @@ export async function confirmUpload(params: ConfirmUploadParams): Promise<Confir
     }
 
     const validatedUpload = await validateConfirmedClaimUpload({
+      readClaimId: claim.id,
       authority,
       actorId: session.user.id,
       bucket: resolvedBucket,

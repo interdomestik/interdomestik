@@ -38,6 +38,7 @@ type ConfirmedUploadParams = {
   actorId: string;
   bucket: string;
   confirmation: ClaimUploadConfirmationInput;
+  readClaimId?: string;
   logPrefix: string;
   tenantId: string;
 };
@@ -163,9 +164,11 @@ export async function validateConfirmedClaimUpload(
 
   const stored = await validateStoredObject({
     bucket,
+    evidenceId: fileId,
+    readClaimId: params.readClaimId,
     fileSize,
     logPrefix,
-    mimeType,
+    mimeType: validation.format.mimeType,
     storagePath,
     tenantId,
   });

@@ -2,6 +2,7 @@ import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
+import { safeErrorClass } from '@interdomestik/domain-communications/server-error';
 import { appendCaseGrantDocumentAudit } from '@interdomestik/database';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { ensureAccessTenantId } from '@interdomestik/shared-auth';
@@ -111,7 +112,7 @@ export async function logAllowedDocumentAccess(args: {
         console.error(`[Audit] ${args.access.audit.action} not recorded: case grant not confirmed`);
       }
     } catch (error) {
-      console.error(`[Audit] ${args.access.audit.action} not recorded:`, error);
+      console.error(`[Audit] ${args.access.audit.action} not recorded:`, safeErrorClass(error));
     }
     return;
   }

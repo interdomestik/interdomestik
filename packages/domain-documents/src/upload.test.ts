@@ -121,13 +121,10 @@ describe('document upload helpers', () => {
       accessedBy: 'user-1',
     });
     expect(mocks.captureAudit).toHaveBeenCalledWith('upload', {
-      tenantId: 'tenant-1',
       documentId: 'doc-123',
       entityType: 'claim',
-      entityId: 'claim-1',
-      fileName: 'invoice.pdf',
+      fileType: 'unknown',
       fileSize: 512,
-      uploadedBy: 'user-1',
     });
   });
 
