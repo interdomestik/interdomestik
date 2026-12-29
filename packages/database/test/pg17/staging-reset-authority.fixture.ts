@@ -17,6 +17,29 @@ import { runSequentially } from '../in-order';
 
 type Session = postgres.ReservedSql<Record<never, never>>;
 
+export function recoveryFixtureUrl() {
+  const text = process.env.DATABASE_URL ?? '';
+  const marker = process.env.INTERDOMESTIK_PG17_FIXTURE_MARKER ?? '';
+  const match =
+    /^postgresql:\/\/a1_recovery_fixture:([a-f0-9]{48})@127\.0\.0\.1:([1-9]\d{0,4})\/postgres$/u.exec(
+      text
+    );
+  assert.ok(
+    match?.[0] === text &&
+      Number(match[2]) <= 65535 &&
+      /^[a-f0-9]{48}$/u.test(marker) &&
+      marker !== match[1] &&
+      /^[a-f0-9]{40}$/u.test(process.env.GITHUB_SHA ?? '') &&
+      process.env.A1_PG17_RECOVERY_CHECKOUT_SHA === process.env.GITHUB_SHA &&
+      process.env.REQUIRE_STAGING_PG17_FRESH_RELEASE === '1' &&
+      !process.env.DATABASE_URL_RLS &&
+      !process.env.SEED_TARGET_CONFIRM &&
+      !Object.keys(process.env).some(key => key.startsWith('PG')),
+    'recovery fixture inputs refused'
+  );
+  return { url: new URL(text), marker };
+}
+
 export async function assertNoRoleDependencies(sql: DisposableClient, oid: string) {
   const rows = await sql`SELECT deptype FROM pg_catalog.pg_shdepend
     WHERE refclassid = 'pg_catalog.pg_authid'::regclass AND refobjid = ${oid}::oid`;

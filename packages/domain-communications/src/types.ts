@@ -26,3 +26,5 @@ export type AuditEvent = {
 };
 
 export type AuditLogger = (event: AuditEvent) => void | Promise<void>;
+
+export { PROVEN_NOT_ACCEPTED, provesNotAccepted, type ProvenNotAccepted } from './delivery-codes';

@@ -16,3 +16,4 @@ export {
 } from './plan';
 export { queueMembershipRenewalNotices, type QueueResult } from './queue';
 export { RENEWAL_NOTICE_SETTING } from './switch';
+export { projectBillingDeliveries } from './merged-deliveries';

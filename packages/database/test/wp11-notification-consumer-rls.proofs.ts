@@ -65,11 +65,12 @@ export async function proveStaleBoundary(
   const liveId = randomUUID();
   const expiredId = randomUUID();
   await client`insert into notification_deliveries
-    (id, tenant_id, idempotency_key, kind, channel, recipient_user_id, claim_id, facts, created_at, attempts)
+    (id, tenant_id, idempotency_key, kind, channel, recipient_user_id, claim_id, facts, created_at, attempts,
+      last_error_code)
     values (${liveId}, ${a.tenant}, ${liveId}, 'claim_submitted', 'email', ${a.user}, ${a.claim}, '{}'::jsonb,
-      clock_timestamp() - interval '72 hours' + interval '1 minute', 7),
+      clock_timestamp() - interval '72 hours' + interval '1 minute', 7, 'smtp_pre_acceptance'),
       (${expiredId}, ${a.tenant}, ${expiredId}, 'claim_submitted', 'email', ${a.user}, ${a.claim}, '{}'::jsonb,
-      clock_timestamp() - interval '72 hours' - interval '1 minute', 7)`;
+      clock_timestamp() - interval '72 hours' - interval '1 minute', 7, 'smtp_pre_acceptance')`;
 
   await withTenantAuthority(authority, async tx => {
     const expired = await claimNotificationDelivery(tx, a.tenant, [expiredId]);
@@ -84,7 +85,7 @@ export async function proveStaleBoundary(
     const write = await writeNotificationTransport(tx, live.row, 'smtp', 10_000, () => 0);
     assert.equal(typeof write, 'object');
     assert.equal(
-      await finishNotificationDelivery(tx, live.row, { skip: 'stale' }, null, null, ['smtp']),
+      await finishNotificationDelivery(tx, live.row, { skip: 'stale' }, null, 'smtp', ['smtp']),
       'queued'
     );
   });

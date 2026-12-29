@@ -1,3 +1,7 @@
+import {
+  PROVEN_NOT_ACCEPTED,
+  type ProvenNotAccepted,
+} from '@interdomestik/domain-communications/types';
 import { z } from 'zod';
 
 import type { NoticeObligation } from './period-plan';
@@ -43,29 +47,35 @@ export type HeldCode =
 export type RecoveryDecision =
   Readonly<{ to: 'sent' | 'skipped' }> | Readonly<{ to: 'held'; code: HeldCode }>;
 
-/**
- * The definite codes of the guard of migration 0124 that an authorized notice can carry: they prove
- * that the provider did not accept.
- */
-const REFUSED_AFTER_AUTHORIZATION: ReadonlySet<string | null> = new Set([
-  'resend_rejected',
-  'resend_pre_acceptance',
-  'smtp_pre_acceptance',
-  'email_suppressed',
-  'email_unconfigured',
-  'transport_deadline_elapsed',
-  'render_failed',
-]);
+// Select the codes accepted by the frozen 0124 renewal guard for each stage.
+function renewalProofScope(code: ProvenNotAccepted) {
+  switch (code) {
+    case 'resend_rejected':
+    case 'resend_pre_acceptance':
+    case 'smtp_pre_acceptance':
+    case 'email_suppressed':
+    case 'email_unconfigured':
+    case 'transport_deadline_elapsed':
+    case 'render_failed':
+      return 'authorized';
+    case 'recipient_missing':
+    case 'recipient_unverified':
+    case 'recipient_locale_unavailable':
+    case 'recipient_changed':
+    case 'lease_expired':
+      return 'before_authorization';
+    default:
+      return null;
+  }
+}
 
-/** Every definite code of that guard: the only causes with which it lets a notice fail. */
-const DEFINITE_FAILURE: ReadonlySet<string | null> = new Set([
-  ...REFUSED_AFTER_AUTHORIZATION,
-  'recipient_missing',
-  'recipient_unverified',
-  'recipient_locale_unavailable',
-  'recipient_changed',
-  'lease_expired',
-]);
+export const definiteAuthorizedRenewalFailureCodes: readonly string[] = PROVEN_NOT_ACCEPTED.filter(
+  code => renewalProofScope(code) === 'authorized'
+);
+
+export const definiteRenewalFailureCodes: readonly string[] = PROVEN_NOT_ACCEPTED.filter(
+  code => renewalProofScope(code) !== null
+);
 
 const held = (code: HeldCode): RecoveryDecision => ({ to: 'held', code });
 const blank = (value: string) => value.trim() === '';
@@ -81,10 +91,11 @@ function inFlight(notice: RecoverableNotice, databaseNow: number): boolean {
 /** The stored facts prove that nothing was accepted. Facts that contradict each other do not. */
 function definitelyRefused(notice: RecoverableNotice): boolean {
   const { state, authorizedAt, transportDeadline, leaseUntil, lastErrorCode } = notice;
-  if (state !== 'failed') return REFUSED_AFTER_AUTHORIZATION.has(lastErrorCode);
+  if (lastErrorCode === null) return false;
+  if (state !== 'failed') return definiteAuthorizedRenewalFailureCodes.includes(lastErrorCode);
   // A notice fails only before authorization, and the guard then clears all three times.
   const cleared = [authorizedAt, transportDeadline, leaseUntil].every(time => time === null);
-  return cleared && DEFINITE_FAILURE.has(lastErrorCode);
+  return cleared && definiteRenewalFailureCodes.includes(lastErrorCode);
 }
 
 function evidenceProblem(notice: RecoverableNotice, evidence: DeliveryEvidence): HeldCode | null {

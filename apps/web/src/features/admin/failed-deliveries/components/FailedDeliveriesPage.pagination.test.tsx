@@ -29,8 +29,19 @@ vi.mock('./RedriveResults', () => ({
 
 import { FailedDeliveriesPage } from './FailedDeliveriesPage';
 
-const laterPage = { createdAt: '2026-12-01T08:00:00.000Z', id: 'delivery-50' };
-const render = async (cursorInput?: { createdAt?: string; id?: string }) =>
+const laterPage = {
+  createdAt: '2026-12-01T08:00:00.000000Z',
+  id: 'delivery-50',
+  rank: 1,
+  status: 'failed',
+};
+const laterInput = {
+  createdAt: laterPage.createdAt,
+  id: laterPage.id,
+  rank: '1',
+  cursorStatus: 'failed',
+};
+const render = async (cursorInput?: Parameters<typeof FailedDeliveriesPage>[0]['cursorInput']) =>
   renderToStaticMarkup(await FailedDeliveriesPage({ locale: 'en', cursorInput }));
 
 const row = {
@@ -41,6 +52,9 @@ const row = {
   attempts: 5,
   createdAt: '2026-11-30T08:00:00.000Z',
   terminalAt: null,
+  rank: 1,
+  cause: 'provider_refused',
+  redrive: true,
 };
 
 describe('FailedDeliveriesPage pagination continuity', () => {
@@ -61,9 +75,9 @@ describe('FailedDeliveriesPage pagination continuity', () => {
   it('links a later page back to the first page without carrying the cursor', async () => {
     hoisted.list.mockResolvedValue({ success: true, data: { items: [row], cursor: null } });
 
-    const html = await render(laterPage);
+    const html = await render(laterInput);
 
-    expect(hoisted.list).toHaveBeenCalledWith({ limit: 50, cursor: laterPage });
+    expect(hoisted.list).toHaveBeenCalledWith({ status: 'failed', limit: 25, cursor: laterPage });
     expect(html).toMatch(
       /<a href="\/admin\/failed-deliveries" data-testid="failed-deliveries-first-page" data-class="[^"]*\bmin-h-11\b[^"]*">first_page<\/a>/
     );
@@ -73,7 +87,7 @@ describe('FailedDeliveriesPage pagination continuity', () => {
   it('reads an empty later page as the end of the list, not as nothing failed', async () => {
     hoisted.list.mockResolvedValue({ success: true, data: { items: [], cursor: null } });
 
-    const laterHtml = await render(laterPage);
+    const laterHtml = await render(laterInput);
     expect(laterHtml).toContain('end_of_list');
     expect(laterHtml).not.toContain('>empty<');
     expect(laterHtml).toContain('failed-deliveries-first-page');
@@ -92,18 +106,50 @@ describe('FailedDeliveriesPage pagination continuity', () => {
     expect(html).not.toContain('failed-deliveries-first-page');
   });
 
-  it('offers only the retry when the action refuses a well-formed but invalid cursor', async () => {
+  it('offers only the retry when the action refuses the selected view', async () => {
     hoisted.list.mockResolvedValue({ success: false, error: 'invalid_input' });
 
-    const html = await render({ createdAt: 'not-a-timestamp', id: 'delivery-1' });
+    const html = await render(laterInput);
 
     expect(hoisted.list).toHaveBeenCalledWith({
-      limit: 50,
-      cursor: { createdAt: 'not-a-timestamp', id: 'delivery-1' },
+      status: 'failed',
+      limit: 25,
+      cursor: laterPage,
     });
     expect(html.match(/href="\/admin\/failed-deliveries"/g)).toHaveLength(1);
     expect(html).toContain('failed-deliveries-retry');
     expect(html).not.toContain('failed-deliveries-first-page');
     expect(html).not.toContain('end_of_list');
+  });
+
+  it('shows unconfirmed outcomes and refuses a cursor from the other view', async () => {
+    hoisted.list.mockResolvedValue({
+      success: true,
+      data: { items: [{ ...row, cause: 'finish_missing' }], cursor: null },
+    });
+    const query = { status: 'unconfirmed' };
+    const html = renderToStaticMarkup(
+      await FailedDeliveriesPage({ locale: 'en', cursorInput: query })
+    );
+    expect(html).toContain('failed-deliveries-view-failed');
+    expect(html).toContain('failed-deliveries-view-unconfirmed');
+    expect(html).toContain('causes.finish_missing');
+    expect(html).not.toContain('data-redrive');
+    expect(hoisted.list).toHaveBeenCalledExactlyOnceWith({ limit: 25, status: 'unconfirmed' });
+
+    const crossed = {
+      ...query,
+      createdAt: row.createdAt,
+      id: row.id,
+      rank: '1',
+      cursorStatus: 'failed',
+    };
+    const refused = renderToStaticMarkup(
+      await FailedDeliveriesPage({ locale: 'en', cursorInput: crossed })
+    );
+    expect(refused).toMatch(
+      /href="\/admin\/failed-deliveries\?status=unconfirmed" data-testid="failed-deliveries-retry"/
+    );
+    expect(hoisted.list).toHaveBeenCalledOnce();
   });
 });

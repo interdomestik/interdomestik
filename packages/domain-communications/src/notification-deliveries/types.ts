@@ -27,6 +27,7 @@ export type RunSummary = {
   skipped: number;
   queued: number;
   failed: number;
+  unconfirmed: number;
   lease_lost: number;
   lease_short: number;
   budget_short: number;

@@ -4,12 +4,12 @@
       "failedDeliveries": "Mesazhe të dështuara"
     },
     "failedDeliveries": {
-      "title": "Mesazhe të dështuara",
-      "subtitle": "Mesazhe që nuk i arritën anëtarit. Dërgojini përsëri pasi të zgjidhet shkaku.",
+      "title": "Rezultatet e dërgesave",
+      "subtitle": "Shihni shkakun dhe nëse dërgesa mund të përsëritet.",
       "empty": "Nuk ka mesazhe të dështuara.",
-      "load_error": "Mesazhet e dështuara nuk u ngarkuan.",
+      "load_error": "Mesazhet nuk u ngarkuan.",
       "retry": "Provo përsëri",
-      "end_of_list": "Nuk ka më mesazhe të dështuara.",
+      "end_of_list": "Nuk ka më mesazhe.",
       "first_page": "Kthehu te faqja e parë",
       "redrive_consequence": "Mesazhi futet në radhë për t’u dërguar sërish.",
       "send_again": "Dërgo përsëri",
@@ -21,8 +21,10 @@
       "columns": {
         "claim": "Rasti",
         "channel": "Kanali",
-        "failed_at": "Dështoi më",
-        "attempts": "Përpjekje"
+        "failed_at": "Koha",
+        "attempts": "Përpjekje",
+        "kind": "Mesazhi",
+        "cause": "Shkaku"
       },
       "kinds": {
         "claim_submitted": "Kërkesa u dorëzua",
@@ -30,13 +32,49 @@
         "claim_recovery_decision": "Vendim rikuperimi",
         "claim_message_to_member": "Mesazh për anëtarin",
         "staff_claim_submitted": "Stafi: kërkesa u dorëzua",
-        "staff_member_message": "Stafi: mesazh nga anëtari"
+        "staff_member_message": "Stafi: mesazh nga anëtari",
+        "cash_needs_info": "Duhen të dhëna për pagesën me para në dorë",
+        "cash_rejected": "Pagesa me para në dorë u refuzua",
+        "password_reset": "Rivendosja e fjalëkalimit",
+        "sign_in_code": "Kodi i hyrjes",
+        "activation": "Aktivizimi",
+        "recovery_current": "Rikuperimi i emailit aktual",
+        "recovery_replacement": "Rikuperimi i emailit zëvendësues",
+        "inbox_write": "Njoftimi në aplikacion",
+        "sponsor_notice": "Njoftimi i kompanisë",
+        "handover_pending": "Transferimi në pritje",
+        "handover_confirmed": "Transferimi i konfirmuar",
+        "foreign_account": "Llogaria e jashtme",
+        "not_eligible": "Marrës i papërshtatshëm",
+        "company_renewal": "Rinovimi përmes kompanisë",
+        "membership_end_offer": "Oferta në fund të anëtarësisë",
+        "opt_out_confirmation": "Konfirmimi i çregjistrimit",
+        "individual_renewal": "Rinovimi individual"
       },
       "channels": {
         "email": "Postë elektronike",
-        "push": "Njoftim push"
+        "push": "Njoftim push",
+        "in_app": "Brenda aplikacionit"
       },
-      "redrive_unconfirmed": "Nuk morëm përgjigje. Mesazhi mund të jetë futur në radhë. Kontrolloni listën."
+      "redrive_unconfirmed": "Nuk morëm përgjigje. Mesazhi mund të jetë futur në radhë. Kontrolloni listën.",
+      "empty_unconfirmed": "Nuk ka mesazhe të pakonfirmuara.",
+      "views": {
+        "failed": "Të dështuara",
+        "unconfirmed": "Të pakonfirmuara"
+      },
+      "causes": {
+        "schedule_failed": "Planifikimi dështoi",
+        "schedule_expired": "Planifikimi dështoi",
+        "preparation_failed": "Përgatitja dështoi",
+        "recipient_ineligible": "Marrësi nuk është i disponueshëm",
+        "locale_unavailable": "Gjuha nuk u përcaktua",
+        "provider_refused": "Shërbimi e refuzoi dërgesën",
+        "transport_unavailable": "Shërbimi i dërgimit nuk është i disponueshëm",
+        "inbox_write_failed": "Njoftimi nuk u ruajt",
+        "inbox_restriction_failed": "Njoftimi nuk u ruajt",
+        "acceptance_unknown": "Rezultati nuk dihet",
+        "finish_missing": "Rezultati nuk dihet"
+      }
     }
   }
 }
