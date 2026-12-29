@@ -87,20 +87,22 @@ async function expectFitted(page: Page, panel: Locator, width: number, height = 
   await page.setViewportSize({ width, height });
   await expect(panel).toBeVisible();
   expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
-  // Same limit as before; a page that scrolls sideways names the elements that stick out.
-  const sticksOut = await page.evaluate(() => {
-    const scrollWidth = document.documentElement.scrollWidth;
-    if (scrollWidth <= innerWidth + 1) return [];
-    const wide = Array.from(document.querySelectorAll('body *')).flatMap(node => {
-      const { right, width } = node.getBoundingClientRect();
-      if (!width || right <= innerWidth + 1) return [];
-      const name = node.getAttribute('data-testid') ?? node.getAttribute('class') ?? '';
-      const words = node.textContent?.trim().slice(0, 40) ?? '';
-      return [`${node.tagName} ${Math.round(right)} ${name.slice(0, 60)} | ${words}`];
+  // Same limit as before; a page that scrolls sideways names the elements that stick out. The header
+  // still moves for a moment after a change of width or text size, so the settled page is judged.
+  const sticksOut = () =>
+    page.evaluate(() => {
+      const scrollWidth = document.documentElement.scrollWidth;
+      if (scrollWidth <= innerWidth + 1) return [];
+      const wide = Array.from(document.querySelectorAll('body *')).flatMap(node => {
+        const { right, width } = node.getBoundingClientRect();
+        if (!width || right <= innerWidth + 1) return [];
+        const name = node.getAttribute('data-testid') ?? node.getAttribute('class') ?? '';
+        const words = node.textContent?.trim().slice(0, 40) ?? '';
+        return [`${node.tagName} ${Math.round(right)} ${name.slice(0, 60)} | ${words}`];
+      });
+      return [`page ${scrollWidth} > ${innerWidth}`, ...wide.slice(-12)];
     });
-    return [`page ${scrollWidth} > ${innerWidth}`, ...wide.slice(-12)];
-  });
-  expect(sticksOut).toEqual([]);
+  await expect.poll(sticksOut, { timeout: 5_000 }).toEqual([]);
 }
 
 async function expectTextZoomFits(page: Page, panel: Locator) {
