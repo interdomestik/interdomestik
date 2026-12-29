@@ -5,6 +5,7 @@ import {
   recordOutboundCorrespondence,
 } from '@/actions/staff-claims/correspondence';
 import { recordOutboundCorrespondenceWithProof } from '@/actions/staff-claims/recipient-proof';
+import type { ActionResult } from '@/lib/safe-action';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import type { CaseAuthorityEntry } from '@interdomestik/domain-claims/claims/case-authorities';
 import type { ClaimCorrespondenceEntry } from '@interdomestik/domain-claims/claims/correspondence-read';
@@ -72,7 +73,7 @@ export function ClaimCorrespondenceForm({
     const form = event.currentTarget;
     const data = new FormData(form);
     const withProof = direction === 'outbound' && data.has('recipientProof');
-    const save = () => {
+    const save = (): ActionResult<{ correspondenceId: string }> => {
       if (!withProof && correlation.hasUnconfirmed()) {
         return Promise.resolve(correlation.requireReload());
       }
@@ -128,7 +129,7 @@ export function ClaimCorrespondenceForm({
       }
       return recordOutboundCorrespondence({ ...input, correlationId: correlation.forInput(input) });
     };
-    mutation.run(save, saved => {
+    mutation.run(save, (saved: { correspondenceId: string } | undefined) => {
       if (withProof && saved) proofSelection?.open(saved.correspondenceId);
       correlation.clear();
       form.reset();
