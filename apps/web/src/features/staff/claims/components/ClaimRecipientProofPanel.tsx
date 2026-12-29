@@ -14,7 +14,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { registerErrorKey } from './case-register-controls';
+import { registerErrorKey, type RegisterFailure } from './case-register-controls';
 import {
   ClaimRecipientDispatchDetails,
   type RecipientProof,
@@ -39,7 +39,19 @@ type Target = Readonly<{
   correspondenceId: string;
   documentNames: ReadonlyMap<string, string>;
   inboundPilot: boolean;
+  standalone?: boolean;
 }>;
+
+type Editor = 'observation' | { correctsId: string } | null;
+
+function reconciledEditor(editor: Editor, result: RecipientProofReadResult): Editor {
+  if (!editor || !result.success || !result.data) return editor;
+  if (result.data.state === 'unknown') return null;
+  if (editor === 'observation') return editor;
+  return result.data.observations.some(row => row.id === editor.correctsId && row.active)
+    ? editor
+    : null;
+}
 
 function ObservationHistory({
   observations,
@@ -114,16 +126,19 @@ export function ClaimRecipientProofPanel({
   correspondenceId,
   documentNames,
   inboundPilot,
+  standalone,
 }: Target) {
   const t = useTranslations('staff-correspondence');
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [editor, setEditor] = useState<'observation' | { correctsId: string } | null>(null);
+  const [editor, setEditor] = useState<Editor>(null);
+  const [notice, setNotice] = useState<string>();
   const [read, setRead] = useState<{ attempt: number; result: RecipientProofReadResult }>();
   const [attempt, setAttempt] = useState(0);
   const [saved, setSaved] = useState(false);
   const result = read?.attempt === attempt ? read.result : undefined;
   const proof = result?.success ? result.data : undefined;
+  const dispatch = proof?.state === 'unknown' ? undefined : proof;
   let error: string | undefined;
   if (result && !proof) {
     const key = result.success ? 'failed' : registerErrorKey(result.code ?? '');
@@ -133,7 +148,9 @@ export function ClaimRecipientProofPanel({
   useEffect(() => {
     let current = true;
     function finish(result: RecipientProofReadResult) {
-      if (current) setRead({ attempt, result });
+      if (!current) return;
+      setEditor(value => reconciledEditor(value, result));
+      setRead({ attempt, result });
     }
     void readCorrespondenceRecipientProof({ claimId, correspondenceId }).then(finish, () =>
       finish({ success: false, error: '' })
@@ -149,13 +166,27 @@ export function ClaimRecipientProofPanel({
 
   function onSaved() {
     setSaved(true);
+    setNotice(undefined);
     setEditor(null);
     setAttempt(value => value + 1);
   }
 
-  function openEditor(next: typeof editor) {
+  function onFailure({ key, unconfirmed }: RegisterFailure) {
+    const reconcile =
+      unconfirmed || ['conflict', 'invalidState', 'forbidden', 'signIn'].includes(key);
+    setNotice(reconcile ? key : undefined);
+    if (reconcile) setAttempt(value => value + 1);
+  }
+
+  function openEditor(next: Editor) {
     setSaved(false);
+    setNotice(undefined);
     setEditor(next);
+  }
+
+  function closeEditor() {
+    setEditor(null);
+    heading.current?.focus();
   }
 
   return (
@@ -171,6 +202,11 @@ export function ClaimRecipientProofPanel({
         {saved && t('feedback.saved')}
         {!result && <span className="ms-1">{t('feedback.loading')}</span>}
       </output>
+      {notice && (
+        <p role="alert" className="text-sm text-red-800">
+          {t(`feedback.${notice}`)}
+        </p>
+      )}
       {error && (
         <>
           <p role="alert">{t(`feedback.${error}`)}</p>
@@ -185,27 +221,19 @@ export function ClaimRecipientProofPanel({
         </>
       )}
       {proof?.state === 'unknown' && <p>{t('notRecorded')}</p>}
-      {proof && proof.state !== 'unknown' && (
+      {dispatch && (
         <>
-          <ClaimRecipientDispatchDetails proof={proof} names={documentNames} />
+          <ClaimRecipientDispatchDetails
+            proof={dispatch}
+            names={documentNames}
+            standalone={standalone}
+          />
           <ObservationHistory
-            observations={proof.observations}
+            observations={dispatch.observations}
             names={documentNames}
             onCorrect={editor ? undefined : correctsId => openEditor({ correctsId })}
           />
-          {editor ? (
-            <ClaimRecipientObservationForm
-              claimId={claimId}
-              correspondenceId={correspondenceId}
-              correctsId={typeof editor === 'object' ? editor.correctsId : undefined}
-              inboundPilot={inboundPilot}
-              onSaved={onSaved}
-              onCancel={() => {
-                setEditor(null);
-                heading.current?.focus();
-              }}
-            />
-          ) : (
+          {!editor && (
             <Button
               type="button"
               variant="outline"
@@ -216,6 +244,20 @@ export function ClaimRecipientProofPanel({
             </Button>
           )}
         </>
+      )}
+      {editor && (
+        <div hidden={!dispatch}>
+          <ClaimRecipientObservationForm
+            claimId={claimId}
+            correspondenceId={correspondenceId}
+            correctsId={editor === 'observation' ? undefined : editor.correctsId}
+            inboundPilot={inboundPilot}
+            onSaved={onSaved}
+            onCancel={closeEditor}
+            onFailure={onFailure}
+            externalError={Boolean(notice)}
+          />
+        </div>
       )}
     </section>
   );

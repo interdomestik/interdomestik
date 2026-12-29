@@ -1,7 +1,7 @@
 'use client';
 
 import type { readCorrespondenceRecipientProof } from '@/actions/staff-claims/recipient-proof';
-import { formatPilotDateTime } from '@/lib/utils/date';
+import { formatPilotDateTime, formatPilotDateTimeWithUtc } from '@/lib/utils/date';
 import { cn } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { RegisterInput, RegisterSelect } from './case-register-controls';
@@ -70,12 +70,21 @@ const steps = ['sent', 'delivered', 'acknowledged'] as const;
 export function ClaimRecipientDispatchDetails({
   proof,
   names,
-}: Readonly<{ proof: RecipientProof; names: ReadonlyMap<string, string> }>) {
+  standalone,
+}: Readonly<{ proof: RecipientProof; names: ReadonlyMap<string, string>; standalone?: boolean }>) {
   const t = useTranslations('staff-correspondence');
   const locale = useLocale();
   const deliveryRecorded = proof.observations.some(row => row.active && row.kind === 'delivered');
   return (
     <>
+      {standalone && (
+        <p className="text-sm">
+          {t('direction.outbound')} ·{' '}
+          <time dateTime={proof.occurredAt}>
+            {formatPilotDateTimeWithUtc(proof.occurredAt, locale, '')}
+          </time>
+        </p>
+      )}
       <ol className="grid gap-2" data-testid="recipient-proof-state" data-state={proof.state}>
         {steps.map(step => {
           const reached =

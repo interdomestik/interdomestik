@@ -54,6 +54,31 @@ it('reveals only the three proof fields on opt-in and keeps the ordinary request
   });
 });
 
+it.each([true, false])(
+  'retries the retained outbound payload after revocation (proof: %s)',
+  async withProof => {
+    const write = withProof ? mocks.dispatch : action.outbound;
+    write.mockRejectedValueOnce(new Error('Lost response'));
+    write.mockResolvedValueOnce({ success: false, code: 'authority_invalid', error: '' });
+    const view = render(registry(form()));
+    fillDispatch(withProof);
+    submit(copy.entry.record);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.feedback.failed);
+
+    view.rerender(registry(form([recovery])));
+    const select = screen.getByLabelText(copy.authorities.kinds.power_of_attorney);
+    expect(select).not.toHaveValue(representation.id);
+    const wasLocked = select.matches(':disabled');
+    const retry = screen.queryByRole('button', { name: copy.feedback.retry });
+    fireEvent.click(retry ?? screen.getByRole('button', { name: copy.entry.record }));
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(retry).toBeInTheDocument();
+    expect(wasLocked).toBe(true);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.feedback.authorityInvalid);
+    expect(write.mock.calls[1][0]).toBe(write.mock.calls[0][0]);
+  }
+);
+
 it('retries the exact lost dispatch and reads the saved ID on a different page', async () => {
   render(
     registry(
@@ -66,7 +91,7 @@ it('retries the exact lost dispatch and reads the saved ID on a different page',
   fillDispatch(true);
   expect(screen.queryByText(/^Uploaded on /)).not.toBeInTheDocument();
   await submitAndSettleLostDispatch();
-  submit(copy.entry.record);
+  submit(copy.feedback.retry);
   const panel = await screen.findByTestId('recipient-proof');
   const view = within(panel);
   expect(await view.findByText(destination)).toBeVisible();
@@ -82,7 +107,7 @@ it('asks for reload when the payload changes after a lost answer', async () => {
   fillDispatch(true);
   await submitAndSettleLostDispatch();
   set(proof.destination, 'A different address');
-  submit(copy.entry.record);
+  fireEvent.submit(screen.getByRole('form', { name: copy.entry.title }));
   expect(await screen.findByText(common.common.claimStatusErrors.conflict)).toBeVisible();
   expect(mocks.dispatch).toHaveBeenCalledOnce();
   expect(action.outbound).not.toHaveBeenCalled();

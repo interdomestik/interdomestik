@@ -4,6 +4,7 @@ import {
   form,
   list,
   mocks,
+  observed,
   proof,
   registry,
   saved,
@@ -81,7 +82,7 @@ it('keeps the first panel and read when the saved entry arrives late', async () 
 });
 
 it('retains an open, typed editor across refreshes and pages', async () => {
-  const newerEntry = { ...outbound, id: 'contact-b', occurredAt };
+  const newerEntry = { ...outbound, id: 'contact-b', occurredAt: observed.eventAt };
   const view = render(
     registry(
       <>
@@ -94,6 +95,7 @@ it('retains an open, typed editor across refreshes and pages', async () => {
   submit(copy.entry.record);
   const panel = await screen.findByTestId('recipient-proof');
   await within(panel).findByText(destination);
+  expect(within(panel).getByText('01/02/2026 13:30 (12:30 UTC)')).toBeVisible();
   submit(proof.addObservation);
   const draft = 'Draft typed during refresh';
   set(proof.attestation, draft);
@@ -107,6 +109,7 @@ it('retains an open, typed editor across refreshes and pages', async () => {
     )
   );
   expect(within(panel).getByLabelText(proof.attestation)).toHaveValue(draft);
+  expect(within(panel).queryByText('01/02/2026 13:30 (12:30 UTC)')).not.toBeInTheDocument();
   view.rerender(
     registry(
       <>
@@ -131,4 +134,98 @@ it('retains an open, typed editor across refreshes and pages', async () => {
   expect(screen.queryByTestId('recipient-proof')).not.toBeInTheDocument();
   expect(screen.queryByLabelText(proof.attestation)).not.toBeInTheDocument();
   expect(mocks.read).toHaveBeenCalledTimes(1);
+});
+
+const delivered = { ...saved, state: 'delivered', observations: [observed] };
+const corrected = {
+  ...saved,
+  observations: [
+    {
+      id: 'correction-a',
+      kind: 'correction',
+      eventAt: occurredAt,
+      correctsId: observed.id,
+      correctionReason: 'The stored correction',
+    },
+    { ...observed, active: false },
+  ],
+};
+
+async function editCorrection() {
+  mocks.read.mockResolvedValueOnce({ success: true, data: delivered });
+  render(registry(list()));
+  submit(proof.title);
+  await screen.findByText(observed.receiptReference);
+  submit(proof.correct);
+  set(proof.eventAt, '2026-01-02T15:30');
+  set(proof.reason, 'Draft correction');
+}
+
+it.each([
+  { code: 'conflict', message: copy.feedback.conflict },
+  { code: 'invalid_state', message: copy.feedback.invalidState },
+  { code: undefined, message: copy.feedback.failed },
+])(
+  'rereads before showing state after a stale or lost correction ($code)',
+  async ({ code, message }) => {
+    await editCorrection();
+    let finishRead!: (result: object) => void;
+    const pendingRead = new Promise<object>(resolve => {
+      finishRead = resolve;
+    });
+    mocks.read.mockReturnValueOnce(pendingRead);
+    if (code) mocks.correct.mockResolvedValueOnce({ success: false, code, error: '' });
+    else mocks.correct.mockRejectedValueOnce(new Error('Lost correction response'));
+
+    submit(proof.saveObservation);
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByTestId('recipient-proof-state')).not.toBeInTheDocument();
+    expect(screen.getByText(copy.feedback.loading)).toBeVisible();
+    await act(() => {
+      finishRead({ success: true, data: corrected });
+      return Promise.resolve();
+    });
+    expect(await screen.findByText('The stored correction')).toBeVisible();
+    expect(screen.getByTestId('recipient-proof-state')).toHaveAttribute('data-state', 'sent');
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByLabelText(proof.reason)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: copy.feedback.retry })).not.toBeInTheDocument();
+    expect(mocks.correct).toHaveBeenCalledOnce();
+  }
+);
+
+it('shows no stale state when the reconciliation read fails', async () => {
+  await editCorrection();
+  mocks.correct.mockRejectedValueOnce(new Error('Lost correction response'));
+  mocks.read.mockRejectedValueOnce(new Error('Read failed'));
+  submit(proof.saveObservation);
+  expect(await screen.findByText(copy.feedback.readFailed)).toBeVisible();
+  expect(screen.getByText(copy.feedback.failed)).toBeVisible();
+  expect(screen.queryByTestId('recipient-proof-state')).not.toBeInTheDocument();
+
+  mocks.read.mockResolvedValueOnce({ success: true, data: corrected });
+  submit(copy.feedback.retry);
+  expect(await screen.findByText('The stored correction')).toBeVisible();
+  expect(mocks.correct).toHaveBeenCalledOnce();
+});
+
+it('retries a lost observation with the retained submission after the panel rereads', async () => {
+  mocks.observe.mockRejectedValueOnce(new Error('Lost observation response'));
+  render(registry(list()));
+  submit(proof.title);
+  await screen.findByText(destination);
+  submit(proof.addObservation);
+  set(proof.eventAt, '2026-01-02T14:30');
+  set(proof.receiptReference, observed.receiptReference);
+  set(proof.attestation, observed.attestation);
+  submit(proof.saveObservation);
+  expect(await screen.findByRole('alert')).toHaveTextContent(copy.feedback.failed);
+  await screen.findByRole('button', { name: copy.feedback.retry });
+  expect(screen.getByLabelText(proof.attestation)).toBeDisabled();
+
+  mocks.read.mockResolvedValueOnce({ success: true, data: delivered });
+  submit(copy.feedback.retry);
+  expect(await screen.findByText(observed.receiptReference)).toBeVisible();
+  expect(mocks.observe).toHaveBeenCalledTimes(2);
+  expect(mocks.observe.mock.calls[1][0]).toBe(mocks.observe.mock.calls[0][0]);
 });

@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { claimDocuments, claims, db, eq } from '@interdomestik/database';
+import {
+  and,
+  claimAuthorities,
+  claimCorrespondence,
+  claimDocuments,
+  claims,
+  db,
+  eq,
+} from '@interdomestik/database';
 import { claimLifecycleFieldsForStatus } from '@interdomestik/database/claim-lifecycle';
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import mk from '../../src/messages/mk/staff-correspondence.json';
@@ -163,13 +171,57 @@ export async function prepareDispatch(page: Page, copy: Copy, sample: Sample) {
   return form;
 }
 
-export async function correctObservation(panel: Locator, copy: Copy, sample: Sample) {
+export async function prepareCorrection(panel: Locator, copy: Copy, sample: Sample) {
   await panel.getByRole('button', { name: copy.proof.correct }).click();
   const form = panel.getByRole('form');
   await form.getByLabel(copy.proof.eventAt).fill(currentUtc());
   await form.getByLabel(copy.proof.reason).fill(sample.correction);
+  return form;
+}
+
+export async function correctObservation(panel: Locator, copy: Copy, sample: Sample) {
+  const form = await prepareCorrection(panel, copy, sample);
   await form.getByRole('button', { name: copy.proof.saveObservation }).click();
   await expect(panel.getByText(sample.correction)).toBeVisible();
   await expect(panel.getByText(sample.receipt)).toBeVisible();
   await expect(panel.getByTestId('recipient-proof-state')).toHaveAttribute('data-state', 'sent');
+}
+
+export async function revokeFixtureRepresentation(claim: DoorClaim, authorityId: string) {
+  const [revoked] = await db
+    .update(claimAuthorities)
+    .set({ revokedByUserId: claimAuthorities.recordedByStaffId })
+    .where(
+      and(
+        eq(claimAuthorities.claimId, claim.id),
+        eq(claimAuthorities.tenantId, claim.tenantId),
+        eq(claimAuthorities.id, authorityId),
+        eq(claimAuthorities.kind, 'power_of_attorney')
+      )
+    )
+    .returning({ revokedAt: claimAuthorities.revokedAt });
+  expect(revoked?.revokedAt).toBeInstanceOf(Date);
+}
+
+export async function addPictureCorrespondenceHistory(claim: DoorClaim, locale: 'mk' | 'sq') {
+  const staff = await requireDoorActor(locale === 'mk' ? 'MK_STAFF' : 'KS_STAFF');
+  // Supply a full page of earlier replies so the saved dispatch can leave the current page.
+  await db.insert(claimCorrespondence).values(
+    Array.from({ length: 20 }, (_, index) => ({
+      tenantId: claim.tenantId,
+      claimId: claim.id,
+      correlationId: randomUUID(),
+      direction: 'inbound',
+      partyKind: 'insurer',
+      partyOrganisation:
+        locale === 'mk' ? 'Елена Маркова, Липа Осигурување' : 'Elira Berisha, Sigurimi Lisi',
+      channel: 'email',
+      occurredAt: new Date(Date.UTC(2026, 0, index + 1, 9, 30)),
+      body:
+        locale === 'mk'
+          ? 'Потврден е приемот на документите.'
+          : 'U konfirmua pranimi i dokumenteve.',
+      recordedByStaffId: staff.id,
+    }))
+  );
 }

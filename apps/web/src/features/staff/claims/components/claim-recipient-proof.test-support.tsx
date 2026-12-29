@@ -67,11 +67,11 @@ export function registry(children: ReactNode, context = claimId) {
   );
 }
 
-export function form() {
+export function form(authorities = [recovery, representation]) {
   return (
     <ClaimCorrespondenceForm
       claimId={claimId}
-      authorities={[recovery, representation]}
+      authorities={authorities}
       documents={documents}
       entries={[]}
       maxSharedDocuments={4}
@@ -114,10 +114,6 @@ export async function submitAndSettleLostDispatch() {
     return Promise.resolve();
   });
   expect(screen.getByRole('alert')).toHaveTextContent(copy.feedback.failed);
-  expect(screen.getByRole('button', { name: copy.entry.record })).toHaveAttribute(
-    'aria-disabled',
-    'false'
-  );
 }
 
 export { mocks };

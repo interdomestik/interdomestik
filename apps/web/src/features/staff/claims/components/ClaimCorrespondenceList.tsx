@@ -259,6 +259,7 @@ export function ClaimCorrespondenceList({
                     correspondenceId={id}
                     documentNames={proofNames}
                     inboundPilot={inboundPilot}
+                    standalone={!entry}
                   />
                 )}
                 {showProof && entry && <FollowUpForm claimId={claimId} entry={entry} />}

@@ -38,12 +38,17 @@ export function registerErrorKey(code: string) {
 // A case can be restored from browser history after its form unmounts.
 const pathsNeedingRefresh = new Set<string>();
 
-export function useRegisterMutation() {
+export type RegisterFailure = { key: string; unconfirmed: boolean };
+
+type RegisterWrite<T> = () => ActionResult<T>;
+
+export function useRegisterMutation(onFailure?: (failure: RegisterFailure) => void) {
   const router = useRouter();
   const pathname = usePathname();
   const inFlight = useRef(false);
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ failed: boolean; key: string } | null>(null);
+  const [retry, setRetry] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     // Wait for the save transition to commit. A navigation started during the save can unmount
@@ -51,43 +56,77 @@ export function useRegisterMutation() {
     if (!pending && pathsNeedingRefresh.delete(pathname)) router.refresh();
   }, [pathname, pending, router]);
 
-  function run(write: () => ActionResult<unknown>, onSaved?: () => void): void;
-  function run<T>(write: () => ActionResult<T>, onSaved: (data: T | undefined) => void): void;
-  function run<T>(write: () => ActionResult<T>, onSaved?: (data: T | undefined) => void) {
+  function run<T>(
+    write: RegisterWrite<T>,
+    onSaved?: (data: T | undefined) => void,
+    replay?: { requiredData: boolean; retained: () => boolean }
+  ) {
     if (inFlight.current || pending) return;
     inFlight.current = true;
     setFeedback(null);
+
+    function fail(code?: string) {
+      const key = registerErrorKey(code ?? '');
+      const unconfirmed = !code || code === 'INTERNAL_SERVER_ERROR';
+      if (code === 'conflict') pathsNeedingRefresh.add(pathname);
+      setFeedback({ failed: true, key });
+      setRetry(unconfirmed && replay?.retained() ? () => () => run(write, onSaved, replay) : null);
+      onFailure?.({ key, unconfirmed });
+    }
+
     startTransition(async () => {
       try {
         const result = await write();
         if (!result.success) {
-          const code = result.code ?? '';
-          const key = registerErrorKey(code);
-          if (code === 'conflict') pathsNeedingRefresh.add(pathname);
-          setFeedback({ failed: true, key });
+          fail(result.code);
           return;
         }
+        if (replay?.requiredData && !result.data) {
+          fail();
+          return;
+        }
+        setRetry(null);
         onSaved?.(result.data);
         setFeedback({ failed: false, key: 'saved' });
         pathsNeedingRefresh.add(pathname);
       } catch {
-        setFeedback({ failed: true, key: 'failed' });
+        fail();
       } finally {
         inFlight.current = false;
       }
     });
   }
 
-  return { feedback, pending, run };
+  function runWithReplay<T>(
+    prepare: () => RegisterWrite<T>,
+    onSaved: (data: T | undefined) => void,
+    requiredData = true
+  ) {
+    let retained: RegisterWrite<T> | undefined;
+    run(
+      () => {
+        retained ??= prepare();
+        return retained();
+      },
+      onSaved,
+      { requiredData, retained: () => retained !== undefined }
+    );
+  }
+
+  return { feedback, pending, retry, run, runWithReplay };
 }
 
 export function RegisterFeedback({
   pending,
   feedback,
   reloadRequired = false,
+  retry,
+  hideError = false,
 }: Readonly<
   Pick<ReturnType<typeof useRegisterMutation>, 'feedback' | 'pending'> & {
     reloadRequired?: boolean;
+    retry?: (() => void) | null;
+    hideError?: boolean;
   }
 >) {
   const t = useTranslations('staff-correspondence.feedback');
@@ -98,10 +137,15 @@ export function RegisterFeedback({
   return (
     <>
       <output className="text-sm">{status}</output>
-      {feedback?.failed && (
+      {!hideError && feedback?.failed && (
         <p role="alert" className="text-sm text-red-800">
           {reloadRequired ? common('claimStatusErrors.conflict') : t(feedback.key)}
         </p>
+      )}
+      {retry && !reloadRequired && (
+        <Button type="button" variant="outline" disabled={pending} onClick={retry}>
+          {t('retry')}
+        </Button>
       )}
     </>
   );
@@ -199,11 +243,8 @@ export function utcInputValue(iso: string | null): string {
   return iso?.slice(0, -1) ?? '';
 }
 
-export function useRegisterCorrelation<T extends object = object>() {
+export function useRegisterCorrelation() {
   const last = useRef<{ fingerprint: string; id: string } | null>(null);
-  const uncertain = useRef<{ fingerprint: string; payload: T & { correlationId: string } } | null>(
-    null
-  );
   const [reloadRequired, setReloadRequired] = useState(false);
 
   function forInput(input: object) {
@@ -214,44 +255,12 @@ export function useRegisterCorrelation<T extends object = object>() {
     return last.current.id;
   }
 
-  function requireReload() {
-    setReloadRequired(true);
-    return { success: false, code: 'RELOAD_REQUIRED', error: '' } as const;
-  }
-
-  async function replay<R>(
-    input: T,
-    write: (payload: T & { correlationId: string }) => ActionResult<R>
-  ): ActionResult<R> {
-    const fingerprint = JSON.stringify(input);
-    const carried = uncertain.current;
-    if (reloadRequired || (carried && carried.fingerprint !== fingerprint)) return requireReload();
-    // Retain the actual submitted transport payload for an identical retry.
-    const payload = carried?.payload ?? { ...input, correlationId: forInput(input) };
-    uncertain.current = { fingerprint, payload };
-    const result = await write(payload);
-    if (result.success && !result.data) {
-      return { success: false, code: 'INTERNAL_SERVER_ERROR', error: '' };
-    }
-    if (
-      result.success ||
-      result.code === 'conflict' ||
-      (!carried && result.code !== 'INTERNAL_SERVER_ERROR')
-    ) {
-      uncertain.current = null;
-    }
-    return result;
-  }
-
   return {
     forInput,
-    replay,
     reloadRequired,
-    requireReload,
-    hasUnconfirmed: () => uncertain.current !== null || reloadRequired,
+    requireReload: () => setReloadRequired(true),
     clear() {
       last.current = null;
-      uncertain.current = null;
     },
   };
 }

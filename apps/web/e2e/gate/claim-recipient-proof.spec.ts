@@ -1,62 +1,60 @@
 import { claimCorrespondence, db, eq } from '@interdomestik/database';
-import type { Locator, Page, Route } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
 import { getProjectUrlInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
 import {
   caseCopy,
-  correctObservation,
   currentUtc,
   entryPanel,
   openRegister,
+  prepareCorrection,
   prepareDispatch,
   proofCopy,
   recordBases,
+  revokeFixtureRepresentation,
   watchMissingMessages,
   withProofCase,
   type Copy,
   type Sample,
 } from './claim-recipient-proof.fixture';
+import type { DoorClaim } from '../fixtures/one-door-data.fixture';
+import { refreshMountedRegister, withLostWriteAnswer } from './claim-recipient-proof-network';
 import { isKsGateProject, isMkGateProject } from './gate-project-identity';
 import { requireSeededHost } from './nine-role-actor';
 import { isLocalOfficeHttpUrl, requireOfficeDatabase } from './office-mk-document.fixture';
 
-async function loseDispatchAnswer(page: Page, form: Locator, copy: Copy) {
-  const payloads: string[] = [];
-  const endpoint = page.url().split('#')[0];
-  const intercept = async (route: Route) => {
-    const request = route.request();
-    const payload = request.postData();
-    if (
-      request.method() !== 'POST' ||
-      !request.headers()['next-action'] ||
-      !payload?.includes('"recipientProof"')
-    ) {
-      await route.continue();
-      return;
-    }
-    payloads.push(payload);
-    if (payloads.length === 1) {
-      const committed = await route.fetch();
-      expect(committed.status()).toBe(200);
-      await route.abort('failed');
-    } else {
-      await route.continue();
-    }
-  };
-  await page.route(endpoint, intercept);
-  try {
+async function loseDispatchAnswer(page: Page, form: Locator, copy: Copy, claim: DoorClaim) {
+  const select = form.getByLabel(copy.authorities.kinds.power_of_attorney);
+  const authorityId = await select.inputValue();
+  await withLostWriteAnswer(page, 'recipientProof', async payloads => {
     const submit = form.getByRole('button', { name: copy.entry.record });
     await submit.click();
     await expect(form.getByRole('alert')).toHaveText(copy.feedback.failed);
-    await submit.click();
+    await revokeFixtureRepresentation(claim, authorityId);
+    await refreshMountedRegister(page);
+    await expect(select.locator('option')).toHaveCount(1);
+    await expect(select).toBeDisabled();
+    await expect(submit).toHaveCount(0);
+    await form.getByRole('button', { name: copy.feedback.retry }).click();
     await expect(form.getByText(copy.feedback.saved, { exact: true })).toBeVisible();
     expect(payloads).toHaveLength(2);
     expect(payloads[1]).toBe(payloads[0]);
-  } finally {
-    await page.unroute(endpoint, intercept);
-  }
+  });
+}
+
+async function loseCorrectionAnswer(page: Page, panel: Locator, copy: Copy, sample: Sample) {
+  const editor = await prepareCorrection(panel, copy, sample);
+  await withLostWriteAnswer(page, 'correctsId', async payloads => {
+    await editor.getByRole('button', { name: copy.proof.saveObservation }).click();
+    await expect(panel.getByRole('alert')).toHaveText(copy.feedback.failed);
+    await expect(panel.getByTestId('recipient-proof-state')).toHaveAttribute('data-state', 'sent');
+    await expect(panel.getByText(sample.correction)).toBeVisible();
+    await expect(panel.getByText(sample.receipt)).toBeVisible();
+    await expect(editor).toHaveCount(0);
+    expect(payloads).toHaveLength(1);
+  });
 }
 
 async function recordObservation(page: Page, panel: Locator, copy: Copy, sample: Sample) {
@@ -141,7 +139,7 @@ test('assigned staff record and reconcile the dispatch, delivery and correction'
     await staffPage.setViewportSize({ width: 390, height: 900 });
     await recordBases(staffPage, copy, locale, sample);
     const form = await prepareDispatch(staffPage, copy, sample);
-    await loseDispatchAnswer(staffPage, form, copy);
+    await loseDispatchAnswer(staffPage, form, copy, claim);
     const panel = entryPanel(staffPage, sample.party);
     await expect(panel.getByTestId('recipient-proof-state')).toHaveAttribute('data-state', 'sent');
     await expect(panel.getByRole('heading', { level: 4, name: copy.proof.title })).toBeFocused();
@@ -155,7 +153,7 @@ test('assigned staff record and reconcile the dispatch, delivery and correction'
     await expectFitted(staffPage, panel, 390);
     await recordObservation(staffPage, panel, copy, sample);
     await expectFitted(staffPage, panel, 1440);
-    await correctObservation(panel, copy, sample);
+    await loseCorrectionAnswer(staffPage, panel, copy, sample);
 
     await openRegister(staffPage, claim, info);
     const row = staffPage
@@ -182,11 +180,13 @@ test('assigned staff record and reconcile the dispatch, delivery and correction'
       .filter({ visible: true });
     await expect(summary.getByText(copy.summary.total.replace('{total}', '1'))).toBeVisible();
     await expect(summary.locator('time')).toHaveCount(1);
-    for (const page of [authenticatedPage, branchManagerPage]) {
-      await expect(page.getByTestId('recipient-proof')).toHaveCount(0);
-      await expect(page.getByText(sample.destination, { exact: true })).toHaveCount(0);
-      await expect(page.getByText(sample.receipt, { exact: true })).toHaveCount(0);
-    }
+    await Promise.all(
+      [authenticatedPage, branchManagerPage].map(async page => {
+        await expect(page.getByTestId('recipient-proof')).toHaveCount(0);
+        await expect(page.getByText(sample.destination, { exact: true })).toHaveCount(0);
+        await expect(page.getByText(sample.receipt, { exact: true })).toHaveCount(0);
+      })
+    );
   });
   expect(missing.flat()).toEqual([]);
 });

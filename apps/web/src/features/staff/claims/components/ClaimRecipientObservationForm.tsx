@@ -17,6 +17,7 @@ import {
   useRegisterCorrelation,
   useRegisterMutation,
   type RegisterDocument,
+  type RegisterFailure,
 } from './case-register-controls';
 import { ClaimReceivedDocumentPicker } from './ClaimReceivedDocumentPicker';
 
@@ -27,6 +28,8 @@ export function ClaimRecipientObservationForm({
   inboundPilot,
   onSaved,
   onCancel,
+  onFailure,
+  externalError,
 }: Readonly<{
   claimId: string;
   correspondenceId: string;
@@ -34,12 +37,14 @@ export function ClaimRecipientObservationForm({
   inboundPilot: boolean;
   onSaved: () => void;
   onCancel: () => void;
+  onFailure: (failure: RegisterFailure) => void;
+  externalError: boolean;
 }>) {
   const t = useTranslations('staff-correspondence.proof');
   const common = useTranslations('common');
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const mutation = useRegisterMutation();
+  const mutation = useRegisterMutation(onFailure);
   const correlation = useRegisterCorrelation();
   const [evidence, setEvidence] = useState('reference');
   const [files, setFiles] = useState<RegisterDocument[]>([]);
@@ -50,41 +55,33 @@ export function ClaimRecipientObservationForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const fields = { claimId, correspondenceId, eventAt: formTimestamp(data, 'eventAt') };
-    if (correctsId) {
-      mutation.run(
-        () =>
-          correlation.replay(
-            {
-              ...fields,
-              correctsId,
-              reason: formValue(data, 'reason'),
-            },
-            correctCorrespondenceObservation
-          ),
-        onSaved
-      );
+    if (mutation.retry) {
+      correlation.requireReload();
       return;
     }
-    if (useDocument && !file) return;
-    const proof =
-      useDocument && file
-        ? { kind: 'document', documentId: file.id }
-        : { kind: 'reference', receiptReference: formValue(data, 'receiptReference') };
-    mutation.run(
-      () =>
-        correlation.replay(
-          {
-            ...fields,
-            kind: formValue(data, 'kind'),
-            attestation: formValue(data, 'attestation'),
-            evidence: proof,
-          },
-          recordCorrespondenceObservation
-        ),
-      onSaved
-    );
+    if (correlation.reloadRequired || (!correctsId && useDocument && !file)) return;
+    const data = new FormData(event.currentTarget);
+    mutation.runWithReplay(() => {
+      const fields = { claimId, correspondenceId, eventAt: formTimestamp(data, 'eventAt') };
+      if (correctsId) {
+        const input = { ...fields, correctsId, reason: formValue(data, 'reason') };
+        const payload = { ...input, correlationId: correlation.forInput(input) };
+        return () => correctCorrespondenceObservation(payload);
+      }
+
+      const proof =
+        useDocument && file
+          ? { kind: 'document', documentId: file.id }
+          : { kind: 'reference', receiptReference: formValue(data, 'receiptReference') };
+      const input = {
+        ...fields,
+        kind: formValue(data, 'kind'),
+        attestation: formValue(data, 'attestation'),
+        evidence: proof,
+      };
+      const payload = { ...input, correlationId: correlation.forInput(input) };
+      return () => recordCorrespondenceObservation(payload);
+    }, onSaved);
   }
 
   return (
@@ -97,7 +94,7 @@ export function ClaimRecipientObservationForm({
         {t(correctsId ? 'correct' : 'title')}
       </h5>
       <fieldset
-        disabled={mutation.pending || correlation.reloadRequired}
+        disabled={mutation.pending || Boolean(mutation.retry)}
         className="grid min-w-0 grid-cols-1 gap-3 [&_input]:min-h-11 [&_select]:min-h-11"
       >
         {!correctsId && (
@@ -152,23 +149,21 @@ export function ClaimRecipientObservationForm({
           </>
         )}
       </fieldset>
-      <div className="flex flex-wrap gap-2 [&_button]:min-h-11 [&_button[type=submit]]:h-auto [&_button[type=submit]]:w-full [&_button[type=submit]]:whitespace-normal">
-        <RegisterSubmit
-          pending={mutation.pending}
-          disabled={correlation.reloadRequired || (!correctsId && useDocument && !file)}
-        >
-          {t('saveObservation')}
-        </RegisterSubmit>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={mutation.pending || correlation.hasUnconfirmed()}
-          onClick={onCancel}
-        >
-          {common('cancel')}
-        </Button>
-      </div>
-      <RegisterFeedback {...mutation} reloadRequired={correlation.reloadRequired} />
+      {!mutation.retry && (
+        <div className="flex flex-wrap gap-2 [&_button]:min-h-11 [&_button[type=submit]]:h-auto [&_button[type=submit]]:w-full [&_button[type=submit]]:whitespace-normal">
+          <RegisterSubmit pending={mutation.pending} disabled={!correctsId && useDocument && !file}>
+            {t('saveObservation')}
+          </RegisterSubmit>
+          <Button type="button" variant="outline" disabled={mutation.pending} onClick={onCancel}>
+            {common('cancel')}
+          </Button>
+        </div>
+      )}
+      <RegisterFeedback
+        {...mutation}
+        reloadRequired={correlation.reloadRequired}
+        hideError={externalError && !correlation.reloadRequired}
+      />
     </form>
   );
 }
