@@ -9,6 +9,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useMemo,
   useLayoutEffect,
   useRef,
   useState,
@@ -26,8 +27,9 @@ type Selection = { id: string | null; open: (id: string) => void };
 const ProofSelection = createContext<Selection | null>(null);
 
 export function RecipientProofSelection({ children }: Readonly<{ children: ReactNode }>) {
-  const [id, open] = useState<string | null>(null);
-  return <ProofSelection.Provider value={{ id, open }}>{children}</ProofSelection.Provider>;
+  const [id, setId] = useState<string | null>(null);
+  const selection = useMemo(() => ({ id, open: setId }), [id]);
+  return <ProofSelection.Provider value={selection}>{children}</ProofSelection.Provider>;
 }
 
 export function useRecipientProofSelection() {
