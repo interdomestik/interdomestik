@@ -107,7 +107,7 @@ describe('member home view', () => {
     expect(task.getAllByRole('link')).toHaveLength(1);
     expect(task.getByRole('link', { name: home.add_photo })).toHaveAttribute(
       'href',
-      '/member/claims/claim-1#information-request-r'
+      '/member/claims/claim-1/upload?request=r&step=next'
     );
     const second = within(screen.getByTestId('member-secondary-case'));
     expect(second.getByRole('heading')).toHaveTextContent('Dëm nga uji në banesë');

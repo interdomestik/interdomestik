@@ -77,17 +77,14 @@ async function openRow(page: Page, info: TestInfo, surface: ListSurface, caseId:
     );
   }
   if (surface === 'member') {
-    const read = page.waitForResponse(response => {
-      const url = new URL(response.url());
-      return url.pathname === '/api/claims' && url.searchParams.get('search') === caseId;
-    });
-    await gotoApp(page, surfacePath(surface, info, caseId), info, { marker });
-    expect((await read).status(), `member read ${caseId}`).toBe(200);
-    // The filters render while the table loads; only a settled table or empty result is a read.
-    const settled = page
-      .getByTestId('member-claims-table-region')
-      .or(page.getByTestId('member-claims-empty'));
-    await expect(settled.filter({ visible: true }), `member read ${caseId} settled`).toBeVisible();
+    const response = await gotoApp(page, surfacePath(surface, info, caseId), info, { marker });
+    expect(response?.status(), `member read ${caseId}`).toBe(200);
+    const list = page.getByTestId('member-claims-table-region').filter({ visible: true });
+    await expect(list.getByTestId('member-claims-read-failed')).toHaveCount(0);
+    await expect(list.getByRole('table').or(list.getByTestId('member-claims-empty'))).toBeVisible();
+    await expect(
+      page.getByTestId('member-cases-next-request').filter({ visible: true })
+    ).toHaveCount(0);
     return page.locator(`a[href$="/member/claims/${caseId}"]`);
   }
   if (surface === 'staff') {

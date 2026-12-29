@@ -33,6 +33,7 @@ export function MemberPendingDocument({
       <MemberUploadLink
         claimId={claimId}
         requestId={request.requestId}
+        nextStep
         className="h-auto min-h-11 max-w-full gap-2 whitespace-normal px-4 py-2 text-center"
         size="xl"
         testId={`${testId}-upload`}
@@ -48,10 +49,12 @@ export function MemberPendingDocumentRow({
   claimId,
   request,
   testId = 'member-cases-next-request',
+  nextStep,
 }: Readonly<{
   claimId: string;
   request: Omit<PendingRequest, 'explanationForMember'>;
   testId?: string;
+  nextStep?: boolean;
 }>) {
   const t = useTranslations('claims.memberCase');
   const locale = useLocale();
@@ -60,6 +63,7 @@ export function MemberPendingDocumentRow({
       <MemberUploadLink
         claimId={claimId}
         requestId={request.requestId}
+        nextStep={nextStep}
         testId={`${testId}-upload`}
         variant="outline"
         className="h-auto min-h-11 w-full justify-between whitespace-normal rounded-xl bg-card px-4 py-2 text-start"

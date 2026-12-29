@@ -1,5 +1,5 @@
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ session: vi.fn(), query: vi.fn() }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: h.session } } }));
@@ -33,75 +33,22 @@ const facets = { active: 1, draft: 0, closed: 0, total: 1 };
 describe('claims API role projection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-member-viewer-key');
     h.query.mockResolvedValue({ rows: [ownClaimRow], facets });
   });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
 
-  it('serializes the turn without the pending request text in the member list', async () => {
-    h.session.mockResolvedValue({
-      user: { id: 'member-1', tenantId: 'tenant-ks', role: 'member' },
-    });
-    h.query.mockResolvedValueOnce({
-      rows: [{ ...ownClaimRow, requestedInformation: 'Repair estimate' }],
-      facets,
-      memberCounts: { all: 1, 'your-turn': 1, office: 0, closed: 0 },
-    });
-
-    const response = await GET(new Request('http://localhost/api/claims?memberView=1'));
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.viewer).toMatch(/^[0-9a-f]{24}$/);
-    expect(body.claims[0]).toMatchObject({ id: 'owned', waitingForMember: true });
-    expect(body.claims[0]).not.toHaveProperty('requestedInformation');
-    expect(JSON.stringify(body)).not.toContain('Repair estimate');
-  });
-
-  it.each([true, false])(
-    'publishes only the four member request facts (waiting: %s)',
-    async waiting => {
-      h.session.mockResolvedValue({
-        user: { id: 'member-1', tenantId: 'tenant-ks', role: 'member' },
-      });
-      const request = {
-        claimId: 'claim-1',
-        requestId: 'request-b',
-        requestedInformation: 'Estimate',
-        dueAt: new Date('2026-12-29T00:00:00.000Z'),
-      };
-      h.query.mockResolvedValue({
-        rows: [],
-        facets,
-        nextRequest: waiting ? { ...request, explanationForMember: 'Extra detail' } : null,
-      });
-      const member = await GET(new Request('http://localhost/api/claims?memberView=1'));
-      expect(await member.json()).toHaveProperty(
-        'nextRequest',
-        waiting ? { ...request, dueAt: request.dueAt.toISOString() } : null
-      );
-      h.session.mockResolvedValue({
-        user: { id: 'staff-1', tenantId: 'tenant-ks', role: 'staff' },
-      });
-      const staffView = await GET(new Request('http://localhost/api/claims'));
-      expect(staffView.status).toBe(200);
-      expect(await staffView.json()).not.toHaveProperty('nextRequest');
+  it.each(['member', 'staff'])('ignores the retired member projection for %s', async role => {
+    h.session.mockResolvedValue({ user: { id: 'actor-1', tenantId: 'tenant-ks', role } });
+    const ordinary = await GET(new Request('http://localhost/api/claims'));
+    const retired = await GET(
+      new Request('http://localhost/api/claims?memberView=1&viewer=foreign')
+    );
+    expect(retired.status).toBe(200);
+    const body = await retired.json();
+    expect(body).toEqual(await ordinary.json());
+    for (const key of ['viewer', 'nextRequest', 'memberCounts']) {
+      expect(body).not.toHaveProperty(key);
     }
-  );
-
-  it('fails the member projection before reading rows when it cannot issue a viewer', async () => {
-    vi.stubEnv('BETTER_AUTH_SECRET', undefined);
-    h.session.mockResolvedValue({
-      user: { id: 'member-1', tenantId: 'tenant-ks', role: 'member' },
-    });
-    const response = await GET(new Request('http://localhost/api/claims?memberView=1'));
-    expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toEqual({
-      success: false,
-      error: 'Internal Server Error',
-    });
-    expect(h.query).not.toHaveBeenCalled();
+    expect(h.query.mock.calls[1]?.[1]).not.toHaveProperty('memberView');
   });
 
   it.each(['member', 'user'])('minimizes operational data for %s', async role => {

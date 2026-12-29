@@ -107,7 +107,7 @@ test('member owned cases remain accessible across dashboard, list and mobile acc
   await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
   const links = page
     .getByTestId('member-dashboard-ready')
-    .locator('a[href*="/member/claims/"]:not([href$="/new"])');
+    .locator('a[href*="/member/claims/"]:not([href$="/new"], [href*="/upload?"])');
   await expect(links.first()).toBeVisible();
   const detailHref = await links.first().getAttribute('href');
   expect(detailHref).toBeTruthy();
@@ -149,7 +149,7 @@ test('member case workspace keeps reading order and keyboard destinations at 320
   await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
   const caseLinks = page
     .getByTestId('member-dashboard-ready')
-    .locator('a[href*="/member/claims/"]:not([href$="/new"])');
+    .locator('a[href*="/member/claims/"]:not([href$="/new"], [href*="/upload?"])');
   await expect(caseLinks.first()).toBeVisible();
   // One owned case is enough here; every detail assertion below stays unique and visible.
   await caseLinks.first().click();

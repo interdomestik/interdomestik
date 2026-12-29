@@ -3,6 +3,7 @@ import {
   claimDocuments,
   claimInformationRequestEvidence,
   claimInformationRequests,
+  claims,
   db,
   eq,
 } from '@interdomestik/database';
@@ -16,6 +17,12 @@ import { routes } from '../routes';
 import { chooseMemberFile, sendMemberFile, uploadMemberFile } from '../utils/member-upload';
 import { gotoApp } from '../utils/navigation';
 import { openMemberCaseSection } from './member-case-section.fixture';
+import {
+  expectCaseAddressNavigation,
+  expectKeyboardPaging,
+  expectUnreadNoticeOpensCases,
+  visible,
+} from './member-cases-server.fixture';
 import { countryOf, withUploadCase, type UploadCase } from './member-upload-steps.fixture';
 
 const pdf = {
@@ -98,11 +105,11 @@ async function expectStillWaiting(page: Page, info: TestInfo, f: UploadCase, wai
   });
   await expect(
     page.getByTestId('member-cases-next-request-upload').filter({ visible: true })
-  ).toHaveAttribute('href', href);
+  ).toHaveAttribute('href', `${href}&step=next`);
   await gotoApp(page, `${member}/documents`, info, { marker: 'member-documents-page-ready' });
   await expect(
     page.getByTestId('member-documents-turn-upload').filter({ visible: true })
-  ).toHaveAttribute('href', href);
+  ).toHaveAttribute('href', `${href}&step=next`);
   await expect(
     page.getByTestId(`member-documents-claim-${f.claimId}`).filter({ visible: true })
   ).toContainText(general.name);
@@ -125,6 +132,8 @@ test('a request arriving during a general upload still leads after storage', asy
     const waitingId = await addWaitingRequest(f, initial.responsibleStaffId);
     await sendMemberFile(page, general.name);
     await expectStillWaiting(page, info, f, waitingId);
+    await expectKeyboardPaging(page, info, f);
+    await expectUnreadNoticeOpensCases(page, info, f);
   });
 });
 
@@ -173,15 +182,89 @@ test('a stale link to A keeps B open and the new receipt unlinked', async ({
   await withUploadCase(countryOf(info), async f => {
     const detail = routes.memberClaimDetail(f.claimId, info);
     const stale = `${detail}/upload?request=${f.requestId}`;
-    await gotoApp(page, stale, info, { marker: 'member-upload-page-ready' });
-    await uploadMemberFile(page, pdf);
+    const path = routes.memberClaims(info);
+    const documents = `${routes.member(info)}/documents`;
+    const requested = visible(page, 'member-cases-next-request-upload');
+    const documentNext = visible(page, 'member-documents-turn-upload');
+    const listRequests: string[] = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/claims') listRequests.push(request.url());
+    });
+    const title = 'Glass repair from the office';
+    await db.update(claims).set({ title }).where(eq(claims.id, f.claimId));
+    await db
+      .update(claimInformationRequests)
+      .set({ dueAt: new Date('1970-01-02T00:00:00Z') })
+      .where(caseScope(f));
+    await expectCaseAddressNavigation(page, info, title);
+    await gotoApp(page, documents, info, { marker: 'member-documents-page-ready' });
+    await expect(documentNext).toHaveAttribute('href', `${stale}&step=next`);
+    const dock = visible(page, 'role-shell-bottom-nav');
+    await dock.locator(`a[href="${path}"]`).click();
+    await expect(requested).toHaveAttribute('href', `${stale}&step=next`);
+
+    const uploadTab = await page.context().newPage();
+    let waitingId: string;
+    try {
+      await gotoApp(uploadTab, stale, info, { marker: 'member-upload-page-ready' });
+      const [requestA] = await db.select().from(claimInformationRequests).where(caseScope(f));
+      waitingId = await addWaitingRequest(f, requestA.responsibleStaffId);
+      await uploadMemberFile(uploadTab, pdf);
+
+      await expect(requested).toHaveAttribute('href', `${stale}&step=next`);
+      await requested.click();
+      await expect(page).toHaveURL(url => url.pathname === detail && !url.search);
+      const hero = visible(page, 'member-case-hero').getByTestId('member-claim-upload');
+      await expect(hero).toHaveAttribute('href', `${detail}/upload?request=${waitingId}`);
+      await openMemberCaseSection(page, `#information-request-${f.requestId}`);
+      await page
+        .locator(`#information-request-${f.requestId}`)
+        .getByTestId('member-claim-upload')
+        .click();
+      await expect(page).toHaveURL(url => url.pathname + url.search === stale);
+      await expect(visible(page, 'member-upload-page-ready')).toBeVisible();
+
+      // Compare the Back render of both list surfaces after an upload in the other tab.
+      await page.goBack();
+      await page.goBack();
+      await expect(page).toHaveURL(url => url.pathname === path);
+      const backOnList = await requested.getAttribute('href');
+      await page.goBack();
+      await expect(page).toHaveURL(url => url.pathname === documents);
+      const backOnDocuments = await documentNext.getAttribute('href');
+      const nextHref = `${detail}/upload?request=${waitingId}&step=next`;
+      expect([`${stale}&step=next`, nextHref]).toContain(backOnList);
+      expect([`${stale}&step=next`, nextHref]).toContain(backOnDocuments);
+
+      await gotoApp(page, `${path}?status=office`, info, { marker: 'member-claims-table-region' });
+      for (const [filter, status] of [
+        ['all', null],
+        ['your-turn', 'your-turn'],
+        ['all', null],
+      ]) {
+        const tab = visible(page, `member-case-filter-${filter}`);
+        await tab.click();
+        await expect(page).toHaveURL(url => url.searchParams.get('status') === status);
+        await expect(tab).toHaveAttribute('aria-current', 'page');
+        await expect(requested).toHaveAttribute(
+          'href',
+          `${detail}/upload?request=${waitingId}&step=next`
+        );
+      }
+      expect(listRequests).toEqual([]);
+    } finally {
+      await uploadTab.close();
+    }
     const linked = await db.query.claimInformationRequestEvidence.findFirst({
       where: and(
         eq(claimInformationRequestEvidence.tenantId, f.tenantId),
         eq(claimInformationRequestEvidence.requestId, f.requestId)
       ),
     });
-    const [request] = await db.select().from(claimInformationRequests).where(caseScope(f));
+    const [request] = await db
+      .select()
+      .from(claimInformationRequests)
+      .where(and(caseScope(f), eq(claimInformationRequests.id, f.requestId)));
     if (!linked || !request) throw new Error('The original submitted request was not recorded');
     await db
       .update(claimInformationRequests)
@@ -191,8 +274,7 @@ test('a stale link to A keeps B open and the new receipt unlinked', async ({
         fulfilledDocumentId: linked.documentId,
         fulfilledByStaffId: request.responsibleStaffId,
       })
-      .where(caseScope(f));
-    const waitingId = await addWaitingRequest(f, request.responsibleStaffId);
+      .where(and(caseScope(f), eq(claimInformationRequests.id, f.requestId)));
     await gotoApp(page, stale, info, { marker: 'member-upload-page-ready' });
     await expect(
       page.getByTestId('member-upload-request-gone').filter({ visible: true })

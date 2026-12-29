@@ -74,7 +74,7 @@ describe('member turn', () => {
     expect(within(card).queryByText(copy.late_upload)).not.toBeInTheDocument();
     expect(within(card).getByRole('link', { name: copy.open_request })).toHaveAttribute(
       'href',
-      '/member/claims/claim-a#information-request-request-a'
+      '/member/claims/claim-a/upload?request=request-a&step=next'
     );
   });
 
@@ -94,7 +94,10 @@ describe('member turn', () => {
     openDeadlines(region);
     const card = within(region);
     const action = card.getByRole('link', { name: labels.open_request });
-    expect(action).toHaveAttribute('href', '/member/claims/claim-a#information-request-request-a');
+    expect(action).toHaveAttribute(
+      'href',
+      '/member/claims/claim-a/upload?request=request-a&step=next'
+    );
     expect(card.getByText(explanationForMember)).toBeVisible();
     const order = [
       card.getByText(requestedInformation),
@@ -109,11 +112,11 @@ describe('member turn', () => {
     }
   });
 
-  it('encodes the case segment and keeps the anchored request fragment', () => {
+  it('encodes the case segment and marks the request as a next step', () => {
     renderTurn({ ...request, claimId: 'claim/a?b#c', requestId: 'request a#1' });
     expect(screen.getByRole('link', { name: copy.open_request })).toHaveAttribute(
       'href',
-      '/member/claims/claim%2Fa%3Fb%23c#information-request-request%20a%231'
+      '/member/claims/claim%2Fa%3Fb%23c/upload?request=request%20a%231&step=next'
     );
   });
 

@@ -40,6 +40,8 @@ test.describe('Member Documents Upload Entry', () => {
 
     const requested = page.getByTestId('member-documents-turn-upload').filter({ visible: true });
     const requestHref = (await requested.isVisible()) ? await requested.getAttribute('href') : null;
+    const cardHref = requestHref?.replace(/&step=next$/u, '');
+    if (requestHref) expect(requestHref).toMatch(/&step=next$/u);
     const requestedCase = requestHref?.split('/upload?')[0];
     const caseLink = requestedCase
       ? caseLinks.and(page.locator(`a[href="${requestedCase}"]`))
@@ -52,8 +54,8 @@ test.describe('Member Documents Upload Entry', () => {
     const evidence = '#member-claim-detail-evidence';
     const cards = detail.getByTestId('claim-information-request');
     const requestLinks = cards.locator('a[href*="/upload?request="]');
-    const requestAction = requestHref
-      ? requestLinks.and(page.locator(`a[href="${requestHref}"]`))
+    const requestAction = cardHref
+      ? requestLinks.and(page.locator(`a[href="${cardHref}"]`))
       : requestLinks.first();
     const hasRequest = (await requestLinks.count()) > 0;
     const action = hasRequest ? requestAction : detail.locator(`${evidence} a[href$="/upload"]`);
@@ -64,9 +66,8 @@ test.describe('Member Documents Upload Entry', () => {
     const href = await action.getAttribute('href');
     expect(href).toMatch(/\/member\/claims\/[^/]+\/upload(\?request=[0-9a-f-]+)?$/);
     expect(href).toContain(`${target}/upload`);
-    if (requestHref) expect(href).toBe(requestHref);
-    await action.click({ trial: true });
-    await action.press('Enter');
+    if (cardHref) expect(href).toBe(cardHref);
+    await action.click();
     await expect(uploadStep(page, 'choose')).toBeVisible();
     expect(page.url()).toContain(href!);
     await expect(uploadStep(page, 'choose').getByTestId('member-upload-chosen')).toBeEmpty();

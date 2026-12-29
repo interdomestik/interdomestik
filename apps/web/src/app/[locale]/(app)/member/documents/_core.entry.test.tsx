@@ -231,7 +231,7 @@ describe('member documents page inventory', () => {
     expect(turn.querySelector('time')).toHaveAttribute('datetime', '2096-12-29T11:00:00.000Z');
     expect(screen.getByTestId('member-documents-turn-upload')).toHaveAttribute(
       'href',
-      '/member/claims/claim-1/upload?request=request-1'
+      '/member/claims/claim-1/upload?request=request-1&step=next'
     );
     expect(mocks.pending).toHaveBeenCalledOnce();
   });
@@ -273,7 +273,7 @@ describe('member documents page inventory', () => {
     expect(screen.getByTestId('member-documents-turn')).toHaveTextContent('Repair estimate');
     expect(screen.getByTestId('member-documents-turn-upload')).toHaveAttribute(
       'href',
-      '/member/claims/claim-1/upload?request=request-1'
+      '/member/claims/claim-1/upload?request=request-1&step=next'
     );
     expect(screen.getByTestId('member-documents-read-failed')).toBeVisible();
     expect(screen.queryByTestId('member-documents-empty-state')).not.toBeInTheDocument();

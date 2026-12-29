@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   detail: vi.fn(),
   requests: vi.fn(),
   steps: vi.fn((_props: unknown) => <div data-testid="steps" />),
+  redirect: vi.fn(() => {
+    throw new Error('redirect');
+  }),
   notFound: vi.fn(() => {
     throw new Error('notFound');
   }),
@@ -28,6 +31,7 @@ vi.mock('@interdomestik/domain-claims', () => ({ getInformationRequests: mocks.r
 vi.mock('@sentry/nextjs', () => ({ captureException: mocks.capture }));
 vi.mock('next-intl/server', () => ({ setRequestLocale: vi.fn() }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
+vi.mock('@/i18n/routing', () => ({ redirect: mocks.redirect }));
 
 import MemberUploadPage from './page';
 
@@ -39,11 +43,11 @@ const request = {
   dueAt: '2026-12-29T11:00:00.000Z',
   status: 'open',
 };
-async function page(id = 'claim-1', requestId?: string) {
+async function page(id = 'claim-1', requestId?: string, step?: string) {
   render(
     await MemberUploadPage({
       params: Promise.resolve({ locale: 'sq', id }),
-      searchParams: Promise.resolve(requestId ? { request: requestId } : {}),
+      searchParams: Promise.resolve({ request: requestId, step }),
     })
   );
 }
@@ -118,6 +122,29 @@ describe('member upload page', () => {
     expect(shownRequest()).toEqual({ kind: 'none', dueAt: request.dueAt });
     await page('claim-1', 'request-1');
     expect(shownRequest()).toEqual({ kind: 'closed', dueAt: request.dueAt });
+  });
+
+  it('returns a stale next step to the case but allows another file from its card', async () => {
+    mocks.requests.mockResolvedValue([
+      { ...request, progress: 'submitted' },
+      { ...request, requestId: 'request-2', progress: 'awaiting_evidence' },
+    ]);
+    await expect(page('claim-1', 'request-1', 'next')).rejects.toThrow('redirect');
+    expect(mocks.redirect).toHaveBeenCalledWith({ href: '/member/claims/claim-1', locale: 'sq' });
+    expect(mocks.steps).not.toHaveBeenCalled();
+    await page('claim-1', 'request-1');
+    expect(shownRequest()).toMatchObject({ kind: 'open', request: { requestId: 'request-1' } });
+    await page('claim-1', 'request-1', 'unknown');
+    expect(shownRequest()).toMatchObject({ kind: 'open' });
+  });
+
+  it('refuses a marked foreign request and keeps a failed read distinct', async () => {
+    await page('claim-1', 'foreign-request', 'next');
+    expect(shownRequest()).toEqual({ kind: 'closed' });
+    mocks.requests.mockRejectedValueOnce(new Error('unavailable'));
+    await page('claim-1', 'request-1', 'next');
+    expect(shownRequest()).toEqual({ kind: 'unread', requestId: 'request-1' });
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
   it('needs no request', async () => {

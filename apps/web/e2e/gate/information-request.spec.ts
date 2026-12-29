@@ -19,6 +19,7 @@ import {
   idaBaseURL,
   openMemberContext,
 } from './member-staff-evidence-journey.fixture';
+import { openMarkedHomeRequest } from './member-cases-server.fixture';
 import { withInformationRequestFixture } from './information-request.fixture';
 
 test('staff request, member evidence and assigned-staff acknowledgement round trip', async ({
@@ -93,11 +94,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       const cta = turn.getByRole('link', { name: 'Hapni kërkesën për dokumentin' });
       const requestAnchor = `information-request-${rows[0].id}`;
       const claimPath = routes.memberClaimDetail(fixture.claimId, testInfo);
-      await expect(cta).toHaveAttribute('href', `${claimPath}#${requestAnchor}`);
-      await cta.click();
-      await expect(member.page).toHaveURL(
-        url => url.pathname === claimPath && url.hash === `#${requestAnchor}`
-      );
+      await openMarkedHomeRequest(member.page, cta, claimPath, rows[0].id, testInfo, baseURL);
       const hero = member.page.getByTestId('member-case-hero').filter({ visible: true });
       await expect(hero.getByText('S4 repair estimate')).toBeVisible();
       await expect(hero.getByText('S4 member-visible assessment explanation')).toBeVisible();
@@ -127,7 +124,9 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       );
       await expect(member.page.locator(`a[href="${uploadHref}"]`)).toHaveCount(2);
       await expect(member.page.getByTestId('staff-information-request-form')).toHaveCount(0);
-      await upload.click({ trial: true });
+      await card.focus();
+      await member.page.keyboard.press('Tab');
+      await expect(upload).toBeFocused();
       await member.page.keyboard.press('Enter');
       await uploadMemberFile(member.page, {
         name: 'request-evidence.pdf',

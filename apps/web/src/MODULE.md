@@ -214,21 +214,13 @@ service prefers its compiled commit and environment and retains the public build
 The checked-in null stamp selects the existing runtime metadata fallback. Both preparation
 builders validate their effective settings in the Next preflight after environment loading.
 
-The member cases page uses the existing `GET /api/claims` admission with the optional
-`memberView=1` projection. Its own-case search and pagination feed the four member filters in one
-tenant transaction. `status=your-turn`, `office`, or `closed` selects that bucket. The existing
-status URLs remain usable. Counts cover all matching pages among the newest 2,000 own cases. When
-more exist, `memberCounts.capped` is `true` and the page shows counts with a plus. Drafts remain
-visible under All and Draft. A failed read returns the existing error response without case rows
-or counts. The candidate and pending-request reads are repeated around page hydration and a
-changed input fails the whole member read, including on an empty page.
+The member cases page reads `status`, `search` and `page` from its address and calls
+`getClaimsListV2` after member acceptance, using the admitted tenant authority. Counts, rows and
+the earliest waiting request are rendered from the same result. The candidate and request reads
+are repeated around page hydration. A changed snapshot is retried twice before the page offers
+a retry at the same address. Drafts remain visible under All and Draft.
 
-Successful member-view responses, including empty pages, carry an opaque `viewer` derived from
-the admitted session's tenant and user. The page keys its list by this viewer and rejects a
-response with a missing or different viewer before caching it. A rejection clears cached member
-lists and replaces the current URL with the locale's member landing. List rows report
-`waitingForMember` for the turn indicator. Only the member projection adds `nextRequest`,
-either null or exactly `claimId`, `requestId`, `requestedInformation` and ISO `dueAt`. It
-identifies the first waiting request by deadline and request ID within the own-case cap,
-independently of filter, search, or page. The list validates it and displays it with the
-rows and counts from the same result. The row is shown on All and Your turn without search.
+`GET /api/claims` retains its existing admission and generic list response. The retired
+`memberView=1` projection, including its viewer and next-request fields, has no callers.
+The page and route share input parsing. A page value that is not a positive safe integer
+defaults to 1. A marked upload link from a next step checks the request again on arrival.

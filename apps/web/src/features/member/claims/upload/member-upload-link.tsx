@@ -9,6 +9,7 @@ type MemberUploadLinkProps = Readonly<
     children: ReactNode;
     claimId: string;
     requestId?: string;
+    nextStep?: boolean;
     testId?: string;
   }
 >;
@@ -18,10 +19,11 @@ export function MemberUploadLink({
   children,
   claimId,
   requestId,
+  nextStep,
   testId,
   ...button
 }: MemberUploadLinkProps) {
-  const href = memberUploadHref(claimId, requestId);
+  const href = memberUploadHref(claimId, requestId, nextStep);
   if (!href) return null;
   return (
     <Button asChild {...button}>

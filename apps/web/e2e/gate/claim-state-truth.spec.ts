@@ -70,7 +70,7 @@ test('the owning member finds each named claim state placed and labelled', async
     .toBe(true);
   await closed.click();
   await expect(page).toHaveURL(url => url.searchParams.get('status') === 'closed');
-  await expect(closed).toHaveAttribute('aria-pressed', 'true');
+  await expect(closed).toHaveAttribute('aria-current', 'page');
   const results = page
     .getByTestId('member-claims-table-region')
     .filter({ visible: true })
