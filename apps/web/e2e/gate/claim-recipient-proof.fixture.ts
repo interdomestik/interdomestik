@@ -77,7 +77,8 @@ async function createProofCase(locale: 'mk' | 'sq', sample: Sample) {
 }
 
 // The history of a dispatch is append-only, so the case cannot be deleted. Once resolved it leaves
-// every open queue, and later specs see the queue as they would without this case.
+// every open queue; dated back it is not the member's newest case, which other specs look up
+// (resolveSeededClaimContext). Later specs see both as they would without this case.
 export async function withProofCase(
   locale: 'mk' | 'sq',
   sample: Sample,
@@ -89,7 +90,7 @@ export async function withProofCase(
   } finally {
     await db
       .update(claims)
-      .set(claimLifecycleFieldsForStatus('resolved'))
+      .set({ ...claimLifecycleFieldsForStatus('resolved'), createdAt: new Date('2020-01-01') })
       .where(eq(claims.id, claim.id));
   }
 }
