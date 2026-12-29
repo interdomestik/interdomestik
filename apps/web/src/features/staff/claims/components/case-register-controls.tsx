@@ -41,6 +41,7 @@ const pathsNeedingRefresh = new Set<string>();
 export type RegisterFailure = { key: string; unconfirmed: boolean };
 
 type RegisterWrite<T> = () => ActionResult<T>;
+type RegisterReplay = { requiredData: boolean; retained: () => boolean; unconfirmed: boolean };
 
 export function useRegisterMutation(onFailure?: (failure: RegisterFailure) => void) {
   const router = useRouter();
@@ -61,12 +62,12 @@ export function useRegisterMutation(onFailure?: (failure: RegisterFailure) => vo
   function run<T>(
     write: RegisterWrite<T>,
     onSaved?: (data: T | undefined) => void,
-    replay?: { requiredData: boolean; retained: () => boolean }
+    replay?: RegisterReplay
   ): void;
   function run<T>(
     write: RegisterWrite<T>,
     onSaved?: (data: T | undefined) => void,
-    replay?: { requiredData: boolean; retained: () => boolean }
+    replay?: RegisterReplay
   ) {
     if (inFlight.current || pending) return;
     inFlight.current = true;
@@ -74,7 +75,9 @@ export function useRegisterMutation(onFailure?: (failure: RegisterFailure) => vo
 
     function fail(code?: string) {
       const key = registerErrorKey(code ?? '');
-      const unconfirmed = !code || code === 'INTERNAL_SERVER_ERROR';
+      // A refusal answers this attempt. It cannot settle an earlier lost answer.
+      const unconfirmed = !code || code === 'INTERNAL_SERVER_ERROR' || replay?.unconfirmed === true;
+      if (replay) replay.unconfirmed = unconfirmed;
       if (code === 'conflict') pathsNeedingRefresh.add(pathname);
       setFeedback({ failed: true, key });
       setRetry(unconfirmed && replay?.retained() ? () => () => run(write, onSaved, replay) : null);
@@ -116,7 +119,7 @@ export function useRegisterMutation(onFailure?: (failure: RegisterFailure) => vo
         return retained();
       },
       onSaved,
-      { requiredData, retained: () => retained !== undefined }
+      { requiredData, retained: () => retained !== undefined, unconfirmed: false }
     );
   }
 

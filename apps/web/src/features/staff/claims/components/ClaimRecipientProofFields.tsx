@@ -81,7 +81,7 @@ export function ClaimRecipientDispatchDetails({
         <p className="text-sm">
           {t('direction.outbound')} ·{' '}
           <time dateTime={proof.occurredAt}>
-            {formatPilotDateTimeWithUtc(proof.occurredAt, locale, '')}
+            {formatPilotDateTimeWithUtc(proof.occurredAt, locale, '', 'exact')}
           </time>
         </p>
       )}

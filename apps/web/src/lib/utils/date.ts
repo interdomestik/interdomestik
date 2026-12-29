@@ -73,13 +73,18 @@ export function formatPilotDateTime(value: DateValue, locale: string, fallback: 
 export function formatPilotDateTimeWithUtc(
   value: DateValue,
   locale: string,
-  fallback: string
+  fallback: string,
+  utcPrecision: 'minute' | 'exact' = 'minute'
 ): string {
   const date = parseDate(value);
   if (!date) return fallback;
   const local = formatPilotDateTime(date, locale, fallback);
   const [utcDay, utcClock] = date.toISOString().split('T');
-  const utcTime = utcClock.slice(0, 5);
+  let utcTime = utcClock.slice(0, 5);
+  if (utcPrecision === 'exact') {
+    if (date.getUTCMilliseconds()) utcTime = utcClock.slice(0, -1);
+    else if (date.getUTCSeconds()) utcTime = utcClock.slice(0, 8);
+  }
   if (utcDay === pilotDateKey(date)) return `${local} (${utcTime} UTC)`;
   const utcDate = formatCalendarDate(
     utcDay.slice(-2),

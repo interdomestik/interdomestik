@@ -1,4 +1,5 @@
 import {
+  arrangeTwoLostDispatchAnswersThenSignInRefusal,
   destination,
   fillDispatch,
   form,
@@ -7,12 +8,13 @@ import {
   observed,
   proof,
   registry,
+  retryUnconfirmedWrite,
   saved,
   submitAndSettleLostDispatch,
 } from './claim-recipient-proof.test-support';
 import { action, copy, set, submit } from './claim-case-register.test-support';
 import common from '@/messages/en/common.json';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import {
   claimId,
@@ -91,7 +93,7 @@ it('retries the exact lost dispatch and reads the saved ID on a different page',
   fillDispatch(true);
   expect(screen.queryByText(/^Uploaded on /)).not.toBeInTheDocument();
   await submitAndSettleLostDispatch();
-  submit(copy.feedback.retry);
+  await retryUnconfirmedWrite();
   const panel = await screen.findByTestId('recipient-proof');
   const view = within(panel);
   expect(await view.findByText(destination)).toBeVisible();
@@ -111,6 +113,43 @@ it('asks for reload when the payload changes after a lost answer', async () => {
   expect(await screen.findByText(common.common.claimStatusErrors.conflict)).toBeVisible();
   expect(mocks.dispatch).toHaveBeenCalledOnce();
   expect(action.outbound).not.toHaveBeenCalled();
+});
+
+it('keeps one dispatch across two lost answers, sign-in refusal and return of the same account', async () => {
+  const entries = arrangeTwoLostDispatchAnswersThenSignInRefusal();
+  render(registry(form()));
+  fillDispatch(true);
+  submit(copy.entry.record);
+  expect(await screen.findByRole('alert')).toHaveTextContent(copy.feedback.failed);
+  await retryUnconfirmedWrite();
+  expect(await screen.findByRole('alert')).toHaveTextContent(copy.feedback.failed);
+  await retryUnconfirmedWrite();
+  expect(await screen.findByRole('alert')).toHaveTextContent(copy.feedback.signIn);
+  expect(screen.getByLabelText(copy.entry.body)).toBeDisabled();
+  expect(screen.queryByRole('button', { name: copy.entry.record })).not.toBeInTheDocument();
+
+  set(copy.entry.body, 'Edited after signing in again');
+  await retryUnconfirmedWrite();
+  await screen.findByText(copy.feedback.saved);
+  expect(mocks.dispatch).toHaveBeenCalledTimes(4);
+  const payloads = mocks.dispatch.mock.calls.map(([payload]) => payload);
+  expect(payloads.every(payload => payload === payloads[0])).toBe(true);
+  expect([...entries.values()]).toEqual(['Recorded external dispatch']);
+});
+
+it('allows editing after a first dispatch refusal', async () => {
+  mocks.dispatch.mockResolvedValueOnce({ success: false, code: 'UNAUTHORIZED', error: '' });
+  render(registry(form()));
+  fillDispatch(true);
+  submit(copy.entry.record);
+  expect(await screen.findByRole('alert')).toHaveTextContent(copy.feedback.signIn);
+  await waitFor(() => expect(screen.getByLabelText(copy.entry.body)).toBeEnabled());
+  expect(screen.queryByRole('button', { name: copy.feedback.retry })).not.toBeInTheDocument();
+  set(copy.entry.body, 'A different summary');
+  submit(copy.entry.record);
+  await screen.findByText(copy.feedback.saved);
+  const [initial, edited] = mocks.dispatch.mock.calls.map(([payload]) => payload);
+  expect(edited.correlationId).not.toBe(initial.correlationId);
 });
 
 it('records delivery and a correction while keeping the older evidence readable', async () => {
@@ -215,4 +254,47 @@ it('renders a correction on its own when the corrected observation is missing', 
   expect(line.getByText('01/02/2026 13:30 (12:30 UTC)')).toBeVisible();
   expect(screen.getAllByText(proof.corrected, { exact: true })).toHaveLength(1);
   expect(line.queryByRole('link')).not.toBeInTheDocument();
+});
+
+it.each(['49', '49.125'])('uses the displayed UTC instant in a correction (:%s)', async seconds => {
+  const eventAt = `2026-01-02T14:30:${seconds}Z`;
+  mocks.read.mockResolvedValue({
+    success: true,
+    data: {
+      ...saved,
+      occurredAt: eventAt,
+      state: 'delivered',
+      observations: [{ ...observed, eventAt }],
+    },
+  });
+  mocks.correct.mockImplementation(({ eventAt: proposed }) =>
+    Promise.resolve(
+      Date.parse(proposed) < Date.parse(eventAt)
+        ? { success: false, code: 'invalid', error: '' }
+        : { success: true, data: { observationId: 'correction-a' } }
+    )
+  );
+  render(
+    registry(
+      <>
+        {list(true, [])}
+        {form()}
+      </>
+    )
+  );
+  fillDispatch(true);
+  submit(copy.entry.record);
+  const panel = within(await screen.findByTestId('recipient-proof'));
+  const displayed = await panel.findAllByText(/\(14:30.* UTC\)/);
+  expect(displayed).toHaveLength(2);
+  const clock = displayed[1].textContent?.match(/\(([^ ]+) UTC\)/)?.[1];
+  expect(clock).toBe(`14:30:${seconds}`);
+  submit(proof.correct);
+  set(proof.eventAt, `2026-01-02T${clock}`);
+  set(proof.reason, 'Verified time on the receipt');
+  submit(proof.saveObservation);
+  expect(await panel.findByText(copy.feedback.saved)).toBeVisible();
+  expect(mocks.correct).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ eventAt: new Date(eventAt).toISOString() })
+  );
 });

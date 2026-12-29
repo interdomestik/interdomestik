@@ -7,6 +7,7 @@ import {
   observed,
   proof,
   registry,
+  retryUnconfirmedWrite,
   saved,
 } from './claim-recipient-proof.test-support';
 import { copy, set, submit } from './claim-case-register.test-support';
@@ -229,3 +230,42 @@ it('retries a lost observation with the retained submission after the panel rere
   expect(mocks.observe).toHaveBeenCalledTimes(2);
   expect(mocks.observe.mock.calls[1][0]).toBe(mocks.observe.mock.calls[0][0]);
 });
+
+it.each(['observation', 'correction'] as const)(
+  'keeps the %s locked after a lost answer and a sign-in refusal',
+  async kind => {
+    const correcting = kind === 'correction';
+    const write = correcting ? mocks.correct : mocks.observe;
+    const label = correcting ? proof.reason : proof.attestation;
+    if (correcting) {
+      await editCorrection();
+      mocks.read.mockResolvedValue({ success: true, data: delivered });
+    } else {
+      render(registry(list()));
+      submit(proof.title);
+      await screen.findByText(destination);
+      submit(proof.addObservation);
+      set(proof.eventAt, '2026-01-02T14:30');
+      set(proof.receiptReference, observed.receiptReference);
+      set(proof.attestation, observed.attestation);
+    }
+
+    write.mockRejectedValueOnce(new Error('Lost response'));
+    write.mockResolvedValueOnce({ success: false, code: 'UNAUTHORIZED', error: '' });
+    submit(proof.saveObservation);
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.feedback.failed);
+    await retryUnconfirmedWrite();
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.feedback.signIn);
+    await screen.findByRole('button', { name: copy.feedback.retry });
+    expect(screen.getByLabelText(label)).toBeDisabled();
+    expect(screen.queryByRole('button', { name: proof.saveObservation })).not.toBeInTheDocument();
+    set(label, 'Edited after signing in again');
+    mocks.read.mockResolvedValue({ success: true, data: correcting ? corrected : delivered });
+    await retryUnconfirmedWrite();
+    await screen.findByText(copy.feedback.saved);
+    expect(write).toHaveBeenCalledTimes(3);
+    const [[initial], [refused], [retried]] = write.mock.calls;
+    expect(refused).toBe(initial);
+    expect(retried).toBe(initial);
+  }
+);

@@ -1,7 +1,7 @@
 import { copy, set, submit } from './claim-case-register.test-support';
 import common from '@/messages/en/common.json';
 import catalog from '@/messages/en/staff-correspondence.json';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { beforeEach, expect, vi } from 'vitest';
@@ -114,6 +114,33 @@ export async function submitAndSettleLostDispatch() {
     return Promise.resolve();
   });
   expect(screen.getByRole('alert')).toHaveTextContent(copy.feedback.failed);
+}
+
+export async function retryUnconfirmedWrite() {
+  const retry = await screen.findByRole('button', { name: copy.feedback.retry });
+  await waitFor(() => expect(retry).toBeEnabled());
+  await act(() => {
+    fireEvent.click(retry);
+    return Promise.resolve();
+  });
+}
+
+export function arrangeTwoLostDispatchAnswersThenSignInRefusal() {
+  const entries = new Map<string, string>();
+  const commit = (input: { correlationId: string; body: string }) => {
+    if (!entries.has(input.correlationId)) entries.set(input.correlationId, input.body);
+  };
+  const lose = (input: Parameters<typeof commit>[0]) => {
+    commit(input);
+    return Promise.reject(new Error('Lost dispatch response'));
+  };
+  mocks.dispatch.mockImplementationOnce(lose).mockImplementationOnce(lose);
+  mocks.dispatch.mockResolvedValueOnce({ success: false, code: 'UNAUTHORIZED', error: '' });
+  mocks.dispatch.mockImplementationOnce(input => {
+    commit(input);
+    return Promise.resolve({ success: true, data: { correspondenceId: outbound.id } });
+  });
+  return entries;
 }
 
 export { mocks };

@@ -83,7 +83,7 @@ function ObservationHistory({
                   {t(`proof.${row.kind === 'correction' ? 'corrected' : row.kind}`)}
                 </p>
                 <time dateTime={row.eventAt}>
-                  {formatPilotDateTimeWithUtc(row.eventAt, locale, '')}
+                  {formatPilotDateTimeWithUtc(row.eventAt, locale, '', 'exact')}
                 </time>
                 {row.evidenceDocumentId && (
                   <p>{names.get(row.evidenceDocumentId) ?? t('citedDocument')}</p>
@@ -98,7 +98,7 @@ function ObservationHistory({
                 <div className="grid gap-1 border-t pt-2">
                   <p className="font-medium">{t('proof.corrected')}</p>
                   <time dateTime={correction.eventAt}>
-                    {formatPilotDateTimeWithUtc(correction.eventAt, locale, '')}
+                    {formatPilotDateTimeWithUtc(correction.eventAt, locale, '', 'exact')}
                   </time>
                   <p className="whitespace-pre-wrap">{correction.correctionReason}</p>
                 </div>
