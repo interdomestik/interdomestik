@@ -67,8 +67,8 @@ export default async function MemberUploadPage({ params, searchParams }: Props) 
   const linkedRequest = requests?.find(item => item.requestId === requestId);
   if (
     step === 'next' &&
-    linkedRequest?.status === 'open' &&
-    linkedRequest.progress !== 'awaiting_evidence'
+    requests !== null &&
+    (linkedRequest?.status !== 'open' || linkedRequest.progress !== 'awaiting_evidence')
   ) {
     return redirect({ href: caseHref, locale });
   }

@@ -277,6 +277,14 @@ test('a stale link to A keeps B open and the new receipt unlinked', async ({
         fulfilledByStaffId: request.responsibleStaffId,
       })
       .where(and(caseScope(f), eq(claimInformationRequests.id, f.requestId)));
+    for (const requestId of [f.requestId, randomUUID()]) {
+      const markedUpload = `${detail}/upload?request=${requestId}&step=next`;
+      await gotoApp(page, markedUpload, info, { marker: 'member-claim-detail-page' });
+      await expect(page).toHaveURL(url => url.pathname === detail && !url.search);
+      await expect(visible(page, 'member-upload-page-ready')).toHaveCount(0);
+      const hero = visible(page, 'member-case-hero').getByTestId('member-claim-upload');
+      await expect(hero).toHaveAttribute('href', `${detail}/upload?request=${waitingId}`);
+    }
     await gotoApp(page, stale, info, { marker: 'member-upload-page-ready' });
     await expect(
       page.getByTestId('member-upload-request-gone').filter({ visible: true })

@@ -126,6 +126,7 @@ describe('the WP-18 frame', () => {
 
   it.each([
     ['/member/claims', ['status', 'search', 'page']],
+    ['/member/claims/claim-1', []],
     ['/member/claims/claim-1/upload', ['request', 'step']],
     ['/member/claims/claim-1/upload/received/doc-1', ['request']],
     ['/member/membership', ['selected']],

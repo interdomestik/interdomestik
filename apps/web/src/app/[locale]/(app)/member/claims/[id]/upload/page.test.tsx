@@ -141,9 +141,44 @@ describe('member upload page', () => {
     }
   );
 
-  it('refuses a marked foreign request and keeps a failed read distinct', async () => {
-    await page('claim-1', 'foreign-request', 'next');
-    expect(shownRequest()).toEqual({ kind: 'closed' });
+  describe.each(['sq', 'mk'])('marked next steps in %s', locale => {
+    it('opens the named request while it is waiting for evidence', async () => {
+      mocks.requests.mockResolvedValue([{ ...request, progress: 'awaiting_evidence' }]);
+      await page('claim-1', request.requestId, 'next', locale);
+      expect(shownRequest()).toMatchObject({ kind: 'open', request: { requestId: 'request-1' } });
+      expect(mocks.redirect).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['fulfilled', [{ ...request, status: 'fulfilled' }]],
+      ['missing', []],
+    ])('returns a %s request link to the case', async (_state, rows) => {
+      mocks.requests.mockResolvedValue(rows);
+      await expect(page('claim-1', request.requestId, 'next', locale)).rejects.toThrow('redirect');
+      expect(mocks.redirect).toHaveBeenCalledExactlyOnceWith({
+        href: '/member/claims/claim-1',
+        locale,
+      });
+      expect(mocks.steps).not.toHaveBeenCalled();
+    });
+  });
+
+  it('returns another case’s request link to the current case without substituting its open request', async () => {
+    const waiting = { ...request, progress: 'awaiting_evidence' };
+    const foreign = { ...waiting, requestId: 'foreign-request' };
+    mocks.requests.mockImplementation((_session, _authority, claimId) =>
+      Promise.resolve(claimId === 'claim-2' ? [foreign] : [waiting])
+    );
+    await expect(page('claim-1', foreign.requestId, 'next')).rejects.toThrow('redirect');
+    expect(mocks.requests).toHaveBeenCalledExactlyOnceWith(expect.anything(), authority, 'claim-1');
+    expect(mocks.redirect).toHaveBeenCalledExactlyOnceWith({
+      href: '/member/claims/claim-1',
+      locale: 'sq',
+    });
+    expect(mocks.steps).not.toHaveBeenCalled();
+  });
+
+  it('keeps a failed read distinct for a marked link', async () => {
     mocks.requests.mockRejectedValueOnce(new Error('unavailable'));
     await page('claim-1', 'request-1', 'next');
     expect(shownRequest()).toEqual({ kind: 'unread', requestId: 'request-1' });
