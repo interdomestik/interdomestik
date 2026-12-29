@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CANONICAL_ROOT } from '../migration-corpus-root';
 import { sha256 } from '../release-migration-journal';
-import { privacyRequestsAnchor, recipientProofAnchor } from '../release-privacy-owner-pins';
+import {
+  deliveryOutcomesAnchor,
+  privacyRequestsAnchor,
+  recipientProofAnchor,
+} from '../release-privacy-owner-pins';
 import { freezeSnapshot } from './baseline-rows';
 
 function readAnchoredMigration(anchor: { tag: string; hash: string }) {
@@ -15,6 +19,7 @@ function readAnchoredMigration(anchor: { tag: string; hash: string }) {
 
 const migration = readAnchoredMigration(privacyRequestsAnchor);
 const recipientMigration = readAnchoredMigration(recipientProofAnchor);
+const outcomesMigration = readAnchoredMigration(deliveryOutcomesAnchor);
 
 // The anchored journal uses one tuple per line, with bare booleans, integers and NULL,
 // simple quoted identifiers and brace-delimited identifier arrays.
@@ -82,7 +87,7 @@ export const privacyMapRows = readRows(
     'text_columns',
   ],
   1,
-  [migration, recipientMigration]
+  [migration, recipientMigration, outcomesMigration]
 );
 export const privacyMapLinkRows = readRows(
   'privacy_map_links',

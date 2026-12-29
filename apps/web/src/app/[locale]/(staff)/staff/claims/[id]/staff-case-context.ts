@@ -1,5 +1,6 @@
 import {
   buildStaffClaimContextGroups,
+  buildStaffClaimSections,
   type StaffClaimContextInput,
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
 import type { getTranslations } from 'next-intl/server';
@@ -29,4 +30,32 @@ export function staffCaseContext({
       updatedField: tClaims('details.staff_claim.updated'),
     },
   });
+}
+
+export function staffCaseLinks({
+  status,
+  isStaff,
+  isAssignedStaff,
+  tClaims,
+  tEvidence,
+}: Readonly<{
+  status: string;
+  isStaff: boolean;
+  isAssignedStaff: boolean;
+  tClaims: Awaited<ReturnType<typeof getTranslations<'agent-claims.claims'>>>;
+  tEvidence: Awaited<ReturnType<typeof getTranslations<'claims'>>>;
+}>) {
+  return {
+    sections: buildStaffClaimSections(isStaff, {
+      context: tClaims('details.workspace.context'),
+      handling: tClaims('details.workspace.handling'),
+      history: tClaims('details.workspace.history'),
+      messages: status === 'draft' ? undefined : tClaims('details.messages'),
+      basis: tClaims('details.workspace.basis'),
+      procedure: tClaims('details.workspace.procedure'),
+      requests: tClaims('details.workspace.requests'),
+      documents: isAssignedStaff ? tEvidence('detail.evidence') : undefined,
+    }),
+    lateLabel: isStaff ? tClaims('staff_queue.picture.filter.late') : undefined,
+  };
 }

@@ -1,0 +1,34 @@
+{
+  "objects": [
+    {
+      "key": "function [\"public\",\"guard_notification_delivery_outcome()\"]",
+      "value": "57c5782ba0b4ec53e25d1f6ea188b77a",
+      "migration": "0133_wp11_delivery_outcomes"
+    },
+    {
+      "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
+      "value": "3897a178580e5ad871c0fcf77a04b4a3",
+      "migration": "0133_wp11_delivery_outcomes"
+    },
+    {
+      "key": "function [\"public\",\"privacy_map_gaps()\"]",
+      "value": "f5f0c7ac2e0aaf0335f15649fa1789c6",
+      "migration": "0133_wp11_delivery_outcomes"
+    },
+    {
+      "key": "index [\"public\",\"notification_delivery_outcomes\",\"notification_delivery_outcomes_list_idx\"]",
+      "value": "btree (tenant_id, state, created_at DESC NULLS LAST, ((id)::text) COLLATE \"C\" DESC)",
+      "migration": "0133_wp11_delivery_outcomes"
+    },
+    {
+      "key": "rls-force [\"public\",\"notification_delivery_outcomes\"]",
+      "value": "forced",
+      "migration": "0133_wp11_delivery_outcomes"
+    },
+    {
+      "key": "trigger [\"public\",\"notification_delivery_outcomes\",\"notification_delivery_outcomes_guard\"]",
+      "value": "CREATE TRIGGER notification_delivery_outcomes_guard BEFORE INSERT OR UPDATE ON public.notification_delivery_outcomes FOR EACH ROW EXECUTE FUNCTION guard_notification_delivery_outcome()",
+      "migration": "0133_wp11_delivery_outcomes"
+    }
+  ]
+}

@@ -1,57 +1,81 @@
+import { listFailedNotificationDeliveries } from '@/actions/notification-deliveries';
 import { CaseListState } from '@/components/office/case-list-state';
 import { OFFICE_FORM } from '@/components/office/office-form';
-import { OpsTable } from '@/components/ops/OpsTable';
-import { Button, PageHead } from '@interdomestik/ui';
-import { listFailedNotificationDeliveries } from '@/actions/notification-deliveries';
+import { OfficeTable } from '@/components/office/office-table';
 import { canAccessAdminUsers } from '@/features/admin/access/admin-capabilities';
 import { Link } from '@/i18n/routing';
 import { auth } from '@/lib/auth';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDateTime } from '@/lib/utils/date';
+import { formatNumber } from '@/lib/utils/number';
+import { Button, PageHead } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-
+import { parseFailedDeliveriesCursor, type DeliveryQuery } from './failed-deliveries-cursor';
 import { RedriveDeliveryButton } from './RedriveDeliveryButton';
 import { RedriveResults } from './RedriveResults';
-import { parseFailedDeliveriesCursor } from './failed-deliveries-cursor';
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
+const path = '/admin/failed-deliveries';
+const linkStyle =
+  'inline-flex min-h-11 max-w-full items-center rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline';
 
-/**
- * `/admin/failed-deliveries`: the roles the list/redrive actions admit (admin, tenant_admin,
- * super_admin) see the failed message deliveries of their tenant; everyone else gets a 404.
- * Message bodies, e-mail addresses and error details are never shown.
- */
 export async function FailedDeliveriesPage({
   locale,
   cursorInput,
 }: Readonly<{
   locale: string;
-  cursorInput?: Readonly<{ createdAt?: string | string[]; id?: string | string[] }>;
+  cursorInput?: DeliveryQuery;
 }>): Promise<React.JSX.Element> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !canAccessAdminUsers(session.user.role)) notFound();
   const t = await getTranslations({ locale, namespace: 'admin.failedDeliveries' });
   const tCommon = await getTranslations({ locale, namespace: 'common' });
   const cursor = parseFailedDeliveriesCursor(cursorInput);
+  const { status } = cursor;
+  const firstHref = status === 'failed' ? path : `${path}?status=${status}`;
   const result = cursor.success
     ? await listFailedNotificationDeliveries({
         limit: PAGE_SIZE,
+        status,
         ...(cursor.data ? { cursor: cursor.data } : {}),
       })
     : { success: false as const };
   const items = result.success ? (result.data?.items ?? []) : [];
-  const nextCursor = result.success ? result.data?.cursor : null;
-  // Only a later page the action actually read; a refused or failed read keeps the single retry.
+  const next = result.success ? result.data?.cursor : null;
   const laterPage = result.success && cursor.success && cursor.data !== undefined;
-  const nextQuery = nextCursor
-    ? new URLSearchParams({ beforeCreatedAt: nextCursor.createdAt, beforeId: nextCursor.id })
-    : null;
+  const nextQuery =
+    next &&
+    new URLSearchParams({
+      status,
+      beforeCreatedAt: next.createdAt,
+      beforeId: next.id,
+      beforeRank: String(next.rank),
+      beforeStatus: next.status,
+    });
 
   return (
     <div {...OFFICE_FORM} className="space-y-3" data-testid="failed-deliveries-page">
       <PageHead title={t('title')} description={t('subtitle')} />
+      <div className="flex flex-wrap gap-2">
+        {(['failed', 'unconfirmed'] as const).map(view => (
+          <Button
+            key={view}
+            asChild
+            variant={status === view ? 'default' : 'outline'}
+            className="min-h-11"
+          >
+            <Link
+              href={`${path}?status=${view}`}
+              aria-current={status === view ? 'page' : undefined}
+              data-testid={`failed-deliveries-view-${view}`}
+            >
+              {t(`views.${view}`)}
+            </Link>
+          </Button>
+        ))}
+      </div>
       <RedriveResults>
         <FailedDeliveriesContent
           ok={result.success}
@@ -59,23 +83,25 @@ export async function FailedDeliveriesPage({
           laterPage={laterPage}
           locale={locale}
           t={t}
+          firstHref={firstHref}
+          unconfirmed={status === 'unconfirmed'}
         />
         {(nextQuery || laterPage) && (
           <div className="flex flex-wrap gap-x-6 gap-y-2">
             {nextQuery && (
               <Link
-                href={`/admin/failed-deliveries?${nextQuery.toString()}`}
+                href={`${path}?${nextQuery.toString()}`}
                 data-testid="failed-deliveries-next"
-                className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
+                className={linkStyle}
               >
                 {tCommon('next')}
               </Link>
             )}
             {laterPage && (
               <Link
-                href="/admin/failed-deliveries"
+                href={firstHref}
                 data-testid="failed-deliveries-first-page"
-                className="inline-flex min-h-11 max-w-full items-center rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
+                className={linkStyle}
               >
                 {t('first_page')}
               </Link>
@@ -98,7 +124,17 @@ function FailedDeliveriesContent({
   laterPage,
   locale,
   t,
-}: Readonly<{ ok: boolean; items: Delivery[]; laterPage: boolean; locale: string; t: DeliveryT }>) {
+  firstHref,
+  unconfirmed,
+}: Readonly<{
+  ok: boolean;
+  items: Delivery[];
+  laterPage: boolean;
+  locale: string;
+  t: DeliveryT;
+  firstHref: string;
+  unconfirmed: boolean;
+}>) {
   if (!ok) {
     return (
       <CaseListState
@@ -107,7 +143,7 @@ function FailedDeliveriesContent({
         testId="failed-deliveries-error"
         action={
           <Button asChild variant="outline" className="min-h-11">
-            <Link href="/admin/failed-deliveries" data-testid="failed-deliveries-retry">
+            <Link href={firstHref} data-testid="failed-deliveries-retry">
               {t('retry')}
             </Link>
           </Button>
@@ -116,78 +152,90 @@ function FailedDeliveriesContent({
     );
   }
   if (items.length === 0) {
+    const empty = unconfirmed ? 'empty_unconfirmed' : 'empty';
     return (
       <CaseListState
         kind="empty"
-        title={laterPage ? t('end_of_list') : t('empty')}
+        title={t(laterPage ? 'end_of_list' : empty)}
         testId="failed-deliveries-empty"
       />
     );
   }
+  const columns = (['kind', 'cause', 'channel', 'failed_at', 'attempts'] as const).map(key => ({
+    key,
+    label: t(`columns.${key}`),
+    isAction: false,
+  }));
   return (
-    <div data-testid="failed-deliveries-list">
-      <OpsTable
-        mobileCards="actions"
-        rowLayout="amount-actions"
-        columns={(['claim', 'channel', 'failed_at', 'attempts'] as const).map(key => ({
-          key,
-          header: t(`columns.${key}`),
-        }))}
-        rows={items.map(item => deliveryRow(item, locale, t))}
-        actionsHeader={t('send_again')}
-        emptyLabel={t('empty')}
-        rowTestId="failed-delivery-row"
-      />
-    </div>
+    <OfficeTable
+      caption={t('title')}
+      testId="failed-deliveries-list"
+      rowTestId="failed-delivery-row"
+      columns={
+        !unconfirmed && items.some(item => item.redrive)
+          ? [...columns, { key: 'redrive', label: t('send_again'), isAction: true }]
+          : columns
+      }
+      rows={items.map(item => deliveryRow(item, locale, t, !unconfirmed))}
+    />
   );
 }
 
-function deliveryRow(item: Delivery, locale: string, t: DeliveryT) {
-  const claimSegment = toLinkPathSegment(item.claimId);
-  const claimTestId = `failed-delivery-claim-${item.id}`;
+function deliveryRow(item: Delivery, locale: string, t: DeliveryT, showRedrive: boolean) {
   const channel = t(`channels.${item.channel}`);
   const kind = t(`kinds.${item.kind}`);
   return {
-    id: item.id,
-    cells: [
-      <div key="claim">
-        {/* The case screen authorizes itself. */}
-        {claimSegment === null ? (
-          <span data-testid={claimTestId} className="font-medium">
-            {item.claimId}
-          </span>
-        ) : (
-          <Link
-            href={`/admin/claims/${claimSegment}`}
-            aria-label={t('open_claim', { id: item.claimId })}
-            data-testid={claimTestId}
-            className="inline-flex min-h-11 max-w-full items-center rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
-          >
-            {item.claimId}
-          </Link>
-        )}
-        <div className="text-sm text-muted-foreground">{kind}</div>
-      </div>,
-      channel,
-      formatPilotDateTime(item.terminalAt ?? item.createdAt, locale, '-'),
-      <span key="attempts" className="tabular-nums">
-        {item.attempts}
-      </span>,
-    ],
-    actions: (
-      <RedriveDeliveryButton
-        id={item.id}
-        messageContext={
-          <div className="space-y-1 text-sm">
-            <p>
-              {t('columns.claim')} {item.claimId}
-            </p>
-            <p>
-              {kind} · {channel}
-            </p>
+    key: `${item.rank}:${item.id}`,
+    cells: {
+      kind: (
+        <div>
+          <DeliveryClaimLink item={item} t={t} />
+          <div className={item.claimId === null ? 'font-medium' : 'text-sm text-muted-foreground'}>
+            {kind}
           </div>
-        }
-      />
-    ),
+        </div>
+      ),
+      cause: t(`causes.${item.cause}`),
+      channel,
+      failed_at: formatPilotDateTime(item.terminalAt ?? item.createdAt, locale, '-'),
+      attempts: <span className="tabular-nums">{formatNumber(item.attempts, locale)}</span>,
+      redrive: showRedrive && item.redrive && item.claimId !== null && (
+        <RedriveDeliveryButton
+          id={item.id}
+          messageContext={
+            <div className="space-y-1 text-sm">
+              <p>
+                {t('columns.claim')} {item.claimId}
+              </p>
+              <p>
+                {kind} · {channel}
+              </p>
+            </div>
+          }
+        />
+      ),
+    },
   };
+}
+
+function DeliveryClaimLink({ item, t }: Readonly<{ item: Delivery; t: DeliveryT }>) {
+  if (item.claimId === null) return null;
+  const segment = toLinkPathSegment(item.claimId);
+  const testId = `failed-delivery-claim-${item.id}`;
+  if (segment === null)
+    return (
+      <span data-testid={testId} className="font-medium">
+        {item.claimId}
+      </span>
+    );
+  return (
+    <Link
+      href={`/admin/claims/${segment}`}
+      aria-label={t('open_claim', { id: item.claimId })}
+      data-testid={testId}
+      className={linkStyle}
+    >
+      {item.claimId}
+    </Link>
+  );
 }

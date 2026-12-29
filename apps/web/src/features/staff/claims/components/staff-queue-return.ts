@@ -13,6 +13,7 @@ export function staffQueueReturnPolicy(role: string | null | undefined): ListRet
       assigned: role === 'staff' ? ['mine', 'unassigned'] : ['unassigned'],
       status: [...ACTIONABLE_CLAIM_STATUSES],
       diaspora: ['diaspora'],
+      ...(role === 'staff' ? { view: ['office', 'member', 'late'] } : {}),
     },
     pageParam: 'page',
   };

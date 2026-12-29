@@ -1,3 +1,4 @@
+import { provesNotAccepted } from './delivery-codes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const transport = vi.hoisted(() => ({
@@ -109,12 +110,13 @@ describe('limited mail outside production', () => {
     deploy(STAGING);
     const { sendEmail, sendEmailOutcome } = await import('./email');
     const { createEmailTelemetry, sendViaResend } = await import('./sign-in-otp-email');
+    const code = 'email_suppressed';
     await expect(sendEmailOutcome('resend', to, limited, outcomeOptions)).resolves.toMatchObject({
       ok: false,
       retryable: false,
-      ambiguous: false,
-      code: 'email_suppressed',
+      code,
     });
+    expect(provesNotAccepted(code)).toBe(true);
     await expect(sendEmail(to, limited)).resolves.toEqual(suppressed);
     const client = { emails: { send: transport.resendSend } } as unknown as Parameters<
       typeof sendViaResend
@@ -197,6 +199,7 @@ describe('limited mail outside production', () => {
   ])('%s: limit applies = see table', async (_kind, env, applies) => {
     // The test runner is itself automation: each row starts as a real runtime and adds its signal.
     deploy({ NODE_ENV: 'production', ...env });
+    vi.stubEnv('DATABASE_URL_RLS', 'postgresql://unused_rls@127.0.0.1:1/unused');
     const { sendEmail } = await import('./email');
     const result = await sendEmail('member@office.example.test', limited);
     expect(result.success).toBe(!applies);
