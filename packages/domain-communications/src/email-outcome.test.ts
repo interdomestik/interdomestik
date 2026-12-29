@@ -147,20 +147,20 @@ describe('sendEmailOutcome', () => {
     expect(logger.mock.calls).toEqual([[{ code }]]);
   });
   it.each([
-    [{ code: 'ECONNREFUSED', command: 'CONN' }, true],
-    [{ code: 'EDNS' }, true],
-    [{ code: 'ETLS' }, true],
-    [{ code: 'EAUTH' }, true],
-    [{ code: 'EENVELOPE', command: 'RCPT TO', responseCode: 550 }, true],
-    [{ code: 'EENVELOPE' }, false],
-    [{ code: 'EENVELOPE', command: 'DATA', responseCode: 550 }, false],
-    [{ code: 'ETIMEDOUT', command: 'RCPT TO' }, false],
-    [{ code: 'ECONNRESET', command: 'CONN' }, false],
-  ])('classifies SMTP %o without calling Resend', async (error, proven) => {
+    [{ code: 'ECONNREFUSED', command: 'CONN' }, 'smtp_pre_acceptance'],
+    [{ code: 'EDNS' }, 'smtp_pre_acceptance'],
+    [{ code: 'ETLS' }, 'smtp_pre_acceptance'],
+    [{ code: 'EAUTH' }, 'smtp_pre_acceptance'],
+    [{ code: 'EENVELOPE', command: 'RCPT TO', responseCode: 550 }, 'smtp_pre_acceptance'],
+    [{ code: 'EENVELOPE' }, 'smtp_ambiguous'],
+    [{ code: 'EENVELOPE', command: 'DATA', responseCode: 550 }, 'smtp_ambiguous'],
+    [{ code: 'ETIMEDOUT', command: 'RCPT TO' }, 'timeout'],
+    [{ code: 'ECONNRESET', command: 'CONN' }, 'smtp_ambiguous'],
+  ])('classifies SMTP %o without calling Resend', async (error, code) => {
     sendMail.mockRejectedValue(error);
     const outcome = await sendEmailOutcome('smtp', recipient, rendered, options);
-    if (outcome.ok) throw new Error('SMTP error unexpectedly produced a receipt');
-    expect(provesNotAccepted(outcome.code)).toBe(proven);
+    expect(outcome).toMatchObject({ ok: false, code });
+    expect(provesNotAccepted(code)).toBe(code === 'smtp_pre_acceptance');
     expect(fetchEmail).not.toHaveBeenCalled();
   });
   it.each([400, 401, 403, 422, 429, 404, 409, 500])('classifies Resend HTTP %i', async status => {
@@ -228,7 +228,7 @@ describe('sendEmailOutcome', () => {
     fetchEmail
       .mockResolvedValueOnce(Response.json({}))
       .mockRejectedValueOnce(new Error('private provider error'));
-    const expected = { ok: false, code: 'resend_unknown' };
+    const expected = { ok: false, code: 'resend_unknown', retryable: true, detail: 'resend' };
     const first = await sendEmailOutcome('resend', recipient, rendered, options);
     expect(first).toMatchObject(expected);
     Object.assign(first, { code: 'changed' });
