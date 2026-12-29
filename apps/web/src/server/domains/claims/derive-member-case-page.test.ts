@@ -5,7 +5,7 @@ import {
   MEMBER_CASE_LIMIT,
   type MemberCaseCandidate,
 } from './derive-member-case-page';
-import type { ClaimsListV2Filters } from './types';
+import type { MemberCasesFilters } from './types';
 
 const scope = { tenantId: 'tenant', userId: 'member', branchId: null, role: 'member' };
 function candidate(id: string, fields: Partial<MemberCaseCandidate> = {}): MemberCaseCandidate {
@@ -37,7 +37,7 @@ const requests = firstMemberRequests([
   request('waiting-later', 4),
   request('waiting-sooner-newer', 5, 'c'),
 ]);
-const ids = (options: Partial<ClaimsListV2Filters> = {}) =>
+const ids = (options: Partial<MemberCasesFilters> = {}) =>
   deriveMemberCasePage(candidates, requests, { ...scope, ...options }).page.map(
     ({ candidate }) => candidate.id
   );

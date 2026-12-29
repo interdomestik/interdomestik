@@ -86,7 +86,7 @@ vi.mock('@interdomestik/domain-member', () => ({ getMemberPortalMembership: h.me
 vi.mock('@interdomestik/domain-claims', () => ({
   getMemberPendingInformationRequest: h.pending,
 }));
-vi.mock('@/server/domains/claims', () => ({ getClaimsListV2: h.list }));
+vi.mock('@/server/domains/claims/member-list', () => ({ getMemberCases: h.list }));
 vi.mock('@sentry/nextjs', () => ({ captureException: h.capture }));
 vi.mock('@interdomestik/ui', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/ui')>()),

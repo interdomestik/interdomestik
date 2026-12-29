@@ -15,7 +15,7 @@ import {
   type MemberCaseCandidate,
 } from './derive-member-case-page';
 import { buildClaimsQuery, type ClaimsQueryRow } from './queries';
-import type { ClaimsListV2Filters } from './types';
+import type { MemberCasesFilters } from './types';
 
 export class MemberCaseSnapshotChanged extends Error {
   constructor() {
@@ -69,7 +69,7 @@ function sameRequest(a: RequestFacts, b: RequestFacts) {
   );
 }
 
-export function getMemberCasesQuery(authority: TenantAuthority, filters: ClaimsListV2Filters) {
+export function getMemberCasesQuery(authority: TenantAuthority, filters: MemberCasesFilters) {
   return withTenantAuthority(authority, async tx => {
     const { tenantId, principal } = readTenantAuthority(authority);
     const pending = memberPendingInformationRequests(tx, authority);

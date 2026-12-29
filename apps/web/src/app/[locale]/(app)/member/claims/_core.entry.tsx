@@ -4,7 +4,7 @@ import { MemberClaimsTable } from '@/components/dashboard/claims/member-claims-t
 import { MemberPage } from '@/components/member-page/member-page';
 import { Link, redirect } from '@/i18n/routing';
 import { parseClaimsListAddress } from '@/lib/api/claims-list-address';
-import { getClaimsListV2 } from '@/server/domains/claims';
+import { getMemberCases } from '@/server/domains/claims/member-list';
 import { MemberCaseSnapshotChanged } from '@/server/domains/claims/member-list-query';
 import * as Sentry from '@sentry/nextjs';
 import { PageHead } from '@interdomestik/ui';
@@ -45,17 +45,16 @@ export default async function ClaimsPage({ params, searchParams }: ClaimsPagePro
     },
   });
   const { page, search, statusFilter, memberBucket, memberExactStatus } = address;
-  let answer: Awaited<ReturnType<typeof getClaimsListV2>> | null = null;
+  let answer: Awaited<ReturnType<typeof getMemberCases>> | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      answer = await getClaimsListV2(
+      answer = await getMemberCases(
         { session, authority },
         {
           page,
           perPage: 10,
           search,
           statusFilter,
-          memberView: true,
           memberBucket,
           ...(memberExactStatus && { memberExactStatus }),
         }

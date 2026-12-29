@@ -215,7 +215,7 @@ The checked-in null stamp selects the existing runtime metadata fallback. Both p
 builders validate their effective settings in the Next preflight after environment loading.
 
 The member cases page reads `status`, `search` and `page` from its address and calls
-`getClaimsListV2` after member acceptance, using the admitted tenant authority. Counts, rows and
+`getMemberCases` after member acceptance, using the admitted tenant authority. Counts, rows and
 the earliest waiting request are rendered from the same result. The candidate and request reads
 are repeated around page hydration. A changed snapshot is retried twice before the page offers
 a retry at the same address. Drafts remain visible under All and Draft.

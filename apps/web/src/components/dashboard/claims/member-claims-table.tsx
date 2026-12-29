@@ -5,7 +5,7 @@ import { MemberPendingDocumentRow } from '@/features/member/claims/components/me
 import { Link } from '@/i18n/routing';
 import { memberClaimsListHref } from '@/lib/api/claims-list-address';
 import { formatNumber } from '@/lib/utils/number';
-import type { ClaimsListV2Dto } from '@/server/domains/claims/types';
+import type { MemberCasesDto } from '@/server/domains/claims/types';
 import { TableBody, TableHead, TableHeader, TableRow } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId } from 'react';
@@ -16,7 +16,7 @@ import { MemberClaimsPageLink } from './member-claims-page-link';
 import { CARD, PAGE_LINK } from './member-claims-table-styles';
 
 type MemberClaimsTableProps = Readonly<{
-  answer: ClaimsListV2Dto | null;
+  answer: MemberCasesDto | null;
   status: string;
   search?: string;
   newCaseHref: string;
@@ -24,7 +24,7 @@ type MemberClaimsTableProps = Readonly<{
   newCaseAction: string;
 }>;
 
-function MemberClaimRows({ rows }: Readonly<{ rows: ClaimsListV2Dto['rows'] }>) {
+function MemberClaimRows({ rows }: Readonly<{ rows: MemberCasesDto['rows'] }>) {
   const locale = useLocale();
   const t = useTranslations('claims');
   const tCategory = useTranslations('claims.category');
@@ -125,7 +125,7 @@ function MemberClaimsResults({
   newCaseHref,
   newCaseLabel,
 }: Omit<MemberClaimsTableProps, 'newCaseAction' | 'answer'> &
-  Readonly<{ answer: ClaimsListV2Dto }>) {
+  Readonly<{ answer: MemberCasesDto }>) {
   const locale = useLocale();
   const t = useTranslations('claims');
   const { rows, memberCounts, pagination } = answer;

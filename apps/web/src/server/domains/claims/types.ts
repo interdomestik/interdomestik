@@ -18,12 +18,14 @@ export interface ClaimsListV2Filters {
   page?: number;
   perPage?: number;
   statusFilter?: ClaimStatusFilter;
-  memberView?: boolean;
-  memberBucket?: Exclude<MemberCaseFilter, 'all'>;
-  memberExactStatus?: ClaimStatus;
   statuses?: ClaimStatus[];
   assignment?: 'all' | 'assigned' | 'unassigned' | 'me';
   search?: string;
+}
+
+export interface MemberCasesFilters extends ClaimsListV2Filters {
+  memberBucket?: Exclude<MemberCaseFilter, 'all'>;
+  memberExactStatus?: ClaimStatus;
 }
 
 export interface ClaimsListV2Row {
@@ -55,8 +57,6 @@ export interface ClaimsListV2Row {
 
 export interface ClaimsListV2Dto {
   rows: ClaimsListV2Row[];
-  memberCounts?: MemberCaseCounts;
-  nextRequest?: MemberNextRequest<Date> | null;
   totals: {
     active: number;
     draft: number;
@@ -68,6 +68,11 @@ export interface ClaimsListV2Dto {
     totalCount: number;
     totalPages: number;
   };
+}
+
+export interface MemberCasesDto extends ClaimsListV2Dto {
+  memberCounts: MemberCaseCounts;
+  nextRequest: MemberNextRequest<Date> | null;
 }
 
 // The domain lifecycle set is the single definition of an active claim, so airline-stage claims

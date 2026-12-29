@@ -40,7 +40,7 @@ vi.mock('@/lib/privacy/require-member-acceptance', () => ({
 vi.mock('@/components/privacy/member-acceptance-step', () => ({
   MemberAcceptanceStep: () => <div data-testid="acceptance-step-ready" />,
 }));
-vi.mock('@/server/domains/claims', () => ({ getClaimsListV2: mocks.list }));
+vi.mock('@/server/domains/claims/member-list', () => ({ getMemberCases: mocks.list }));
 vi.mock('@/server/domains/claims/member-list-query', () => ({
   MemberCaseSnapshotChanged: class MemberCaseSnapshotChanged extends Error {},
 }));
@@ -108,7 +108,6 @@ describe('server-rendered member cases', () => {
   it('reads once for the address and renders counts, phase, and rows from that read', async () => {
     await show({ status: 'your-turn', search: 'Glass', page: '2' });
     expect(mocks.list).toHaveBeenCalledExactlyOnceWith(authorized, {
-      memberView: true,
       memberBucket: 'your-turn',
       statusFilter: undefined,
       search: 'Glass',

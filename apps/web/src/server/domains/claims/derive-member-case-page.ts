@@ -4,7 +4,7 @@ import {
   CLOSED_STATUSES,
   DRAFT_STATUSES,
   IN_PROGRESS_STATUSES,
-  type ClaimsListV2Filters,
+  type MemberCasesFilters,
 } from './types';
 
 export const MEMBER_CASE_LIMIT = 2000;
@@ -65,7 +65,7 @@ function memberBucket(status: ClaimStatus | null, request: PendingRequest | unde
 function collectMemberCases<T extends MemberCaseCandidate>(
   candidates: readonly T[],
   requests: ReadonlyMap<string, PendingRequest>,
-  bucketFilter: ClaimsListV2Filters['memberBucket'],
+  bucketFilter: MemberCasesFilters['memberBucket'],
   statuses: readonly ClaimStatus[] | undefined
 ) {
   const memberCounts: MemberCaseCounts = { all: 0, 'your-turn': 0, office: 0, closed: 0 };
@@ -95,7 +95,7 @@ function collectMemberCases<T extends MemberCaseCandidate>(
 export function deriveMemberCasePage<T extends MemberCaseCandidate>(
   candidates: readonly T[],
   requests: ReadonlyMap<string, PendingRequest>,
-  filters: ClaimsListV2Filters
+  filters: MemberCasesFilters
 ) {
   const { tenantId, userId, page = 1, perPage = 10, memberBucket: bucketFilter } = filters;
   const { memberExactStatus, statusFilter } = filters;
