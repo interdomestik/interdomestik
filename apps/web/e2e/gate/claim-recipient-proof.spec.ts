@@ -77,9 +77,20 @@ async function expectFitted(page: Page, panel: Locator, width: number) {
   await page.setViewportSize({ width, height: 900 });
   await expect(panel).toBeVisible();
   expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
-    true
-  );
+  // Same limit as before; a page that scrolls sideways names the elements that stick out.
+  const sticksOut = await page.evaluate(() => {
+    const scrollWidth = document.documentElement.scrollWidth;
+    if (scrollWidth <= innerWidth + 1) return [];
+    const wide = Array.from(document.querySelectorAll('body *')).flatMap(node => {
+      const { right, width } = node.getBoundingClientRect();
+      if (!width || right <= innerWidth + 1) return [];
+      const name = node.getAttribute('data-testid') ?? node.getAttribute('class') ?? '';
+      const words = node.textContent?.trim().slice(0, 40) ?? '';
+      return [`${node.tagName} ${Math.round(right)} ${name.slice(0, 60)} | ${words}`];
+    });
+    return [`page ${scrollWidth} > ${innerWidth}`, ...wide.slice(-12)];
+  });
+  expect(sticksOut).toEqual([]);
 }
 
 async function expectTextZoomFits(page: Page, panel: Locator) {
