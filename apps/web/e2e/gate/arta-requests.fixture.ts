@@ -15,6 +15,7 @@ import {
   staffCase,
 } from './arta-office.fixture';
 import { artaDocuments, artaRequests } from './arta-records.fixture';
+import { inSequence } from './in-sequence';
 import { openMemberCaseSection } from './member-case-section.fixture';
 import { openStaffCaseRow } from './staff-case-disclosures';
 
@@ -41,19 +42,19 @@ const readEvidence = (arta: Arta, request: Request) =>
 async function createRequests(staff: Page, arta: Arta, claim: DoorClaim) {
   await openStaffCaseRow(staff.getByTestId('staff-information-request-form'));
   const form = staff.getByTestId('staff-information-request-form').filter({ visible: true });
-  for (const { request } of artaFiles) {
+  await inSequence(artaFiles, async ({ request }) => {
     const input = form.locator('[name="requestedInformation"]');
     await input.fill(request);
     await form.locator('[name="explanationForMember"]').fill(explanation);
     await form.locator('[name="dueAt"]').fill(dueAt);
     await form.locator('button[type="submit"]').click();
     await expect(input).toHaveValue('');
-  }
+  });
   const requests = await artaRequests(claim.id, arta.tenantId);
-  expect(requests.map(request => request.requestedInformation).sort()).toEqual(
-    artaFiles.map(item => item.request).sort()
-  );
-  for (const request of requests) {
+  expect(
+    requests.map(request => request.requestedInformation).sort((a, b) => a.localeCompare(b))
+  ).toEqual(artaFiles.map(item => item.request).sort((a, b) => a.localeCompare(b)));
+  await inSequence(requests, async request => {
     expect(request).toMatchObject({
       responsibleStaffId: arta.staffId,
       createdByStaffId: arta.staffId,
@@ -62,7 +63,7 @@ async function createRequests(staff: Page, arta: Arta, claim: DoorClaim) {
       fulfilledAt: null,
     });
     expect(await readEvidence(arta, request)).toEqual([]);
-  }
+  });
   return requests;
 }
 
@@ -78,7 +79,7 @@ async function uploadRequests(arta: Arta, claim: DoorClaim, requests: Request[])
   await goMemberCase(member, arta, claim);
   await expectMemberReply(member);
   const uploads: Upload[] = [];
-  for (const { request: title, file } of artaFiles) {
+  await inSequence(artaFiles, async ({ request: title, file }) => {
     const request = requests.find(item => item.requestedInformation === title);
     if (!request) throw new Error(`Missing Arta request ${title}`);
     const card = await openRequest(member, request);
@@ -116,7 +117,7 @@ async function uploadRequests(arta: Arta, claim: DoorClaim, requests: Request[])
     });
     await expect(await openRequest(member, request)).toContainText(file.name);
     uploads.push({ request, documentId, fileName: file.name });
-  }
+  });
   expect(new Set(uploads.map(upload => upload.documentId)).size).toBe(2);
   await member.context().close();
   return uploads;
@@ -125,7 +126,7 @@ async function uploadRequests(arta: Arta, claim: DoorClaim, requests: Request[])
 async function acknowledgeUploads(staff: Page, arta: Arta, claim: DoorClaim, uploads: Upload[]) {
   const copy = catalog[arta.locale].informationRequests;
   await openStaffCaseRow(staff.getByTestId('claim-information-request'));
-  for (const { request, fileName, documentId } of uploads) {
+  await inSequence(uploads, async ({ request, fileName, documentId }) => {
     const card = requestCard(staff, request);
     await expect(card).toContainText(fileName);
     await expect(card.getByTestId('information-request-progress')).toHaveText(
@@ -150,13 +151,13 @@ async function acknowledgeUploads(staff: Page, arta: Arta, claim: DoorClaim, upl
       fulfilledAt: null,
       fulfilledDocumentId: null,
     });
-  }
+  });
 }
 
 async function fulfillUploads(staff: Page, arta: Arta, claim: DoorClaim, uploads: Upload[]) {
   const copy = catalog[arta.locale].informationRequests;
   await openStaffCaseRow(staff.getByTestId('claim-information-request'));
-  for (const { request, fileName, documentId } of uploads) {
+  await inSequence(uploads, async ({ request, fileName, documentId }) => {
     const card = requestCard(staff, request);
     await expect(card.getByTestId('information-request-progress')).toHaveText(
       copy.progress.acknowledged
@@ -176,7 +177,7 @@ async function fulfillUploads(staff: Page, arta: Arta, claim: DoorClaim, uploads
     expect(saved!.fulfilledAt!.getTime()).toBeGreaterThanOrEqual(
       evidence.acknowledgedAt!.getTime()
     );
-  }
+  });
 }
 
 export async function walkEvidenceRequests(arta: Arta, claim: DoorClaim) {
@@ -196,16 +197,18 @@ export async function walkEvidenceRequests(arta: Arta, claim: DoorClaim) {
   const member = await arta.open({ actor: 'member' });
   await goMemberCase(member, arta, claim);
   const copy = catalog[arta.locale].memberCase;
-  for (const { request, fileName } of uploads) {
+  await inSequence(uploads, async ({ request, fileName }) => {
     const card = await openRequest(member, request);
     await expect(card.getByText(fileName, { exact: true })).toBeVisible();
     await expect(card.getByText(copy.request.seen, { exact: true })).toBeVisible();
     await expect(card.getByText(copy.request.closedWith, { exact: true })).toBeVisible();
     await expect(card.getByTestId('information-request-status')).toHaveText(copy.request.closed);
-  }
+  });
   const documents = await artaDocuments(claim.id, arta.tenantId);
-  expect(documents.map(row => row.name).sort()).toEqual(
-    [...artaPhotos.map(photo => photo.name), ...uploads.map(upload => upload.fileName)].sort()
+  expect(documents.map(row => row.name).sort((a, b) => a.localeCompare(b))).toEqual(
+    [...artaPhotos.map(photo => photo.name), ...uploads.map(upload => upload.fileName)].sort(
+      (a, b) => a.localeCompare(b)
+    )
   );
   await member.context().close();
 }

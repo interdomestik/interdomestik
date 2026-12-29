@@ -198,6 +198,9 @@
         "retired agent claim URLs land on the workspace without claim data"
       ]
     ],
+    "gate/arta-existing-path.spec.ts": [
+      ["Arta walks from Help Now to evidence, requests and a case message"]
+    ],
     "gate/auth-authority-fields.spec.ts": [
       ["SEC-AUTH01 Better Auth authority gate", "signup is canonical and generic update is atomic"]
     ],

@@ -91,13 +91,14 @@ async function removeArtaStorage(arta: Arta, claimIds: string[]) {
       inArray(claimDocuments.claimId, claimIds)
     ),
   });
-  for (const bucket of new Set(documents.map(document => document.bucket))) {
+  const buckets = [...new Set(documents.map(document => document.bucket))];
+  await inSequence(buckets, async bucket => {
     const paths = documents
       .filter(document => document.bucket === bucket)
       .map(document => document.filePath);
     const result = await createAdminClient().storage.from(bucket).remove(paths);
     if (result.error) throw new Error('Could not remove synthetic Arta storage objects');
-  }
+  });
 }
 
 async function removeArtaCases(tenantId: string, ids: string[]) {

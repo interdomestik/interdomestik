@@ -12,6 +12,7 @@ import {
   artaMessages,
   artaRequests,
 } from './arta-records.fixture';
+import { inSequence } from './in-sequence';
 import { openMemberCaseSection } from './member-case-section.fixture';
 import { switchLocale } from './member-locale.fixture';
 import { isLocalOfficeHttpUrl } from './office-mk-document.fixture';
@@ -104,7 +105,7 @@ async function openPhotos(staff: Page, arta: Arta, claim: DoorClaim) {
   expect(documents).toHaveLength(artaPhotos.length);
   await openStaffCaseRow(staff.getByTestId('staff-claim-documents'));
   const list = visible(staff, 'staff-claim-documents');
-  for (const photo of artaPhotos) {
+  await inSequence(artaPhotos, async photo => {
     const row = documents.find(document => document.name === photo.name);
     if (!row) throw new Error(`Missing uploaded photo ${photo.name}`);
     const link = list
@@ -119,19 +120,19 @@ async function openPhotos(staff: Page, arta: Arta, claim: DoorClaim) {
       ? photo.buffer
       : Buffer.from('deterministic-e2e-storage-object');
     expect(await readFile(path)).toEqual(expected);
-  }
+  });
 }
 
 export async function assignAndReviewPhotos(arta: Arta, claim: DoorClaim) {
   const staff = await assign(arta, claim);
   const member = await arta.open({ actor: 'member' });
-  for (const photo of artaPhotos) {
+  await inSequence(artaPhotos, async photo => {
     await goMemberCase(member, arta, claim);
     const evidence = '#member-claim-detail-evidence';
     await openMemberCaseSection(member, evidence);
     await member.locator(evidence).locator('a[href$="/upload"]').click();
     await uploadMemberFile(member, photo);
-  }
+  });
   await member.context().close();
   await gotoApp(staff, routes.staffClaimDetail(claim.id, arta.info), arta.info, {
     marker: 'staff-claim-detail-ready',
@@ -168,7 +169,7 @@ async function expectDenied(arta: Arta, claim: DoorClaim) {
     { actor: other, info: arta.info, path: routes.memberClaimDetail(claim.id, arta.locale) },
     { actor: foreign, info: cross, path: routes.staffClaimDetail(claim.id, cross) },
   ];
-  for (const { actor, info, path } of cases) {
+  await inSequence(cases, async ({ actor, info, path }) => {
     const page = await arta.open({ actor, info });
     await gotoApp(page, path, info, { marker: 'not-found-page' });
     await expect(page.getByTestId('member-claim-detail-page')).toHaveCount(0);
@@ -176,7 +177,7 @@ async function expectDenied(arta: Arta, claim: DoorClaim) {
     await expect(page.locator('body')).not.toContainText(claim.claimNumber!);
     await expect(page.locator('body')).not.toContainText(comparisonMessage);
     await page.context().close();
-  }
+  });
 }
 
 export async function finishMessageWalk(arta: Arta, claim: DoorClaim) {
@@ -206,7 +207,9 @@ export async function finishMessageWalk(arta: Arta, claim: DoorClaim) {
       ? { label: 'Gjuha', option: 'Македонски', locale: 'mk' }
       : { label: 'Јазик', option: 'Shqip', locale: 'sq' };
   const path = routes.memberClaimDetail(claim.id, language.locale);
-  const requestIds = (await artaRequests(claim.id, arta.tenantId)).map(row => row.id).sort();
+  const requestIds = (await artaRequests(claim.id, arta.tenantId))
+    .map(row => row.id)
+    .sort((a, b) => a.localeCompare(b));
   expect(requestIds).toHaveLength(2);
   await switchLocale(member, language.label, language.option, path);
   await expect(await memberMessagePanel(member)).toContainText(comparisonMessage);
@@ -217,11 +220,15 @@ export async function finishMessageWalk(arta: Arta, claim: DoorClaim) {
 
   await expectDenied(arta, claim);
   expect((await arta.readCases()).map(row => row.id)).toEqual([claim.id]);
-  expect((await artaRequests(claim.id, arta.tenantId)).map(row => row.id).sort()).toEqual(
-    requestIds
-  );
-  expect((await artaMessages(claim.id, arta.tenantId)).map(row => row.content).sort()).toEqual(
-    [privateNote, artaReply, comparisonMessage].sort()
-  );
+  expect(
+    (await artaRequests(claim.id, arta.tenantId))
+      .map(row => row.id)
+      .sort((a, b) => a.localeCompare(b))
+  ).toEqual(requestIds);
+  expect(
+    (await artaMessages(claim.id, arta.tenantId))
+      .map(row => row.content)
+      .sort((a, b) => a.localeCompare(b))
+  ).toEqual([privateNote, artaReply, comparisonMessage].sort((a, b) => a.localeCompare(b)));
   expect(await artaCommercialState(arta, claim.id)).toEqual(before);
 }
