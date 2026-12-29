@@ -56,6 +56,13 @@ export function useRegisterMutation(onFailure?: (failure: RegisterFailure) => vo
     if (!pending && pathsNeedingRefresh.delete(pathname)) router.refresh();
   }, [pathname, pending, router]);
 
+  // A write whose steps answer with different data takes the first form.
+  function run(write: RegisterWrite<unknown>, onSaved?: () => void): void;
+  function run<T>(
+    write: RegisterWrite<T>,
+    onSaved?: (data: T | undefined) => void,
+    replay?: { requiredData: boolean; retained: () => boolean }
+  ): void;
   function run<T>(
     write: RegisterWrite<T>,
     onSaved?: (data: T | undefined) => void,
