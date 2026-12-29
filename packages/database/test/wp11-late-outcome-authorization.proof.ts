@@ -11,10 +11,11 @@ import { withOutcomeRuntime } from './wp11-outcome-runtime.proof';
 async function waitForExpiryLock(holder: TransactionSql, blocker: number, waiter: number) {
   const deadline = Date.now() + 4_000;
   do {
-    const [{ blocked }] = await holder<{ blocked: boolean }[]>`
-      select ${blocker}::int = any(pg_blocking_pids(${waiter}::int)) as blocked`;
+    const blocked = await holder<{ blocked: boolean }[]>`
+      select ${blocker}::int = any(pg_blocking_pids(${waiter}::int)) as blocked`.then(([row]) =>
+      row.blocked ? true : poll(20, false)
+    );
     if (blocked) return;
-    await poll(20);
   } while (Date.now() < deadline);
   assert.fail('The stored expiry transition did not wait for the authorization row lock');
 }
