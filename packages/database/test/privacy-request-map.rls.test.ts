@@ -7,6 +7,7 @@ import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type postgres from 'postgres';
 
+import { privacyMapRows } from '../src/seed-first-build/privacy-baseline-rows';
 import { runSequentially } from './in-order';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
@@ -24,6 +25,7 @@ import { quoteIdentifier } from './rls-test-connection';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
 const own = [
+  'privacy_confirmations',
   'privacy_map',
   'privacy_map_links',
   'privacy_request_cases',
@@ -99,7 +101,9 @@ async function keysAndStepsHold(admin: postgres.Sql) {
   const settings = await admin`
     select p.proname, setting from pg_proc p cross join lateral unnest(p.proconfig) setting
     where p.pronamespace = 'public'::regnamespace and left(p.proname, 8) = 'privacy_'
-      and split_part(setting, '=', 1) not in ('search_path', 'row_security', 'lock_timeout')`;
+      and split_part(setting, '=', 1) not in ('search_path', 'row_security', 'lock_timeout')
+      and not (p.oid in ('public.privacy_approve(text,text,text,text[])'::regprocedure,
+        'public.privacy_export(text)'::regprocedure) and lower(setting) = 'timezone=utc')`;
   assert.deepEqual([...settings], [], 'the release login may not put its own setting in a header');
   const kinds = await admin<{ type: string }[]>`
     select e.enumlabel as type from pg_enum e where e.enumtypid = 'document_entity_type'::regtype
@@ -182,6 +186,15 @@ async function anUnknownPartStopsTheRun(t: TestContext, bench: Bench) {
 test('the map knows each table, text column and member key', async t => {
   await withPrivacyBench(t, 'privacy_map', async bench => {
     await t.test('the map says what the register says', () => sameAsTheRegister(bench.admin));
+    await t.test('0134: the installed text inventory matches the first-build seed', async () => {
+      const tables = ['privacy_confirmations', 'privacy_requests'];
+      const installed = await bench.admin`
+        select * from public.privacy_map where table_name in ${bench.admin(tables)} order by table_name`;
+      assert.deepEqual(
+        [...installed],
+        privacyMapRows.filter(row => tables.includes(String(row.table_name)))
+      );
+    });
     await t.test('keys are unique and parents come first', () => keysAndStepsHold(bench.admin));
     await t.test('30: an unknown table, column or key stops the run', child =>
       anUnknownPartStopsTheRun(child, bench)

@@ -37,11 +37,13 @@ Migration 0130 installs the routines and private tables. Migration 0131 grants t
 
 ### WP-13c slice 1 approval and copy
 
-`privacy_requests` stores the approval state, expiry, scope generation, approved digest and export receipt. `privacy_confirmations` records individually confirmed rows, files and policy values by tenant, request, generation, kind and item key. It uses forced RLS and remains private to the command owner.
+`privacy_requests` stores the approval state, expiry, scope generation, approved digest and export receipt. `privacy_confirmations` records individual row confirmations by tenant, request, generation, kind and item key. It uses forced RLS and remains private to the command owner.
 
 Approval and export require separate clearances. Each direct READ COMMITTED call locks the subject account before presenting a challenge to the independent custodian. A separate approver connection records the result against that request, scope generation and step. The command consumes the challenge binding once. An unbound legacy finding cannot clear either step.
 
-The opener cannot approve and the approver cannot export. An approval lasts at most seven days. A successful copy returns the fixed member projection, individually confirmed file information and notices to the data protection officer for redaction and signing. The export receipt and request transition commit together. The client releases the result after confirming that commit.
+The opener cannot approve and the approver cannot export. An approval lasts at most seven days. A successful copy returns the fixed member projection and notices to the data protection officer for redaction and signing. The export receipt and request transition commit together. The client releases the result after confirming that commit.
+
+Slice 1 withholds filenames, paths and policy values and reports separate counts for files and policy values. No approved column identifies the stored object version, and the complete run paths are unavailable to the command owner. File and policy-value confirmations are refused with `MAP_INCOMPLETE`. The confirmed-copy branches of case 51 (file alone or file and values) and case 55 (staff upload) are deferred to slice 2.
 
 ## Responsibility
 

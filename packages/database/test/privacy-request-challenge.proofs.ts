@@ -9,6 +9,7 @@ import {
   assertNoReceipt,
   copy,
   setCommandTimeout,
+  type CopyPart,
 } from './privacy-request-approval.proofs';
 import {
   digest,
@@ -22,8 +23,16 @@ import { subject, tenant } from './privacy-rights.fixture';
 
 export const steps = ['approve', 'export'] as const;
 export type Step = (typeof steps)[number];
-export type ChallengeRequest = { number: string; email: string; user: string; tenant: string };
-type CommandResult = { ok: true } | { ok: false; code: string | undefined; message: string };
+export type ChallengeRequest = {
+  number: string;
+  email: string;
+  user: string;
+  tenant: string;
+  reviewDigest?: string;
+  confirmations?: string[];
+};
+type CommandResult =
+  { ok: true; rows: CopyPart[] } | { ok: false; code: string | undefined; message: string };
 export type Command = {
   pid: number;
   challenge: Promise<string>;
@@ -68,15 +77,21 @@ export async function withCommand(
     async sql => {
       await setCommandTimeout(sql, timeout);
       const [{ pid }] = await sql<{ pid: number }[]>`select pg_backend_pid() as pid`;
-      const pending =
+      const pending: Promise<CopyPart[]> =
         step === 'approve'
-          ? approve(sql, request.number, digest(`${request.number}:${request.email}`))
+          ? approve(
+              sql,
+              request.number,
+              digest(`${request.number}:${request.email}`),
+              request.reviewDigest,
+              request.confirmations
+            ).then(() => [])
           : copy(sql, request.number);
       let completed = false;
       const finished = pending.then<CommandResult, CommandResult>(
-        () => {
+        rows => {
           completed = true;
-          return { ok: true };
+          return { ok: true, rows };
         },
         (error: postgres.PostgresError) => {
           completed = true;
@@ -114,6 +129,18 @@ export async function record(
   const [{ status }] = await approver<{ status: string }[]>`
     select public.privacy_record_role_check(${number}, ${generation}, ${count}, ${step}, ${nonce}::uuid) as status`;
   return status;
+}
+
+export async function finishClearedCommand(bench: Bench, step: Step, request: ChallengeRequest) {
+  const result = Promise.withResolvers<CommandResult>();
+  await withCommand(bench, step, request, async ({ challenge, finished }) => {
+    assert.equal(
+      await record(bench.approver, request.number, step, await challenge, 0),
+      'ROLE_CHECK_CLEAR'
+    );
+    result.resolve(await finished);
+  });
+  return result.promise;
 }
 
 export async function refusesStaleBindings(bench: Bench, step: Step) {

@@ -69,11 +69,18 @@ export async function rejectsTheSamePerson(bench: Bench) {
   await assertNoReceipt(admin, number);
 }
 
-export const approve = (sql: postgres.Sql, number: string, proof: string) =>
-  sql`select public.privacy_approve(${number}, ${proof}, ${invalidDigest}, '{}'::text[])`;
+export const approve = (
+  sql: postgres.Sql,
+  number: string,
+  proof: string,
+  reviewDigest = invalidDigest,
+  confirmations: string[] = []
+) =>
+  sql`select public.privacy_approve(${number}, ${proof}, ${reviewDigest}, ${confirmations}::text[])`;
 
+export type CopyPart = { n: number; part: string; records: unknown[] };
 export const copy = (sql: postgres.Sql, number: string) =>
-  sql`select * from public.privacy_export(${number})`;
+  sql<CopyPart[]>`select * from public.privacy_export(${number})`;
 
 export const setCommandTimeout = (sql: postgres.Sql, timeout = '8s') =>
   sql`select set_config('statement_timeout', ${timeout}, false)`;

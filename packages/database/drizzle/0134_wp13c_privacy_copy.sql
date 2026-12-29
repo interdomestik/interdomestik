@@ -272,7 +272,7 @@ END;
 $inventory$;
 --> statement-breakpoint
 INSERT INTO public.privacy_map (table_name, holds, action, readable, no_key, step, key_columns, entity_names, text_columns) VALUES
-  ('privacy_confirmations', 'command', 'keep', false, false, 0, '{}', '{}', '{tenant_id,request_id,scope_run,kind,item_key,digest}');
+  ('privacy_confirmations', 'command', 'keep', false, false, 0, '{}', '{}', '{tenant_id,request_id,kind,item_key,digest}');
 --> statement-breakpoint
 DO $inventory_cleanup$
 DECLARE
@@ -656,9 +656,9 @@ DECLARE
       WHEN 'office_agent_contact_requests' THEN 5 WHEN 'sponsor_roster_entries' THEN 5
       WHEN 'policies' THEN 6 ELSE 7 END, s.table_name COLLATE "C", s.row_key COLLATE "C"
   LOOP
-    IF locked.key_columns IS DISTINCT FROM CASE locked.table_name
+    IF locked.key_columns IS DISTINCT FROM (CASE locked.table_name
       WHEN 'user_locale_preferences' THEN ARRAY['tenant_id','user_id']
-      WHEN 'claim_case_fields' THEN ARRAY['tenant_id','claim_id'] ELSE ARRAY['id'] END
+      WHEN 'claim_case_fields' THEN ARRAY['tenant_id','claim_id'] ELSE ARRAY['id'] END)
     THEN RAISE EXCEPTION 'MAP_INCOMPLETE' USING ERRCODE = 'P1314'; END IF;
     EXECUTE format('SELECT 1 FROM public.%I AS product WHERE ARRAY[%s] = $1 AND %s FOR UPDATE',
       locked.table_name,
@@ -723,7 +723,7 @@ $locks$;
   payment_data AS (SELECT a.amount_mkd_minor, a.channel, a.document_number, a.document_series, a.document_type, a.fiscal_number, a.fiscal_series, a.issued_at, a.id, a.sale_id, a.tenant_id
     FROM public.membership_payments a JOIN scoped s ON s.table_name = 'membership_payments' AND s.row_key = ARRAY[a.id::text]::text[]
     WHERE a.tenant_id = request.tenant_id AND s.own),
-  invoice_data AS (SELECT a.amount_total, a.created_at, a.currency_code, a.provider, a.status, a.id, a.subscription_id, a.tenant_id
+  invoice_data AS (SELECT a.amount_total, a.created_at, a.currency_code, a.status, a.id, a.subscription_id, a.tenant_id
     FROM public.billing_invoices a JOIN scoped s ON s.table_name = 'billing_invoices' AND s.row_key = ARRAY[a.id::text]::text[]
     WHERE a.tenant_id = request.tenant_id AND s.own),
   renewal_data AS (SELECT a.period_end, a.state, a.terminal_at, a.id, a.member_user_id, a.tenant_id
@@ -790,7 +790,7 @@ $locks$;
   stage_data AS (SELECT a.created_at, a.from_status, a.is_public, a.to_status, a.claim_id, a.id, a.tenant_id
     FROM public.claim_stage_history a JOIN scoped s ON s.table_name = 'claim_stage_history' AND s.row_key = ARRAY[a.id::text]::text[]
     WHERE a.tenant_id = request.tenant_id AND s.own AND a.is_public IS TRUE),
-  claim_document_data AS (SELECT a.bucket, a.file_path, a.file_size, a.file_type, a.name, a.claim_id, a.id, a.tenant_id
+  claim_document_data AS (SELECT a.file_size, a.file_type, a.claim_id, a.tenant_id
     FROM public.claim_documents a JOIN scoped s ON s.table_name = 'claim_documents' AND s.row_key = ARRAY[a.id::text]::text[]
     WHERE a.tenant_id = request.tenant_id AND s.own),
   information_data AS (SELECT a.due_at, a.explanation_for_member, a.requested_information, a.claim_id, a.id, a.tenant_id
@@ -913,7 +913,7 @@ $locks$;
     SELECT 9, 'membership_payments', jsonb_build_object('amount_mkd_minor', d.amount_mkd_minor,'channel', d.channel,'document_number', d.document_number,'document_series', d.document_series,'document_type', d.document_type,'fiscal_number', d.fiscal_number,'fiscal_series', d.fiscal_series,'issued_at', d.issued_at)
      FROM payment_data d WHERE d.sale_id IN (SELECT id FROM member_sales)
     UNION ALL
-    SELECT 10, 'invoices', jsonb_build_object('amount_total', d.amount_total,'created_at', d.created_at,'currency_code', d.currency_code,'provider', d.provider,'status', d.status)
+    SELECT 10, 'invoices', jsonb_build_object('amount_total', d.amount_total,'created_at', d.created_at,'currency_code', d.currency_code,'status', d.status)
      FROM invoice_data d WHERE d.subscription_id IN (SELECT id FROM subscription_data)
     UNION ALL
     SELECT 11, 'renewal_notices', jsonb_build_object('periodEnd', d.period_end, 'state', d.state, 'endedAt', d.terminal_at)
@@ -1182,8 +1182,8 @@ BEGIN
   SELECT coalesce(jsonb_agg(c.value ORDER BY (c.value ->> 'kind') COLLATE "C",
     (c.value ->> 'item_key') COLLATE "C"), '[]') INTO confirmations
     FROM jsonb_array_elements(confirmations) c(value);
-  -- The catalogue does not identify a particular stored object version under the approved rights.
-  -- Refuse confirmations that need this identity rather than releasing an unverified path or value.
+  -- No approved column identifies the stored object version, and the complete run paths
+  -- are unavailable to the command owner. File and policy-value confirmations need that evidence.
   IF EXISTS (SELECT FROM jsonb_to_recordset(confirmations) AS c(kind text)
     WHERE c.kind IN ('file', 'policy_values'))
   THEN RAISE EXCEPTION 'MAP_INCOMPLETE' USING ERRCODE = 'P1314'; END IF;
@@ -1278,8 +1278,8 @@ BEGIN
     ORDER BY c.kind COLLATE "C", c.item_key COLLATE "C"), '[]') INTO confirmations
     FROM public.privacy_confirmations c
     WHERE (c.tenant_id, c.request_id, c.scope_run) = (request.tenant_id, request.id, generation);
-  -- The catalogue does not identify a particular stored object version under the approved rights.
-  -- Refuse confirmations that need this identity rather than releasing an unverified path or value.
+  -- No approved column identifies the stored object version, and the complete run paths
+  -- are unavailable to the command owner. File and policy-value confirmations need that evidence.
   IF EXISTS (SELECT FROM jsonb_to_recordset(confirmations) AS c(kind text)
     WHERE c.kind IN ('file', 'policy_values'))
   THEN RAISE EXCEPTION 'MAP_INCOMPLETE' USING ERRCODE = 'P1314'; END IF;
