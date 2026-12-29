@@ -35,17 +35,11 @@ test('the process reader reads a live PID', () => {
   assert.match(childProcessText(String(process.pid)), /wp18-managed-observer\.test\.mjs/u);
 });
 
-test('the readiness probe refuses a foreign host, another protocol or user information before fetch', async t => {
+test('the readiness probe refuses any value outside the integer port range before fetch', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', () => Promise.resolve({ ok: true }));
   const { signal } = new AbortController();
-  for (const address of [
-    'http://example.test:3000/robots.txt',
-    'https://localhost:3000/robots.txt',
-    'http://someone@localhost:3000/robots.txt',
-    'http://@localhost:3000/robots.txt',
-    'http://localhost:0/robots.txt',
-  ]) {
-    await assert.rejects(serverReady(address, signal), /invalid harness readiness URL/u);
+  for (const port of [0, -1, 1.5, 65536, NaN, '3000@example.test']) {
+    await assert.rejects(serverReady(port, signal), /invalid harness readiness port/u);
   }
   assert.equal(fetch.mock.callCount(), 0);
 });
@@ -56,17 +50,13 @@ test('the readiness probe retries on loopback without following redirects and st
   );
   const controller = new AbortController();
   const { signal } = controller;
-  for (const host of ['127.0.0.1', 'localhost', 'ks.localhost']) {
-    const address = `http://${host}:3000/robots.txt`;
-    const before = fetch.mock.callCount();
-    await serverReady(address, signal);
-    const requests = fetch.mock.calls.slice(before).map(({ arguments: args }) => args);
-    const expected = [address, { signal, redirect: 'manual' }];
-    assert.deepEqual(requests, before ? [expected] : [expected, expected]);
-  }
+  await serverReady(3000, signal);
+  const requests = fetch.mock.calls.map(({ arguments: args }) => args);
+  const expected = ['http://127.0.0.1:3000/robots.txt', { signal, redirect: 'manual' }];
+  assert.deepEqual(requests, [expected, expected]);
   controller.abort();
-  await serverReady('http://localhost:3000/robots.txt', signal);
-  assert.equal(fetch.mock.callCount(), 4);
+  await serverReady(3000, signal);
+  assert.equal(fetch.mock.callCount(), 2);
 });
 
 test('an app that ended before its inspection fails the awaited run, and cleanup follows', async t => {

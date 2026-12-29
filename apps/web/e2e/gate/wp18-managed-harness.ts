@@ -20,6 +20,7 @@ import {
   migrateJournal,
   withScratchDatabase,
 } from '../../../../packages/database/test/pg/scratch-database';
+import { resolvePlaywrightNetwork } from '../../playwright-network';
 import {
   effects,
   seedPopulation,
@@ -119,7 +120,9 @@ async function runManaged(
   directory: string,
   args: readonly string[]
 ) {
-  const origin = `http://127.0.0.1:${process.env.PW_PORT ?? '3000'}`;
+  const { BASE_URL: origin, PORT: port } = resolvePlaywrightNetwork({
+    PW_PORT: process.env.PW_PORT,
+  });
   const canary = `wp18-setup-canary-${randomBytes(16).toString('hex')}`;
   const secret = randomBytes(32).toString('base64url');
   const key = randomBytes(32).toString('hex');
@@ -174,7 +177,7 @@ async function runManaged(
       {
         pidFile,
         markers: [run, logins.identity.role, RUNTIME_LOGIN],
-        ready: signal => serverReady(`${origin}/robots.txt`, signal),
+        ready: signal => serverReady(port, signal),
       }
     );
     const observed = describeSightings(sightings);

@@ -1,5 +1,35 @@
 [
   {
+    "file": "apps/web/e2e/gate/admin-member-import-review.spec.ts",
+    "reason": "Registers review cases only in the managed WP-18 Playwright config, with seeded reviewers and a standalone build of the tested commit. No workflow runs it today. Set E2E_DATABASE_URL to the superuser URL of an empty disposable PostgreSQL 17.12 cluster on 127.0.0.1 with an explicit port, then run from apps/web: node --import tsx e2e/gate/wp18-managed-harness.ts",
+    "owner": "Web E2E",
+    "removeWhen": "A CI browser lane runs the managed harness and reports every review case passed in gate-ks-sq and gate-mk-mk."
+  },
+  {
+    "file": "apps/web/e2e/gate/staff-member-import.spec.ts",
+    "reason": "Registers staff import cases only in the managed WP-18 Playwright config, with seeded assignments and a standalone build of the tested commit. No workflow runs it today. Set E2E_DATABASE_URL to the superuser URL of an empty disposable PostgreSQL 17.12 cluster on 127.0.0.1 with an explicit port, then run from apps/web: node --import tsx e2e/gate/wp18-managed-harness.ts",
+    "owner": "Web E2E",
+    "removeWhen": "A CI browser lane runs the managed harness and reports every staff import case passed in gate-ks-sq and gate-mk-mk."
+  },
+  {
+    "file": "apps/web/e2e/gate/wp18-session-outage.spec.ts",
+    "reason": "Registers session outage cases only in the managed WP-18 Playwright config, with the harness controlling session reads in a standalone build of the tested commit. No workflow runs it today. Set E2E_DATABASE_URL to the superuser URL of an empty disposable PostgreSQL 17.12 cluster on 127.0.0.1 with an explicit port, then run from apps/web: node --import tsx e2e/gate/wp18-managed-harness.ts",
+    "owner": "Web E2E",
+    "removeWhen": "A CI browser lane runs the managed harness and reports both outage cases passed in gate-ks-sq and gate-mk-mk."
+  },
+  {
+    "file": "apps/web/src/actions/member-import/review.rls.test.ts",
+    "reason": "The WP-18 S2c action proof creates its own migrated database, the interdomestik_runtime_rls login and real Better Auth sessions, and needs its opt-in flag. No workflow runs it today. Run on the disposable PostgreSQL 17.12 host: WP18_ACTION_RLS_REQUIRED=1 REQUIRE_RLS_INTEGRATION=1 INTERDOMESTIK_LOCAL_E2E=1 PLAYWRIGHT=1 pnpm --filter @interdomestik/web exec vitest run --no-file-parallelism src/actions/member-import/review.rls.test.ts",
+    "owner": "Membership billing",
+    "removeWhen": "A CI database lane sets WP18_ACTION_RLS_REQUIRED and runs both pool sizes with no skipped case."
+  },
+  {
+    "file": "apps/web/src/actions/member-import/staff.rls.test.ts",
+    "reason": "The WP-18 S2b action proof creates its own migrated database, the interdomestik_runtime_rls login and real Better Auth sessions, and needs its opt-in flag. No workflow runs it today. Run on the disposable PostgreSQL 17.12 host: WP18_ACTION_RLS_REQUIRED=1 REQUIRE_RLS_INTEGRATION=1 INTERDOMESTIK_LOCAL_E2E=1 PLAYWRIGHT=1 pnpm --filter @interdomestik/web exec vitest run --no-file-parallelism src/actions/member-import/staff.rls.test.ts",
+    "owner": "Membership billing",
+    "removeWhen": "A CI database lane sets WP18_ACTION_RLS_REQUIRED and runs both pool sizes with no skipped case."
+  },
+  {
     "file": "apps/web/src/features/admin/claims/actions/ops-actions-test-setup.spec.ts",
     "reason": "A mock module of the unit tests that the individual cases import; it holds no case of its own.",
     "owner": "Web",
