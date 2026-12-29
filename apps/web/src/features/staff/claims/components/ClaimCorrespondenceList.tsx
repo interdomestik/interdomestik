@@ -224,7 +224,7 @@ export function ClaimCorrespondenceList({
     <section
       ref={section}
       aria-labelledby={title}
-      className="grid gap-3 rounded-lg border bg-card p-4"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border bg-card p-4 [overflow-wrap:anywhere]"
       data-testid="staff-correspondence-list"
     >
       <h2 ref={heading} id={title} tabIndex={-1} className="text-lg font-semibold">

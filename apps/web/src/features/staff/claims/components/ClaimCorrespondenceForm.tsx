@@ -141,7 +141,10 @@ export function ClaimCorrespondenceForm({
   }
 
   return (
-    <section aria-labelledby={title} className="rounded-lg border bg-card p-4">
+    <section
+      aria-labelledby={title}
+      className="min-w-0 rounded-lg border bg-card p-4 [overflow-wrap:anywhere]"
+    >
       <h2 id={title} className="mb-3 text-lg font-semibold">
         {t('entry.title')}
       </h2>

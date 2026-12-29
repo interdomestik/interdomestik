@@ -187,7 +187,12 @@ export function RegisterSubmit({
   pending,
 }: Readonly<{ children: ReactNode; disabled?: boolean; pending: boolean }>) {
   return (
-    <Button type="submit" disabled={disabled} aria-disabled={pending || disabled} className="w-fit">
+    <Button
+      type="submit"
+      disabled={disabled}
+      aria-disabled={pending || disabled}
+      className="h-auto min-h-10 w-fit max-w-full whitespace-normal"
+    >
       {children}
     </Button>
   );

@@ -53,7 +53,7 @@ async function BranchSummary({ claimId, locale, session, authority }: RegisterPr
   return (
     <section
       aria-labelledby="staff-correspondence-summary"
-      className="grid gap-2 rounded-lg border p-4"
+      className="grid min-w-0 gap-2 rounded-lg border p-4 [overflow-wrap:anywhere]"
     >
       <h2 id="staff-correspondence-summary" className="text-lg font-semibold">
         {t('title')}
