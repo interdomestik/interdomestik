@@ -38,7 +38,7 @@ test('the process reader reads a live PID', () => {
 test('the readiness probe refuses any value outside the integer port range before fetch', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', () => Promise.resolve({ ok: true }));
   const { signal } = new AbortController();
-  for (const port of [0, -1, 1.5, 65536, NaN, '3000@example.test']) {
+  for (const port of [0, -1, 1.5, 65536, Number.NaN, '3000@example.test']) {
     await assert.rejects(serverReady(port, signal), /invalid harness readiness port/u);
   }
   assert.equal(fetch.mock.callCount(), 0);
