@@ -74,6 +74,25 @@ export async function staffMessagePanel(page: Page) {
   return target.filter({ visible: true });
 }
 
+/** The office has two composers: the public one inside the panel, the internal note beside it. */
+async function staffComposer(page: Page, internal: boolean) {
+  if (!internal) {
+    const panel = await staffMessagePanel(page);
+    await expect(panel.getByTestId('internal-note-toggle')).toHaveCount(0);
+    await expect(panel.getByTestId('messaging-public-audience')).toBeVisible();
+    return panel;
+  }
+  const messaging = page.getByTestId('staff-claim-detail-messaging');
+  const toggle = messaging.getByTestId('internal-note-toggle');
+  await openStaffCaseRow(toggle);
+  const composer = messaging
+    .locator('form')
+    .filter({ has: page.getByTestId('internal-note-toggle') })
+    .filter({ visible: true });
+  await composer.getByTestId('internal-note-toggle').check();
+  return composer;
+}
+
 export async function memberMessagePanel(page: Page) {
   await openMemberCaseSection(page, '[data-testid="member-claim-detail-messaging"]');
   return visible(page, 'member-claim-detail-messaging').getByTestId('messaging-panel');
@@ -86,12 +105,10 @@ export async function sendStaffMessage(
   content: string,
   internal = false
 ) {
-  const panel = await staffMessagePanel(page);
-  const toggle = panel.getByTestId('internal-note-toggle');
-  await toggle.setChecked(internal);
-  const input = panel.getByTestId('message-input');
+  const composer = await staffComposer(page, internal);
+  const input = composer.getByTestId('message-input');
   await input.fill(content);
-  await panel.getByTestId('send-message-button').click();
+  await composer.getByTestId('send-message-button').click();
   await expect(input).toHaveValue('');
   const persisted = (await artaMessages(claim.id, arta.tenantId)).filter(
     row => row.content === content

@@ -152,7 +152,8 @@ export async function withArta(
     info,
     locale,
     id,
-    email: `${id}@example.invalid`,
+    // The legal acceptance seed tool accepts only its synthetic domains.
+    email: `${id}@example.test`,
     tenantId: member.tenantId,
     staffId: office.id,
     staffName: staffRow.name,
