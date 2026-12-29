@@ -52,6 +52,12 @@ describe('V8.3 public home', () => {
       mkHero.hero.publicHome.plans
     );
     expect(card.getByText(mkHero.hero.publicHome.assistance)).toBeVisible();
+    const photo = intro.querySelector('img');
+    expect(photo).toHaveAttribute('src', '/home/s04.webp');
+    expect(photo).toHaveAttribute('alt', '');
+    expect(photo).toHaveAttribute('width', '760');
+    expect(photo).toHaveAttribute('height', '346');
+    expect(photo).toHaveAttribute('loading', 'eager');
     expect(intro.nextElementSibling).toBe(screen.getByTestId('public-home-accident'));
   });
 
@@ -74,12 +80,21 @@ describe('V8.3 public home', () => {
         within(benefits).getByRole('radio', { name: `${name} · ${count}` })
       ).toBeInTheDocument();
     }
+    const photoHeights: Readonly<Record<string, number>> = { s04: 346, s06: 224 };
     for (const [code, service] of Object.entries(copy.services)) {
       const detail = benefits.querySelector(`#benefit-${code}`);
       const summary = detail?.querySelector('summary');
       expect(detail).not.toHaveAttribute('open');
       expect(summary).toHaveTextContent(code.toUpperCase());
       expect(summary).toHaveTextContent(service.title);
+      const photo = summary?.querySelector('img');
+      const width = code === 's04' ? 760 : 480;
+      const height = photoHeights[code] ?? 219;
+      expect(photo).toHaveAttribute('src', `/home/${code}.webp`);
+      expect(photo).toHaveAttribute('alt', service.alt);
+      expect(photo).toHaveAttribute('loading', 'lazy');
+      expect(photo).toHaveAttribute('width', String(width));
+      expect(photo).toHaveAttribute('height', String(height));
       const description = 'summary' in service ? service.summary : service.description;
       expect(summary).toHaveTextContent(description);
     }

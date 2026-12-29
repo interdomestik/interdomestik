@@ -50,7 +50,7 @@ function LegalBasis() {
 }
 
 /**
- * The services after the free first look: the legal basis first, the others closed until asked.
+ * The legal basis comes first, with the other services behind disclosures.
  * No service names who pays for it; only the free guidance, which is decided, says so.
  */
 export function HomeServices() {

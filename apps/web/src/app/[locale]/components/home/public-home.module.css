@@ -72,11 +72,13 @@
 
 .heroMedia {
   position: relative;
+  overflow: hidden;
   mask-image: linear-gradient(90deg, transparent, black 22%);
 }
 
-.heroMedia > :is(svg, img) {
+.heroMedia > img {
   position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;

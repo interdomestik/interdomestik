@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeroSection } from './hero-section';
 import {
   countVisibleHomeWords,
+  countWordsOutsideBenefits,
   heroMessagesByLocale,
   MEMBER_CASES,
   pricingMessagesByLocale,
@@ -105,28 +106,24 @@ describe('HeroSection', () => {
       fireEvent.click(steps);
       expect(within(view).getByText(copy.intro)).toBeVisible();
       expect(within(view).getByText(copy.assistance)).toBeVisible();
-      expect(view.querySelector('svg[viewBox="0 0 336 116"]')).toHaveAttribute(
-        'aria-hidden',
-        'true'
-      );
+      expect(view.querySelector('img[loading="eager"]')).toHaveAttribute('alt', '');
       const review = screen.getByTestId('public-home-review');
       expect(review.closest('details')).not.toHaveAttribute('open');
       expect(within(view).getByText(copy.reviewBody)).not.toBeVisible();
-      const visible = view.cloneNode(true) as HTMLElement;
-      visible.querySelectorAll('details > :not(summary)').forEach(node => node.remove());
-      const labels = [
-        heroMessagesByLocale[locale].publicEntry.after.title,
-        heroMessagesByLocale[locale].story.services.title,
-        heroMessagesByLocale[locale].story.membership.title,
-        heroMessagesByLocale[locale].publicEntry.helpTitle,
-      ];
-      expect(countVisibleHomeWords(visible, labels)).toBeLessThanOrEqual(180);
-      visible
-        .querySelectorAll(
-          '[data-testid^="public-home-entry-"], [aria-labelledby="home-benefits-title"]'
-        )
-        .forEach(node => node.remove());
-      expect(countVisibleHomeWords(visible, labels)).toBeLessThanOrEqual(80);
+      const { withEntries, withoutEntries } = countWordsOutsideBenefits(view, locale);
+      expect(withEntries).toBeLessThanOrEqual(180);
+      expect(withoutEntries).toBeLessThanOrEqual(80);
+      const benefits = navByLocale[locale].publicHome.benefits;
+      const region = within(view).getByRole('region', { name: benefits.title });
+      expect(region.querySelectorAll('details > summary')).toHaveLength(10);
+      for (const [code, service] of Object.entries(benefits.services)) {
+        const row = region.querySelector<HTMLElement>(`#benefit-${code} > summary`)!;
+        const sentence = 'summary' in service ? service.summary : service.description;
+        const rendered = within(row).getByText(sentence);
+        expect(rendered).toBeVisible();
+        expect(countVisibleHomeWords(row), code).toBeLessThanOrEqual(26);
+        expect(countVisibleHomeWords(rendered), code).toBeLessThanOrEqual(14);
+      }
       fireEvent.click(review);
       expect(within(view).getByText(copy.reviewBody)).toBeVisible();
     }

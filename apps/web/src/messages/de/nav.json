@@ -103,43 +103,53 @@
         "outsideLimit": "Diese Leistungen sind im Pilotprojekt nicht verfügbar.",
         "services": {
           "s01": {
+            "alt": "Eine Waage und ein Buch auf einem Tisch.",
             "title": "Grundlage des Anspruchs",
             "description": "Erkennen Sie bei widersprüchlichen Aussagen, welche Nachweise fehlen."
           },
           "s02": {
+            "alt": "Eine Hand schreibt auf ein Formular.",
             "title": "Ablauf der Schadenmeldung",
             "description": "Erfahren Sie, wohin der Antrag geht und wo die Frist steht."
           },
           "s03": {
+            "alt": "Eine Frau untersucht das bandagierte Handgelenk eines Mannes.",
             "title": "Verletzungen nach einem Unfall",
             "description": "Erfahren Sie, wann die Prüfung medizinischer Unterlagen eine Einwilligung erfordert."
           },
           "s04": {
+            "alt": "Eine Frau fotografiert den Schaden an einem Auto.",
             "title": "Schadensbewertung des Versicherers",
-            "description": "Ein vollständiger Vergleich setzt eine Mitgliedschaft vor Schadenseintritt voraus. Das Pilotprojekt bietet nur Orientierung.",
+            "description": "Das Pilotprojekt bietet nur Orientierung.",
             "summary": "Fragen Sie die Geschäftsstelle nach der Schadensbewertung des Versicherers."
           },
           "s05": {
+            "alt": "Eine Frau untersucht den Arm eines Mannes.",
             "title": "Prüfung bei Invalidität",
             "description": "Erfahren Sie, warum Versicherungsbedingungen und die richtige Tabelle wichtig sind."
           },
           "s06": {
+            "alt": "Ein Auto und ein Lastwagen nach einem Zusammenstoß.",
             "title": "Soforthilfe",
             "description": "Erste Hinweise nach dem Unfall erhalten Sie auch ohne Konto."
           },
           "s07": {
+            "alt": "Zwei Personen sprechen an einem Schreibtisch.",
             "title": "Termin mit einem Sachverständigen",
             "description": "Erfahren Sie, was ein Sachverständiger prüfen würde und wer zahlt."
           },
           "s08": {
+            "alt": "Ein Taschenrechner, eine blaue Karte und Münzen.",
             "title": "Mitgliederrabatt",
             "description": "Ein Rabatt hängt von den Bedingungen ab."
           },
           "s09": {
+            "alt": "Zwei Personen lesen Unterlagen an einem Schreibtisch.",
             "title": "Gerichtliche Prüfung",
             "description": "Verstehen Sie die Möglichkeiten und Kosten nach einer Ablehnung."
           },
           "s10": {
+            "alt": "Eine Frau reicht einem Mann eine blaue Mappe.",
             "title": "Akte beim Anwalt",
             "description": "Eine Vertretung erfordert eine gesonderte Vereinbarung und Vollmacht."
           }

@@ -4,10 +4,10 @@ import { Link } from '@/i18n/routing';
 import { PUBLIC_MEMBERSHIP_ENTRY_HREF } from '@/lib/public-membership-entry';
 import { formatPublicPlanPrice, PUBLIC_PLANS } from '@/lib/public-plans';
 import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
+import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import { HomeDisclosure } from './home-disclosure';
 import { PublicHomeBenefits } from './public-home-benefits';
-import { PublicHomeDrawing } from './public-home-drawing';
 import { PublicHomeEntries } from './public-home-entries';
 import styles from './public-home.module.css';
 
@@ -27,7 +27,14 @@ export function PublicHomeView() {
             <p>{t('intro')}</p>
           </div>
           <div className={styles.heroMedia}>
-            <PublicHomeDrawing />
+            <Image
+              src="/home/s04.webp"
+              alt=""
+              width={760}
+              height={346}
+              loading="eager"
+              unoptimized
+            />
           </div>
         </div>
         <div className={styles.introBody}>

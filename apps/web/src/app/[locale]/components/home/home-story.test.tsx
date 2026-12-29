@@ -14,9 +14,14 @@ type Locale = keyof typeof catalogs;
 const active = vi.hoisted(() => ({ locale: 'sq' as string }));
 
 vi.mock('next-intl', () => ({
+  useLocale: () => active.locale,
   useTranslations: createUseTranslationsMock(() => {
     const locale = active.locale as Locale;
-    return { ...catalogs[locale], nav: navByLocale[locale] };
+    return {
+      ...catalogs[locale],
+      nav: navByLocale[locale],
+      pricing: pricingMessagesByLocale[locale],
+    };
   }),
 }));
 vi.mock('@/i18n/routing', () => ({
@@ -25,12 +30,20 @@ vi.mock('@/i18n/routing', () => ({
   ),
 }));
 
-import { navByLocale } from './hero-section.test-data';
+import { navByLocale, pricingMessagesByLocale } from './hero-section.test-data';
+import { HeroSection } from './hero-section';
 import { HomeStory } from './home-story';
 
 const LOCALES = Object.keys(catalogs) as Locale[];
 const STATES = [true, false] as const;
 const CASES = LOCALES.flatMap(locale => STATES.map(salesOpen => ({ locale, salesOpen })));
+const unavailablePromises: Record<Locale, RegExp> = {
+  sq: /krahasim(?:i|in)? (?:i plotë|me shkrim)|(?:shikim|shqyrtim|rishikim)(?:i|in)? (?:i |të )?parë[^.!?]*falas|falas[^.!?]*(?:shikim|shqyrtim|rishikim)(?:i|in)? (?:i |të )?parë|(?:vlerësim|konsultim)(?:i|in| të)? falas/iu,
+  mk: /(?:целосна|писмена) споредба|споредба во писмена форма|првиот преглед[^.!?]*бесплат|бесплат\p{L}* (?:прв\p{L}* )?(?:преглед|процен\p{L}*|консултација)/iu,
+  en: /(?:full|complete|written) comparison|comparison in writing|first (?:look|review)[^.!?]*\bfree\b|\bfree (?:first |initial )?(?:look|review|assessment|evaluation|consultation)\b/iu,
+  de: /(?:vollständig|schriftlich)\p{L}* Vergleich|Vergleich in Schriftform|erste\p{L}* (?:Durchsicht|Prüfung)[^.!?]*kostenlos|kostenlos\p{L}* (?:erste\p{L}* )?(?:Durchsicht|Prüfung|Bewertung|Einschätzung|Beratung)|kostenlos\p{L}* Erst(?:prüfung|bewertung|beratung)/iu,
+  sr: /(?:potpun\p{L}*|pisan\p{L}*|pismen\p{L}*) poređen\p{L}*|poređenje u pisanom obliku|prvi pregled[^.!?]*besplat|besplat\p{L}* (?:prv\p{L}* )?(?:pregled|procen\p{L}*|konsultacij\p{L}*)/iu,
+};
 
 function renderStory(locale: Locale, salesOpen: boolean) {
   active.locale = locale;
@@ -69,12 +82,35 @@ describe('HomeStory', () => {
     const offer = within(story).getByTestId('public-offer');
     expect(offer).toHaveTextContent('Përgjigjemi gjatë orarit të punës.');
     expect(offer).not.toHaveTextContent('Shikimi i parë është falas për të gjithë');
-    expect(offer).toHaveTextContent('Krahasimi i plotë kërkon anëtarësi aktive para dëmit.');
+    expect(offer).toHaveTextContent('Ofrojmë vetëm orientim për vlerësimin.');
     expect(offer).toHaveTextContent('Shumë apo rezultat nuk premtohet.');
     expect(offer).toHaveTextContent('Na shkruani nëse keni pyetje');
     expect(offer).not.toHaveTextContent('Dërgoni');
     expect(within(offer).getByTestId('public-offer-action')).toHaveAttribute('href', '#contact-us');
   });
+
+  it.each(CASES)(
+    'shows guidance without offering an assessment or comparison in $locale (sales $salesOpen)',
+    ({ locale, salesOpen }) => {
+      active.locale = locale;
+      const { container } = render(
+        <>
+          <HeroSection locale={locale} publicIntakeOpen />
+          <HomeStory salesOpen={salesOpen} />
+        </>
+      );
+      for (const summary of container.querySelectorAll('details > summary')) {
+        fireEvent.click(summary);
+      }
+      const assessment = navByLocale[locale].publicHome.benefits.services.s04;
+      expect(
+        screen.getByText(assessment.description, { selector: '#benefit-s04 p' })
+      ).toBeVisible();
+      expect(screen.getByTestId('public-offer')).toBeVisible();
+      expect(screen.getByTestId('home-free')).toBeVisible();
+      expect(container).not.toHaveTextContent(unavailablePromises[locale]);
+    }
+  );
 
   it.each(CASES)('puts the legal basis before the other services: $locale $salesOpen', args => {
     const { copy, story } = renderStory(args.locale, args.salesOpen);

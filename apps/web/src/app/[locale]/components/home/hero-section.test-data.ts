@@ -69,9 +69,26 @@ export const navByLocale = {
   sr: srNav.nav,
 };
 
-export function countVisibleHomeWords(view: HTMLElement, labels: readonly string[]): number {
+export function countVisibleHomeWords(view: HTMLElement, labels: readonly string[] = []): number {
   const text = [...labels];
   const walker = document.createTreeWalker(view, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) text.push(walker.currentNode.textContent ?? '');
   return text.join(' ').match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+}
+
+export function countWordsOutsideBenefits(view: HTMLElement, locale: keyof typeof navByLocale) {
+  const closedView = view.cloneNode(true) as HTMLElement;
+  closedView
+    .querySelectorAll('details > :not(summary), [aria-labelledby="home-benefits-title"]')
+    .forEach(node => node.remove());
+  const hero = heroMessagesByLocale[locale];
+  const labels = [
+    hero.publicEntry.after.title,
+    hero.story.services.title,
+    hero.story.membership.title,
+    hero.publicEntry.helpTitle,
+  ];
+  const withEntries = countVisibleHomeWords(closedView, labels);
+  closedView.querySelectorAll('[data-testid^="public-home-entry-"]').forEach(node => node.remove());
+  return { withEntries, withoutEntries: countVisibleHomeWords(closedView, labels) };
 }

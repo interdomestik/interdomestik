@@ -129,21 +129,19 @@
 
 .media {
   position: relative;
-  display: grid;
+  overflow: hidden;
   min-height: 82px;
   max-height: 140px;
   align-self: stretch;
-  place-items: center;
   border-radius: 9px;
   background: hsl(var(--info-soft));
-  color: hsl(var(--home-primary));
 }
 
 .media img {
   position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  border-radius: inherit;
   object-fit: cover;
 }
 

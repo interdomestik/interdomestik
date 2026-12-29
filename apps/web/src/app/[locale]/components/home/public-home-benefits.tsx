@@ -1,43 +1,28 @@
 import { Link } from '@/i18n/routing';
 import { formatNumber } from '@/lib/utils/number';
-import {
-  BadgePercent,
-  Car,
-  ChevronRight,
-  FileHeart,
-  Files,
-  Gavel,
-  LifeBuoy,
-  Scale,
-  ScrollText,
-  ShieldPlus,
-  Wrench,
-} from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import styles from './public-home-benefits.module.css';
 
 const GROUPS = [
-  { id: 'pilot', services: [{ id: 's06', icon: LifeBuoy }] },
-  {
-    id: 'information',
-    services: [
-      { id: 's04', icon: Car },
-      { id: 's01', icon: Scale },
-      { id: 's02', icon: ScrollText },
-    ],
-  },
-  {
-    id: 'outside',
-    services: [
-      { id: 's03', icon: FileHeart },
-      { id: 's05', icon: ShieldPlus },
-      { id: 's07', icon: Wrench },
-      { id: 's08', icon: BadgePercent },
-      { id: 's09', icon: Gavel },
-      { id: 's10', icon: Files },
-    ],
-  },
+  { id: 'pilot', services: ['s06'] },
+  { id: 'information', services: ['s04', 's01', 's02'] },
+  { id: 'outside', services: ['s03', 's05', 's07', 's08', 's09', 's10'] },
 ] as const;
+
+const PHOTO_SIZES = {
+  s01: { width: 480, height: 219 },
+  s02: { width: 480, height: 219 },
+  s03: { width: 480, height: 219 },
+  s04: { width: 760, height: 346 },
+  s05: { width: 480, height: 219 },
+  s06: { width: 480, height: 224 },
+  s07: { width: 480, height: 219 },
+  s08: { width: 480, height: 219 },
+  s09: { width: 480, height: 219 },
+  s10: { width: 480, height: 219 },
+} as const;
 
 const FILTERS = [
   { id: 'all', count: GROUPS.reduce((total, group) => total + group.services.length, 0) },
@@ -79,11 +64,17 @@ export function PublicHomeBenefits() {
           <h3 id={`home-benefits-${id}`}>{t(id)}</h3>
           <p id={`home-benefits-${id}-limit`}>{t(`${id}Limit`)}</p>
           <div className={styles.list}>
-            {services.map(({ id: service, icon: Icon }) => (
+            {services.map(service => (
               <details key={service} id={`benefit-${service}`} className={styles.benefit}>
                 <summary aria-describedby={`home-benefits-${id}-limit`}>
                   <span className={styles.media}>
-                    <Icon size={24} aria-hidden="true" />
+                    <Image
+                      src={`/home/${service}.webp`}
+                      alt={t(`services.${service}.alt`)}
+                      {...PHOTO_SIZES[service]}
+                      loading="lazy"
+                      unoptimized
+                    />
                   </span>
                   <span className={styles.summaryCopy}>
                     <small className={styles.kind}>

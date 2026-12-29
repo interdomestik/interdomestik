@@ -103,43 +103,53 @@
         "outsideLimit": "Ove usluge nisu dostupne u pilotu.",
         "services": {
           "s01": {
+            "alt": "Vaga i knjiga na stolu.",
             "title": "Osnov zahteva",
             "description": "Saznajte koji dokazi nedostaju kada vozači daju različite iskaze."
           },
           "s02": {
+            "alt": "Ruka piše po obrascu.",
             "title": "Postupak po zahtevu",
             "description": "Saznajte kome da pošaljete zahtev i gde da proverite rok."
           },
           "s03": {
+            "alt": "Žena pregleda zavijen ručni zglob muškarca.",
             "title": "Povrede posle nezgode",
             "description": "Saznajte kada je potreban pristanak za pregled medicinske dokumentacije."
           },
           "s04": {
+            "alt": "Žena fotografiše oštećenje na automobilu.",
             "title": "Procena štete osiguravača",
-            "description": "Potpuno poređenje zahteva članstvo aktivno pre nastanka štete. Pilot nudi samo smernice.",
+            "description": "Pilot nudi samo smernice.",
             "summary": "Pitajte kancelariju o proceni štete osiguravača."
           },
           "s05": {
+            "alt": "Žena pregleda ruku muškarca.",
             "title": "Razmatranje invaliditeta",
             "description": "Saznajte zašto su važni uslovi i tačna tabela iz polise."
           },
           "s06": {
+            "alt": "Automobil i kamion posle sudara.",
             "title": "Pomoć odmah",
             "description": "Dobijte prve smernice posle nezgode, i bez naloga."
           },
           "s07": {
+            "alt": "Dve osobe razgovaraju za stolom.",
             "title": "Sastanak sa veštakom",
             "description": "Saznajte šta bi veštak proverio i ko bi platio."
           },
           "s08": {
+            "alt": "Kalkulator, plava kartica i novčići.",
             "title": "Popust za članove",
             "description": "Popust zavisi od uslova."
           },
           "s09": {
+            "alt": "Dve osobe čitaju dokumente za stolom.",
             "title": "Sudsko razmatranje",
             "description": "Saznajte koje su mogućnosti i troškovi posle odbijanja zahteva."
           },
           "s10": {
+            "alt": "Žena pruža plavu fasciklu muškarcu.",
             "title": "Predmet kod advokata",
             "description": "Zastupanje zahteva poseban sporazum i ovlašćenje."
           }
