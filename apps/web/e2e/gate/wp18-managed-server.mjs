@@ -4,13 +4,17 @@
 // DATABASE_URL_RLS. It never provisions a role, loads a .env file or accepts another credential.
 import { execFileSync, spawn } from 'node:child_process';
 import {
+  constants,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -162,6 +166,27 @@ export function spawnManagedServer(server, env, { stdout, stderr } = process) {
   return child;
 }
 
+function managedPidPath(file, stateDir) {
+  const temporary = path.resolve(tmpdir());
+  const directory = path.basename(stateDir ?? '');
+  const expectedDirectory = path.join(temporary, directory);
+  const invalid = 'WP18_MANAGED_PID_FILE must be the run directory’s pid file';
+  // The harness passes mkdtemp(tmpdir()/wp18-) and joins the fixed name "pid".
+  if (
+    !/^wp18-[a-z\d]{6}$/iu.test(directory) ||
+    stateDir !== expectedDirectory ||
+    file !== path.join(expectedDirectory, 'pid')
+  ) {
+    refuse(invalid);
+  }
+  const resolvedDirectory = path.join(realpathSync(temporary), directory);
+  const entry = lstatSync(resolvedDirectory);
+  if (!entry.isDirectory() || entry.uid !== process.getuid() || (entry.mode & 0o077) !== 0) {
+    refuse(invalid);
+  }
+  return path.join(resolvedDirectory, 'pid');
+}
+
 function launch() {
   const env = managedEnvironment(process.env);
   const server = standaloneServer(testedHead(process.env));
@@ -174,8 +199,13 @@ function launch() {
   });
   // The harness reads the real child environment and arguments from this process identifier.
   try {
-    if (process.env.WP18_MANAGED_PID_FILE)
-      writeFileSync(process.env.WP18_MANAGED_PID_FILE, String(child.pid), { mode: 0o600 });
+    const { WP18_MANAGED_PID_FILE: file, WP18_STATE_DIR: stateDir } = process.env;
+    if (file) {
+      writeFileSync(managedPidPath(file, stateDir), String(child.pid), {
+        mode: 0o600,
+        flag: constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+      });
+    }
   } catch (error) {
     // An app that outlives its launcher would hold the database the harness has to drop.
     child.kill('SIGKILL');

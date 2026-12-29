@@ -43,11 +43,13 @@ export async function forcedPolicies(admin: DisposableClient) {
 
 /** The real child environment and arguments, as the operating system reports them. */
 export function childProcessText(pid: string) {
+  const id = Number(pid);
+  assert.ok(Number.isSafeInteger(id) && id > 0 && String(id) === pid, 'invalid process identifier');
   if (process.platform === 'linux')
     return ['environ', 'cmdline']
-      .map(name => readFileSync(`/proc/${pid}/${name}`, 'utf8'))
+      .map(name => readFileSync(`/proc/${id}/${name}`, 'utf8'))
       .join('\0');
-  return execFileSync('/bin/ps', ['eww', '-o', 'command=', '-p', pid], { encoding: 'utf8' });
+  return execFileSync('/bin/ps', ['eww', '-o', 'command=', '-p', String(id)], { encoding: 'utf8' });
 }
 
 /** Every spelling of a database credential that must stay in the harness. */

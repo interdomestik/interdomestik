@@ -1,8 +1,18 @@
 // The credential contract of the managed WP-18 run: config and launcher accept exactly this run's
 // identity login and the restricted runtime login, and serialize or print neither.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -11,6 +21,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   LaunchRefusal,
+  currentHead,
   forwardManagedOutput,
   managedEnvironment,
   spawnManagedServer,
@@ -209,6 +220,70 @@ test('the launcher serves only a build of the commit the harness fixed', t => {
   writeFileSync(path.join(web, '.next/standalone/.build-stamp.json'), stamp);
   assert.equal(standaloneServer(tested, web), path.join(app, 'server.js'));
   assert.throws(() => standaloneServer(moved, web), /not from this head/u);
+});
+
+test('the launcher writes the run PID only at the harness path and refuses a failed write', t => {
+  const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), 'wp18-launch-')));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const launcher = path.join(scratch, 'apps/web/e2e/gate/wp18-managed-server.mjs');
+  const standalone = path.join(scratch, 'apps/web/.next/standalone');
+  const app = path.join(standalone, 'apps/web');
+  mkdirSync(path.dirname(launcher), { recursive: true });
+  mkdirSync(path.join(app, '.next/static'), { recursive: true });
+  copyFileSync(SERVER, launcher);
+  const head = currentHead();
+  const gitDir = execFileSync('/usr/bin/git', ['rev-parse', '--absolute-git-dir'], {
+    cwd: WEB_DIR,
+    encoding: 'utf8',
+  }).trim();
+  writeFileSync(path.join(standalone, '.build-stamp.json'), JSON.stringify({ gitSha: head }));
+  writeFileSync(path.join(app, 'server.js'), `setTimeout(() => console.log('✓ Ready in 1ms'), 50)`);
+
+  const run = mkdtempSync(path.join(scratch, 'wp18-'));
+  const pidFile = path.join(run, 'pid');
+  const other = mkdtempSync(path.join(scratch, 'wp18-'));
+  const outside = path.join(other, 'pid');
+  const start = (file, directory = run) =>
+    spawnSync(process.execPath, [launcher], {
+      env: environment({
+        GIT_DIR: gitDir,
+        HOME: process.env.HOME,
+        TMPDIR: scratch,
+        WP18_TESTED_HEAD: head,
+        WP18_STATE_DIR: directory,
+        WP18_MANAGED_PID_FILE: file,
+      }),
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+  const refused = (file, reason, directory) => {
+    const result = start(file, directory);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, reason);
+    assert.equal(result.stdout, '');
+  };
+
+  const pathRefusal = /refused: WP18_MANAGED_PID_FILE/u;
+  refused(outside, pathRefusal);
+  refused(`${run}/../${path.basename(other)}/pid`, pathRefusal);
+  assert.equal(existsSync(outside), false);
+  const linkedRun = path.join(scratch, 'wp18-linked');
+  symlinkSync(other, linkedRun, 'dir');
+  refused(path.join(linkedRun, 'pid'), pathRefusal, linkedRun);
+  assert.equal(existsSync(outside), false);
+
+  symlinkSync(outside, pidFile);
+  refused(pidFile, /refused:/u);
+  assert.equal(existsSync(outside), false);
+  rmSync(pidFile);
+  mkdirSync(pidFile);
+  refused(pidFile, /refused: launch failed/u);
+  rmSync(pidFile, { recursive: true });
+
+  const result = start(pidFile);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(readFileSync(pidFile, 'utf8'), /^[1-9]\d*$/u);
+  assert.match(result.stdout, /\[wp18 app\] Ready/u);
 });
 
 test('the shared gate config registers no managed case', () => {

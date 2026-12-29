@@ -41,7 +41,7 @@ export function observeRunner(
     let app = '';
     let failure: unknown;
     let started = 0;
-    const pidOf = () => (existsSync(pidFile) ? readFileSync(pidFile, 'utf8').trim() : '');
+    const pidOf = () => (existsSync(pidFile) ? readFileSync(pidFile, 'utf8') : '');
     const look = (pid: string, at: Sighting['at'] | null) => {
       const text = childProcessText(pid);
       const found = markers.map(marker => text.includes(marker));
@@ -103,16 +103,31 @@ export function describeSightings(sightings: readonly Sighting[]): string {
   return told.join('; ') || 'the process was never seen';
 }
 
+function readinessAddress(value: string): string {
+  const invalid = 'invalid harness readiness URL';
+  // A bare user-info delimiter disappears from a parsed URL, so check the original authority too.
+  assert.match(value, /^http:\/\/[^/?#@\\\s]+(?:[/?#]|$)/iu, invalid);
+  const { protocol, hostname, port, username, password, pathname, search } = new URL(value);
+  const loopback =
+    hostname === '127.0.0.1' || hostname === 'localhost' || hostname.endsWith('.localhost');
+  const portNumber = Number(port || '80');
+  assert.ok(protocol === 'http:' && loopback && !username && !password, invalid);
+  assert.ok(Number.isInteger(portNumber) && portNumber > 0 && portNumber <= 65535, invalid);
+  return `http://${hostname}:${portNumber}${pathname}${search}`;
+}
+
 /** Resolves when the server answers, or when the run is over. */
 export async function serverReady(url: string, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return;
-  const answered = await fetch(url, { signal }).then(
-    ({ ok }) => ok,
-    () => false
-  );
-  if (answered) return;
-  await sleep(100);
-  await serverReady(url, signal);
+  const address = readinessAddress(url);
+  while (!signal.aborted) {
+    const answered = await fetch(address, { signal, redirect: 'manual' }).then(
+      ({ ok }) => ok,
+      () => false
+    );
+    if (answered) return;
+    await sleep(100);
+  }
 }
 
 /**

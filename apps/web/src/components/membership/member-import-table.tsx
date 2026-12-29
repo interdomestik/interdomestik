@@ -45,7 +45,7 @@ export function MemberImportTable({
     <section
       ref={scroller}
       aria-labelledby={id}
-      tabIndex={scrolls ? 0 : undefined}
+      tabIndex={scrolls ? 0 : undefined} // NOSONAR S6845: a scrolling table must be reachable by keyboard (WCAG 2.1.1).
       data-slot={panel ? 'card' : undefined}
       className={cn(
         'max-w-full overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-ring [&>div]:overflow-visible',
