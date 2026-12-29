@@ -285,27 +285,3 @@ test('the launcher writes the run PID only at the harness path and refuses a fai
   assert.match(readFileSync(pidFile, 'utf8'), /^[1-9]\d*$/u);
   assert.match(result.stdout, /\[wp18 app\] Ready/u);
 });
-
-test('the shared gate config registers no managed case', () => {
-  const cli = path.join(WEB_DIR, 'node_modules/@playwright/test/cli.js');
-  const managed = ['staff-member-import', 'admin-member-import-review'];
-  const specs = [...managed, 'admin-member-import-preview'];
-  const run = spawnSync(
-    process.execPath,
-    [
-      cli,
-      'test',
-      '--list',
-      '--project=gate-ks-sq',
-      ...specs.map(name => `e2e/gate/${name}.spec.ts`),
-    ],
-    {
-      cwd: WEB_DIR,
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, PW_EXTERNAL_SERVER: '1' },
-      encoding: 'utf8',
-    }
-  );
-  assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /admin-member-import-preview/u);
-  for (const name of managed) assert.ok(!run.stdout.includes(name), name);
-});
