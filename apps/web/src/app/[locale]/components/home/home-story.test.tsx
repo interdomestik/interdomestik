@@ -14,7 +14,10 @@ type Locale = keyof typeof catalogs;
 const active = vi.hoisted(() => ({ locale: 'sq' as string }));
 
 vi.mock('next-intl', () => ({
-  useTranslations: createUseTranslationsMock(() => catalogs[active.locale as Locale]),
+  useTranslations: createUseTranslationsMock(() => {
+    const locale = active.locale as Locale;
+    return { ...catalogs[locale], nav: navByLocale[locale] };
+  }),
 }));
 vi.mock('@/i18n/routing', () => ({
   Link: ({ children, ...props }: AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -22,6 +25,7 @@ vi.mock('@/i18n/routing', () => ({
   ),
 }));
 
+import { navByLocale } from './hero-section.test-data';
 import { HomeStory } from './home-story';
 
 const LOCALES = Object.keys(catalogs) as Locale[];
@@ -60,13 +64,14 @@ describe('HomeStory', () => {
     ]);
   });
 
-  it('keeps the first look free for everyone, with a written request that sends nothing', () => {
+  it('keeps the office contact informational and sends nothing', () => {
     const { story } = renderStory('sq', false);
     const offer = within(story).getByTestId('public-offer');
-    expect(offer).toHaveTextContent('Shikimi i parë është falas për të gjithë');
-    expect(offer).toHaveTextContent('Për anëtarët: krahasim i plotë');
+    expect(offer).toHaveTextContent('Përgjigjemi gjatë orarit të punës.');
+    expect(offer).not.toHaveTextContent('Shikimi i parë është falas për të gjithë');
+    expect(offer).toHaveTextContent('Krahasimi i plotë kërkon anëtarësi aktive para dëmit.');
     expect(offer).toHaveTextContent('Shumë apo rezultat nuk premtohet.');
-    expect(offer).toHaveTextContent('Na shkruani për ofertën.');
+    expect(offer).toHaveTextContent('Na shkruani nëse keni pyetje');
     expect(offer).not.toHaveTextContent('Dërgoni');
     expect(within(offer).getByTestId('public-offer-action')).toHaveAttribute('href', '#contact-us');
   });

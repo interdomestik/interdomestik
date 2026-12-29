@@ -63,6 +63,87 @@
         "calm": "Alles ist auf dem aktuellen Stand",
         "openList": "Liste öffnen"
       }
+    },
+    "publicHome": {
+      "entries": {
+        "vehicle": {
+          "title": "Fahrzeugschaden",
+          "hint": "Schadensbewertung"
+        },
+        "property": {
+          "title": "Sachschaden",
+          "hint": "Benötigte Nachweise"
+        },
+        "injury": {
+          "title": "Körperverletzung",
+          "hint": "Nur Informationen"
+        },
+        "diaspora": {
+          "title": "Diaspora",
+          "hint": "Schaden auf Reisen"
+        },
+        "greenCard": {
+          "title": "Grüne Karte",
+          "hint": "Ausländische Kennzeichen"
+        },
+        "flight": {
+          "title": "Flugverspätung",
+          "hint": "In Vorbereitung"
+        }
+      },
+      "benefits": {
+        "title": "Was bietet Ihnen die IDA-Mitgliedschaft?",
+        "filterLabel": "Leistungen nach Verfügbarkeit",
+        "all": "Alle",
+        "pilot": "Im Pilotprojekt",
+        "information": "Orientierung",
+        "outside": "Außerhalb des Pilotprojekts",
+        "pilotLimit": "Erste Hinweise sind kostenlos.",
+        "informationLimit": "Orientierung zu Unterlagen und zum nächsten Schritt.",
+        "outsideLimit": "Diese Leistungen sind im Pilotprojekt nicht verfügbar.",
+        "services": {
+          "s01": {
+            "title": "Grundlage des Anspruchs",
+            "description": "Erkennen Sie bei widersprüchlichen Aussagen, welche Nachweise fehlen."
+          },
+          "s02": {
+            "title": "Ablauf der Schadenmeldung",
+            "description": "Erfahren Sie, wohin der Antrag geht und wo die Frist steht."
+          },
+          "s03": {
+            "title": "Verletzungen nach einem Unfall",
+            "description": "Erfahren Sie, wann die Prüfung medizinischer Unterlagen eine Einwilligung erfordert."
+          },
+          "s04": {
+            "title": "Schadensbewertung des Versicherers",
+            "description": "Ein vollständiger Vergleich setzt eine Mitgliedschaft vor Schadenseintritt voraus. Das Pilotprojekt bietet nur Orientierung."
+          },
+          "s05": {
+            "title": "Prüfung bei Invalidität",
+            "description": "Erfahren Sie, warum Versicherungsbedingungen und die richtige Tabelle wichtig sind."
+          },
+          "s06": {
+            "title": "Soforthilfe",
+            "description": "Erste Hinweise nach dem Unfall erhalten Sie auch ohne Konto."
+          },
+          "s07": {
+            "title": "Termin mit einem Sachverständigen",
+            "description": "Erfahren Sie, was ein Sachverständiger prüfen würde und wer zahlt."
+          },
+          "s08": {
+            "title": "Mitgliederrabatt",
+            "description": "Ein Rabatt hängt von den Bedingungen ab."
+          },
+          "s09": {
+            "title": "Gerichtliche Prüfung",
+            "description": "Verstehen Sie die Möglichkeiten und Kosten nach einer Ablehnung."
+          },
+          "s10": {
+            "title": "Akte beim Anwalt",
+            "description": "Eine Vertretung erfordert eine gesonderte Vereinbarung und Vollmacht."
+          }
+        }
+      }
     }
   }
 }

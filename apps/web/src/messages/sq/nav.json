@@ -63,6 +63,87 @@
         "calm": "Nuk ka punë në pritje",
         "openList": "Hap listën"
       }
+    },
+    "publicHome": {
+      "entries": {
+        "vehicle": {
+          "title": "Dëm në veturë",
+          "hint": "Vlerësimi i dëmit"
+        },
+        "property": {
+          "title": "Dëm në pronë",
+          "hint": "Provat që duhen"
+        },
+        "injury": {
+          "title": "Lëndim trupor",
+          "hint": "Vetëm informacion"
+        },
+        "diaspora": {
+          "title": "Diaspora",
+          "hint": "Dëm në udhëtim"
+        },
+        "greenCard": {
+          "title": "Kartoni i gjelbër",
+          "hint": "Targa të huaja"
+        },
+        "flight": {
+          "title": "Vonesa e fluturimit",
+          "hint": "Në përgatitje"
+        }
+      },
+      "benefits": {
+        "title": "Çfarë përfitoni si anëtar i IDA-s?",
+        "filterLabel": "Shërbimet sipas kushteve",
+        "all": "Të gjitha",
+        "pilot": "Në pilot",
+        "information": "Orientim",
+        "outside": "Jashtë pilotit",
+        "pilotLimit": "Udhëzimi i parë është falas.",
+        "informationLimit": "Udhëzim i kufizuar për dokumentet dhe hapin tjetër.",
+        "outsideLimit": "Këto shërbime nuk ofrohen në pilot.",
+        "services": {
+          "s01": {
+            "title": "Baza e kërkesës",
+            "description": "Dalloni provat që mungojnë kur shoferët japin versione të ndryshme."
+          },
+          "s02": {
+            "title": "Procedura e kërkesës",
+            "description": "Mësoni kujt t’ia dërgoni kërkesën dhe ku ta kontrolloni afatin."
+          },
+          "s03": {
+            "title": "Lëndimet pas aksidentit",
+            "description": "Shihni kur kërkohet pëlqimi për shqyrtimin e dokumenteve mjekësore."
+          },
+          "s04": {
+            "title": "Vlerësimi i dëmit nga siguruesi",
+            "description": "Krahasimi i plotë kërkon anëtarësi aktive para dëmit. Në pilot ofrohet vetëm orientim."
+          },
+          "s05": {
+            "title": "Shqyrtimi i invaliditetit",
+            "description": "Shihni pse duhen kushtet dhe tabela e saktë e policës."
+          },
+          "s06": {
+            "title": "Ndihmë tani",
+            "description": "Merrni udhëzimet e para pas aksidentit, edhe pa llogari."
+          },
+          "s07": {
+            "title": "Takim me ekspertin",
+            "description": "Kuptoni çfarë do të kontrollonte eksperti dhe kush do të paguante."
+          },
+          "s08": {
+            "title": "Zbritja e anëtarit",
+            "description": "Zbritja varet nga kushtet."
+          },
+          "s09": {
+            "title": "Shqyrtimi gjyqësor",
+            "description": "Kuptoni mundësitë dhe kostot pas refuzimit të kërkesës."
+          },
+          "s10": {
+            "title": "Dosja te avokati",
+            "description": "Përfaqësimi kërkon marrëveshje dhe mandat të veçantë."
+          }
+        }
+      }
     }
   }
 }

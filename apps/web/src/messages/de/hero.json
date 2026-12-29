@@ -38,11 +38,11 @@
       ]
     },
     "publicHome": {
-      "title": "Hilfe nach einem Schaden",
-      "intro": "Wir erklären, welche Nachweise Sie bei Fahrzeug- oder Sachschäden brauchen.",
+      "title": "Bei einem Schaden sind Sie nicht allein.",
+      "intro": "Interdomestik hilft bei Schadensfällen.",
       "freeGuidance": "Kostenlose Hilfe",
-      "annualPlan": "{name} · {price}/Jahr",
-      "plans": "Pläne und Preise",
+      "annualPlan": "{name} {price} pro Jahr",
+      "plans": "Tarife vergleichen",
       "report": "Unfall melden",
       "stepsTitle": "Wie funktioniert es?",
       "open": "Fall eröffnen",
@@ -83,15 +83,15 @@
       "titleAccent": "vor und nach dem Schaden.",
       "membershipLink": "Was umfasst die Mitgliedschaft?",
       "offer": {
-        "kicker": "Alternative Bewertung · Zweite Meinung",
+        "kicker": "Orientierung zur Schadensbewertung",
         "title": "Hat Ihnen der Versicherer ein Angebot gemacht?",
-        "body": "Schreiben Sie uns wegen des Angebots. Wir sagen Ihnen, was fehlt und was Sie vom Versicherer verlangen sollten. Kostenlos, auch ohne Mitgliedschaft.",
+        "body": "Schreiben Sie uns bei Fragen zur Schadensbewertung des Versicherers.",
         "points": {
-          "free": "Die erste Durchsicht ist für alle kostenlos",
-          "written": "Wir antworten schriftlich, während der Geschäftszeiten",
-          "members": "Für Mitglieder: vollständiger Vergleich mit dem Kostenvoranschlag der Werkstatt und Begleitung des Falls"
+          "free": "Wir antworten während der Geschäftszeiten.",
+          "written": "Sie können fragen, wie Sie die Bewertung lesen.",
+          "members": "Ein vollständiger Vergleich setzt eine Mitgliedschaft vor Schadenseintritt voraus."
         },
-        "action": "Kostenlose Durchsicht anfragen",
+        "action": "Zur Schadensbewertung nachfragen",
         "warning": "Nehmen Sie das Angebot nicht an, bevor Sie wissen, ob alles enthalten ist.",
         "limit": "Dies ist eine Orientierung, kein Gutachten. Weder ein Betrag noch ein Ergebnis wird zugesagt."
       },
@@ -110,7 +110,7 @@
       },
       "step": {
         "offer": {
-          "title": "Kostenlose Durchsicht des Angebots",
+          "title": "Fragen zur Schadensbewertung",
           "needTitle": "Was wir brauchen",
           "need": {
             "offer": "Das Angebot des Versicherers",
@@ -118,9 +118,9 @@
             "estimate": "Der Kostenvoranschlag der Werkstatt, falls vorhanden"
           },
           "howTitle": "Wie Sie die Antwort erhalten",
-          "how": "Wir schreiben Ihnen während der Geschäftszeiten: was fehlt und was Sie vom Versicherer verlangen sollten.",
+          "how": "Schreiben Sie uns während der Geschäftszeiten bei Fragen zur Bewertung.",
           "notOpen": "Das Senden von Unterlagen über diese Seite ist noch nicht möglich. Schreiben Sie uns zuerst und senden Sie keine Unterlagen, bevor wir Ihnen sagen, wie.",
-          "message": "Guten Tag. Der Versicherer hat mir ein Angebot gemacht und ich möchte die kostenlose erste Durchsicht."
+          "message": "Guten Tag. Ich habe eine Frage zur Schadensbewertung des Versicherers."
         },
         "legal": {
           "title": "Rechtsgrundlage",
@@ -141,7 +141,7 @@
     "story": {
       "services": {
         "title": "Auch für diese Fälle",
-        "lead": "Die alternative Bewertung, die Rechtsgrundlage und acht weitere Leistungen. Bei jeder kostenpflichtigen Leistung erhalten Sie die Bedingungen, bevor Sie zustimmen.",
+        "lead": "Sehen Sie, welche Leistungen im Pilotprojekt verfügbar sind und wo es nur Hinweise gibt.",
         "legal": {
           "title": "Rechtsgrundlage",
           "body": "Bevor Sie einen Anspruch stellen, verstehen Sie, worauf er sich stützt.",
@@ -200,7 +200,7 @@
         "title": "Was erhalten Sie als Mitglied?",
         "facts": {
           "orientation": "Hinweise für die ersten Schritte und Hilfe mit den Unterlagen",
-          "compare": "Vollständiger Vergleich des Angebots mit dem Kostenvoranschlag der Werkstatt",
+          "compare": "Orientierung zur Bewertung des Versicherers",
           "updates": "Nachrichten zum Stand Ihres Anspruchs",
           "together": "Fall, Unterlagen und Nachrichten an einem Ort"
         },
@@ -217,7 +217,7 @@
       },
       "free": {
         "title": "Kostenlos für alle",
-        "text": "Die erste Durchsicht des Versicherungsangebots und die Hinweise zu Sicherheit, Fotos und Unterlagen sind kostenlos, auch ohne Mitgliedschaft.",
+        "text": "Hinweise zu Sicherheit, Fotos und Unterlagen sind auch ohne Mitgliedschaft kostenlos.",
         "action": "Kostenlose Hinweise öffnen"
       },
       "steps": {
@@ -232,7 +232,7 @@
         },
         "after": {
           "title": "Nach dem Schaden",
-          "text": "Als Mitglied eröffnen Sie den Fall, wir sagen Ihnen, welche Unterlagen fehlen, und halten Sie auf dem Laufenden. Wenn das Angebot kommt, vergleichen wir es mit dem Kostenvoranschlag der Werkstatt."
+          "text": "Eröffnen Sie als Mitglied einen Fall und verfolgen Sie den Fortschritt."
         }
       },
       "trust": {

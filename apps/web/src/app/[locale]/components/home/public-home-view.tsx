@@ -2,19 +2,20 @@
 
 import { Link } from '@/i18n/routing';
 import { PUBLIC_MEMBERSHIP_ENTRY_HREF } from '@/lib/public-membership-entry';
-import { ArrowRight, Search } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
 import { formatPublicPlanPrice, PUBLIC_PLANS } from '@/lib/public-plans';
-import { closedSituationHref } from './closed-situation-guidance';
+import { ArrowRight, ChevronRight, Search, TriangleAlert } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 import { HomeDisclosure } from './home-disclosure';
-import { PublicEntryVehicleAction } from './public-entry-vehicle-action';
+import { PublicHomeBenefits } from './public-home-benefits';
 import { PublicHomeDrawing } from './public-home-drawing';
+import { PublicHomeEntries } from './public-home-entries';
 import styles from './public-home.module.css';
 
-export function PublicHomeView({ publicIntakeOpen }: Readonly<{ publicIntakeOpen: boolean }>) {
+export function PublicHomeView() {
   const t = useTranslations('hero.publicHome');
   const pricing = useTranslations('pricing');
   const locale = useLocale();
+
   return (
     <div className={styles.frame} data-testid="public-home-view">
       <div className={`${styles.panel} ${styles.intro}`}>
@@ -25,37 +26,40 @@ export function PublicHomeView({ publicIntakeOpen }: Readonly<{ publicIntakeOpen
           <p>{t('intro')}</p>
         </div>
         <PublicHomeDrawing />
-        <div className={styles.introBody}>
-          <div className={styles.offers}>
-            <span>{t('freeGuidance')}</span>
-            <strong>
-              {t('annualPlan', {
-                name: pricing(PUBLIC_PLANS.standard.nameKey),
-                price: formatPublicPlanPrice('standard', locale),
-              })}
-            </strong>
-          </div>
-          <Link
-            href={PUBLIC_MEMBERSHIP_ENTRY_HREF}
-            prefetch={false}
-            data-testid="public-home-plans"
-            className={styles.plans}
-          >
-            <span>{t('plans')}</span>
-            <ArrowRight size={22} aria-hidden="true" />
-          </Link>
-        </div>
       </div>
-      <PublicEntryVehicleAction
-        label={t('report')}
-        closedHref={publicIntakeOpen ? undefined : closedSituationHref('vehicle')}
-        prominent
-      />
-      <section
-        className={`${styles.panel} ${styles.stepsPanel}`}
-        aria-labelledby="home-three-steps"
+      <PublicHomeEntries />
+      <div className={`${styles.panel} ${styles.introBody}`}>
+        <div className={styles.offers}>
+          <span>{t('freeGuidance')}</span>
+          <strong data-testid="public-home-price">
+            {t('annualPlan', {
+              name: pricing(PUBLIC_PLANS.standard.nameKey),
+              price: formatPublicPlanPrice('standard', locale),
+            })}
+          </strong>
+        </div>
+        <Link
+          href={PUBLIC_MEMBERSHIP_ENTRY_HREF}
+          prefetch={false}
+          data-testid="public-home-plans"
+          className={styles.plans}
+        >
+          <span>{t('plans')}</span>
+          <ArrowRight size={22} aria-hidden="true" />
+        </Link>
+      </div>
+      <Link
+        href="/help-now"
+        prefetch={false}
+        data-testid="public-home-accident"
+        className={styles.accident}
       >
-        <h2 id="home-three-steps">{t('stepsTitle')}</h2>
+        <TriangleAlert size={20} aria-hidden="true" />
+        <span>{t('report')}</span>
+        <ChevronRight size={20} aria-hidden="true" />
+      </Link>
+      <PublicHomeBenefits />
+      <HomeDisclosure label={t('stepsTitle')} summaryTestId="public-home-steps">
         <ol className={styles.steps}>
           {(['open', 'evidence', 'follow'] as const).map((step, index) => (
             <li key={step}>
@@ -69,7 +73,7 @@ export function PublicHomeView({ publicIntakeOpen }: Readonly<{ publicIntakeOpen
             </li>
           ))}
         </ol>
-      </section>
+      </HomeDisclosure>
       <HomeDisclosure label={t('review')} icon={Search} summaryTestId="public-home-review">
         <p id="home-review" className="scroll-mt-24">
           {t('reviewBody')}

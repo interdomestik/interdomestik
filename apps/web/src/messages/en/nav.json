@@ -63,6 +63,87 @@
         "calm": "Nothing needs your attention",
         "openList": "Open list"
       }
+    },
+    "publicHome": {
+      "entries": {
+        "vehicle": {
+          "title": "Vehicle damage",
+          "hint": "Damage assessment"
+        },
+        "property": {
+          "title": "Property damage",
+          "hint": "Evidence you need"
+        },
+        "injury": {
+          "title": "Bodily injury",
+          "hint": "Information only"
+        },
+        "diaspora": {
+          "title": "Diaspora",
+          "hint": "Damage while travelling"
+        },
+        "greenCard": {
+          "title": "Green Card",
+          "hint": "Foreign plates"
+        },
+        "flight": {
+          "title": "Flight delay",
+          "hint": "In preparation"
+        }
+      },
+      "benefits": {
+        "title": "What do you get as an IDA member?",
+        "filterLabel": "Services by availability",
+        "all": "All",
+        "pilot": "In the pilot",
+        "information": "Guidance",
+        "outside": "Outside the pilot",
+        "pilotLimit": "Initial guidance is free.",
+        "informationLimit": "Limited guidance on documents and the next step.",
+        "outsideLimit": "These services are unavailable in the pilot.",
+        "services": {
+          "s01": {
+            "title": "Basis of the claim",
+            "description": "Identify which evidence is missing when drivers give different accounts."
+          },
+          "s02": {
+            "title": "Claims procedure",
+            "description": "Find out where to send the claim and check the deadline."
+          },
+          "s03": {
+            "title": "Injuries after an accident",
+            "description": "See when consent to review medical documents is required."
+          },
+          "s04": {
+            "title": "Insurer’s damage assessment",
+            "description": "Full comparison requires membership active before the damage. The pilot offers guidance only."
+          },
+          "s05": {
+            "title": "Disability review",
+            "description": "See why the policy terms and the correct table matter."
+          },
+          "s06": {
+            "title": "Help now",
+            "description": "Get initial guidance after an accident, even without an account."
+          },
+          "s07": {
+            "title": "Meeting with an expert",
+            "description": "Understand what an expert would check and who would pay."
+          },
+          "s08": {
+            "title": "Member discount",
+            "description": "Any discount depends on the terms."
+          },
+          "s09": {
+            "title": "Court review",
+            "description": "Understand the options and costs after a claim is refused."
+          },
+          "s10": {
+            "title": "File handover to a lawyer",
+            "description": "Representation requires a separate agreement and mandate."
+          }
+        }
+      }
     }
   }
 }

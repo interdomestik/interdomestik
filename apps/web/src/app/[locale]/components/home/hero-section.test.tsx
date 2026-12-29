@@ -1,48 +1,29 @@
 import type { ReactNode } from 'react';
-import deHeroMessages from '@/messages/de/hero.json';
-import dePricingMessages from '@/messages/de/pricing.json';
-import enHeroMessages from '@/messages/en/hero.json';
-import enPricingMessages from '@/messages/en/pricing.json';
-import mkHeroMessages from '@/messages/mk/hero.json';
-import mkPricingMessages from '@/messages/mk/pricing.json';
-import sqHeroMessages from '@/messages/sq/hero.json';
-import sqPricingMessages from '@/messages/sq/pricing.json';
-import srHeroMessages from '@/messages/sr/hero.json';
-import srPricingMessages from '@/messages/sr/pricing.json';
+import { formatPublicPlanPrice, PUBLIC_PLANS } from '@/lib/public-plans';
 import { createUseTranslationsMock } from '@/test/next-intl-mock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HeroSection } from './hero-section';
-import { MEMBER_CASES } from './hero-section.test-data';
+import {
+  countVisibleHomeWords,
+  heroMessagesByLocale,
+  MEMBER_CASES,
+  pricingMessagesByLocale,
+  navByLocale,
+} from './hero-section.test-data';
 import { takePendingPublicEntryIntent } from './public-entry-intent';
 import { PublicHomeScope } from './public-home-sales';
-
 const { getPathname, mockState } = vi.hoisted(() => ({
   getPathname: vi.fn(({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`),
   mockState: { locale: 'sq' as 'sq' | 'en' | 'mk' | 'sr' | 'de' },
 }));
-
-const heroMessagesByLocale = {
-  sq: sqHeroMessages.hero,
-  en: enHeroMessages.hero,
-  mk: mkHeroMessages.hero,
-  sr: srHeroMessages.hero,
-  de: deHeroMessages.hero,
-};
-
-const pricingMessagesByLocale = {
-  sq: sqPricingMessages.pricing,
-  en: enPricingMessages.pricing,
-  mk: mkPricingMessages.pricing,
-  sr: srPricingMessages.pricing,
-  de: dePricingMessages.pricing,
-};
 
 vi.mock('next-intl', () => ({
   useLocale: () => mockState.locale,
   useTranslations: createUseTranslationsMock(() => ({
     hero: heroMessagesByLocale[mockState.locale],
     pricing: pricingMessagesByLocale[mockState.locale],
+    nav: navByLocale[mockState.locale],
   })),
 }));
 
@@ -75,7 +56,7 @@ describe('HeroSection', () => {
     expect(
       within(hero).getByRole('heading', {
         level: 1,
-        name: 'Ndihmë pas një dëmi',
+        name: 'Kur ju ndodh një dëm, nuk jeni vetëm.',
       })
     ).toBeInTheDocument();
     const shortcut = within(hero).getByTestId('public-entry-after-shortcut');
@@ -109,6 +90,9 @@ describe('HeroSection', () => {
       const view = screen.getByTestId('public-home-view');
       const copy = heroMessagesByLocale[locale].publicHome;
       expect(within(view).getByRole('heading', { level: 1 })).toHaveTextContent(copy.title);
+      const steps = within(view).getByTestId('public-home-steps');
+      expect(steps.closest('details')).not.toHaveAttribute('open');
+      fireEvent.click(steps);
       expect(
         within(view)
           .getAllByRole('listitem')
@@ -118,6 +102,7 @@ describe('HeroSection', () => {
         `2${copy.evidence}${copy.evidenceHint}`,
         `3${copy.follow}${copy.followHint}`,
       ]);
+      fireEvent.click(steps);
       expect(within(view).getByText(copy.intro)).toBeVisible();
       expect(within(view).getByText(copy.freeGuidance)).toBeVisible();
       expect(view.querySelector('svg[viewBox="0 0 336 116"]')).toHaveAttribute(
@@ -129,21 +114,38 @@ describe('HeroSection', () => {
       expect(within(view).getByText(copy.reviewBody)).not.toBeVisible();
       const visible = view.cloneNode(true) as HTMLElement;
       visible.querySelectorAll('details > :not(summary)').forEach(node => node.remove());
-      const textNodes = document.createTreeWalker(visible, NodeFilter.SHOW_TEXT);
-      const words = /[\p{L}\p{N}]+/gu;
       const labels = [
         heroMessagesByLocale[locale].publicEntry.after.title,
         heroMessagesByLocale[locale].story.services.title,
         heroMessagesByLocale[locale].story.membership.title,
         heroMessagesByLocale[locale].publicEntry.helpTitle,
       ];
-      while (textNodes.nextNode()) labels.push(textNodes.currentNode.textContent ?? '');
-      // The owner approved this copy (69 words in sq, 70 in mk); the agreed limit of the public home is 180.
-      expect((labels.join(' ').match(words) ?? []).length).toBeLessThanOrEqual(80);
+      expect(countVisibleHomeWords(visible, labels)).toBeLessThanOrEqual(180);
+      visible
+        .querySelectorAll(
+          '[data-testid^="public-home-entry-"], [aria-labelledby="home-benefits-title"]'
+        )
+        .forEach(node => node.remove());
+      expect(countVisibleHomeWords(visible, labels)).toBeLessThanOrEqual(80);
       fireEvent.click(review);
       expect(within(view).getByText(copy.reviewBody)).toBeVisible();
     }
   );
+
+  it('marks unavailable services as informational disclosures without start actions', () => {
+    render(<HeroSection publicIntakeOpen locale="sq" />);
+    const benefits = screen.getByRole('region', { name: 'Çfarë përfitoni si anëtar i IDA-s?' });
+    const outside = within(benefits).getByRole('region', { name: 'Jashtë pilotit' });
+    expect(within(benefits).getByRole('radio', { name: 'Të gjitha' })).toBeChecked();
+    expect(benefits.querySelectorAll('details')).toHaveLength(10);
+    expect(outside).toHaveTextContent('Këto shërbime nuk ofrohen në pilot.');
+    expect(outside.querySelectorAll('details')).toHaveLength(6);
+    expect(outside.querySelector('a, button, form, input, select, textarea')).toBeNull();
+    const guidance = within(benefits).getByRole('region', { name: 'Orientim' });
+    expect(guidance.querySelector('#benefit-s04 summary')).toHaveTextContent(
+      'Vlerësimi i dëmit nga siguruesi'
+    );
+  });
 
   it('reveals an anchored disclosure on return without opening the other rows', () => {
     const url = window.location.href;
@@ -190,10 +192,19 @@ describe('HeroSection', () => {
         </PublicHomeScope>
       );
       expect(screen.getByTestId('public-home-plans')).toHaveAttribute('href', '/pricing');
-      const { name } = pricingMessagesByLocale.sq.standard;
-      expect(screen.getByText(`${name} · 20 €/vit`)).toBeVisible();
+      const pricing = createUseTranslationsMock(() => ({ pricing: pricingMessagesByLocale.sq }))(
+        'pricing'
+      );
+      const expectedPlan = heroMessagesByLocale.sq.publicHome.annualPlan
+        .replace('{name}', pricing(PUBLIC_PLANS.standard.nameKey))
+        .replace('{price}', formatPublicPlanPrice('standard', 'sq'));
+      expect(screen.getByTestId('public-home-price')).toHaveTextContent(
+        expectedPlan.replace(/\s/gu, ' ')
+      );
       expect(screen.getByTestId('public-home-view')).not.toHaveTextContent(/undefined\s*\/vit/);
-      const action = screen.getByTestId('public-home-accident');
+      expect(screen.getByTestId('public-home-accident')).toHaveAttribute('href', '/help-now');
+      fireEvent.click(screen.getByTestId('public-entry-after-shortcut'));
+      const action = screen.getByTestId('public-entry-vehicle');
       expect(action).toHaveAttribute('href', accident);
       takePendingPublicEntryIntent();
       fireEvent.click(action);

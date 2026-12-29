@@ -38,11 +38,11 @@
       ]
     },
     "publicHome": {
-      "title": "Pomoć nakon štete",
-      "intro": "Kažemo vam koji su dokazi potrebni za štetu na vozilu ili imovini.",
+      "title": "Kada pretrpite štetu, niste sami.",
+      "intro": "Interdomestik pruža pomoć u slučaju štete.",
       "freeGuidance": "Besplatne smernice",
-      "annualPlan": "{name} · {price}/god.",
-      "plans": "Planovi i cene",
+      "annualPlan": "{name} {price} godišnje",
+      "plans": "Uporedite pakete",
       "report": "Prijavite nezgodu",
       "stepsTitle": "Kako funkcioniše?",
       "open": "Otvorite slučaj",
@@ -83,15 +83,15 @@
       "titleAccent": "prije i poslije štete.",
       "membershipLink": "Šta obuhvata članstvo?",
       "offer": {
-        "kicker": "Alternativna procjena · Drugo mišljenje",
+        "kicker": "Smernice za procenu štete",
         "title": "Osiguravač vam je dao ponudu?",
-        "body": "Pišite nam o ponudi. Reći ćemo vam šta nedostaje i šta da tražite od osiguravača. Besplatno, i ako niste član.",
+        "body": "Pišite nam ako imate pitanja o proceni štete osiguravača.",
         "points": {
-          "free": "Prvi pregled je besplatan za sve",
-          "written": "Odgovaramo pisano, u radno vrijeme",
-          "members": "Za članove: potpuno poređenje s predračunom servisa i praćenje slučaja"
+          "free": "Odgovaramo tokom radnog vremena.",
+          "written": "Možete pitati kako da pročitate procenu.",
+          "members": "Potpuno poređenje zahteva članstvo aktivno pre nastanka štete."
         },
-        "action": "Zatražite besplatan pregled",
+        "action": "Pitajte nas o proceni",
         "warning": "Ne prihvatajte ponudu prije nego saznate da li je sve uključeno.",
         "limit": "Ovo su smjernice, a ne vještačenje. Ne obećava se ni iznos ni ishod."
       },
@@ -110,7 +110,7 @@
       },
       "step": {
         "offer": {
-          "title": "Besplatan pregled ponude",
+          "title": "Pitanje o proceni štete",
           "needTitle": "Šta nam treba",
           "need": {
             "offer": "Ponuda osiguravača",
@@ -118,9 +118,9 @@
             "estimate": "Predračun servisa, ako ga imate"
           },
           "howTitle": "Kako dobijate odgovor",
-          "how": "Pišemo vam u radno vrijeme: šta nedostaje i šta da tražite od osiguravača.",
+          "how": "Pišite nam tokom radnog vremena ako imate pitanje o proceni.",
           "notOpen": "Slanje dokumenata s ove stranice još nije otvoreno. Prvo nam pišite i ne šaljite dokumente dok vam ne kažemo kako.",
-          "message": "Zdravo. Osiguravač mi je dao ponudu i želim besplatan prvi pregled."
+          "message": "Zdravo. Imam pitanje o proceni štete osiguravača."
         },
         "legal": {
           "title": "Pravni osnov",
@@ -141,7 +141,7 @@
     "story": {
       "services": {
         "title": "I za ove slučajeve",
-        "lead": "Alternativna procjena, pravni osnov i još osam usluga. Za svaku uslugu koja se plaća uslove dobijate prije nego date pristanak.",
+        "lead": "Pogledajte koje su usluge u pilotu, a za koje postoje samo smernice.",
         "legal": {
           "title": "Pravni osnov",
           "body": "Prije nego podnesete zahtjev, razumijete na čemu se temelji.",
@@ -200,7 +200,7 @@
         "title": "Šta dobijate kao član?",
         "facts": {
           "orientation": "Smjernice za prve korake i pomoć s dokumentima",
-          "compare": "Potpuno poređenje ponude s predračunom servisa",
+          "compare": "Smernice za procenu osiguravača",
           "updates": "Obavijesti o toku zahtjeva",
           "together": "Slučaj, dokumenti i poruke na jednom mjestu"
         },
@@ -217,7 +217,7 @@
       },
       "free": {
         "title": "Besplatno za sve",
-        "text": "Prvi pregled ponude osiguravača i upute o sigurnosti, fotografijama i dokumentima su besplatni, i bez članstva.",
+        "text": "Smernice za bezbednost, fotografije i dokumente su besplatne i bez članstva.",
         "action": "Otvorite besplatne upute"
       },
       "steps": {
@@ -232,7 +232,7 @@
         },
         "after": {
           "title": "Poslije štete",
-          "text": "Kao član otvarate slučaj, kažemo vam koji dokumenti nedostaju i obavještavamo vas o toku. Kada stigne ponuda, poredimo je s predračunom servisa."
+          "text": "Kao član otvorite predmet i pratite njegov napredak."
         }
       },
       "trust": {

@@ -159,7 +159,7 @@ test.describe('Help Now public entry', () => {
     });
   });
 
-  test('shows what the free look needs and sends nothing', async ({ browser }, info) => {
+  test('shows the assessment contact and sends nothing', async ({ browser }, info) => {
     await withAnonymousPage(browser, info, async page => {
       await page.setViewportSize({ width: 320, height: 720 });
       const isMk = routes.getLocale(info) === 'mk';
@@ -224,7 +224,8 @@ test.describe('Help Now public entry', () => {
       await expect(page.getByTestId('public-locale-option')).toHaveCount(5);
       await language.press('Escape');
 
-      const vehicle = hero.getByTestId('public-home-accident');
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
+      const vehicle = hero.getByTestId('public-entry-vehicle');
       await vehicle.focus();
       await expect(vehicle).toBeFocused();
       await vehicle.press('Enter');
