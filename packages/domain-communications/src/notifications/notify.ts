@@ -84,7 +84,6 @@ export async function sendNotification(
       }
       return true;
     });
-
     return written ? { success: true } : { success: false, error: 'Recipient is not staff' };
   } catch (error) {
     reportServerError(`Failed to create in-app notification [${event}]`, error);
