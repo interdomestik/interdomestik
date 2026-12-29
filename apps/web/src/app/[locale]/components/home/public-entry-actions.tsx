@@ -41,7 +41,11 @@ export function PublicEntryActions({ publicIntakeOpen }: PublicEntryActionsProps
         <p data-testid="public-entry-reassurance">{t('after.body')}</p>
         <h3 className="text-[0.95rem] font-[650] text-muted-foreground">{t('after.what')}</h3>
         <PublicSituationActions publicIntakeOpen={publicIntakeOpen} />
-        <p data-testid="home-flight-limit" className="text-[0.95rem]">
+        <p
+          id="home-flight-limit"
+          data-testid="home-flight-limit"
+          className="scroll-mt-24 text-[0.95rem]"
+        >
           {t('after.flights')}
         </p>
         <p className="text-[0.95rem] text-muted-foreground">

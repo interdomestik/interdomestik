@@ -1,3 +1,4 @@
+import sqNav from '@/messages/sq/nav.json';
 import { cleanup, render, screen } from '@testing-library/react';
 import { Suspense, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,7 @@ vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers({ host: state.host })),
 }));
 vi.mock('next-intl/server', () => ({
-  getMessages: () => Promise.resolve({ nav: {}, common: {} }),
+  getMessages: () => Promise.resolve({ ...sqNav, common: {} }),
   getTranslations: () => Promise.resolve((key: string) => key),
 }));
 vi.mock('next-intl', () => ({

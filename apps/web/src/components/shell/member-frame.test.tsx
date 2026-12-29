@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SidebarBrand } from '@/components/dashboard/sidebar-brand';
+import { localeSwitchHref } from '@/lib/locale-switch-href';
 import { AgentRoleShell } from './agent-role-shell';
 import moreSheet from './frame-more-sheet.module.css';
 import panels from './member-panels.module.css';
@@ -25,6 +26,7 @@ const themed = () => [...document.querySelectorAll('[data-wp18-theme]')];
 beforeEach(() => {
   state.pathname = '/member';
   state.query = '';
+  state.locale = 'sq';
   vi.clearAllMocks();
   useLocaleSwitch.mockReturnValue(switchLocale);
 });
@@ -120,6 +122,44 @@ describe('the WP-18 frame', () => {
       'help',
       'documents',
     ]);
+  });
+
+  it.each([
+    ['/member/claims', ['status', 'search', 'page']],
+    ['/member/claims/claim-1', []],
+    ['/member/claims/claim-1/upload', ['request', 'step']],
+    ['/member/claims/claim-1/upload/received/doc-1', ['request']],
+    ['/member/membership', ['selected']],
+  ] as const)('keeps the state of %s for a language change', async (pathname, keys) => {
+    state.pathname = pathname;
+    mountMember();
+    if (pathname.includes('/upload')) {
+      const dock = within(screen.getByTestId('role-shell-bottom-nav'));
+      expect(dock.getByRole('link', { name: 'documents' })).toHaveAttribute('aria-current', 'page');
+      expect(dock.getByRole('link', { name: 'cases' })).not.toHaveAttribute('aria-current');
+    }
+    await userEvent.setup().click(screen.getByRole('button', { name: 'more' }));
+    expect(useLocaleSwitch).toHaveBeenCalledWith(keys);
+  });
+
+  it.each([
+    ['sq', 'mk', 'МК · Македонски'],
+    ['mk', 'sq', 'SQ · Shqip'],
+  ])('preserves the upload next step on a switch from %s to %s', async (from, to, label) => {
+    state.locale = from;
+    state.pathname = '/member/claims/claim-1/upload';
+    state.query = '?request=request-1&step=next';
+    useLocaleSwitch.mockImplementation((keys: readonly string[]) => (locale: string) => {
+      state.replace(localeSwitchHref(state.pathname, state.query, keys), { locale });
+    });
+    mountMember();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'more' }));
+    await user.click(screen.getByRole('button', { name: label }));
+    expect(state.replace).toHaveBeenCalledExactlyOnceWith(
+      '/member/claims/claim-1/upload?request=request-1&step=next',
+      { locale: to }
+    );
   });
 
   it('switches between Albanian and Macedonian and marks the current language', async () => {

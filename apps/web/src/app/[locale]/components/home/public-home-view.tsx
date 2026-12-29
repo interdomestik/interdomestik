@@ -2,38 +2,45 @@
 
 import { Link } from '@/i18n/routing';
 import { PUBLIC_MEMBERSHIP_ENTRY_HREF } from '@/lib/public-membership-entry';
-import { ArrowRight, Search } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
 import { formatPublicPlanPrice, PUBLIC_PLANS } from '@/lib/public-plans';
-import { closedSituationHref } from './closed-situation-guidance';
+import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
+import Image from 'next/image';
+import { useLocale, useTranslations } from 'next-intl';
 import { HomeDisclosure } from './home-disclosure';
-import { PublicEntryVehicleAction } from './public-entry-vehicle-action';
-import { PublicHomeDrawing } from './public-home-drawing';
+import heroPhoto from './photos/s04.webp';
+import { PublicHomeBenefits } from './public-home-benefits';
+import { PublicHomeEntries } from './public-home-entries';
 import styles from './public-home.module.css';
 
-export function PublicHomeView({ publicIntakeOpen }: Readonly<{ publicIntakeOpen: boolean }>) {
+export function PublicHomeView() {
   const t = useTranslations('hero.publicHome');
   const pricing = useTranslations('pricing');
   const locale = useLocale();
+
   return (
     <div className={styles.frame} data-testid="public-home-view">
-      <div className={`${styles.panel} ${styles.intro}`}>
-        <div className={styles.introCopy}>
-          <h1 id="public-entry-title" className={styles.title}>
-            {t('title')}
-          </h1>
-          <p>{t('intro')}</p>
+      <div className={styles.panel} data-testid="public-home-intro">
+        <div className={styles.intro}>
+          <div className={styles.introCopy}>
+            <h1 id="public-entry-title" className={styles.title}>
+              {t('title')}
+            </h1>
+            <p>{t('intro')}</p>
+          </div>
+          <div className={styles.heroMedia}>
+            <Image src={heroPhoto} alt="" width={760} height={346} loading="eager" unoptimized />
+          </div>
         </div>
-        <PublicHomeDrawing />
         <div className={styles.introBody}>
+          <PublicHomeEntries />
           <div className={styles.offers}>
-            <span>{t('freeGuidance')}</span>
-            <strong>
+            <strong data-testid="public-home-price">
               {t('annualPlan', {
                 name: pricing(PUBLIC_PLANS.standard.nameKey),
                 price: formatPublicPlanPrice('standard', locale),
               })}
             </strong>
+            <p>{t('assistance')}</p>
           </div>
           <Link
             href={PUBLIC_MEMBERSHIP_ENTRY_HREF}
@@ -41,21 +48,22 @@ export function PublicHomeView({ publicIntakeOpen }: Readonly<{ publicIntakeOpen
             data-testid="public-home-plans"
             className={styles.plans}
           >
-            <span>{t('plans')}</span>
-            <ArrowRight size={22} aria-hidden="true" />
+            {t('plans')}
           </Link>
         </div>
       </div>
-      <PublicEntryVehicleAction
-        label={t('report')}
-        closedHref={publicIntakeOpen ? undefined : closedSituationHref('vehicle')}
-        prominent
-      />
-      <section
-        className={`${styles.panel} ${styles.stepsPanel}`}
-        aria-labelledby="home-three-steps"
+      <Link
+        href="/help-now"
+        prefetch={false}
+        data-testid="public-home-accident"
+        className={styles.accident}
       >
-        <h2 id="home-three-steps">{t('stepsTitle')}</h2>
+        <TriangleAlert size={20} aria-hidden="true" />
+        <span>{t('report')}</span>
+        <ChevronRight size={20} aria-hidden="true" />
+      </Link>
+      <PublicHomeBenefits />
+      <HomeDisclosure label={t('stepsTitle')} summaryTestId="public-home-steps">
         <ol className={styles.steps}>
           {(['open', 'evidence', 'follow'] as const).map((step, index) => (
             <li key={step}>
@@ -69,7 +77,7 @@ export function PublicHomeView({ publicIntakeOpen }: Readonly<{ publicIntakeOpen
             </li>
           ))}
         </ol>
-      </section>
+      </HomeDisclosure>
       <HomeDisclosure label={t('review')} icon={Search} summaryTestId="public-home-review">
         <p id="home-review" className="scroll-mt-24">
           {t('reviewBody')}

@@ -14,6 +14,7 @@ import { Link } from '@/i18n/routing';
 import { formatNumber } from '@/lib/utils/number';
 import { CircleHelp, Clock } from 'lucide-react';
 import { AdminHomePanel } from './admin-home-parts';
+import { AdminOverviewPhaseSort } from './admin-overview-phase-sort';
 import styles from './admin-home.module.css';
 
 const PHASE_ORDER = Object.keys(CASE_PHASES);
@@ -78,40 +79,69 @@ export function AdminOverviewPhaseRows({
       testId="admin-overview-by-stage"
     >
       {phases.length > 0 ? (
-        <ul className={styles.phaseRows}>
-          {phases.map(({ key, stage, phase, count }) => {
-            const queueStage = phase && exactLifecycleQueueStage(phase);
-            const label = phase ? (
-              <CasePhase phase={phase} turn={null} size="label" />
-            ) : (
-              <span className={styles.unknown}>
-                <CircleHelp aria-hidden="true" />
-                <span>{stage === 'unknown' ? unknownLabel : `${unknownLabel} (${stage})`}</span>
-              </span>
-            );
-            return (
-              <li key={key} className={styles.phaseRow} data-testid="admin-overview-stage-row">
-                {queueStage ? (
-                  <Link
-                    href={`/admin/claims?lifecycle=${queueStage}`}
-                    className={`${styles.target} ${styles.stageLink}`}
-                    data-testid="admin-overview-stage-link"
-                    prefetch={false}
-                  >
-                    {label}
-                  </Link>
-                ) : (
-                  label
-                )}
-                <meter aria-hidden="true" className={styles.bar} value={count} max={largest} />
-                <span className={styles.phaseCount}>{formatNumber(count, locale)}</span>
-              </li>
-            );
-          })}
-        </ul>
+        <AdminOverviewPhaseSort
+          rows={phases.map(({ key, stage, phase, count }) => ({
+            key,
+            count,
+            content: (
+              <PhaseRow
+                phase={phase}
+                stage={stage}
+                count={count}
+                largest={largest}
+                locale={locale}
+                unknownLabel={unknownLabel}
+              />
+            ),
+          }))}
+        />
       ) : (
         <p data-testid="admin-overview-stage-empty">{emptyLabel}</p>
       )}
     </AdminHomePanel>
+  );
+}
+
+function PhaseRow({
+  phase,
+  stage,
+  count,
+  largest,
+  locale,
+  unknownLabel,
+}: Readonly<{
+  phase: CasePhaseName | null;
+  stage: string;
+  count: number;
+  largest: number;
+  locale: string;
+  unknownLabel: string;
+}>) {
+  const queueStage = phase && exactLifecycleQueueStage(phase);
+  const label = phase ? (
+    <CasePhase phase={phase} turn={null} size="label" />
+  ) : (
+    <span className={styles.unknown}>
+      <CircleHelp aria-hidden="true" />
+      <span>{stage === 'unknown' ? unknownLabel : `${unknownLabel} (${stage})`}</span>
+    </span>
+  );
+  return (
+    <>
+      {queueStage ? (
+        <Link
+          href={`/admin/claims?lifecycle=${queueStage}`}
+          className={`${styles.target} ${styles.stageLink}`}
+          data-testid="admin-overview-stage-link"
+          prefetch={false}
+        >
+          {label}
+        </Link>
+      ) : (
+        label
+      )}
+      <meter aria-hidden="true" className={styles.bar} value={count} max={largest} />
+      <span className={styles.phaseCount}>{formatNumber(count, locale)}</span>
+    </>
   );
 }
