@@ -1,3 +1,4 @@
+import { fromBranchHome } from '@/components/admin/branch-home-links';
 import { OFFICE_FORM } from '@/components/office/office-form';
 import { OfficeNextAction } from '@/components/office/office-next-action';
 import office from '@/components/ops/office-list.module.css';
@@ -5,7 +6,15 @@ import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatNumber } from '@/lib/utils/number';
 import { Button, PageHead, Status } from '@interdomestik/ui';
-import { ArrowRight, ChevronDown, Clock, CreditCard, Folder, UserRound } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowRight,
+  ChevronDown,
+  Clock,
+  CreditCard,
+  Folder,
+  UserRound,
+} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type { BranchDashboardV2Data } from '../server/branch-dashboard-v2-types';
@@ -22,8 +31,7 @@ export function BranchHome({
 }: Readonly<{ data: BranchDashboardV2Data; back: ReactNode }>) {
   const t = useTranslations('admin.branches');
   const locale = useLocale();
-  const { branch, health, kpis, oldestLateCase, staffLoad } = data;
-  const lateCaseSegment = oldestLateCase ? toLinkPathSegment(oldestLateCase.id) : null;
+  const { branch, health, kpis, staffLoad } = data;
   const metrics = [
     { id: 'open-claims', label: t('home.open_cases'), value: kpis.openClaims, Icon: Folder },
     {
@@ -35,39 +43,6 @@ export function BranchHome({
     { id: 'sla-breaches', label: t('home.late_cases'), value: kpis.slaBreaches, Icon: Clock },
   ];
 
-  const priorityCard = () => {
-    if (oldestLateCase) {
-      return (
-        <OfficeNextAction tone="warning" className={styles.hero} testId="branch-home-late">
-          <Status tone="turn" className={styles.deadlineStatus}>
-            <Clock aria-hidden="true" />
-            {t('home.deadline_passed')}
-          </Status>
-          <div className={styles.heroBody}>
-            <h2>{oldestLateCase.title}</h2>
-            <DeadlineArt />
-          </div>
-          {lateCaseSegment !== null && (
-            <Button asChild className={styles.heroLink}>
-              <Link href={`/admin/claims/${lateCaseSegment}`} prefetch={false}>
-                <ArrowRight aria-hidden="true" className="shrink-0" />
-                <span>{t('home.view_late_case')}</span>
-              </Link>
-            </Button>
-          )}
-        </OfficeNextAction>
-      );
-    }
-    if (kpis.slaBreaches === 0) {
-      return (
-        <p className={`${office.panel} ${styles.calm}`} data-testid="branch-home-calm">
-          <Clock aria-hidden="true" />
-          {t('home.no_late_cases')}
-        </p>
-      );
-    }
-    return null;
-  };
   return (
     <div
       {...OFFICE_FORM}
@@ -81,7 +56,7 @@ export function BranchHome({
 
       <div className={styles.columns}>
         <div className={styles.stack}>
-          {priorityCard()}
+          <LateCases count={kpis.slaBreaches} oldest={data.oldestLateCase} />
 
           <section
             className={`${office.panel} ${styles.card}`}
@@ -92,15 +67,32 @@ export function BranchHome({
               {metrics.map(({ id, label, value, Icon }) => (
                 <div className={styles.metric} key={id} data-testid={`branch-kpi-${id}`}>
                   <dt>
-                    <Icon aria-hidden="true" />
-                    {label}
+                    {id === 'sla-breaches' ? (
+                      <a
+                        href="#branch-late-cases"
+                        className={`${styles.sectionLink} ${styles.metricLink}`}
+                        aria-describedby="branch-late-count"
+                      >
+                        <Icon aria-hidden="true" />
+                        {label}
+                      </a>
+                    ) : (
+                      <>
+                        <Icon aria-hidden="true" />
+                        {label}
+                      </>
+                    )}
                   </dt>
-                  <dd>
+                  <dd id={id === 'sla-breaches' ? 'branch-late-count' : undefined}>
                     <span>{formatNumber(value, locale)}</span>
                   </dd>
                 </div>
               ))}
             </dl>
+            <a href="#branch-team-load" className={styles.sectionLink}>
+              <ArrowDown aria-hidden="true" />
+              {t('home.team_load')}
+            </a>
           </section>
         </div>
 
@@ -127,6 +119,60 @@ export function BranchHome({
   );
 }
 
+function LateCases({
+  count,
+  oldest,
+}: Readonly<{ count: number; oldest: BranchDashboardV2Data['oldestLateCase'] }>) {
+  const t = useTranslations('admin.branches');
+  const tClaim = useTranslations('admin.claims_page');
+  const locale = useLocale();
+  const segment = oldest ? toLinkPathSegment(oldest.id) : null;
+  // The current branch KPI filters submitted cases by createdAt (kpi-definitions.ts).
+  const threshold = formatNumber(30, locale);
+  const age = `${t('pipeline.statuses.submitted')} · ${tClaim('source.created')} > ${threshold} ${tClaim('next_actions.days')}`;
+
+  return (
+    <section
+      id="branch-late-cases"
+      tabIndex={-1}
+      aria-labelledby="branch-late-title"
+      className={styles.sectionTarget}
+    >
+      <h2 id="branch-late-title" className="sr-only">
+        {t('home.late_cases')}
+      </h2>
+      {oldest ? (
+        <OfficeNextAction tone="warning" className={styles.hero} testId="branch-home-late">
+          <Status tone="turn" className={styles.deadlineStatus}>
+            <Clock aria-hidden="true" />
+            {age}
+          </Status>
+          <div className={styles.heroBody}>
+            <h3>{oldest.title}</h3>
+            <DeadlineArt />
+          </div>
+          {segment !== null && (
+            <Button asChild className={styles.heroLink}>
+              <Link href={fromBranchHome(`/admin/claims/${segment}`)} prefetch={false}>
+                <ArrowRight aria-hidden="true" className="shrink-0" />
+                <span>{t('home.view_late_case')}</span>
+              </Link>
+            </Button>
+          )}
+        </OfficeNextAction>
+      ) : (
+        <div className={`${office.panel} ${styles.calm}`}>
+          <Clock aria-hidden="true" />
+          <div>
+            {count === 0 && <p data-testid="branch-home-calm">{t('home.no_late_cases')}</p>}
+            <p>{age}</p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function TeamLoad({ staff }: Readonly<{ staff: BranchDashboardV2Data['staffLoad'] }>) {
   const t = useTranslations('admin.branches');
   const locale = useLocale();
@@ -134,7 +180,12 @@ function TeamLoad({ staff }: Readonly<{ staff: BranchDashboardV2Data['staffLoad'
   const highest = sorted[0]?.workload ?? 0;
 
   return (
-    <section className={`${office.panel} ${styles.card}`} aria-labelledby="branch-team-title">
+    <section
+      id="branch-team-load"
+      tabIndex={-1}
+      className={`${office.panel} ${styles.card} ${styles.sectionTarget}`}
+      aria-labelledby="branch-team-title"
+    >
       <h2 id="branch-team-title">{t('home.team_load')}</h2>
       {staff.length === 0 ? (
         <p className={styles.caption}>{t('staff_load.no_staff')}</p>

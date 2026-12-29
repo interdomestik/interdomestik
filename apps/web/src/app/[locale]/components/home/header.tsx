@@ -1,5 +1,6 @@
 'use client';
 
+import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { useSavePreferredLocale } from '@/hooks/use-save-preferred-locale';
 import { Link, useRouter } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
@@ -8,25 +9,10 @@ import { localeSwitchHref } from '@/lib/locale-switch-href';
 import { Button } from '@interdomestik/ui';
 import { ChevronDown } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 import { PublicBrandMark } from './public-brand-mark';
 
 const publicLocales = ['sq', 'en', 'sr', 'mk', 'de'] as const;
-
-// better-auth's react bridge wires the same getter as both the client and server
-// snapshot (`useSyncExternalStore(subscribe, get, get)`), so if another component
-// resolves the shared session store before this one hydrates, that getter already
-// reports the resolved value during Header's first hydration render too. Gating on
-// a real server/client snapshot split keeps that render session-neutral so it can
-// never diverge from the login markup the server sent, then lets the immediate
-// post-hydration re-render pick up the real session.
-const subscribeNoop = () => () => {};
-const getHasHydratedSnapshot = () => true;
-const getHasHydratedServerSnapshot = () => false;
-
-function useHasHydrated(): boolean {
-  return useSyncExternalStore(subscribeNoop, getHasHydratedSnapshot, getHasHydratedServerSnapshot);
-}
 
 const CAMPAIGN_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 

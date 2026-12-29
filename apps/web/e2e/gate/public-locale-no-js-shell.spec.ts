@@ -91,12 +91,13 @@ test.describe('public locale shell without JavaScript', () => {
     }
   });
 
-  test('keeps the vehicle hero link on the ordinary fallback without JavaScript', async ({
+  test('keeps the vehicle guidance disclosure link on the ordinary fallback without JavaScript', async ({
     browser,
   }, info) => {
     await withNoJsPage(browser, info, { width: 375, height: 812 }, async page => {
       await gotoApp(page, routes.home('sq'), info, { marker: 'public-entry-hero' });
-      await page.getByTestId('public-home-accident').click();
+      await openPublicHomeRow(page, 'public-entry-after-shortcut');
+      await page.getByTestId('public-entry-vehicle').click();
       await expect(page).toHaveURL(/#free-start-intake$/);
       await expectServerVisibleFallback(page);
       await expect(page.getByTestId('accident-safety-journey')).toHaveCount(0);

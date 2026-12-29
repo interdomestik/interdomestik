@@ -1,3 +1,4 @@
+import type { LocaleQueryRetention } from '@/lib/locale-switch-href';
 import type { MembershipTone } from '@/components/dashboard/membership-tone';
 import type { ShellNavigationItem } from './shell-navigation';
 
@@ -39,5 +40,5 @@ export type FrameMenu = Readonly<{
   /** Second line under the person's name; without it, the role. */
   person?: Readonly<{ line: string }>;
   /** Query keys a language change keeps. */
-  retainedLocaleQueryKeys?: readonly string[];
+  retainedLocaleQueryKeys?: LocaleQueryRetention;
 }>;

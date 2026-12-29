@@ -272,10 +272,11 @@ export async function expectStaffQueueDetailFacts(
 
 export async function expectLastStaffActionAboveDock(page: Page, queue: Locator) {
   const lastAction = queue.getByTestId('staff-claims-view').last();
-  await lastAction.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const dock = page.getByTestId('role-shell-bottom-nav');
   await expect
     .poll(async () => {
+      // The list may still grow after a resize: look at its end as it is now.
+      await lastAction.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       const action = await lastAction.boundingBox();
       const bar = await dock.boundingBox();
       return action && bar && action.y >= 0 && action.y + action.height <= bar.y;
