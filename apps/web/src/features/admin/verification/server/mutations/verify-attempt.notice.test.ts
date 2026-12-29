@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { approve, ctx, hoisted, row } from './__tests__/verify-attempt.test-support';
 import { verifyCashAttemptCore } from './verify-attempt';
@@ -49,16 +50,24 @@ describe('verifyCashAttemptCore notice', () => {
       expect.objectContaining({ action: 'VERIFY_PAYMENT_REJECT', entityId: 'att-1' })
     );
     expect(hoisted.rollback).not.toHaveBeenCalled();
-    expect(consoleError).toHaveBeenCalledWith('Payment verification notice not sent', {
-      attemptId: 'att-1',
-      err: expect.objectContaining({ cause: failure }),
-    });
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      'Payment verification notice not sent',
+      expect.objectContaining({ cause: { name: 'Error' } })
+    );
   });
 
-  it('keeps the stored decision when the notice throws', async () => {
-    const err = new Error('recipient read failed');
-    hoisted.notify.mockRejectedValue(err);
+  it('keeps the stored decision and excludes notifier text from console calls', async () => {
+    const privateFields = [
+      'agent-private@example.test',
+      'Synthetic Person',
+      'private payment note',
+    ];
+    hoisted.notify.mockRejectedValue(new Error(privateFields.join(' ')));
     using consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    using consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    using consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
+    using consoleInfo = vi.spyOn(console, 'info').mockImplementation(() => {});
+    using consoleDebug = vi.spyOn(console, 'debug').mockImplementation(() => {});
 
     const result = await verifyCashAttemptCore(ctx, {
       ...approve,
@@ -67,10 +76,15 @@ describe('verifyCashAttemptCore notice', () => {
     });
 
     expect(result).toMatchObject({ success: true, status: 'rejected', notice: 'pending' });
-    expect(consoleError).toHaveBeenCalledWith('Payment verification notice not sent', {
-      attemptId: 'att-1',
-      err,
-    });
+    const calls = [consoleError, consoleWarn, consoleLog, consoleInfo, consoleDebug].flatMap(
+      output => output.mock.calls
+    );
+    const logged = inspect(calls, { depth: null });
+    for (const field of privateFields) expect(logged).not.toContain(field);
+    expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+      'Payment verification notice not sent',
+      expect.objectContaining({ cause: { name: 'Error' } })
+    );
   });
 
   it('sends no notice when the decision transaction fails', async () => {

@@ -83,6 +83,25 @@ describe('sendNotification', () => {
     );
   });
 
+  it('reports a rejected payment inbox write without its database parameters', async () => {
+    mocks.findFirst.mockResolvedValueOnce({ tenantId: 'tenant-1' });
+    mocks.insertValues.mockRejectedValueOnce(new Error('private payment note'));
+    using log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(
+      sendNotification(
+        'user-1',
+        'payment_verification_update',
+        { status: 'rejected' },
+        { authority }
+      )
+    ).resolves.toEqual({ success: false, error: 'Database error' });
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      'Failed to create in-app notification [payment_verification_update]',
+      expect.objectContaining({ cause: { name: 'Error' } })
+    );
+  });
+
   it('clears in-app support handoff public response notifications for a closed handoff', async () => {
     const result = await clearSupportHandoffPublicResponseNotifications(
       'member-1',

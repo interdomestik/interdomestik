@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Sql } from 'postgres';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
 import { runSequentially } from './in-order';
+import { proveCashOutcomeAudits } from './wp11-cash-audit.proof';
 import { foreign, home } from './wp11-delivery-outcomes-hold.proof';
 import { restricted } from './wp11-notification-deliveries-rls.fixture';
 import { withOutcomeRuntime } from './wp11-outcome-runtime.proof';
@@ -173,6 +174,7 @@ export async function proveCashMail(admin: Sql) {
     },
     authority
   );
+  await proveCashOutcomeAudits(admin, authority);
 }
 
 function assertCashRow(

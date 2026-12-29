@@ -1,5 +1,5 @@
 import { insertDeliveryOutcomeReservation, type TenantTransaction } from '@interdomestik/database';
-import { notificationDeliveryOutcomes as outcomes } from '@interdomestik/database/schema';
+import { auditLog, notificationDeliveryOutcomes as outcomes } from '@interdomestik/database/schema';
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { accessTenant, deliveryRanks, type DeliveryPage } from './delivery-list';
@@ -108,6 +108,7 @@ export async function finishDeliveryOutcome(
       )
     )
     .returning({
+      tenantId: outcomes.tenantId,
       id: outcomes.id,
       kind: outcomes.kind,
       channel: outcomes.channel,
@@ -118,7 +119,24 @@ export async function finishDeliveryOutcome(
       updatedAt: outcomes.updatedAt,
       finishedAt: outcomes.finishedAt,
     });
-  return finished;
+  if (!finished) return undefined;
+  const { tenantId, ...outcome } = finished;
+  if (outcome.state !== 'sent') {
+    await tx.insert(auditLog).values({
+      id: randomUUID(),
+      tenantId,
+      action: 'notification.delivery_failed',
+      entityType: 'notification_delivery',
+      entityId: outcome.id,
+      metadata: {
+        kind: outcome.kind,
+        channel: outcome.channel,
+        state: outcome.state,
+        code: outcome.causeCode,
+      },
+    });
+  }
+  return outcome;
 }
 
 export async function projectDeliveryOutcomes(tx: TenantTransaction, page: DeliveryPage) {

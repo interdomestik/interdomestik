@@ -82,7 +82,7 @@ export async function verifyCashAttemptCore(
   );
   const { email, rejection } = result;
   const txResult = cashVerificationResponse(result);
-  if (rejection && !(await sendRejectionNotice(authority, input, rejection, email))) {
+  if (rejection && !(await sendRejectionNotice(authority, input.note, rejection, email))) {
     return { ...txResult, notice: 'pending' as const };
   }
 
@@ -101,8 +101,8 @@ export async function verifyCashAttemptCore(
       if (conversionResult) {
         return await inviteConvertedMember(conversionResult, tenantId);
       }
-    } catch (err) {
-      return { ...txResult, ...pendingFulfillment(txResult.leadId, err) };
+    } catch (error) {
+      return { ...txResult, ...pendingFulfillment(txResult.leadId, error) };
     }
     // Already converted: the clerk may be repeating an approval whose answer was lost.
     return { ...txResult, ...(await convertedLastDay(authority, txResult.leadId)) };
@@ -113,7 +113,7 @@ export async function verifyCashAttemptCore(
 
 async function sendRejectionNotice(
   authority: ProtectedActionContext['authority'],
-  input: Pick<z.infer<typeof verifyCashSchema>, 'attemptId' | 'note'>,
+  note: z.infer<typeof verifyCashSchema>['note'],
   rejection: NonNullable<CashDecisionResult['rejection']>,
   email: CashDecisionResult['email']
 ) {
@@ -126,7 +126,7 @@ async function sendRejectionNotice(
         amount: rejection.amount,
         currency: rejection.currency,
         status: 'rejected',
-        note: input.note,
+        note,
         link: '/agent/leads',
       },
       { authority, inboxOnly: true }
@@ -135,10 +135,7 @@ async function sendRejectionNotice(
       throw new Error('Payment verification notifier returned a failure', { cause: sent });
     return true;
   } catch (error) {
-    console.error('Payment verification notice not sent', {
-      attemptId: input.attemptId,
-      err: error,
-    });
+    reportServerError('Payment verification notice not sent', error);
     if (email)
       await finishCashMail(authority, email.id, {
         state: 'failed',
