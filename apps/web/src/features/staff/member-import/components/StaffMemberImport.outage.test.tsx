@@ -28,7 +28,7 @@ installScreenMocks();
 const original = { entity: 'entity-1', key: 'key-1', intent: 'intent-1' };
 const secret = () => file('list-of-person-1.csv');
 /** The error page of the portal took the place of the screen, and its retry brought a new one. */
-async function replaced() {
+function replaced() {
   cleanup();
   return ready();
 }

@@ -35,7 +35,8 @@ export const lists = (
 });
 export const elsewhere = () => lists([item('list-2')], [], { moreHistory: true });
 
-export const run = (state: State, ...events: Event[]) => events.reduce(reduce, state);
+export const run = (state: State, ...events: Event[]) =>
+  events.reduce((current, event) => reduce(current, event), state);
 export const listed = (state: State, answer = lists([item()]), viewer = 'A') =>
   reduce(state, {
     type: 'listed',

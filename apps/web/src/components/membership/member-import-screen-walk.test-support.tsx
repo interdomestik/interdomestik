@@ -71,7 +71,7 @@ export function walkScreen<State, Event extends Readonly<{ type: string }>>(
       for (const heading of all(HEADING)) {
         if (!since.has(heading)) since.set(heading, trace.epoch);
         if (since.get(heading) !== trace.epoch) told('keeps the card of an earlier epoch');
-        cards.add(heading.closest('[data-testid]')?.getAttribute('data-testid') ?? '');
+        cards.add(heading.closest<HTMLElement>('[data-testid]')?.dataset.testid ?? '');
       }
     };
 

@@ -165,7 +165,7 @@ describe('the scoped WP-18 theme', () => {
     expect(DESIGN).not.toMatch(/#[\da-f]{3,8}\b/iu);
   });
 
-  it('keeps whatever takes the focus clear of the sticky header and the bottom bar', () => {
+  it('keeps focus clear of the sticky header and the bottom bar in the design theme', () => {
     const margins = new Map<string, number>();
     withTheme.walkDecls('scroll-margin-block', declaration => {
       const { parent } = declaration;

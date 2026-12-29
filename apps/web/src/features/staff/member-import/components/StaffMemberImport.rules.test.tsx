@@ -35,7 +35,7 @@ describe('a return that clears a check', () => {
     const shown: string[] = [];
     Element.prototype.scrollIntoView = function start(this: Element, options) {
       expect(options).toEqual({ block: 'start' });
-      shown.push(this.closest('[data-testid^="staff-import-"]')?.getAttribute('data-testid') ?? '');
+      shown.push(this.closest<HTMLElement>('[data-testid^="staff-import-"]')?.dataset.testid ?? '');
     };
     return shown;
   }

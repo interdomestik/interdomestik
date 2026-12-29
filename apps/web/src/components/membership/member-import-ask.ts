@@ -16,9 +16,13 @@ async function presentViewer(signal: AbortSignal): Promise<string | undefined> {
 
   const template = document.createElement('template');
   template.innerHTML = await response.text();
-  const elements = template.content.querySelectorAll('[data-viewer]');
-  const viewer = elements[0]?.getAttribute('data-viewer');
-  if (elements.length !== 1 || viewer == null) return undefined;
+  const elements = template.content.querySelectorAll<HTMLElement | SVGElement | MathMLElement>(
+    '[data-viewer]'
+  );
+  const element = elements[0];
+  // Some DOM implementations omit dataset on MathML elements.
+  const viewer = element?.dataset?.viewer ?? element?.attributes.getNamedItem('data-viewer')?.value;
+  if (elements.length !== 1 || viewer === undefined) return undefined;
   return viewer === '' || /^[a-f0-9]{24}$/.test(viewer) ? viewer : undefined;
 }
 

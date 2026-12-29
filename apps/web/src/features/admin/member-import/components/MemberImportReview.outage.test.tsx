@@ -34,7 +34,7 @@ const original = {
   key: 'key-1',
   intent: 'intent-1',
 };
-async function replaced() {
+function replaced() {
   cleanup();
   return start();
 }

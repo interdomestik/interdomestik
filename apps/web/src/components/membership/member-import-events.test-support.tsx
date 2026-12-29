@@ -1,6 +1,5 @@
 import * as review from '@/features/admin/member-import/components/MemberImportReview.test-support';
 import * as staff from '@/features/staff/member-import/components/StaffMemberImport.test-support';
-import { disarmAccountTabUnloadWarning } from '@/lib/account-tab-browser';
 import { accountTabViewer } from '@/lib/account-tab-viewer.server';
 import common from '@/messages/en/common.json';
 import {
@@ -8,7 +7,6 @@ import {
   fetchViewer,
   htmlResponse,
   marker,
-  otherMember,
   response,
   staff as staffPerson,
 } from '@/components/shell/account-tab-guard.test-support';
@@ -130,15 +128,6 @@ export function calls(kind: 'staff' | 'review') {
   );
 }
 
-export {
-  admin,
-  disarmAccountTabUnloadWarning,
-  fetchViewer,
-  htmlResponse,
-  marker,
-  otherMember,
-  response,
-  review,
-  staff,
-  staffPerson,
-};
+export { disarmAccountTabUnloadWarning } from '@/lib/account-tab-browser';
+export { otherMember } from '@/components/shell/account-tab-guard.test-support';
+export { admin, fetchViewer, htmlResponse, marker, response, review, staff, staffPerson };

@@ -252,7 +252,7 @@ if (managedRun) {
       page.on('response', response => {
         if (isAction(response.request())) answers.push(response.status());
       });
-      await page.route('**/*', async route => {
+      await page.route('**/*', route => {
         const body = route.request().postDataBuffer();
         if (!isAction(route.request()) || !body?.includes('synthetic.csv')) return route.fallback();
         const at = body.indexOf('\r\n\r\n', body.indexOf('synthetic.csv')) + 4;

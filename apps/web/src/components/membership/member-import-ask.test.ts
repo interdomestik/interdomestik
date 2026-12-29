@@ -74,6 +74,7 @@ it.each([
   ['same', () => response(staff)],
   ['other', () => response(otherMember)],
   ['other', () => htmlResponse('<div data-viewer=""></div>')],
+  ['other', () => htmlResponse('<math data-viewer=""></math>')],
   ['other', () => Response.redirect('http://localhost/login')],
   ['unconfirmed', () => htmlResponse('', 503)],
   ['unconfirmed', () => htmlResponse('', 429)],

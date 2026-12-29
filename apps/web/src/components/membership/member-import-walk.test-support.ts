@@ -4,9 +4,10 @@
 // So a reducer that forgets a collapse, keeps what an answer took away or drops a duty is found here.
 
 import { seeded } from './member-import-seeded.test-support';
-import { step, strangers } from './member-import-walk-step.test-support';
+import { step } from './member-import-walk-step.test-support';
 
-export { seeded, step, strangers };
+export { seeded } from './member-import-seeded.test-support';
+export { step, strangers } from './member-import-walk-step.test-support';
 /** A mark in a server answer: the number of the request that this answer belongs to. */
 export const mark = (id: number) => `~${id}~`;
 /** A mark in the person's own unsent input: the epoch in which it was made. */

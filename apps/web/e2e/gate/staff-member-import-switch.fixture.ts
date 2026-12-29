@@ -41,7 +41,7 @@ function watchImportFrames({
     // The old document stays ready until its guard confirms the switch.
     if (
       awaitCutover &&
-      !document.documentElement.hasAttribute('data-account-tab-leaving') &&
+      document.documentElement.dataset.accountTabLeaving === undefined &&
       !document.querySelector(`[data-testid="${emptyHistoryId}"]`)
     ) {
       requestAnimationFrame(inspectFrame);
@@ -104,7 +104,7 @@ export async function switchAccountAndReopenImport(page: Page, peer: Page, fileN
   const emptyHistory = page.getByTestId(emptyHistoryId);
   await expect
     .poll(
-      async () => {
+      () => {
         if (new URL(page.url()).pathname === importPath) return emptyHistory.isVisible();
         return page.getByTestId('staff-page-ready').filter({ visible: true }).first().isVisible();
       },

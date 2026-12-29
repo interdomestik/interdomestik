@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, type Page } from '@playwright/test';
 import { connect } from 'node:net';
 import path from 'node:path';
 import { z } from 'zod';
@@ -63,7 +63,7 @@ type Fixtures = {
 };
 /** Each actor gets its own browser context with the real cookies the harness obtained. */
 export const test = base.extend<Fixtures>({
-  tenant: async ({}, use, info) => use(info.project.name === 'gate-mk-mk' ? 'mk' : 'ks'),
+  tenant: ({}, use, info) => use(info.project.name === 'gate-mk-mk' ? 'mk' : 'ks'),
   openAs: async ({ browser, tenant }, use, info) => {
     const contexts: Awaited<ReturnType<typeof browser.newContext>>[] = [];
     await use(async (actor, pathname) => {
@@ -81,4 +81,4 @@ export const test = base.extend<Fixtures>({
     await Promise.all(contexts.map(context => context.close()));
   },
 });
-export { expect };
+export { expect } from '@playwright/test';

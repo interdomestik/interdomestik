@@ -75,8 +75,26 @@ async function loseThroughOutage(
   const screen = page.getByTestId('staff-member-import-page').filter({ visible: true });
   await withRefusedSessionReads(async () => {
     await region(page).getByTestId('staff-import-check-outcome').click();
-    // The proxy remembers a live session for two seconds. After that it sends pages to sign-in.
-    await page.waitForTimeout(2_500);
+    const notice = region(page).getByTestId('staff-import-account-notice');
+    await expect
+      .poll(async () => !(await screen.isVisible()) || (await notice.isVisible()), {
+        timeout: 15_000,
+        message: 'The outcome question must end during the session outage',
+      })
+      .toBe(true);
+    // If the question left the page in place, wait for the proxy to stop accepting its cached session.
+    const importUrl = page.url();
+    await expect
+      .poll(async () => {
+        if (!(await screen.isVisible())) return true;
+        const response = await page.request.get(importUrl, { maxRedirects: 0 });
+        try {
+          return response.headers()['x-auth-guard'] === 'middleware-redirect';
+        } finally {
+          await response.dispose();
+        }
+      })
+      .toBe(true);
     if (await screen.isVisible()) await screen.getByRole('link').first().click();
     await expect(screen).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText('synthetic.csv', { useInnerText: true });
