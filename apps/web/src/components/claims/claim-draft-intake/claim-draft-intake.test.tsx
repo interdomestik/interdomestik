@@ -238,13 +238,8 @@ describe('ClaimDraftIntake', () => {
     await user.click(within(screen.getByTestId('account-draft-status')).getByRole('button'));
     expect(screen.getByTestId(`free-start-resume-${savedDraft.id}`)).toBeDisabled();
     await user.click(submit);
-    await waitFor(() =>
-      expect(claim.submit).toHaveBeenCalledExactlyOnceWith({
-        id: savedDraft.id,
-        expectedVersion: 1,
-        pageLocale: 'en',
-      })
-    );
+    // prettier-ignore
+    await waitFor(() => expect(claim.submit).toHaveBeenCalledExactlyOnceWith({ id: savedDraft.id, expectedVersion: 1, pageLocale: 'en' }));
     expect(await screen.findByTestId('claim-created-success')).toHaveAttribute(
       'data-claim-number',
       'CLM-PRIORITY'
