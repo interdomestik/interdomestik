@@ -88,7 +88,7 @@ export async function notifyPaymentVerificationUpdate(
     note?: string;
     link: string;
   },
-  { authority }: Options
+  { authority, inboxOnly }: Options & { inboxOnly?: boolean }
 ) {
   const preview = await resolveRecipientPreview(
     authority,
@@ -112,7 +112,7 @@ export async function notifyPaymentVerificationUpdate(
       authority,
     }
   );
-  if (result.success) {
+  if (result.success && !inboxOnly) {
     // Read before scheduling: nothing may run between the last recipient check and the send.
     const locale = await mailLocale(authority, recipientId);
     schedulePreviewDelivery({
