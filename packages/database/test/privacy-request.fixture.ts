@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -167,6 +168,21 @@ export async function withoutText(
     text.replace(piece, () => instead),
     text,
     work
+  );
+}
+
+/** Check both entry points against the same break in the installed classifier. */
+export async function assertMapRefusal(
+  { admin, operator }: Bench,
+  number: string,
+  table: string,
+  gaps: string[]
+) {
+  await assert.rejects(operator.unsafe(openText(requestOf())), { message: 'MAP_INCOMPLETE' });
+  await assert.rejects(review(operator, number), { message: 'MAP_INCOMPLETE' });
+  assert.deepEqual(
+    [...(await admin`select * from privacy_map_gaps() order by 1, 2`)],
+    gaps.map(gap => ({ table_name: table, gap }))
   );
 }
 

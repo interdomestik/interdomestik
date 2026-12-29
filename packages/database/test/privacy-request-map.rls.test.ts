@@ -13,10 +13,10 @@ import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/
 import { register } from './privacy-register.fixture';
 import { provePrivacyReadRelease } from './pg/privacy-read-release.proof';
 import {
+  assertMapRefusal,
+  changed,
   openAndReview,
-  openText,
-  requestOf,
-  review,
+  withoutText,
   withPrivacyBench,
   type Bench,
 } from './privacy-request.fixture';
@@ -109,7 +109,7 @@ async function keysAndStepsHold(admin: postgres.Sql) {
 }
 
 async function anUnknownPartStopsTheRun(t: TestContext, bench: Bench) {
-  const { admin, operator } = bench;
+  const { admin } = bench;
   const { number } = await openAndReview(bench);
   const cases: [string, string, string, string[]][] = [
     [
@@ -154,22 +154,28 @@ async function anUnknownPartStopsTheRun(t: TestContext, bench: Bench) {
       'claim_inbound_object_verifications',
       ['text column'],
     ],
+    [
+      "delete from privacy_map where table_name = 'notification_delivery_outcomes'",
+      `insert into privacy_map (table_name, holds, action, readable, no_key, step, key_columns, entity_names, text_columns)
+        values ('notification_delivery_outcomes', 'none', 'keep', false, false, 0, '{}', '{}', '{tenant_id,kind,channel,state,cause_code}')`,
+      'notification_delivery_outcomes',
+      ['table'],
+    ],
   ];
   await runSequentially(cases, async ([change, back, table, gaps]) => {
-    await t.test(change, async () => {
-      await admin.unsafe(change);
-      try {
-        await assert.rejects(operator.unsafe(openText(requestOf())), { message: 'MAP_INCOMPLETE' });
-        await assert.rejects(review(operator, number), { message: 'MAP_INCOMPLETE' });
-        assert.deepEqual(
-          [...(await admin`select * from privacy_map_gaps() order by 1, 2`)],
-          gaps.map(gap => ({ table_name: table, gap }))
-        );
-      } finally {
-        await admin.unsafe(back);
-      }
-    });
+    await t.test(change, () =>
+      changed(admin, change, back, () => assertMapRefusal(bench, number, table, gaps))
+    );
   });
+  await t.test('0132: removing the upload stamp FK classification stops the command', () =>
+    withoutText(
+      admin,
+      'public.privacy_map_gaps()',
+      "('claim_document_upload_times', '{tenant_id,document_id}', 'claim_documents', '{tenant_id,id}'),",
+      '',
+      () => assertMapRefusal(bench, number, 'claim_document_upload_times', ['unread foreign key'])
+    )
+  );
   assert.deepEqual([...(await admin`select * from privacy_map_gaps()`)], []);
 }
 
