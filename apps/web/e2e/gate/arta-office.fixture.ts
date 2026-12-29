@@ -1,5 +1,7 @@
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import mk from '../../src/messages/mk/agent-claims.json';
+import sq from '../../src/messages/sq/agent-claims.json';
 import type { DoorClaim } from '../fixtures/one-door-data.fixture';
 import { routes } from '../routes';
 import { uploadMemberFile } from '../utils/member-upload';
@@ -18,6 +20,7 @@ import { switchLocale } from './member-locale.fixture';
 import { isLocalOfficeHttpUrl } from './office-mk-document.fixture';
 import { openStaffCaseRow } from './staff-case-disclosures';
 
+const officeClaims = { sq: sq['agent-claims'].claims, mk: mk['agent-claims'].claims };
 const privateNote =
   'Observed: the bumper and lamp are damaged. Disputed: responsibility for the impact. Missing: whether the insurer included the lamp in photo 3.';
 export const artaReply =
@@ -53,12 +56,14 @@ async function assign(arta: Arta, claim: DoorClaim) {
     await expect(assignButton).toBeEnabled({ timeout: 1000 });
   }).toPass({ timeout: 10_000 });
   await assignButton.click();
-  await expect(visible(staff, 'staff-assignment-current')).toHaveText(arta.staffName);
+  // The office reads its own assignment as "assigned to you"; the stored assignee is checked below.
+  const mine = officeClaims[arta.locale].staff_actions.assignment.assigned_to_you;
+  await expect(visible(staff, 'staff-assignment-current')).toHaveText(mine);
   await staff.context().close();
 
   const reopened = await staffCase(arta, claim);
   await openStaffCaseRow(reopened.getByTestId('staff-assignment-select'));
-  await expect(visible(reopened, 'staff-assignment-current')).toHaveText(arta.staffName);
+  await expect(visible(reopened, 'staff-assignment-current')).toHaveText(mine);
   const next = visible(reopened, 'staff-case-next-action').getByRole('link');
   await expect(next).toBeVisible();
   await expect(next).toHaveAttribute('href', /^#(?!staff-case-assignment$).+/u);

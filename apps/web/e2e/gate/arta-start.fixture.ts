@@ -1,6 +1,5 @@
 import { expect, type Page } from '@playwright/test';
 import { reviewPublicFacts } from '../fixtures/public-facts';
-import { formatPilotDate } from '../../src/lib/utils/date';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
 import { seedMkCase, type Arta } from './arta-case.fixture';
@@ -55,7 +54,8 @@ async function reopenReceipt(arta: Arta, path: string) {
 async function submitKsDraft(arta: Arta, path: string) {
   const { member, intake, receipt } = await reopenReceipt(arta, path);
   const preview = intake.locator('dl');
-  for (const value of [arta.summary, insurer, formatPilotDate(incidentDate, arta.locale, '')]) {
+  // The preview shows the stored incident date as it was entered (ISO), not a localized date.
+  for (const value of [arta.summary, insurer, incidentDate]) {
     await expect(preview).toContainText(value);
   }
   expect(await arta.readCases()).toEqual([]);

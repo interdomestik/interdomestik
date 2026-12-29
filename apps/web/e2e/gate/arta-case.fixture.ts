@@ -40,7 +40,6 @@ export type Arta = {
   email: string;
   tenantId: string;
   staffId: string;
-  staffName: string;
   branchId: string;
   summary: string;
   realStorage: boolean;
@@ -139,11 +138,7 @@ export async function withArta(
   const { seed, staff } = actors[locale];
   const member = await requireDoorActor(seed);
   const office = await requireDoorActor(staff);
-  const staffRow = await dbAdmin.query.user.findFirst({
-    columns: { name: true },
-    where: eq(user.id, office.id),
-  });
-  if (!member.tenantId || !office.branchId || !staffRow?.name) {
+  if (!member.tenantId || !office.branchId) {
     throw new Error('Arta needs the seeded member and assigned office');
   }
   const id = `arta-${locale}-${randomUUID()}`;
@@ -156,7 +151,6 @@ export async function withArta(
     email: `${id}@example.test`,
     tenantId: member.tenantId,
     staffId: office.id,
-    staffName: staffRow.name,
     branchId: office.branchId,
     summary: `Synthetic Arta collision and damaged lamp ${id}`,
     realStorage,
