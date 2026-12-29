@@ -73,14 +73,12 @@ test('the registry can never expect a disabled constraint or an unusable index',
     ]);
   }
 });
-
 test('the registry file holds no absence and only the reviewed kinds', () => {
   for (const entry of registry.objects) {
     assert.notEqual(entry.value, ABSENT, entry.key);
     assert.ok(isSqlManagedFact(entry.key), entry.key);
   }
 });
-
 test('a view outside public is refused, not compared as the public view', () => {
   const views = snapshot.views ?? {};
   const [name, view] =
@@ -94,7 +92,6 @@ test('a view outside public is refused, not compared as the public view', () => 
   assert.throws(() => structuralFacts(moved), /the parity model does not cover: view drizzle\./u);
   assert.throws(() => twinStatements(moved), /the parity model does not cover: view drizzle\./u);
 });
-
 test('the B1 SQL registry requires the exact prior-paid revision primary key', () => {
   const primaryKey = key('pk', 'public', 'membership_prior_paid_list_revisions');
   const expected =
@@ -118,7 +115,6 @@ test('the B1 SQL registry requires the exact prior-paid revision primary key', (
     [{ key: primaryKey, problem: 'changed', expected, actual: wrong }]
   );
 });
-
 test('the B1 exact primary-key registration cannot admit unrelated primary keys', () => {
   const unrelated = key('pk', 'public', 'membership_periods');
   const value = 'membership_periods_pkey ["id"]';
@@ -134,7 +130,6 @@ test('the B1 exact primary-key registration cannot admit unrelated primary keys'
     ]
   );
 });
-
 test('A1 reset and recovery use the reviewed WP18 audience and dependency SQL', () => {
   assert.equal(
     sha256(wp18RevisionAudience),
@@ -145,7 +140,6 @@ test('A1 reset and recovery use the reviewed WP18 audience and dependency SQL', 
     'e7d5ed31632e990b4fa084fa39be4aa6ceba1a6a8f9f652366bb8d1139f69afb'
   );
 });
-
 test('0129 confines the four PUBLIC policy overlaps to the Billing owner in SQL and parity', () => {
   const tag = '0129_office_registration';
   const migration = readMigration(tag).replace(/\s+/gu, ' ');
@@ -192,7 +186,6 @@ test('0129 confines the four PUBLIC policy overlaps to the Billing owner in SQL 
     }
   }
 });
-
 test('0129 restricts Billing to pilot reads and locks on all three identity tables', () => {
   const migration = '0129_office_registration';
   const sql = readMigration(migration).replace(/\s+/gu, ' ');
@@ -216,7 +209,6 @@ test('0129 restricts Billing to pilot reads and locks on all three identity tabl
     );
   }
 });
-
 test('0129 locks the target and ACLs after checking ownership, and 0132 changes only outer grants', () => {
   const migration = readMigration('0129_office_registration');
   const acquire = migration.split('$lock$')[1];
@@ -245,9 +237,8 @@ test('0129 locks the target and ACLs after checking ownership, and 0132 changes 
     item =>
       item.key === key('function', 'public', 'interdomestik_apply_runtime_grants(target name)')
   );
-  assert.equal(entry?.migration, tag);
+  assert.equal(entry?.migration, '0133_wp11_delivery_outcomes');
 });
-
 test('0129 preserves all ten office tenant references outside the declaration snapshot', () => {
   const tag = '0129_office_registration';
   const [generated, custom] = readMigration(tag).split('-- Staff-intake PR 3 (custom SQL)');

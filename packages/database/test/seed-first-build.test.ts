@@ -9,6 +9,7 @@ import type { BaselineMiss, SeedTransaction } from '../src/seed-first-build';
 import { runSeedCli } from '../src/seed';
 import { readReleaseJournal } from '../src/release-journal-ledger';
 import { observedStatements } from './pg/seed-wire-observer';
+import { defaultRows, uuid } from './seed-first-build-rows.fixture';
 
 const ref = 'wqfdihmugkesueisnpdy';
 const direct = `postgres://postgres@db.${ref}.supabase.co:5432/postgres`;
@@ -28,25 +29,6 @@ type Scenario = {
   queryError?: boolean;
 };
 
-const commonTime = '2026-01-01 00:00:00+00';
-const uuid = 'd54f6901-da46-4bed-8b4a-ac2d3d774ab8';
-const otherUuid = '72ef49c3-a564-4f5c-9bbb-987fcd3ba8bc';
-function fixtureRow(projection: Record<string, string>, times = [commonTime], ids: string[] = []) {
-  return { projection, times, ids, valid_time: true };
-}
-
-const defaultRows: Record<string, ReturnType<typeof fixtureRow>[]> = {
-  tenants: [
-    fixtureRow({ id: 'tenant_ks', code: 'KS' }, [commonTime, commonTime]),
-    fixtureRow({ id: 'tenant_mk', code: 'MK' }, [commonTime, commonTime]),
-  ],
-  default_booking_links: [fixtureRow({ id: 'ks_booking', legal_entity_id: 'tenant_ks' })],
-  marketing_hosts: [fixtureRow({ id: 'ks_host', host: 'ks.example.test' })],
-  exchange_rate_books: [
-    fixtureRow({ tenant_id: 'tenant_ks' }, [], [uuid]),
-    fixtureRow({ tenant_id: 'tenant_mk' }, [], [otherUuid]),
-  ],
-};
 const facts = ['["relation","user"]', '["enum","document_category",["photo","other"]]'];
 const journal = readReleaseJournal(fileURLToPath(new URL('../drizzle', import.meta.url)));
 
@@ -148,8 +130,8 @@ const pins = {
 
 test('accepts an exact baseline using the real full-journal verifier', async () => {
   const queries: string[] = [];
-  assert.equal(journal.length, 133);
-  assert.equal(journal.at(-1)?.tag, '0132_wp12_recipient_proof');
+  assert.equal(journal.length, 134);
+  assert.equal(journal.at(-1)?.tag, '0133_wp11_delivery_outcomes');
   assert.deepEqual(await classifyJournalBaseline(fakeCatalog({}, queries), pins), {
     baseline: true,
   });
@@ -285,8 +267,9 @@ test('CLI blocks empty users and tenants on every target and suppresses hosted d
     await runSeedCli(['golden'], env, {
       assertSeedTargetAllowed: () => target,
       runGoldenFirstBuild: () => decideGoldenNoReset(fakeCatalog(scenario, queries), pins),
-      exitSeed: async code => {
+      exitSeed: code => {
         exitStatus = code;
+        return Promise.resolve();
       },
       console: { log: capture, error: capture },
     });

@@ -97,7 +97,8 @@ const retained = new Set([
   'user_locale_preferences',
 ]);
 
-type MigrationOrder = 'present' | 'late' | 'late-unprovisioned' | 'legacy' | 'populated';
+type MigrationOrder =
+  'present' | 'late' | 'late-unprovisioned' | 'legacy' | 'populated' | 'outcomes-predecessor';
 
 type MigrationOwnerWork<T> = (
   sql: postgres.Sql,
@@ -130,10 +131,14 @@ async function proveMigrationOwner<T>(
     sql.unsafe(
       `create role ${quoteIdentifier(runtime)} login noinherit nosuperuser nobypassrls password ${quoteSqlLiteral(runtimePassword)}`
     );
-  if (order === 'present' || order === 'legacy') {
+  if (order === 'present' || order === 'legacy' || order === 'outcomes-predecessor') {
     await makeRuntime();
     await sql`grant usage on schema public to ${sql(runtime)}`;
     await checkpoint(sql);
+    if (order === 'outcomes-predecessor') {
+      await migrateJournalThrough(sql, folder, '0132_wp12_recipient_proof');
+      return work(sql, admin, url, runtimePassword);
+    }
     await migrateJournalThrough(sql, folder, '0115_case_tenant_binding');
     const before = (await readRuntimeAcl(sql)).relations.filter(row => retained.has(row.relation));
     if (order === 'legacy') {

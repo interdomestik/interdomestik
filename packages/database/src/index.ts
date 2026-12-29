@@ -177,3 +177,4 @@ export {
   recordScheduledJobRun,
   type ScheduledJobRunState,
 } from './scheduled-job-runs';
+export { insertDeliveryOutcomeReservation } from './notification-delivery-outcome-insert';

@@ -14,7 +14,13 @@ export default async function AdminFailedDeliveriesRoute({
   return (
     <FailedDeliveriesPage
       locale={locale}
-      cursorInput={{ createdAt: query.beforeCreatedAt, id: query.beforeId }}
+      cursorInput={{
+        status: query.status,
+        createdAt: query.beforeCreatedAt,
+        id: query.beforeId,
+        rank: query.beforeRank,
+        cursorStatus: query.beforeStatus,
+      }}
     />
   );
 }
