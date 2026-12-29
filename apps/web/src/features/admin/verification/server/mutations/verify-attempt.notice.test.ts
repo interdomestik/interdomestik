@@ -8,6 +8,10 @@ describe('verifyCashAttemptCore notice', () => {
     hoisted.updates.length = 0;
     hoisted.decidedRows.mockResolvedValue([{ id: 'att-1' }]);
     hoisted.selectRows.mockResolvedValue(row('pending'));
+    hoisted.transports.mockReturnValue(['resend']);
+    hoisted.authorize.mockImplementation((_tx, { id }) =>
+      Promise.resolve({ id, leaseToken: 'lease', authorizedAt: new Date().toISOString() })
+    );
   });
 
   it.each(['reject'] as const)(
@@ -120,7 +124,7 @@ describe('verifyCashAttemptCore notice', () => {
     await hoisted.schedule.mock.calls[0][0]();
     expect(hoisted.send).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledExactlyOnceWith('Payment email failed', {
-      reason: 'delivery_error',
+      reason: 'preparation_failed',
       cause: { name: 'DrizzleQueryError', code: '42501' },
     });
   });
@@ -135,7 +139,7 @@ describe('verifyCashAttemptCore notice', () => {
       });
       hoisted.send.mockImplementation(() => {
         if (reason === 'delivery_error') return Promise.reject(new Error('sensitive'));
-        return Promise.resolve({ success: false });
+        return Promise.resolve({ ok: false, code: 'resend_rejected', retryable: false });
       });
       const outcome = await verifyCashAttemptCore(ctx, {
         ...approve,
@@ -147,15 +151,26 @@ describe('verifyCashAttemptCore notice', () => {
       if (reason !== 'schedule_error') {
         await hoisted.schedule.mock.calls[0][0]();
         expect(hoisted.send).toHaveBeenCalledWith(
+          'resend',
           'agent@example.test',
-          expect.objectContaining({ subject: 'localized' }),
-          { telemetryPolicy: 'content-free' }
+          expect.objectContaining({ subject: expect.any(String) }),
+          { idempotencyKey: expect.any(String), timeoutMs: expect.any(Number) }
         );
       }
-      expect(log).toHaveBeenCalledExactlyOnceWith(
-        'Payment email failed',
-        reason === 'delivery_refused' ? { reason } : { reason, cause: { name: 'Error' } }
-      );
+      if (reason === 'delivery_refused') {
+        expect(hoisted.finish).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.any(String),
+          { state: 'failed', causeCode: 'provider_refused' },
+          'lease'
+        );
+        expect(log).not.toHaveBeenCalled();
+      } else {
+        expect(log).toHaveBeenCalledExactlyOnceWith('Payment email failed', {
+          reason,
+          cause: { name: 'Error' },
+        });
+      }
       expect(hoisted.rollback).not.toHaveBeenCalled();
     }
   );

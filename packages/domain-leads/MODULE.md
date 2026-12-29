@@ -60,8 +60,11 @@ command checks the actor and any prior receipt before making that decision.
 Lock new sales for candidate approval,
 then the cash attempt and its lead, then the assigned agent for needs-info.
 The audit receipt binds the key to the actor, exact note and displayed version.
-Replays check current access before returning the current state. Only a fresh
-commit can request email. Verified conversion remains independently retryable.
-`decideCash` and `readPaymentMailbox` take the web application's fixed payment
-notice catalogue as a separate third argument. They pass it to communications
-for locale selection, independently of the decision input and the operator's locale.
+Replays check current access before returning the current state and reading the
+outcome for the original receipt. A fresh needs-info or rejection receipt
+reserves its email in the decision transaction when cash mail is enabled.
+Only the winning reservation grants a process-local dispatch handle bound to
+the decision authority and assigned agent. The mailbox read checks the current
+assignment and verified agent in the transaction that authorizes dispatch,
+and renders with the stored recipient locale. Verified conversion remains
+independently retryable.

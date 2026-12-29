@@ -8,7 +8,7 @@ Claim deliveries store `dispatch_authorized` in `last_error_code` in the same co
 
 Before 0133 and before any application rollback, close and drain dispatch, the failed-delivery list and count, and redrive. Reopen only after every active reader and writer uses the marker-aware code. After rollback, keep redrive closed until rows carrying `dispatch_authorized`, `acceptance_unknown`, or `finish_missing` have also been reconciled. See the [0133 runtime runbook](../database/runtime-grants-continuation.md).
 
-Inbox outcomes stay closed after failure until the writer can prove that the inbox notice and its required restriction committed for that outcome ID.
+Cash decisions reserve email outcomes in their own transaction. Rejection mail requires its existing inbox write to succeed. A failed prerequisite is recorded as `preparation_failed` on the email outcome.
 
 The package handles messages, notifications, and email and Web Push delivery.
 
