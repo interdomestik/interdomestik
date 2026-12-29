@@ -30,8 +30,8 @@ describe('audit log code names', () => {
         .filter(({ code }) => !auditCodeKey(field, code))
         .map(({ code, file, line }) => [code, file, line].join(':'));
       expect(missing, field).toEqual([]);
-      expect(Object.keys(auditCodeKeys[field]).sort()).toEqual(
-        [...new Set(entries.map(({ code }) => code))].sort()
+      expect(new Set(Object.keys(auditCodeKeys[field]))).toEqual(
+        new Set(entries.map(({ code }) => code))
       );
     }
   });
