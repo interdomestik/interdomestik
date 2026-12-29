@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { TenantTransaction } from '@interdomestik/database';
 import { SalesClosedError } from '@interdomestik/database/pilot-switch';
-import { auditLog, user } from '@interdomestik/database/schema';
 import {
+  auditLog,
   leadPaymentAttempts as attempts,
   memberLeads as leads,
-} from '@interdomestik/database/schema/leads';
+  user,
+} from '@interdomestik/database/schema';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -13,7 +14,6 @@ import {
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import {
   enqueuePaymentNotice,
-  paymentMail,
   type PaymentCopy,
 } from '@interdomestik/domain-communications/payment-notice';
 import { isStaffOrHigher } from '@interdomestik/shared-auth';
@@ -28,6 +28,15 @@ import {
   type Decision,
 } from './cash-decision-state';
 import { assertLeadSalesOpen } from './sales-admission';
+import {
+  cashMailIdentity,
+  readCashMailOutcome,
+  reserveCashMail,
+  readAgent,
+} from './cash-decision-mail';
+
+export { CashMailLocaleError, readPaymentMailbox } from './cash-decision-mail';
+export * from './cash-mail-dispatch';
 
 export { CashDecisionError };
 
@@ -103,51 +112,8 @@ async function salesAdmission(tx: TenantTransaction, tenantId: string, attemptId
   }
 }
 
-async function readAgent(tx: TenantTransaction, tenantId: string, target: Agent) {
-  const [agent] = await tx
-    .select({ email: user.email, verified: user.emailVerified })
-    .from(user)
-    .where(
-      and(
-        eq(user.tenantId, tenantId),
-        eq(user.id, target.agentId),
-        eq(user.branchId, target.branchId),
-        eq(user.role, 'agent'),
-        eq(user.tenantClassificationPending, false)
-      )
-    )
-    .for('share');
-  return agent;
-}
-
 async function requireAgent(tx: TenantTransaction, tenantId: string, target: Agent) {
   if (!target.branchId || !(await readAgent(tx, tenantId, target))) conflict();
-}
-
-export async function readPaymentMailbox(
-  authority: TenantAuthority,
-  target: Agent,
-  copy: PaymentCopy
-) {
-  const { tenantId } = operator(authority);
-  return withTenantAuthority(authority, async tx => {
-    const [assigned] = await tx
-      .select({ id: leads.id })
-      .from(leads)
-      .where(
-        and(
-          eq(leads.tenantId, tenantId),
-          eq(leads.id, target.leadId),
-          eq(leads.agentId, target.agentId),
-          eq(leads.branchId, target.branchId)
-        )
-      )
-      .for('share');
-    if (!assigned) return null;
-    const agent = await readAgent(tx, tenantId, target);
-    if (!agent?.verified) return null;
-    return { email: agent.email, template: await paymentMail(tx, tenantId, target.agentId, copy) };
-  });
 }
 
 async function matchingReceipt(
@@ -184,7 +150,27 @@ function requireOperatorAccess(
   if (lead.agentId === actorId) throw new CashDecisionError('FORBIDDEN');
 }
 
-export async function decideCash(authority: TenantAuthority, input: Decision, copy: PaymentCopy) {
+async function markLeadPaid(tx: TenantTransaction, tenantId: string, leadId: string) {
+  const paid = await tx
+    .update(leads)
+    .set({ status: 'paid', updatedAt: new Date() })
+    .where(
+      and(
+        eq(leads.tenantId, tenantId),
+        eq(leads.id, leadId),
+        inArray(leads.status, ['new', 'payment_pending'])
+      )
+    )
+    .returning({ id: leads.id });
+  if (paid.length !== 1) conflict();
+}
+
+export async function decideCash(
+  authority: TenantAuthority,
+  input: Decision,
+  copy: PaymentCopy,
+  mailEnabled = true
+) {
   const { tenantId, actor, branch } = operator(authority);
   const { attemptId, decision, observedVersion, note, key } = input;
   validateDecision(input);
@@ -193,7 +179,9 @@ export async function decideCash(authority: TenantAuthority, input: Decision, co
       decision === 'approve' ? await salesAdmission(tx, tenantId, attemptId) : 'skipped';
     const { attempt, lead, versionToken } = await lockCashRows(tx, tenantId, attemptId);
     requireOperatorAccess(branch, actor.userId, lead);
-    const id = key ? intentId('receipt', tenantId, attemptId, key) : nanoid();
+    const receiptKey = key ?? (decision === 'reject' ? observedVersion : undefined);
+    const id = receiptKey ? intentId('receipt', tenantId, attemptId, receiptKey) : nanoid();
+    const mailIdentity = cashMailIdentity(tenantId, id, decision);
     const current = {
       status: attempt.status,
       observedVersion: versionToken,
@@ -205,11 +193,23 @@ export async function decideCash(authority: TenantAuthority, input: Decision, co
       leadId: lead.id,
       email: undefined,
       rejection: undefined,
+      mailOutcome: undefined,
     };
-    if (key && (await matchingReceipt(tx, id, tenantId, actor.userId, input)))
-      return { ...outcome, ...current, replay: true, recordedStatus: 'needs_info' as const };
+    if (key && (await matchingReceipt(tx, id, tenantId, actor.userId, input))) {
+      const mailOutcome = await readCashMailOutcome(tx, mailIdentity);
+      return {
+        ...outcome,
+        ...current,
+        replay: true,
+        recordedStatus: 'needs_info' as const,
+        mailOutcome,
+      };
+    }
     const settled = decisionState(input, attempt.status, versionToken, sales);
-    if (settled) return { ...outcome, ...current, ...settled };
+    if (settled) {
+      const mailOutcome = await readCashMailOutcome(tx, mailIdentity);
+      return { ...outcome, ...current, ...settled, mailOutcome };
+    }
     const target = { leadId: lead.id, agentId: lead.agentId, branchId: lead.branchId };
     if (key) await requireAgent(tx, tenantId, target);
     const status = states[decision];
@@ -258,32 +258,23 @@ export async function decideCash(authority: TenantAuthority, input: Decision, co
       })
       .returning({ id: auditLog.id });
     if (receipt?.id !== id) conflict();
+    const email =
+      mailEnabled && mailIdentity
+        ? await reserveCashMail(tx, authority, mailIdentity, target)
+        : undefined;
 
     if (key) {
       const noticeId = intentId('inbox', tenantId, attemptId, key);
       await enqueuePaymentNotice(tx, { id: noticeId, tenantId, userId: lead.agentId }, copy);
     }
-    if (decision === 'approve') {
-      const paid = await tx
-        .update(leads)
-        .set({ status: 'paid', updatedAt: new Date() })
-        .where(
-          and(
-            eq(leads.tenantId, tenantId),
-            eq(leads.id, lead.id),
-            inArray(leads.status, ['new', 'payment_pending'])
-          )
-        )
-        .returning({ id: leads.id });
-      if (paid.length !== 1) conflict();
-    }
+    if (decision === 'approve') await markLeadPaid(tx, tenantId, lead.id);
     return {
       ...outcome,
       status,
       observedVersion: changed.observedVersion,
       isResubmission: false,
       replay: false,
-      email: key ? target : undefined,
+      email,
       rejection:
         decision === 'reject'
           ? {

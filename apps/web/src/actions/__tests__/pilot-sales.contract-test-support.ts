@@ -6,6 +6,7 @@ import {
   memberLeads,
   membershipCards,
   membershipPlans,
+  notificationDeliveryOutcomes,
   notifications,
   notificationPreviewRestrictions,
   userLocalePreferences,
@@ -156,6 +157,9 @@ export async function seedPilotSalesTenant(dbAdmin: AdminDb, tenantId: string, e
 }
 
 export async function cleanupPilotSalesTenants(dbAdmin: AdminDb, tenantIds: string[]) {
+  await dbAdmin
+    .delete(notificationDeliveryOutcomes)
+    .where(inArray(notificationDeliveryOutcomes.tenantId, tenantIds));
   await dbAdmin
     .delete(notificationPreviewRestrictions)
     .where(inArray(notificationPreviewRestrictions.tenantId, tenantIds));
