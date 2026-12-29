@@ -66,5 +66,8 @@ reserves its email in the decision transaction when cash mail is enabled.
 Only the winning reservation grants a process-local dispatch handle bound to
 the decision authority and assigned agent. The mailbox read checks the current
 assignment and verified agent in the transaction that authorizes dispatch,
-and renders with the stored recipient locale. Verified conversion remains
+and renders with the stored recipient locale. `prepareCashMail` returns the
+delivery and lease after commit. `finishCashMailOutcome` uses the same authority
+and reads back a failed or missing finish in a separate transaction. It returns
+only an incident classification when read-back fails. Verified conversion remains
 independently retryable.

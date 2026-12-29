@@ -39,6 +39,21 @@ function pendingFulfillment(leadId: string, err: unknown): PendingFulfillment {
   };
 }
 
+function cashVerificationResponse(result: Awaited<ReturnType<typeof decideCash>>) {
+  const { success, decision, leadId, status, observedVersion, isResubmission } = result;
+  return {
+    success,
+    decision,
+    leadId,
+    status,
+    observedVersion,
+    isResubmission,
+    ...('replay' in result && { replay: result.replay }),
+    ...('recordedStatus' in result && { recordedStatus: result.recordedStatus }),
+    ...('message' in result && { message: result.message }),
+  };
+}
+
 export async function verifyCashAttemptCore(
   ctx: ProtectedActionContext,
   input: z.infer<typeof verifyCashSchema>
@@ -63,7 +78,8 @@ export async function verifyCashAttemptCore(
       throw actionFailure(error.code);
     }
   );
-  const { email, rejection, mailOutcome: _mailOutcome, ...txResult } = result;
+  const { email, rejection } = result;
+  const txResult = cashVerificationResponse(result);
   if (rejection) {
     try {
       const sent = await notifyPaymentVerificationUpdate(

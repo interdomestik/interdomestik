@@ -48,8 +48,11 @@ export function cashMailIdentity(
   return { id, kind, channel: 'email' };
 }
 
-export function readCashMailOutcome(tx: TenantTransaction, identity: CashMailIdentity | undefined) {
-  return identity && readDeliveryOutcome(tx, identity.id);
+export async function readCashMailOutcome(
+  tx: TenantTransaction,
+  identity: CashMailIdentity | undefined
+) {
+  if (identity) return await readDeliveryOutcome(tx, identity.id);
 }
 
 export async function reserveCashMail(
@@ -127,9 +130,18 @@ async function renderCashMail(
   rejection?: RejectionCopy
 ) {
   if (!rejection) {
-    return paymentMail(tx, tenantId, agentId, copy).catch(localeUnavailable);
+    try {
+      return await paymentMail(tx, tenantId, agentId, copy);
+    } catch (error) {
+      return localeUnavailable(error);
+    }
   }
-  const locale = await resolveRecipientLocale(tx, tenantId, agentId).catch(localeUnavailable);
+  let locale: Awaited<ReturnType<typeof resolveRecipientLocale>>;
+  try {
+    locale = await resolveRecipientLocale(tx, tenantId, agentId);
+  } catch (error) {
+    return localeUnavailable(error);
+  }
   return renderPaymentVerificationEmail({
     ...rejection,
     status: 'rejected',

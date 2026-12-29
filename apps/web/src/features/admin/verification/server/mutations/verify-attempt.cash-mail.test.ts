@@ -144,6 +144,36 @@ it('reads a lost finish by id and never retries the provider', async () => {
   expect(log).toHaveBeenCalledTimes(1);
 });
 
+it('reports a failed read-back once without disclosing recipient details', async () => {
+  using log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await submit();
+  const { id } = hoisted.reserve.mock.calls[0][1];
+  hoisted.finish.mockRejectedValueOnce(new Error('finish answer lost'));
+  hoisted.readOutcome.mockRejectedValueOnce(
+    Object.assign(new Error('Test Person <private@example.test>'), {
+      name: 'TestPerson',
+      code: 'PERSON_ID_1234',
+    })
+  );
+  await task();
+  expect(hoisted.readOutcome).toHaveBeenCalledExactlyOnceWith(expect.anything(), id);
+  expect(log.mock.calls).toEqual([['Payment email failed', { reason: 'finish_read_error' }]]);
+});
+
+it.each(['sent', 'dispatching'] as const)(
+  'leaves a %s outcome alone after a refused lease',
+  async state => {
+    await submit();
+    hoisted.authorize.mockResolvedValueOnce(undefined);
+    hoisted.readOutcome.mockResolvedValueOnce({ state });
+    await task();
+    const [tx, reservation] = hoisted.authorize.mock.calls[0];
+    expect(hoisted.readOutcome).toHaveBeenCalledExactlyOnceWith(tx, reservation.id);
+    expect(hoisted.send).not.toHaveBeenCalled();
+    expect(hoisted.finish).not.toHaveBeenCalled();
+  }
+);
+
 it.each([
   ['sq', 'mk', 'Përditësim'],
   ['mk', 'sq', 'Ажурирање'],

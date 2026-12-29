@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import type { TenantTransaction } from '@interdomestik/database';
 import { SalesClosedError } from '@interdomestik/database/pilot-switch';
-import { auditLog, user } from '@interdomestik/database/schema';
 import {
+  auditLog,
   leadPaymentAttempts as attempts,
   memberLeads as leads,
-} from '@interdomestik/database/schema/leads';
+  user,
+} from '@interdomestik/database/schema';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -35,6 +36,7 @@ import {
 } from './cash-decision-mail';
 
 export { CashMailLocaleError, readPaymentMailbox } from './cash-decision-mail';
+export * from './cash-mail-dispatch';
 
 export { CashDecisionError };
 
