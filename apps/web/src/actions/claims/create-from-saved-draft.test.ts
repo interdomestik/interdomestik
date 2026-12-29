@@ -33,11 +33,12 @@ vi.mock('@interdomestik/database/claim-number', () => ({
 vi.unmock('next-intl');
 vi.mock('next-intl/server', async () => {
   const { createTranslator } = await import('next-intl');
-  const messages = (await import('../../messages/en/freeStart.json')).default;
   return {
-    getLocale: () => Promise.resolve('en'),
-    getTranslations: () =>
-      Promise.resolve(createTranslator({ locale: 'en', messages, namespace: 'freeStart' })),
+    getLocale: () => Promise.resolve('sq'),
+    getTranslations: async ({ locale }: { locale: string }) => {
+      const { default: messages } = await import(`../../messages/${locale}/freeStart.json`);
+      return createTranslator({ locale, messages, namespace: 'freeStart' });
+    },
   };
 });
 vi.mock('drizzle-orm', async importOriginal => ({
@@ -114,7 +115,6 @@ describe('createClaimFromSavedDraft', () => {
     expect(h.select).not.toHaveBeenCalled();
     expect(h.submit).not.toHaveBeenCalled();
   });
-
   it('records a submit refusal without attempting ambiguous-result recovery', async () => {
     h.submit.mockResolvedValueOnce({ success: false, error: 'Fixture refusal', code: 'FORBIDDEN' });
     await expect(createClaimFromSavedDraft(input)).resolves.toMatchObject({ success: false });
@@ -128,7 +128,6 @@ describe('createClaimFromSavedDraft', () => {
     );
     expect(h.limit).toHaveBeenCalledOnce();
   });
-
   it('records a code-less writer AccessDeniedError and refuses exact-owner recovery', async () => {
     h.limit
       .mockResolvedValue([{ id: claimId, claimNumber: success.claimNumber }])
@@ -148,9 +147,15 @@ describe('createClaimFromSavedDraft', () => {
     );
     expect(h.limit).toHaveBeenCalledOnce();
   });
-
-  it('maps one complete owned draft into the canonical submit writer', async () => {
-    const result = await createClaimFromSavedDraft(input);
+  // prettier-ignore
+  it.each([
+    ['en', 'Vehicle damage: Collision damage', 'Claim type: Vehicle damage\nIssue: Collision damage\nIncident date: 07/20/2026\nCounterparty: Example Insurer\nRequested outcome: Repair or replacement costs\nSummary: The vehicle was damaged and needs a documented repair.'],
+    ['mk', 'Штета на возило: Штета од судир', expect.stringContaining('Вид на барање: Штета на возило\nПроблем: Штета од судир')],
+    ['sq', 'Dëmtim i automjetit: Dëmtim nga përplasja', expect.stringContaining('Lloji i rastit: Dëmtim i automjetit\nProblemi: Dëmtim nga përplasja')],
+    ['xx', 'Dëmtim i automjetit: Dëmtim nga përplasja', expect.stringContaining('Lloji i rastit: Dëmtim i automjetit\nProblemi: Dëmtim nga përplasja')],
+    [undefined, 'Dëmtim i automjetit: Dëmtim nga përplasja', expect.stringContaining('Lloji i rastit: Dëmtim i automjetit\nProblemi: Dëmtim nga përplasja')],
+  ])('maps an owned draft in locale %s into the canonical submit writer', async (pageLocale, title, description) => {
+    const result = await createClaimFromSavedDraft(pageLocale ? { ...input, pageLocale } : input);
     expect(result).toEqual(success);
     expect(h.rateLimit).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'action:submit-claim', limit: 5, windowSeconds: 600 })
@@ -166,11 +171,10 @@ describe('createClaimFromSavedDraft', () => {
           category: 'vehicle',
           companyName: 'Example Insurer',
           currency: 'EUR',
-          description:
-            'Claim type: Vehicle damage\nIssue: Collision damage\nIncident date: 07/20/2026\nCounterparty: Example Insurer\nRequested outcome: Repair or replacement costs\nSummary: The vehicle was damaged and needs a documented repair.',
+          description,
           files: [],
           incidentDate: '2026-07-20',
-          title: 'Vehicle damage: Collision damage',
+          title,
         },
       })
     );
@@ -214,7 +218,11 @@ describe('createClaimFromSavedDraft', () => {
         desiredOutcome: 'reimbursement',
       },
     });
-    await createClaimFromSavedDraft({ ...input, claimStart: confirmedClaimStart });
+    await createClaimFromSavedDraft({
+      ...input,
+      claimStart: confirmedClaimStart,
+      pageLocale: 'en',
+    });
     const payload = h.submit.mock.calls[0]![0];
     // prettier-ignore
     expect(payload).toMatchObject({ data: { category: 'property', description: expect.stringContaining('Requested outcome: Expense reimbursement'), title: 'Property damage: Water damage' }, handoffContext: undefined });
@@ -245,7 +253,9 @@ describe('createClaimFromSavedDraft', () => {
     // prettier-ignore
     h.resumeDraft.mockResolvedValue({ ok: true, draft: { ...draft, resumeStep: 'details', version: 4 } });
     h.limit.mockResolvedValue([{ id: claimId, claimNumber: success.claimNumber }]);
-    await expect(createClaimFromSavedDraft(input)).resolves.toEqual(success);
+    await expect(createClaimFromSavedDraft({ ...input, pageLocale: 'mk' })).resolves.toEqual(
+      success
+    );
     expect(h.submit).not.toHaveBeenCalled();
   });
   it('recovers one exact valid claim after an ambiguous writer failure', async () => {
