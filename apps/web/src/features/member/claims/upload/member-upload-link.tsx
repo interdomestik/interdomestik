@@ -1,4 +1,4 @@
-import { Link } from '@/i18n/routing';
+import { getPathname, Link } from '@/i18n/routing';
 import { Button, type ButtonProps } from '@interdomestik/ui';
 import type { ReactNode } from 'react';
 
@@ -9,7 +9,7 @@ type MemberUploadLinkProps = Readonly<
     children: ReactNode;
     claimId: string;
     requestId?: string;
-    nextStep?: boolean;
+    nextStepLocale?: string;
     testId?: string;
   }
 >;
@@ -19,17 +19,28 @@ export function MemberUploadLink({
   children,
   claimId,
   requestId,
-  nextStep,
+  nextStepLocale,
   testId,
   ...button
 }: MemberUploadLinkProps) {
-  const href = memberUploadHref(claimId, requestId, nextStep);
+  const href = memberUploadHref(claimId, requestId, Boolean(nextStepLocale));
   if (!href) return null;
-  return (
-    <Button asChild {...button}>
+
+  // Let the browser follow a stale next step's redirect outside the client router.
+  const link =
+    requestId && nextStepLocale ? (
+      <a href={getPathname({ href, locale: nextStepLocale })} data-testid={testId}>
+        {children}
+      </a>
+    ) : (
       <Link href={href} data-testid={testId} prefetch={false}>
         {children}
       </Link>
+    );
+
+  return (
+    <Button asChild {...button}>
+      {link}
     </Button>
   );
 }

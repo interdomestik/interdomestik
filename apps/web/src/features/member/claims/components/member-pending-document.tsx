@@ -19,6 +19,7 @@ export function MemberPendingDocument({
   testId,
 }: Readonly<{ claimId: string; request: PendingRequest; testId: string }>) {
   const t = useTranslations('claims.memberCase');
+  const locale = useLocale();
   return (
     <div className="min-w-0 space-y-2">
       <MemberNextStep
@@ -33,7 +34,7 @@ export function MemberPendingDocument({
       <MemberUploadLink
         claimId={claimId}
         requestId={request.requestId}
-        nextStep
+        nextStepLocale={locale}
         className="h-auto min-h-11 max-w-full gap-2 whitespace-normal px-4 py-2 text-center"
         size="xl"
         testId={`${testId}-upload`}
@@ -63,7 +64,7 @@ export function MemberPendingDocumentRow({
       <MemberUploadLink
         claimId={claimId}
         requestId={request.requestId}
-        nextStep={nextStep}
+        nextStepLocale={nextStep ? locale : undefined}
         testId={`${testId}-upload`}
         variant="outline"
         className="h-auto min-h-11 w-full justify-between whitespace-normal rounded-xl bg-card px-4 py-2 text-start"

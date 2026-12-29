@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import claims from '@/messages/en/claims.json';
 import common from '@/messages/en/common.json';
@@ -28,8 +29,8 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/form', () => ({ default: 'form' }));
 vi.mock('@/i18n/routing', () => ({
-  Link: 'a',
-  getPathname: () => '/en/member/claims',
+  getPathname: ({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`,
+  Link: (props: ComponentProps<'a'>) => <a {...props} data-router-link="true" />,
   redirect: mocks.redirect,
   usePathname: () => '/member/claims',
   useRouter: () => ({ push: vi.fn() }),
@@ -128,9 +129,13 @@ describe('server-rendered member cases', () => {
 
   it('shows the next request even when its case belongs to a different page', async () => {
     await show();
-    expect(screen.getByTestId('member-cases-next-request-upload')).toHaveAttribute(
+    const next = screen.getByTestId('member-cases-next-request-upload');
+    expect(
+      screen.getAllByRole('link').filter(link => !link.hasAttribute('data-router-link'))
+    ).toEqual([next]);
+    expect(next).toHaveAttribute(
       'href',
-      '/member/claims/different-page/upload?request=request-b&step=next'
+      '/en/member/claims/different-page/upload?request=request-b&step=next'
     );
   });
 

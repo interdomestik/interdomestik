@@ -34,8 +34,9 @@ vi.mock('next-intl', () => ({
 vi.mock('@/i18n/routing', async () => {
   const { createElement } = await import('react');
   return {
+    getPathname: ({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`,
     Link: ({ children, href, ...rest }: { children?: ReactNode; href: string }) =>
-      createElement('a', { ...rest, href }, children),
+      createElement('a', { ...rest, href, 'data-router-link': 'true' }, children),
   };
 });
 vi.mock('next-intl/server', () => ({
@@ -229,9 +230,14 @@ describe('member documents page inventory', () => {
     const turn = screen.getByTestId('member-documents-turn');
     expect(turn).toHaveTextContent('Repair estimate');
     expect(turn.querySelector('time')).toHaveAttribute('datetime', '2096-12-29T11:00:00.000Z');
-    expect(screen.getByTestId('member-documents-turn-upload')).toHaveAttribute(
+    const next = screen.getByTestId('member-documents-turn-upload');
+    const pageLinks = screen
+      .getAllByRole('link')
+      .filter(link => link.getAttribute('target') !== '_blank');
+    expect(pageLinks.filter(link => !link.hasAttribute('data-router-link'))).toEqual([next]);
+    expect(next).toHaveAttribute(
       'href',
-      '/member/claims/claim-1/upload?request=request-1&step=next'
+      '/sq/member/claims/claim-1/upload?request=request-1&step=next'
     );
     expect(mocks.pending).toHaveBeenCalledOnce();
   });
@@ -273,7 +279,7 @@ describe('member documents page inventory', () => {
     expect(screen.getByTestId('member-documents-turn')).toHaveTextContent('Repair estimate');
     expect(screen.getByTestId('member-documents-turn-upload')).toHaveAttribute(
       'href',
-      '/member/claims/claim-1/upload?request=request-1&step=next'
+      '/sq/member/claims/claim-1/upload?request=request-1&step=next'
     );
     expect(screen.getByTestId('member-documents-read-failed')).toBeVisible();
     expect(screen.queryByTestId('member-documents-empty-state')).not.toBeInTheDocument();

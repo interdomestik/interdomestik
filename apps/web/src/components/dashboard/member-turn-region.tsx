@@ -1,13 +1,11 @@
 import type { getMemberPendingInformationRequest } from '@interdomestik/domain-claims';
-import { Button } from '@interdomestik/ui';
 import { ArrowRight, Camera, ChevronRight, FileText } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { AppLocale } from '@/i18n/locales';
-import { Link } from '@/i18n/routing';
 import { formatPilotDateTime } from '@/lib/utils/date';
 
-import { memberUploadHref } from '@/features/member/claims/upload/member-upload-href';
+import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import { ChassisPhotoArt, DocumentRequestArt } from './member-home-art';
 import { asksForChassisPhoto, officeDeadlinePassed, previewWords } from './member-home-case';
 import hero from './member-home-hero.module.css';
@@ -51,7 +49,6 @@ export function MemberTurn({
   overdue = officeDeadlinePassed(request.dueAt),
   caseHeading,
 }: Props) {
-  const uploadHref = memberUploadHref(request.claimId, request.requestId, true);
   const photo = asksForChassisPhoto(request);
   const Icon = photo ? Camera : FileText;
   const previewLimit = () => {
@@ -92,15 +89,17 @@ export function MemberTurn({
             <dd>{copy.late_upload}</dd>
           </dl>
         )}
-        {uploadHref && (
-          <Button asChild size="xl" className={styles.main}>
-            <Link href={uploadHref} prefetch={false}>
-              {photo && <Camera aria-hidden="true" />}
-              {photo ? home.add_photo : copy.open_request}
-              {!photo && <ArrowRight aria-hidden="true" />}
-            </Link>
-          </Button>
-        )}
+        <MemberUploadLink
+          claimId={request.claimId}
+          requestId={request.requestId}
+          nextStepLocale={locale}
+          size="xl"
+          className={styles.main}
+        >
+          {photo && <Camera aria-hidden="true" />}
+          {photo ? home.add_photo : copy.open_request}
+          {!photo && <ArrowRight aria-hidden="true" />}
+        </MemberUploadLink>
         <details className={requestStyles.more}>
           <summary>
             <span>{home.more}</span>

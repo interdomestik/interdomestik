@@ -6,9 +6,7 @@ import { copy as portal } from './member-portal-runtime-test-support';
 import { MemberTurn, type MemberTurnCopy } from './member-turn-region';
 
 vi.mock('@/i18n/routing', () => ({
-  Link: ({ prefetch: _prefetch, ...props }: React.ComponentProps<'a'> & { prefetch?: boolean }) => (
-    <a {...props} />
-  ),
+  getPathname: ({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`,
 }));
 
 const copy: MemberTurnCopy = {
@@ -74,7 +72,7 @@ describe('member turn', () => {
     expect(within(card).queryByText(copy.late_upload)).not.toBeInTheDocument();
     expect(within(card).getByRole('link', { name: copy.open_request })).toHaveAttribute(
       'href',
-      '/member/claims/claim-a/upload?request=request-a&step=next'
+      '/sq/member/claims/claim-a/upload?request=request-a&step=next'
     );
   });
 
@@ -96,7 +94,7 @@ describe('member turn', () => {
     const action = card.getByRole('link', { name: labels.open_request });
     expect(action).toHaveAttribute(
       'href',
-      '/member/claims/claim-a/upload?request=request-a&step=next'
+      '/mk/member/claims/claim-a/upload?request=request-a&step=next'
     );
     expect(card.getByText(explanationForMember)).toBeVisible();
     const order = [
@@ -116,7 +114,7 @@ describe('member turn', () => {
     renderTurn({ ...request, claimId: 'claim/a?b#c', requestId: 'request a#1' });
     expect(screen.getByRole('link', { name: copy.open_request })).toHaveAttribute(
       'href',
-      '/member/claims/claim%2Fa%3Fb%23c/upload?request=request%20a%231&step=next'
+      '/sq/member/claims/claim%2Fa%3Fb%23c/upload?request=request%20a%231&step=next'
     );
   });
 
