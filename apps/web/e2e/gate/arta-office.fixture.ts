@@ -152,7 +152,8 @@ export async function assignAndReviewPhotos(arta: Arta, claim: DoorClaim) {
     await goMemberCase(member, arta, claim);
     const evidence = '#member-claim-detail-evidence';
     await openMemberCaseSection(member, evidence);
-    await member.locator(evidence).locator('a[href$="/upload"]').click();
+    // The evidence row offers the same upload address twice while it is empty; either one serves.
+    await member.locator(evidence).locator('a[href$="/upload"]').first().click();
     await uploadMemberFile(member, photo);
   });
   await member.context().close();
