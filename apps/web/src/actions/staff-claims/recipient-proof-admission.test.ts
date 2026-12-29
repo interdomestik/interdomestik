@@ -4,6 +4,11 @@ import {
   MEMBER_A,
   STAFF_A,
 } from '@/test/safe-action-harness';
+import {
+  correctCorrespondenceObservationInputSchema,
+  recordCorrespondenceObservationInputSchema,
+  recordOutboundCorrespondenceWithProofInputSchema,
+} from '@interdomestik/domain-claims/claims/correspondence';
 import { UnauthorizedError } from '@interdomestik/shared-auth/errors';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -79,6 +84,7 @@ const cases = [
     command: mocks.outbound,
     input: outbound,
     expected: outbound,
+    schema: recordOutboundCorrespondenceWithProofInputSchema,
     output: { correspondenceId: query.correspondenceId },
   },
   {
@@ -86,6 +92,7 @@ const cases = [
     command: mocks.observation,
     input: { ...observation, evidence: taggedReceipt },
     expected: { ...observation, evidence: receipt },
+    schema: recordCorrespondenceObservationInputSchema,
     output: { observationId: correction.correctsId },
   },
   {
@@ -93,6 +100,7 @@ const cases = [
     command: mocks.correction,
     input: correction,
     expected: correction,
+    schema: correctCorrespondenceObservationInputSchema,
     output: { observationId: correction.correctsId },
   },
   {
@@ -100,6 +108,10 @@ const cases = [
     command: mocks.read,
     input: query,
     expected: query,
+    schema: recordCorrespondenceObservationInputSchema.pick({
+      claimId: true,
+      correspondenceId: true,
+    }),
     output: { state: 'unknown', correspondenceId: query.correspondenceId },
   },
 ];
@@ -110,11 +122,12 @@ beforeEach(() => {
   mocks.audit.mockResolvedValue({ ok: true });
 });
 
-describe.each(cases)('$action.name', ({ action, command, input, expected, output }) => {
+describe.each(cases)('$action.name', ({ action, command, input, expected, output, schema }) => {
   it('passes only the input and the session authority to the existing command', async () => {
     command.mockResolvedValue({ ok: true, ...output });
     await expect(action(input)).resolves.toEqual({ success: true, data: output });
     expect(command).toHaveBeenCalledExactlyOnceWith(staff.session, staff.authority, expected);
+    expect(schema.parse(command.mock.calls[0][2])).toEqual(expected);
   });
 
   it.each([
@@ -200,6 +213,9 @@ it('maps a single tagged PDF and rejects a mixed evidence choice', async () => {
     ...observation,
     evidence: { documentId },
   });
+  expect(
+    recordCorrespondenceObservationInputSchema.parse(mocks.observation.mock.calls[0][2])
+  ).toEqual({ ...observation, evidence: { documentId } });
 });
 
 it('projects saved proof without returning tenant or recorder identity', async () => {

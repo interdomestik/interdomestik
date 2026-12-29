@@ -13,6 +13,7 @@ import {
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
 import { isKsGateProject, isMkGateProject } from './gate-project-identity';
+import { requireSeededHost } from './nine-role-actor';
 import { isLocalOfficeHttpUrl, requireOfficeDatabase } from './office-mk-document.fixture';
 import { openStaffCaseRow } from './staff-case-disclosures';
 
@@ -211,17 +212,10 @@ test('assigned staff record and reconcile the dispatch, delivery and correction'
   authenticatedPage,
   branchManagerPage,
 }, info) => {
-  test.skip(
-    !isKsGateProject(info.project.name) && !isMkGateProject(info.project.name),
-    'Recipient proof is scoped to the KS and MK gate tenants'
-  );
+  requireSeededHost(info, name => isKsGateProject(name) || isMkGateProject(name), 120_000);
   const { origin } = getProjectUrlInfo(info, null);
-  test.skip(
-    !isLocalOfficeHttpUrl(origin),
-    'Only a disposable local gate may write recipient proof fixtures'
-  );
+  info.skip(!isLocalOfficeHttpUrl(origin), 'Synthetic dispatch requires the local office DB');
   requireOfficeDatabase(origin);
-  test.setTimeout(120_000);
   const locale = isMkGateProject(info.project.name) ? 'mk' : 'sq';
   const copy = (locale === 'mk' ? mk : sq)['staff-correspondence'];
   const sample = caseCopy[locale];

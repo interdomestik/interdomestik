@@ -262,6 +262,9 @@
     "gate/claim-correspondence.spec.ts": [
       ["assigned staff record legal bases, document disclosure, and an overdue unanswered contact"]
     ],
+    "gate/claim-recipient-proof.spec.ts": [
+      ["assigned staff record and reconcile the dispatch, delivery and correction"]
+    ],
     "gate/claim-state-truth.spec.ts": [
       ["the office closed tab includes the refused case at phone width"],
       ["the owning member finds each named claim state placed and labelled"]
@@ -1591,6 +1594,9 @@
     ],
     "gate/claim-correspondence.spec.ts": [
       ["assigned staff record legal bases, document disclosure, and an overdue unanswered contact"]
+    ],
+    "gate/claim-recipient-proof.spec.ts": [
+      ["assigned staff record and reconcile the dispatch, delivery and correction"]
     ],
     "gate/claim-state-truth.spec.ts": [
       ["the office closed tab includes the refused case at phone width"],

@@ -107,6 +107,19 @@ function fillDispatch(withProof: boolean) {
   }
 }
 
+async function submitAndSettleLostDispatch() {
+  mocks.dispatch.mockRejectedValueOnce(new Error('Lost response'));
+  await act(() => {
+    submit(copy.entry.record);
+    return Promise.resolve();
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent(copy.feedback.failed);
+  expect(screen.getByRole('button', { name: copy.entry.record })).toHaveAttribute(
+    'aria-disabled',
+    'false'
+  );
+}
+
 it('reveals only the three proof fields on opt-in and keeps the ordinary request unchanged', async () => {
   render(registry(form()));
   expect(screen.queryByLabelText(proof.include)).not.toBeInTheDocument();
@@ -140,7 +153,6 @@ it('reveals only the three proof fields on opt-in and keeps the ordinary request
 });
 
 it('retries the exact lost dispatch and reads the saved ID on a different page', async () => {
-  mocks.dispatch.mockRejectedValueOnce(new Error('Lost response'));
   render(
     registry(
       <>
@@ -151,8 +163,7 @@ it('retries the exact lost dispatch and reads the saved ID on a different page',
   );
   fillDispatch(true);
   expect(screen.queryByText(/^Uploaded on /)).not.toBeInTheDocument();
-  submit(copy.entry.record);
-  expect(await screen.findByRole('alert')).toHaveTextContent(copy.feedback.failed);
+  await submitAndSettleLostDispatch();
   submit(copy.entry.record);
   const panel = await screen.findByTestId('recipient-proof');
   const view = within(panel);
@@ -165,11 +176,9 @@ it('retries the exact lost dispatch and reads the saved ID on a different page',
 });
 
 it('asks for reload when the payload changes after a lost answer', async () => {
-  mocks.dispatch.mockRejectedValueOnce(new Error('Lost response'));
   render(registry(form()));
   fillDispatch(true);
-  submit(copy.entry.record);
-  await screen.findByRole('alert');
+  await submitAndSettleLostDispatch();
   set(proof.destination, 'A different address');
   submit(copy.entry.record);
   expect(await screen.findByText(common.common.claimStatusErrors.conflict)).toBeVisible();
@@ -238,7 +247,6 @@ it('records delivery and a correction while keeping the older evidence readable'
 });
 
 it('uses the ordinary empty state for legacy entries and clears a waiting read when write access is lost', async () => {
-  const pending = Promise.withResolvers<object>();
   mocks.read.mockResolvedValueOnce({
     success: true,
     data: { state: 'unknown', correspondenceId: outbound.id },
@@ -246,12 +254,16 @@ it('uses the ordinary empty state for legacy entries and clears a waiting read w
   const view = render(registry(list(true, [outbound, { ...outbound, id: 'contact-b' }])));
   fireEvent.click(screen.getAllByRole('button', { name: proof.title })[0]);
   expect(await screen.findByText(copy.notRecorded)).toBeVisible();
-  mocks.read.mockReturnValueOnce(pending.promise);
+  let finishRead!: (result: object) => void;
+  const pendingRead = new Promise<object>(resolve => {
+    finishRead = resolve;
+  });
+  mocks.read.mockReturnValueOnce(pendingRead);
   submit(proof.title);
   expect(screen.getByText(copy.feedback.loading)).toBeVisible();
   view.rerender(registry(list(false)));
   await act(() => {
-    pending.resolve({ success: true, data: saved });
+    finishRead({ success: true, data: saved });
     return Promise.resolve();
   });
   expect(screen.queryByTestId('recipient-proof')).not.toBeInTheDocument();

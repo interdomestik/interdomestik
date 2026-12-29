@@ -892,6 +892,26 @@
     "evidence": "packages/domain-claims/src/claims/fulfil-information-request.ts:38",
     "proof": "9457cdebc581"
   },
+  "actions/staff-claims/recipient-proof.ts#correctCorrespondenceObservation": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/staff-claims/recipient-proof.ts:58",
+    "proof": "a5c79580796d"
+  },
+  "actions/staff-claims/recipient-proof.ts#readCorrespondenceRecipientProof": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/staff-claims/recipient-proof.ts:72",
+    "proof": "b346e2f7fdc0"
+  },
+  "actions/staff-claims/recipient-proof.ts#recordCorrespondenceObservation": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/staff-claims/recipient-proof.ts:38",
+    "proof": "83760f6af82f"
+  },
+  "actions/staff-claims/recipient-proof.ts#recordOutboundCorrespondenceWithProof": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/staff-claims/recipient-proof.ts:24",
+    "proof": "5aec6798e842"
+  },
   "actions/staff-claims/transition-evidence.ts#invalidateVehicleTransitionEvidence": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/staff-claims/transition-evidence.ts:37",

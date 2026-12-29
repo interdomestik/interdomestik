@@ -51,6 +51,8 @@ export function useRegisterMutation() {
     if (!pending && pathsNeedingRefresh.delete(pathname)) router.refresh();
   }, [pathname, pending, router]);
 
+  function run(write: () => ActionResult<unknown>, onSaved?: () => void): void;
+  function run<T>(write: () => ActionResult<T>, onSaved: (data: T | undefined) => void): void;
   function run<T>(write: () => ActionResult<T>, onSaved?: (data: T | undefined) => void) {
     if (inFlight.current || pending) return;
     inFlight.current = true;

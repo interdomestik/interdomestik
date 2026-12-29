@@ -161,10 +161,10 @@ export async function proveDispatchCommandScope(connections: Connection) {
     { viewer: actor(homeActor, 'staff', claim.tenant, otherBranch), claimId: claim.id },
     { viewer: actor(staffPeer, 'staff', claim.tenant, null), claimId: claim.id },
   ];
-  for (const {
+  async function assertDenied({
     viewer: { session, authority },
     claimId,
-  } of denials) {
+  }: (typeof denials)[number]) {
     assert.deepEqual(
       await api.recordOutboundCorrespondenceWithProof(session, authority, { ...input, claimId }),
       forbidden
@@ -182,4 +182,8 @@ export async function proveDispatchCommandScope(connections: Connection) {
       forbidden
     );
   }
+  const [wrongTenant, wrongBranch, unassigned] = denials;
+  await assertDenied(wrongTenant);
+  await assertDenied(wrongBranch);
+  await assertDenied(unassigned);
 }
