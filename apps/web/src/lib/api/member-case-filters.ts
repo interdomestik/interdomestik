@@ -15,3 +15,10 @@ export const MEMBER_STATUS_OPTIONS = {
   resolved: 'resolved',
   rejected: 'rejected',
 } as const satisfies { [Status in ClaimStatus]: Status };
+
+export type MemberNextRequest<Deadline = string> = {
+  claimId: string;
+  requestId: string;
+  requestedInformation: string;
+  dueAt: Deadline;
+};

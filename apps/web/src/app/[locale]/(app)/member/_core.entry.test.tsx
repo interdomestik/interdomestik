@@ -1,9 +1,10 @@
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTranslations } from 'next-intl/server';
+import type { ComponentProps } from 'react';
 
 const h = vi.hoisted(() => ({
   shell: vi.fn(),
@@ -12,6 +13,7 @@ const h = vi.hoisted(() => ({
   ),
   required: vi.fn(value => value),
   membership: vi.fn(),
+  list: vi.fn(),
   pending: vi.fn(() => Promise.resolve(null)),
   capture: vi.fn(),
   redirect: vi.fn((url: string) => {
@@ -46,7 +48,17 @@ vi.mock('@/components/shell/session', () => ({
   requireSessionOrRedirect: h.required,
 }));
 vi.mock('@/i18n/routing', () => ({
-  Link: h.pass,
+  Link: ({
+    children,
+    href,
+    className,
+    'data-testid': testId,
+  }: ComponentProps<'a'> & { 'data-testid'?: string }) => (
+    <a href={href} className={className} data-testid={testId}>
+      {children}
+    </a>
+  ),
+  getPathname: () => '/sq/member/claims',
   redirect: h.redirect,
   usePathname: () => '/member/claims',
   useRouter: () => ({ push: vi.fn() }),
@@ -56,10 +68,11 @@ vi.mock('./claims/new-case-entry.server', () => ({
     Promise.resolve({ href: '/member/claims/new', kind: 'case' })
   ),
 }));
-vi.mock('@tanstack/react-query', async importOriginal => ({
-  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
-  useQuery: () => ({}),
-}));
+vi.mock('@tanstack/react-query', async importOriginal => {
+  const actual = await importOriginal<typeof import('@tanstack/react-query')>();
+  const client = new actual.QueryClient();
+  return { ...actual, useQuery: () => ({}), useQueryClient: () => client };
+});
 vi.mock('@/components/shell/navigation-feedback', () => ({ NavigationFeedback: h.pass }));
 vi.mock('@/components/shell/account-tab-guard', () => ({ AccountTabGuard: h.pass }));
 vi.mock('@/i18n/messages', () => ({ APP_NAMESPACES: [], pickMessages: h.pick }));
@@ -73,6 +86,7 @@ vi.mock('@interdomestik/domain-member', () => ({ getMemberPortalMembership: h.me
 vi.mock('@interdomestik/domain-claims', () => ({
   getMemberPendingInformationRequest: h.pending,
 }));
+vi.mock('@/server/domains/claims/member-list', () => ({ getMemberCases: h.list }));
 vi.mock('@sentry/nextjs', () => ({ captureException: h.capture }));
 vi.mock('@interdomestik/ui', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/ui')>()),
@@ -82,9 +96,21 @@ vi.mock('@interdomestik/ui', async importOriginal => ({
 import DashboardLayout from './_core.entry';
 import ClaimsPage from './claims/_core.entry';
 
+function claimsPage(locale: string) {
+  h.session.mockResolvedValueOnce({
+    user: { id: 'fixture-member', role: 'member', tenantId: 'tenant_mk' },
+  });
+  return ClaimsPage({ params: Promise.resolve({ locale }), searchParams: Promise.resolve({}) });
+}
+
 describe('MemberDashboard layout role handling', () => {
   beforeEach(() => {
     vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-member-viewer-key');
+    h.list.mockResolvedValue({
+      rows: [],
+      memberCounts: { all: 0, 'your-turn': 0, office: 0, closed: 0 },
+      pagination: { page: 1, perPage: 10, totalCount: 0, totalPages: 0 },
+    });
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -92,19 +118,17 @@ describe('MemberDashboard layout role handling', () => {
 
   it('refuses before protected work when acceptance is missing', async () => {
     refuseAcceptance();
-    h.session.mockResolvedValueOnce({
-      user: { id: 'fixture-member', role: 'member', tenantId: 'tenant_mk' },
-    });
-    const tree = await ClaimsPage({ params: Promise.resolve({ locale: 'en' }) });
+    const tree = await claimsPage('en');
     expect(tree?.props).toMatchObject({
       refusal: { ok: false, failure: { code: 'acceptance_required' } },
     });
     expect(getTranslations).not.toHaveBeenCalled();
     expect(h.pending).not.toHaveBeenCalled();
+    expect(h.list).not.toHaveBeenCalled();
   });
 
   it('gives the claims title and list the same phone gutter without doubling desktop padding', async () => {
-    const { getByTestId } = render(await ClaimsPage({ params: Promise.resolve({ locale: 'sq' }) }));
+    const { getByTestId } = render(await claimsPage('sq'));
     const heading = getByTestId('page-title').closest('h1');
     const head = heading?.closest('[data-slot="page-head"]');
     const body = getByTestId('member-claims-body');
@@ -116,12 +140,11 @@ describe('MemberDashboard layout role handling', () => {
     expect(body.parentElement).not.toHaveClass('max-w-5xl', 'max-w-[40rem]');
   });
 
-  it('keeps the status filter buttons at least 44 pixels in both dimensions', async () => {
-    const { getByTestId } = render(await ClaimsPage({ params: Promise.resolve({ locale: 'sq' }) }));
-    expect(getByTestId('member-claims-filters-targets')).toHaveClass(
-      '[&_button]:min-h-11',
-      '[&_button]:min-w-11'
-    );
+  it('keeps the status filter links at least 44 pixels in both dimensions', async () => {
+    const { getByTestId } = render(await claimsPage('sq'));
+    const links = within(getByTestId('member-claims-filters-targets')).getAllByRole('link');
+    expect(links).toHaveLength(4);
+    for (const link of links) expect(link).toHaveClass('min-h-12', 'min-w-11');
   });
 
   it('gives the documents page the gutter of the frame', () => {
@@ -135,7 +158,7 @@ describe('MemberDashboard layout role handling', () => {
   });
 
   it.each(['en', 'sq', 'mk', 'sr', 'de'])('loads claims in %s', async locale => {
-    const page = render(await ClaimsPage({ params: Promise.resolve({ locale }) }));
+    const page = render(await claimsPage(locale));
 
     expect(getTranslations).toHaveBeenCalledTimes(2);
     expect(getTranslations).toHaveBeenNthCalledWith(1, { locale, namespace: 'claims' });

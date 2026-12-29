@@ -107,7 +107,7 @@ test('member owned cases remain accessible across dashboard, list and mobile acc
   await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
   const links = page
     .getByTestId('member-dashboard-ready')
-    .locator('a[href*="/member/claims/"]:not([href$="/new"])');
+    .locator('a[href*="/member/claims/"]:not([href$="/new"], [href*="/upload?"])');
   await expect(links.first()).toBeVisible();
   const detailHref = await links.first().getAttribute('href');
   expect(detailHref).toBeTruthy();
@@ -124,7 +124,10 @@ test('member owned cases remain accessible across dashboard, list and mobile acc
   await gotoApp(page, routes.memberClaims(testInfo), testInfo, {
     marker: 'member-claims-table-region',
   });
-  await expect(page.getByTestId('member-claims-table-region')).toBeVisible();
+  // The server streams the list in a hidden holder that goes once the page has its own.
+  const list = page.getByTestId('member-claims-table-region');
+  await expect(list).toHaveCount(1);
+  await expect(list).toBeVisible();
   await expect(page.locator(`a[href="${detailHref}"]`).first()).toBeVisible();
   // The phone's account menu is in the More sheet of the dock.
   await page.getByTestId('role-shell-bottom-nav').getByRole('button').click();
@@ -149,7 +152,7 @@ test('member case workspace keeps reading order and keyboard destinations at 320
   await gotoApp(page, routes.member(testInfo), testInfo, { marker: 'member-dashboard-ready' });
   const caseLinks = page
     .getByTestId('member-dashboard-ready')
-    .locator('a[href*="/member/claims/"]:not([href$="/new"])');
+    .locator('a[href*="/member/claims/"]:not([href$="/new"], [href*="/upload?"])');
   await expect(caseLinks.first()).toBeVisible();
   // One owned case is enough here; every detail assertion below stays unique and visible.
   await caseLinks.first().click();

@@ -156,6 +156,11 @@ export function MembershipSummary({
       detail={
         <>
           {membershipPlan()}
+          {membership?.sponsorCoverage && (
+            <span className="block" data-testid="membership-summary-sponsor">
+              {tPage('ops.sponsor_coverage_label')}
+            </span>
+          )}
           {displayedDay && !readFailed ? (
             <span className={styles.day} data-testid="membership-last-covered-day">
               {dayLabel}: {displayedDay}

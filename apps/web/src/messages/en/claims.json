@@ -378,6 +378,7 @@
         "addAnother": "Add another document"
       },
       "case": {
+        "whatConfirmed": "What has been confirmed?",
         "yourDeadline": "Your deadline",
         "deadlinePassed": "The office deadline has passed",
         "returned": "One step back",
@@ -437,6 +438,7 @@
         "requestGone": "This request of the office is no longer open. You can add the document to the case."
       },
       "received": {
+        "pendingReview": "Waiting for the office to review",
         "title": "The document was received",
         "what": "It checks the document. You see every change in the case.",
         "reference": "Case number",

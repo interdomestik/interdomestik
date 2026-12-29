@@ -5,7 +5,7 @@ import {
   MEMBER_CASE_LIMIT,
   type MemberCaseCandidate,
 } from './derive-member-case-page';
-import type { ClaimsListV2Filters } from './types';
+import type { MemberCasesFilters } from './types';
 
 const scope = { tenantId: 'tenant', userId: 'member', branchId: null, role: 'member' };
 function candidate(id: string, fields: Partial<MemberCaseCandidate> = {}): MemberCaseCandidate {
@@ -37,7 +37,7 @@ const requests = firstMemberRequests([
   request('waiting-later', 4),
   request('waiting-sooner-newer', 5, 'c'),
 ]);
-const ids = (options: Partial<ClaimsListV2Filters> = {}) =>
+const ids = (options: Partial<MemberCasesFilters> = {}) =>
   deriveMemberCasePage(candidates, requests, { ...scope, ...options }).page.map(
     ({ candidate }) => candidate.id
   );
@@ -126,4 +126,40 @@ describe('deriveMemberCasePage', () => {
     expect(waiting.page).toEqual([]);
     expect(waiting.memberCounts.capped).toBe(true);
   });
+});
+
+it('uses the smallest request ID at a tied deadline on every page and filter', () => {
+  const waiting = Array.from({ length: 11 }, (_, i) => candidate(`case-${10 - i}`));
+  const pending = firstMemberRequests(
+    Array.from({ length: 11 }, (_, i) =>
+      request(`case-${i}`, 2, `request-${String(i).padStart(2, '0')}`)
+    )
+  );
+  for (const memberBucket of [undefined, 'your-turn', 'office', 'closed'] as const) {
+    for (const page of [1, 2, 3]) {
+      const result = deriveMemberCasePage(waiting, pending, { ...scope, memberBucket, page });
+      expect(result).toHaveProperty('nextRequest', pending.get('case-0'));
+      if (page === 3) expect(result.page).toEqual([]);
+      if (page === 1 && !memberBucket) expect(result.page[0]?.candidate.id).toBe('case-0');
+    }
+  }
+});
+it('excludes earlier closed and draft requests and returns null when nobody is waiting', () => {
+  expect(deriveMemberCasePage(candidates, requests, scope)).toHaveProperty(
+    'nextRequest',
+    requests.get('waiting-sooner-newer')
+  );
+  expect(deriveMemberCasePage(candidates.slice(0, 3), requests, scope)).toHaveProperty(
+    'nextRequest',
+    null
+  );
+});
+it('selects the next request independently of the search match', () => {
+  const result = deriveMemberCasePage(
+    [candidate('hidden', { matchesSearch: false })],
+    firstMemberRequests([request('hidden', 1)]),
+    { ...scope, search: 'other' }
+  );
+  expect(result.page).toEqual([]);
+  expect(result).toHaveProperty('nextRequest', request('hidden', 1));
 });
