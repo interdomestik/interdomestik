@@ -138,6 +138,12 @@ test('assigned staff record and reconcile the dispatch, delivery and correction'
     await openRegister(staffPage, claim, info);
     await staffPage.setViewportSize({ width: 390, height: 900 });
     await recordBases(staffPage, copy, locale, sample);
+    // The legal bases stay open above the proof: they may not push the page sideways either.
+    await expectTextZoomFits(
+      staffPage,
+      staffPage.getByRole('region', { name: copy.authorities.title })
+    );
+    await staffPage.setViewportSize({ width: 390, height: 900 });
     const form = await prepareDispatch(staffPage, copy, sample);
     await loseDispatchAnswer(staffPage, form, copy, claim);
     const panel = entryPanel(staffPage, sample.party);

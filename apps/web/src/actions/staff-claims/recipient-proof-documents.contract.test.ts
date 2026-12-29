@@ -156,7 +156,7 @@ function writesToClaimDocuments(source: ts.SourceFile) {
   const unproved = (argument?: ts.Expression) => !argument || !isOtherTable(argument);
 
   function rawSqlWrite(text: string) {
-    return physicalTable.test(text) && rawWrite.test(text.replace(rowLock, ''));
+    return physicalTable.test(text) && rawWrite.test(text.replaceAll(rowLock, ''));
   }
 
   function sqlWrite(node: ts.Node) {
