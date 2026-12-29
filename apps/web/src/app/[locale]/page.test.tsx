@@ -9,7 +9,10 @@ const hoisted = vi.hoisted(() => ({
   admission: vi.fn(),
   footer: vi.fn(),
   session: vi.fn(),
-  messages: vi.fn(async () => ({})),
+  messages: vi.fn(
+    async ({ locale }: { locale: string }) =>
+      (await import(`@/messages/${locale}/nav.json`)).default
+  ),
   retired: vi.fn(),
   legacy: vi.fn(),
   runtime: vi.fn((_: unknown) => null),

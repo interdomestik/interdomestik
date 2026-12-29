@@ -52,6 +52,7 @@ export default async function HomePage({ params }: Props) {
   const neutralOtpHost = resolveNeutralOtpHost();
 
   const allMessages = await getMessages({ locale });
+  const { nav } = allMessages;
   const messages = {
     ...pickMessages(allMessages, BASE_NAMESPACES),
     ...pickMessages(allMessages, HOME_NAMESPACES),
@@ -81,7 +82,7 @@ export default async function HomePage({ params }: Props) {
         </PublicHomeScope>
         <Footer tenantId={countryTenantId} />
         <Suspense fallback={null}>
-          <PublicMobileNav />
+          <PublicMobileNav labels={{ ...nav.publicHome.bottomNav, services: nav.services }} />
         </Suspense>
       </main>
     </NextIntlClientProvider>

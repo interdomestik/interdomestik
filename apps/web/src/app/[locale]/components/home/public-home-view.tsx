@@ -7,6 +7,7 @@ import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
 import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import { HomeDisclosure } from './home-disclosure';
+import heroPhoto from './photos/s04.webp';
 import { PublicHomeBenefits } from './public-home-benefits';
 import { PublicHomeEntries } from './public-home-entries';
 import styles from './public-home.module.css';
@@ -27,14 +28,7 @@ export function PublicHomeView() {
             <p>{t('intro')}</p>
           </div>
           <div className={styles.heroMedia}>
-            <Image
-              src="/home/s04.webp"
-              alt=""
-              width={760}
-              height={346}
-              loading="eager"
-              unoptimized
-            />
+            <Image src={heroPhoto} alt="" width={760} height={346} loading="eager" unoptimized />
           </div>
         </div>
         <div className={styles.introBody}>

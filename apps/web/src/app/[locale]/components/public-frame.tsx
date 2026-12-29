@@ -23,7 +23,9 @@ export async function PublicFrame({
   children,
   locale,
 }: Readonly<{ children: ReactNode; locale: string }>) {
-  const messages = pickHeaderMessages(await getMessages({ locale }));
+  const allMessages = await getMessages({ locale });
+  const messages = pickHeaderMessages(allMessages);
+  const { nav } = allMessages;
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <NextIntlClientProvider messages={messages} locale={locale}>
@@ -37,11 +39,9 @@ export async function PublicFrame({
       <Suspense fallback={<Footer countryPending />}>
         <CountryFooter />
       </Suspense>
-      <NextIntlClientProvider messages={messages} locale={locale}>
-        <Suspense fallback={null}>
-          <PublicMobileNav />
-        </Suspense>
-      </NextIntlClientProvider>
+      <Suspense fallback={null}>
+        <PublicMobileNav labels={{ ...nav.publicHome.bottomNav, services: nav.services }} />
+      </Suspense>
     </div>
   );
 }

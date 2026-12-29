@@ -1,6 +1,5 @@
 import mkNav from '@/messages/mk/nav.json';
 import sqNav from '@/messages/sq/nav.json';
-import { createUseTranslationsMock } from '@/test/next-intl-mock';
 import { render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,9 +20,11 @@ vi.mock('@/i18n/routing', () => ({
     </a>
   ),
 }));
-vi.mock('next-intl', () => ({
-  useTranslations: createUseTranslationsMock(() => (context.locale === 'mk' ? mkNav : sqNav)),
-}));
+
+function mobileNav() {
+  const { nav } = context.locale === 'mk' ? mkNav : sqNav;
+  return <PublicMobileNav labels={{ ...nav.publicHome.bottomNav, services: nav.services }} />;
+}
 
 describe('PublicMobileNav', () => {
   beforeEach(() => {
@@ -39,7 +40,7 @@ describe('PublicMobileNav', () => {
     ['/help-now', 'Raporto', '/sq/help-now'],
   ])('marks only the current destination on %s', (pathname, label, href) => {
     context.pathname = pathname;
-    render(<PublicMobileNav />);
+    render(mobileNav());
 
     const navigation = screen.getByRole('navigation', { name: 'Navigimi publik' });
     expect(within(navigation).getAllByRole('link')).toHaveLength(4);
@@ -51,7 +52,7 @@ describe('PublicMobileNav', () => {
 
   it('uses the MK labels and locale prefix', () => {
     context.locale = 'mk';
-    render(<PublicMobileNav />);
+    render(mobileNav());
     expect(screen.getByRole('link', { name: 'Почетна' })).toHaveAttribute('href', '/mk');
     expect(screen.getByRole('link', { name: 'Услуги' })).toHaveAttribute('href', '/mk/services');
     expect(screen.getByRole('link', { name: 'Планови' })).toHaveAttribute('href', '/mk/pricing');
@@ -62,36 +63,36 @@ describe('PublicMobileNav', () => {
     'is absent on %s',
     pathname => {
       context.pathname = pathname;
-      render(<PublicMobileNav />);
+      render(mobileNav());
       expect(screen.queryByRole('navigation')).toBeNull();
     }
   );
 
   it('follows the session as it settles, changes account, fails and recovers', () => {
     context.useSession.mockReturnValue({ data: null, isPending: true });
-    const { rerender } = render(<PublicMobileNav />);
+    const { rerender } = render(mobileNav());
     expect(screen.queryByRole('navigation')).toBeNull();
 
     context.useSession.mockReturnValue({ data: null, isPending: false });
-    rerender(<PublicMobileNav />);
+    rerender(mobileNav());
     expect(screen.getByRole('navigation')).toBeVisible();
 
     context.useSession.mockReturnValue({
       data: { user: { id: 'synthetic-member', role: 'member' } },
     });
-    rerender(<PublicMobileNav />);
+    rerender(mobileNav());
     expect(screen.queryByRole('navigation')).toBeNull();
 
     context.useSession.mockReturnValue({ data: null, error: new Error('temporary failure') });
-    rerender(<PublicMobileNav />);
+    rerender(mobileNav());
     expect(screen.queryByRole('navigation')).toBeNull();
 
     context.useSession.mockReturnValue({ data: null, isRefetching: true });
-    rerender(<PublicMobileNav />);
+    rerender(mobileNav());
     expect(screen.queryByRole('navigation')).toBeNull();
 
     context.useSession.mockReturnValue({ data: null });
-    rerender(<PublicMobileNav />);
+    rerender(mobileNav());
     expect(screen.getByRole('navigation')).toBeVisible();
   });
 });

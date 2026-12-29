@@ -1,3 +1,4 @@
+import mkNav from '@/messages/mk/nav.json';
 import { render, screen } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { Suspense } from 'react';
@@ -17,7 +18,7 @@ vi.mock('next/headers', () => ({ headers: () => Promise.resolve(state.headers) }
 vi.mock('next-intl/server', () => ({
   getMessages: () =>
     Promise.resolve({
-      nav: { login: 'Најава' },
+      ...mkNav,
       pricing: { title: 'not for the header' },
       common: { localeSaveError: 'failed', localeSwitchUnsaved: 'unsaved', other: 'not for it' },
     }),
@@ -49,6 +50,11 @@ vi.mock('./home/footer', () => ({
     <footer data-tenant={tenantId ?? 'none'} />
   ),
 }));
+vi.mock('./home/public-mobile-nav', () => ({
+  PublicMobileNav: ({ labels }: { labels: Record<string, string> }) => (
+    <nav aria-label={labels.label} data-labels={JSON.stringify(labels)} />
+  ),
+}));
 
 type Element = ReactElement<Record<string, unknown>>;
 
@@ -71,11 +77,12 @@ describe('PublicFrame', () => {
 
   it('puts the home header before the page and gives it only its own texts', async () => {
     const frame = (await PublicFrame({ children: <main>page</main>, locale: 'mk' })) as Element;
-    const [head, page] = frame.props.children as Element[];
+    const [head, page, , bar] = frame.props.children as Element[];
     render(
       <>
         {head}
         {page}
+        {bar}
       </>
     );
     const banner = screen.getByRole('banner');
@@ -86,8 +93,16 @@ describe('PublicFrame', () => {
     const provider = screen.getByTestId('provider');
     expect(provider).toHaveAttribute('data-locale', 'mk');
     expect(JSON.parse(provider.dataset.messages!)).toEqual({
-      nav: { login: 'Најава' },
+      ...mkNav,
       common: { localeSaveError: 'failed', localeSwitchUnsaved: 'unsaved' },
+    });
+    const navigation = screen.getByRole('navigation', {
+      name: mkNav.nav.publicHome.bottomNav.label,
+    });
+    expect(provider).not.toContainElement(navigation);
+    expect(JSON.parse(navigation.dataset.labels!)).toEqual({
+      ...mkNav.nav.publicHome.bottomNav,
+      services: mkNav.nav.services,
     });
   });
 

@@ -3,6 +3,16 @@ import { formatNumber } from '@/lib/utils/number';
 import { ChevronRight } from 'lucide-react';
 import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
+import s01 from './photos/s01.webp';
+import s02 from './photos/s02.webp';
+import s03 from './photos/s03.webp';
+import s04 from './photos/s04.webp';
+import s05 from './photos/s05.webp';
+import s06 from './photos/s06.webp';
+import s07 from './photos/s07.webp';
+import s08 from './photos/s08.webp';
+import s09 from './photos/s09.webp';
+import s10 from './photos/s10.webp';
 import styles from './public-home-benefits.module.css';
 
 const GROUPS = [
@@ -10,6 +20,8 @@ const GROUPS = [
   { id: 'information', services: ['s04', 's01', 's02'] },
   { id: 'outside', services: ['s03', 's05', 's07', 's08', 's09', 's10'] },
 ] as const;
+
+const PHOTOS = { s01, s02, s03, s04, s05, s06, s07, s08, s09, s10 };
 
 const PHOTO_SIZES = {
   s01: { width: 480, height: 219 },
@@ -69,7 +81,7 @@ export function PublicHomeBenefits() {
                 <summary aria-describedby={`home-benefits-${id}-limit`}>
                   <span className={styles.media}>
                     <Image
-                      src={`/home/${service}.webp`}
+                      src={PHOTOS[service]}
                       alt={t(`services.${service}.alt`)}
                       {...PHOTO_SIZES[service]}
                       loading="lazy"

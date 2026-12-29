@@ -34,11 +34,15 @@ for (const javaScriptEnabled of [true, false]) {
       if (!javaScriptEnabled) return;
       await declineCookies(page);
 
-      for (const [group, members] of Object.entries(codes)) {
-        const section = benefits.locator(`[data-benefit-group="${group}"]`);
-        await expect(section.locator('details')).toHaveCount(members.length);
-        for (const code of members) await expect(section.locator(`#benefit-${code}`)).toBeVisible();
-      }
+      await Promise.all(
+        Object.entries(codes).flatMap(([group, members]) => {
+          const section = benefits.locator(`[data-benefit-group="${group}"]`);
+          return [
+            expect(section.locator('details')).toHaveCount(members.length),
+            ...members.map(code => expect(section.locator(`#benefit-${code}`)).toBeVisible()),
+          ];
+        })
+      );
       const limits = benefits.locator('[data-benefit-group] > p');
       await expect(limits.filter({ hasText: copy.outsideLimit })).toBeVisible();
       await expect(limits.filter({ hasText: copy.informationLimit })).toBeVisible();
