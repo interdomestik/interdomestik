@@ -17,11 +17,19 @@ export const SECTION_HISTORY = 'staff-status-history';
 export const SECTION_HEADING =
   'text-sm font-semibold uppercase tracking-wide text-muted-foreground';
 
+export const STAFF_CLAIM_QUEUE_DESTINATIONS = [
+  SECTION_CASE_BASIS,
+  SECTION_DOCUMENTS,
+  SECTION_MESSAGES,
+  SECTION_PROCEDURE,
+  SECTION_REQUESTS,
+] as const;
+
 export type StaffClaimSectionLabels = Readonly<{
   context: string;
   handling: string;
   history: string;
-  messages: string;
+  messages?: string;
   basis?: string;
   procedure?: string;
   requests: string;
@@ -40,7 +48,7 @@ export function buildStaffClaimSections(
     ...(isStaff ? [{ id: SECTION_HANDLING, label: labels.handling }] : []),
     { id: SECTION_REQUESTS, label: labels.requests },
     ...(isStaff && labels.documents ? [{ id: SECTION_DOCUMENTS, label: labels.documents }] : []),
-    ...(isStaff ? [{ id: SECTION_MESSAGES, label: labels.messages }] : []),
+    ...(isStaff && labels.messages ? [{ id: SECTION_MESSAGES, label: labels.messages }] : []),
     ...(isStaff && labels.basis ? [{ id: SECTION_CASE_BASIS, label: labels.basis }] : []),
     ...(isStaff && labels.procedure ? [{ id: SECTION_PROCEDURE, label: labels.procedure }] : []),
     { id: SECTION_CONTEXT, label: labels.context },

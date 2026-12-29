@@ -45,9 +45,12 @@ vi.mock('next/navigation', () => ({
     refresh: mocks.routerRefresh,
   }),
 }));
-async function renderPage(searchParams: Record<string, string | string[] | undefined> = {}) {
+async function renderPage(
+  searchParams: Record<string, string | string[] | undefined> = {},
+  locale = 'en'
+) {
   const tree = await StaffSupportHandoffsPage({
-    params: Promise.resolve({ locale: 'en' }),
+    params: Promise.resolve({ locale }),
     searchParams: Promise.resolve(searchParams),
   });
   render(tree);

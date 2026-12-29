@@ -1,5 +1,7 @@
 import {
   SECTION_CASE_BASIS,
+  SECTION_DOCUMENTS,
+  SECTION_MESSAGES,
   SECTION_PROCEDURE,
   SECTION_REQUESTS,
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
@@ -31,9 +33,28 @@ export function staffTaskLabels(t: Translate) {
     register: [t(TASK_KEYS.register), t('staff_queue.picture.open_follow_up')],
     review: [t(TASK_KEYS.review), t('staff_queue.picture.open_documents')],
     await: [t(TASK_KEYS.await), t('staff_queue.picture.open_request')],
-    contact: [t(TASK_KEYS.contact), t('staff_queue.picture.open_request')],
+    contact: [t(TASK_KEYS.contact), t('details.picture.open_message')],
     assign: [t(TASK_KEYS.assign)],
   };
+}
+
+export function staffQueueStepDestination(attention: AssignedClaimAttention) {
+  if (attention.task === 'register') {
+    return {
+      id: staffDeadlineSection(attention.deadline?.source ?? 'case_register'),
+      label: 'staff_queue.picture.open_follow_up',
+    };
+  }
+  if (attention.task === 'contact') {
+    return { id: SECTION_MESSAGES, label: 'details.picture.open_message' };
+  }
+  if (attention.task === 'await' || (!attention.task && attention.nextActor === 'member')) {
+    return { id: SECTION_REQUESTS, label: 'staff_queue.picture.open_request' };
+  }
+  if (attention.task === 'review' || (!attention.task && attention.nextActor === 'staff')) {
+    return { id: SECTION_DOCUMENTS, label: 'staff_queue.picture.open_documents' };
+  }
+  return null;
 }
 
 /** What to do next, only where the reads know it: nothing is written about nothing. */

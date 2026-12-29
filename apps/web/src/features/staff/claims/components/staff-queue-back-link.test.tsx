@@ -60,6 +60,35 @@ describe('staff claim back-link to the queue view, from tab history (1a n33)', (
     expect(backHref()).toBe('/mk/staff/claims?assigned=mine&status=court&page=3');
   });
 
+  it('returns to the handoffs and their filters after paging inside the case', () => {
+    fakeNavigation([
+      '/mk/staff/support-handoffs?assigned=mine&urgency=high&claim=linked&search=Арта+Бериша',
+      '/mk/staff/claims/claim-1',
+      '/mk/staff/claims/claim-1?evidencePage=2#staff-claim-documents',
+    ]);
+    render(header());
+    const href = new URL(backHref()!, window.location.origin);
+    expect(href.pathname).toBe('/mk/staff/support-handoffs');
+    expect(Object.fromEntries(href.searchParams)).toEqual({
+      assigned: 'mine',
+      urgency: 'high',
+      claim: 'linked',
+      search: 'Арта Бериша',
+    });
+  });
+
+  it('returns to an unfiltered handoff list in the case language', () => {
+    fakeNavigation(['/sq/staff/support-handoffs', '/mk/staff/claims/claim-1']);
+    render(header());
+    expect(backHref()).toBe('/mk/staff/support-handoffs');
+  });
+
+  it('retains the queue late facet on return', () => {
+    fakeNavigation(['/mk/staff/claims?view=late&page=2', '/mk/staff/claims/claim-1']);
+    render(header());
+    expect(backHref()).toBe('/mk/staff/claims?view=late&page=2');
+  });
+
   it('links to the plain queue for a deep link or new tab', () => {
     fakeNavigation(['/mk/staff/claims/claim-1']);
     render(header());
@@ -70,6 +99,33 @@ describe('staff claim back-link to the queue view, from tab history (1a n33)', (
     vi.stubGlobal('navigation', undefined);
     render(header());
     expect(backHref()).toBe('/mk/staff/claims');
+  });
+
+  it('returns to the native handoff referrer when the Navigation API is unavailable', () => {
+    vi.stubGlobal('navigation', undefined);
+    const origin = location.origin;
+    const referrer = vi
+      .spyOn(document, 'referrer', 'get')
+      .mockReturnValue(
+        origin +
+          '/sq/staff/support-handoffs?claim=linked&search=Arta+Berisha&next=https://example.test'
+      );
+    const arrival = vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+      {
+        name: origin + '/mk/staff/claims/claim-1',
+        entryType: 'navigation',
+        startTime: 0,
+        duration: 0,
+        toJSON: () => ({}),
+      },
+    ]);
+    try {
+      render(header());
+      expect(backHref()).toBe('/mk/staff/support-handoffs?claim=linked&search=Arta+Berisha');
+    } finally {
+      referrer.mockRestore();
+      arrival.mockRestore();
+    }
   });
 
   it('never carries the search text or hostile params, and drops mine for a branch manager', () => {
