@@ -3,7 +3,6 @@ import { reviewPublicFacts } from '../fixtures/public-facts';
 import { formatPilotDate } from '../../src/lib/utils/date';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
-import type { DoorClaim } from '../fixtures/one-door-data.fixture';
 import { seedMkCase, type Arta } from './arta-case.fixture';
 import { S3_JOURNEY_INCIDENT_DATE } from './member-staff-evidence-journey-cleanup.fixture';
 import { idaTarget } from './s5-saved-draft.fixture';
