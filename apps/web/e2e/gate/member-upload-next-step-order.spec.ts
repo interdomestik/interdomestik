@@ -11,6 +11,7 @@ import { countryOf, withUploadCase } from './member-upload-steps.fixture';
 test('a card upload followed by Back still lets a stale next step redirect', async ({
   authenticatedPage: page,
 }, info) => {
+  // Run this database-backed upload flow once per tenant in the full KS/SQ and MK/MK gates.
   test.skip(
     !['gate-ks-sq', 'gate-mk-mk'].includes(info.project.name),
     'The two member locale lanes own this fixture'
