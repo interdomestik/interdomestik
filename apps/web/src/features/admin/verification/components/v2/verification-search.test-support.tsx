@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Activity, StrictMode, type MouseEvent, type ReactNode } from 'react';
 import { vi } from 'vitest';
 
+import { OpsDrawer } from '@/components/ops';
 import type { CashVerificationRequestDTO } from '../../server/types';
 import { VerificationOpsCenterClient } from './VerificationOpsCenterClient';
 import { createRequest } from './verification-search.fixture';
@@ -12,6 +13,7 @@ const navigation = vi.hoisted(() => ({
   search: '',
   replace: vi.fn(),
   push: vi.fn(),
+  back: vi.fn(),
   refresh: vi.fn(),
 }));
 
@@ -22,7 +24,7 @@ vi.mock('next/navigation', () => ({
     replace: navigation.replace,
     push: navigation.push,
     refresh: navigation.refresh,
-    back: vi.fn(),
+    back: navigation.back,
     forward: vi.fn(),
     prefetch: vi.fn(),
   }),
@@ -74,9 +76,11 @@ vi.mock('./VerificationTableV2', () => ({
 vi.mock('../VerificationDetailsDrawer', () => ({
   VerificationDetailsDrawer: ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) =>
     isOpen ? (
-      <button type="button" data-testid="drawer-close" onClick={onClose}>
-        close
-      </button>
+      <OpsDrawer open={isOpen} onOpenChange={open => !open && onClose()} title="Payment">
+        <button type="button" data-testid="drawer-close" onClick={onClose}>
+          close
+        </button>
+      </OpsDrawer>
     ) : null,
 }));
 
@@ -131,6 +135,7 @@ export function resetHarness(): void {
   vi.useFakeTimers();
   navigation.replace.mockClear();
   navigation.push.mockClear();
+  navigation.back.mockClear();
   navigation.refresh.mockClear();
   setUrl('');
 }
@@ -150,6 +155,10 @@ export function replaceCalls(): ReplaceCall[] {
 
 export function pushCalls(): ReplaceCall[] {
   return navigation.push.mock.calls as unknown as ReplaceCall[];
+}
+
+export function backCalls(): number {
+  return navigation.back.mock.calls.length;
 }
 
 export function lastReplace(): ReplaceCall {

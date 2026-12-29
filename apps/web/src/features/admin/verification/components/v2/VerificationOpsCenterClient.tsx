@@ -41,6 +41,7 @@ export function VerificationOpsCenterClient({
     selectedId: selectedAttemptId,
     setSelectedId: baseSetSelectedId,
     clearSelectedId: baseClearSelectedId,
+    backToList,
   } = useOpsSelectionParam({ pushOnOpen: viewerRole === ROLES.branch_manager });
 
   // Shared responsive search: the draft stays editable while a navigation is
@@ -61,6 +62,9 @@ export function VerificationOpsCenterClient({
     pathname,
     initialDraft: initialParams.query,
     navigate: query => {
+      if (selectedAttemptId && !new URLSearchParams(query).has('selected') && backToList(query)) {
+        return;
+      }
       router.replace(`${pathname}?${query}`);
     },
   });
