@@ -8,15 +8,15 @@ it('selects renewal proof codes compatible with the frozen 0124 guard', () => {
     new URL('../../../database/drizzle/0124_wp14_membership_renewal_notices.sql', import.meta.url),
     'utf8'
   );
-  const array = (name: string) => {
-    const body = new RegExp(`\\b${name} constant text\\[\\] := ARRAY\\[([^\\]]+)\\]`, 'u').exec(
-      migration
-    )?.[1];
+  const array = (pattern: RegExp) => {
+    const body = pattern.exec(migration)?.[1];
     expect(body).toBeDefined();
     return [...(body ?? '').matchAll(/'([a-z_]+)'/gu)].map(([, code]) => code);
   };
-  expect([...definiteRenewalFailureCodes].sort()).toEqual(array('definite').sort());
-  expect([...definiteAuthorizedRenewalFailureCodes].sort()).toEqual([
+  const compareCodes = (left: string, right: string) => left.localeCompare(right, 'en');
+  const definite = array(/\bdefinite constant text\[\] := ARRAY\[([^\]]+)\]/u);
+  expect([...definiteRenewalFailureCodes].sort(compareCodes)).toEqual(definite.sort(compareCodes));
+  expect([...definiteAuthorizedRenewalFailureCodes].sort(compareCodes)).toEqual([
     'email_suppressed',
     'email_unconfigured',
     'render_failed',
@@ -25,7 +25,8 @@ it('selects renewal proof codes compatible with the frozen 0124 guard', () => {
     'smtp_pre_acceptance',
     'transport_deadline_elapsed',
   ]);
-  expect(array('ambiguous').every(code => !provesNotAccepted(code))).toBe(true);
+  const ambiguous = array(/\bambiguous constant text\[\] := ARRAY\[([^\]]+)\]/u);
+  expect(ambiguous.every(code => !provesNotAccepted(code))).toBe(true);
   expect(definiteRenewalFailureCodes.every(code => provesNotAccepted(code))).toBe(true);
   expect(PROVEN_NOT_ACCEPTED).toContain('push_rejected');
 });
