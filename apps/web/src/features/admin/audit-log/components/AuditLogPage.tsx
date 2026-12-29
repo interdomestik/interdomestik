@@ -14,6 +14,12 @@ import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
 import {
+  AuditCodeLabel,
+  auditCodeKey,
+  otherAuditActionKey,
+  type AuditCodeTranslator,
+} from './audit-code-labels';
+import {
   buildAuditLogQuery,
   parseAuditLogSearch,
   type AuditLogSearchInput,
@@ -30,7 +36,13 @@ function AuditLogRecord({
   item,
   t,
   currentQuery,
-}: Readonly<{ item: AuditLogRow; t: AuditLogT; currentQuery: string }>) {
+  translateCode,
+}: Readonly<{
+  item: AuditLogRow;
+  t: AuditLogT;
+  currentQuery: string;
+  translateCode: AuditCodeTranslator;
+}>) {
   const { entityId, entityType } = item;
   const isPayment =
     entityType === 'payment_attempt' && entityId && toLinkPathSegment(entityId) === entityId;
@@ -42,7 +54,7 @@ function AuditLogRecord({
 
   return (
     <div>
-      {entityType}
+      <AuditCodeLabel field="entityType" code={entityType} translate={translateCode} />
       {entityId && <div className="break-all text-sm text-muted-foreground">{entityId}</div>}
       {isPayment && (
         <Link
@@ -64,12 +76,14 @@ function AuditLogContent({
   t,
   locale,
   currentQuery,
+  translateCode,
 }: Readonly<{
   ok: boolean;
   items: AuditLogRow[];
   t: AuditLogT;
   locale: string;
   currentQuery: string;
+  translateCode: AuditCodeTranslator;
 }>) {
   if (!ok) {
     return (
@@ -108,13 +122,25 @@ function AuditLogContent({
                 {item.actorName ?? item.actorId ?? t('system_actor')}
               </span>
               {item.actorRole && (
-                <div className="text-sm text-muted-foreground">{item.actorRole}</div>
+                <div className="text-sm text-muted-foreground">
+                  <AuditCodeLabel
+                    field="actorRole"
+                    code={item.actorRole}
+                    translate={translateCode}
+                  />
+                </div>
               )}
             </div>,
             <span key="action" className="tabular-nums">
-              {item.action}
+              <AuditCodeLabel field="action" code={item.action} translate={translateCode} />
             </span>,
-            <AuditLogRecord key="record" item={item} t={t} currentQuery={currentQuery} />,
+            <AuditLogRecord
+              key="record"
+              item={item}
+              t={t}
+              currentQuery={currentQuery}
+              translateCode={translateCode}
+            />,
             item.branchName ?? t('no_branch'),
           ],
         }))}
@@ -148,8 +174,10 @@ export async function AuditLogPage({
 }: Readonly<{ locale: string; search?: AuditLogSearchInput }>): Promise<React.JSX.Element> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !canAccessAuditLog(session.user.role)) notFound();
-  const t = await getTranslations({ locale, namespace: 'admin.auditLog' });
-  const tCommon = await getTranslations({ locale, namespace: 'common' });
+  const [t, translateCode] = await Promise.all([
+    getTranslations({ locale, namespace: 'admin.auditLog' }),
+    getTranslations({ locale }),
+  ]);
   const parsed = parseAuditLogSearch(search);
   const result = await readAuditLog(parsed);
   const items = result.success ? (result.data?.items ?? []) : [];
@@ -165,6 +193,7 @@ export async function AuditLogPage({
       t={t}
       locale={locale}
       currentQuery={currentQuery}
+      translateCode={translateCode}
     />
   );
 
@@ -178,7 +207,7 @@ export async function AuditLogPage({
           className="flex flex-wrap items-end gap-2"
           data-testid="audit-log-filters"
         >
-          <div className="grid min-w-0 gap-1">
+          <div className="grid min-w-0 max-w-full gap-1">
             <label htmlFor="audit-log-action" className="text-sm font-medium">
               {t('filters.action')}
             </label>
@@ -189,11 +218,16 @@ export async function AuditLogPage({
               className="min-h-11 w-full rounded-md border bg-background px-3"
             >
               <option value="">{t('filters.all_actions')}</option>
-              {actions.map(name => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
+              {actions.map(code => {
+                const key = auditCodeKey('action', code);
+                return (
+                  <option key={code} value={code}>
+                    {key
+                      ? translateCode(key)
+                      : [translateCode(otherAuditActionKey), code].join(' · ')}
+                  </option>
+                );
+              })}
             </select>
           </div>
           <div className="grid min-w-0 gap-1">
@@ -237,7 +271,7 @@ export async function AuditLogPage({
           data-testid="audit-log-next"
           className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
         >
-          {tCommon('next')}
+          {translateCode('common.next')}
         </Link>
       )}
     </div>

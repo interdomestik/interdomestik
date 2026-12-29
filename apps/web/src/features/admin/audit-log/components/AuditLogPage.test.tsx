@@ -1,5 +1,8 @@
+import { createTranslator } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.unmock('next-intl');
 
 const hoisted = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -12,8 +15,28 @@ const hoisted = vi.hoisted(() => ({
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: hoisted.getSession } } }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }));
 vi.mock('next/navigation', () => ({ notFound: hoisted.notFound }));
-vi.mock('next-intl/server', () => ({ getTranslations: async () => (key: string) => key }));
+vi.mock('next-intl/server', () => ({
+  getTranslations: ({ locale, namespace }: { locale: string; namespace?: string }) => {
+    if (locale === 'en') return Promise.resolve((key: string) => key);
+    return loadMessagesForNamespaces(
+      locale,
+      [
+        'admin-audit-log',
+        'admin-branches',
+        'admin-leads',
+        'admin-failed-deliveries',
+        'admin-users',
+        'agent-crm',
+        'claims',
+        'common',
+        'nav',
+      ],
+      { strict: true }
+    ).then(messages => createTranslator({ locale, messages, namespace }));
+  },
+}));
 vi.mock('@/i18n/routing', () => ({
+  routing: { defaultLocale: 'sq' },
   Link: ({ children, href }: { children: unknown; href: string }) => (
     <a href={href}>{children as string}</a>
   ),
@@ -21,6 +44,7 @@ vi.mock('@/i18n/routing', () => ({
 vi.mock('@/components/admin/admin-page-header', () => ({ AdminPageHeader: () => null }));
 vi.mock('@/actions/audit-log', () => ({ listAuditLog: hoisted.list }));
 
+import { loadMessagesForNamespaces } from '@/i18n/messages';
 import { AuditLogPage } from './AuditLogPage';
 
 const render = async (search?: Parameters<typeof AuditLogPage>[0]['search']) =>
@@ -60,7 +84,7 @@ describe('AuditLogPage', () => {
     expect(html.match(/data-testid="audit-log-row"/g)).toHaveLength(2);
     for (const text of [
       'Gazmend',
-      'claim.status_changed',
+      'admin.failedDeliveries.kinds.claim_status_changed',
       'claim-9',
       'Skopje',
       'no_branch',
@@ -72,6 +96,82 @@ describe('AuditLogPage', () => {
     expect(html).toContain('id="audit-log-from"');
     expect(html).toContain('id="audit-log-to"');
   });
+
+  it.each([
+    {
+      locale: 'sq',
+      approval: 'Pagesa u miratua.',
+      other: 'Veprim tjetër',
+      admin: 'Administratori',
+      payment: 'Përpjekje pagese',
+    },
+    {
+      locale: 'mk',
+      approval: 'Уплатата е одобрена.',
+      other: 'Друго дејство',
+      admin: 'Администратор',
+      payment: 'Обид за уплата',
+    },
+  ])(
+    'renders known and legacy codes in $locale and submits the original action value',
+    async ({ locale, approval, other, admin, payment }) => {
+      const action = 'VERIFY_PAYMENT_APPROVE';
+      const unsafe = '<img src=x onerror=alert(1)>';
+      const unknown = 'old.event';
+      hoisted.list.mockResolvedValue({
+        success: true,
+        data: {
+          items: [
+            { ...row, action, entityType: 'payment_attempt' },
+            {
+              ...row,
+              id: 'audit-2',
+              action: unsafe,
+              entityType: 'old_record',
+              actorRole: 'old_role',
+            },
+            { ...row, id: 'audit-3', action: unknown },
+          ],
+          cursor: null,
+          actions: [action, unknown, unsafe],
+        },
+      });
+
+      document.body.innerHTML = renderToStaticMarkup(
+        await AuditLogPage({ locale, search: { action } })
+      );
+      const [knownRow, unsafeRow, oldRow] = document.querySelectorAll(
+        '[data-testid="audit-log-row"]'
+      );
+      expect(knownRow?.textContent).toContain(approval);
+      expect(knownRow?.textContent).toContain(admin);
+      expect(knownRow?.textContent).toContain(payment);
+      expect(knownRow?.textContent).not.toContain(action);
+      for (const [item, code] of [
+        [unsafeRow, unsafe],
+        [oldRow, unknown],
+      ] as const) {
+        expect(item?.textContent).toContain(other);
+        expect(item?.querySelector('[data-office-cell="action"] code')?.textContent).toBe(code);
+      }
+      expect(unsafeRow?.textContent).toContain('old_record');
+      expect(unsafeRow?.textContent).toContain('old_role');
+      expect(unsafeRow?.querySelector('img')).toBeNull();
+      const form = document.querySelector<HTMLFormElement>('[data-testid="audit-log-filters"]');
+      const options = Array.from(form?.querySelectorAll('select[name="action"] option') ?? []);
+      expect(options.map(option => option.getAttribute('value'))).toEqual([
+        '',
+        action,
+        unknown,
+        unsafe,
+      ]);
+      expect(options[1]?.textContent).toBe(approval);
+      expect(options[2]?.textContent).toContain(other);
+      expect(options[2]?.textContent).toContain(unknown);
+      expect(new FormData(form ?? undefined).get('action')).toBe(action);
+      expect(hoisted.list).toHaveBeenCalledWith({ limit: 50, action });
+    }
+  );
 
   it.each([null, 'super_admin', 'staff', 'branch_manager', 'agent', 'member'])(
     'answers %s with a 404 before any read',
