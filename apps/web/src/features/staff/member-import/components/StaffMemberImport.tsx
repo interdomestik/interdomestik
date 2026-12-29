@@ -112,7 +112,7 @@ function Opened({ expected }: Readonly<{ expected: string }>): React.JSX.Element
   return (
     <div ref={region} {...focus} className="min-w-0">
       <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {announcement}
+        {notice ? t('loadError') : announcement}
       </p>
       <div
         className="space-y-8"

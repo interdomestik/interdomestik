@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request } from '@playwright/test';
 import {
   expectFirstCheckRefusedAfterAccountChange,
   isAction,
@@ -268,22 +268,33 @@ if (managedRun) {
 
     test('refuses visibly while the session read is unavailable', async ({ openAs, tenant }) => {
       const page = await openAs('staff', SCREEN);
-      await region(page).locator('input[type="file"]').setInputFiles(syntheticSheet(tenant, 2));
-      await expect(region(page).getByTestId('staff-import-check')).toBeEnabled();
+      const screen = region(page);
+      const sheet = syntheticSheet(tenant, 2);
+      const checkButton = screen.getByTestId('staff-import-check');
+      const notice = screen.getByTestId('staff-import-account-notice');
+      await screen.locator('input[type="file"]').setInputFiles(sheet);
       const before = await committedEffects();
+      const requests: Request[] = [];
+      page.on('request', request => requests.push(request));
       await withRefusedSessionReads(async () => {
-        await region(page).getByTestId('staff-import-check').click();
-        // The proxy may send the request to sign-in, or the action may fail: both end here.
-        const refused = region(page).getByTestId('staff-import-result-failed');
-        await expect(refused.or(page.getByTestId('auth-ready'))).toBeVisible();
+        await checkButton.click();
+        await expect(notice).toBeVisible();
+        const message = await notice.innerText();
+        await expect(page.getByRole('status').filter({ hasText: message })).toHaveCount(1);
+        await expect(notice.getByRole('button')).toHaveCount(0);
+        await expect(checkButton).toBeEnabled();
+        await expect(
+          screen.getByTestId('staff-import-chosen-file').filter({ hasText: sheet.name })
+        ).toBeVisible();
         await expect(page.getByTestId('staff-import-eligible')).toHaveCount(0);
         expect(await committedEffects()).toEqual(before);
+        expect(requests.filter(isAction)).toHaveLength(0);
       });
-      // The same request works again, so the refusal came from the session read alone.
-      const again = await openAs('staff', SCREEN);
-      await check(again, syntheticSheet(tenant, 2));
-      await expect(region(again).getByTestId('staff-import-eligible')).toBeVisible();
+      await checkButton.click();
+      await expect(screen.getByTestId('staff-import-eligible')).toBeVisible();
+      await expect(notice).toHaveCount(0);
       expect(await committedEffects()).toEqual(before);
+      expect(requests.filter(isAction)).toHaveLength(1);
     });
   });
 }

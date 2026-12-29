@@ -98,6 +98,9 @@ export function MemberImportDecisionDialog({
               </div>
             </fieldset>
           )}
+          <p aria-live="polite" aria-atomic="true" className="sr-only">
+            {notice ? t('loadError') : ''}
+          </p>
           {notice && (
             <ImportRetryCard testId="import-review-dialog-notice" title={t('loadError')} beside />
           )}
