@@ -18,7 +18,7 @@ function sources(dir: string): string[] {
       return /^(?:__.*__|test|fixtures?|mocks?|seed.*)$/.test(entry.name) ? [] : sources(path);
     }
     return /\.tsx?$/.test(entry.name) &&
-      !/\.(?:test|spec|d)\.|(?:fixture|test-support|test-helper|bootstrap|mocks)\.[^.]+$/.test(
+      !/(?:\.(?:test|spec|d)\.)|(?:(?:fixture|test-support|test-helper|bootstrap|mocks)\.[^.]+$)/.test(
         entry.name
       )
       ? [path]

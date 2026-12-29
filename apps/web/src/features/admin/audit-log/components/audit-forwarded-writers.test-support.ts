@@ -46,12 +46,12 @@ const finiteSources: readonly [AuditField, string, RegExp, ((code: string) => st
     database + '/case-grant-document-audit.ts',
     /CASE_GRANT_DOCUMENT_ENTITY_TYPES = new Set\(\[([\s,'\w.]+)\]/g,
   ],
-  ['action', web + '/app/api/documents/document-access-model.ts', /'(document\.(?:[\w]+))'/g],
+  ['action', web + '/app/api/documents/document-access-model.ts', /'(document\.\w+)'/g],
   ['action', database + '/domain-event-audit-projection.ts', /event\.eventName !== '([\w.]+)'/g],
   [
     'action',
     'packages/domain-leads/src/cash-decision-state.ts',
-    /^  (\w+): '\w+',/gm,
+    /^ {2}(\w+): '\w+',/gm,
     code => 'VERIFY_PAYMENT_' + code.toUpperCase(),
   ],
   [
