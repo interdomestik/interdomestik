@@ -1,4 +1,3 @@
-import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { createSignedUploadCore } from '@/app/api/uploads/_core';
 import { logAuditEvent } from '@/lib/audit';
@@ -50,11 +49,24 @@ const uuid = '7ca276d7-63a4-479b-a2a5-46f6568ab474';
 const nanoid = 'evidenceAbc0123456789';
 const session = { user: { id: 'member-1', role: 'member' } };
 const tenantId = 'tenant_home';
-const authority = mintTestTenantAuthority(tenantId, { userId: session.user.id, role: 'member' });
+type TenantAuthority = Parameters<typeof createSignedUploadUrl>[0]['authority'];
+// Minted by the test file: only a test may mint an authority.
+let authority: TenantAuthority;
+function actAs(
+  mint: (tenant: string, claims: { userId: string; role: string }) => TenantAuthority
+) {
+  authority = mint(tenantId, { userId: session.user.id, role: 'member' });
+}
 const bucket = 'claim-evidence';
 const fileSize = 1024;
-const common = { actorId: session.user.id, authority, bucket, fileSize, tenantId };
-const signer = { ...common, claimId: caseId, fileName, mimeType, logPrefix: '[member/claims]' };
+const common = () => ({ actorId: session.user.id, authority, bucket, fileSize, tenantId });
+const signer = () => ({
+  ...common(),
+  claimId: caseId,
+  fileName,
+  mimeType,
+  logPrefix: '[member/claims]',
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -78,25 +90,25 @@ function signLegacy(claimId?: string, userId = session.user.id) {
 }
 
 function runSharedSigner(claimId: string) {
-  const args = { ...signer, claimId, readClaimId: claimId };
+  const args = { ...signer(), claimId, readClaimId: claimId };
   return createSignedUploadUrl(args);
 }
 
 function confirmInitial() {
   const storagePath = buildEvidenceStoragePath({
-    ...common,
+    ...common(),
     shape: 'initial',
     fileId: nanoid,
     fileName,
   });
   const uploadIntentToken = initialIntent.createInitialClaimUploadIntentToken({
-    ...common,
+    ...common(),
     fileId: nanoid,
     mimeType,
     storagePath,
   });
   return validateInitialClaimEvidenceUpload({
-    ...common,
+    ...common(),
     expectedBucket: bucket,
     file: {
       id: nanoid,
@@ -113,10 +125,10 @@ function confirmInitial() {
 }
 
 function confirmAssigned() {
-  const storagePath = buildEvidenceStoragePath({ ...signer, shape: 'assigned', fileId: uuid });
-  const fields = { ...signer, fileId: uuid, storagePath };
+  const storagePath = buildEvidenceStoragePath({ ...signer(), shape: 'assigned', fileId: uuid });
+  const fields = { ...signer(), fileId: uuid, storagePath };
   return validateConfirmedClaimUpload({
-    ...signer,
+    ...signer(),
     readClaimId: caseId,
     confirmation: {
       ...fields,
@@ -144,6 +156,7 @@ function failAuditFallback() {
 }
 
 export {
+  actAs,
   failLegacyIntent,
   failAuditFallback,
   mocks,

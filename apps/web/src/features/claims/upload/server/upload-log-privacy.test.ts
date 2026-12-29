@@ -1,6 +1,8 @@
 import { inspect } from 'node:util';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { expect, it, vi } from 'vitest';
 import {
+  actAs,
   mocks,
   fileName,
   entityId,
@@ -23,6 +25,8 @@ import {
   failLegacyIntent,
   failAuditFallback,
 } from './upload-log-privacy.test-support';
+
+actAs(mintTestTenantAuthority);
 
 const signingFailure = { ok: false, status: 500, error: 'Failed to create signed upload URL' };
 const sharedFailure = { success: false, status: 500, error: 'evidence_upload_failed' };

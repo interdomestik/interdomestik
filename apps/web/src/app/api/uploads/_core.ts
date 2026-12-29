@@ -1,5 +1,5 @@
 import { safeErrorClass } from '@interdomestik/domain-communications/server-error';
-import { isOpaqueUploadLogId } from '@/features/claims/upload/server/upload-log-id';
+import { isOpaqueUploadLogId } from '@/lib/storage/upload-log-id';
 import { isClaimUploadPaused } from '@/features/claims/upload/server/claim-upload-cutover';
 import { and, claims, eq } from '@interdomestik/database';
 import {

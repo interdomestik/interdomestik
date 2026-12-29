@@ -1,5 +1,5 @@
 import { safeErrorClass } from '@interdomestik/domain-communications/server-error';
-import { isOpaqueUploadLogId } from './upload-log-id';
+import { isOpaqueUploadLogId } from '@/lib/storage/upload-log-id';
 import type { EvidenceCheckResult } from './claim-upload-intent';
 
 function numberFromMetadata(value: unknown): number | null {

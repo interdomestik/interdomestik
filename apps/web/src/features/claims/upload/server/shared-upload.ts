@@ -7,7 +7,7 @@ export {
 } from './confirmed-claim-upload-validation';
 export { hasPersistedClaimDocument } from './claim-document-replay';
 import { validateApprovedUpload } from './refuse-unapproved-upload';
-import { isOpaqueUploadLogId } from './upload-log-id';
+import { isOpaqueUploadLogId } from '@/lib/storage/upload-log-id';
 export { validateStoredObject } from './stored-object-validation';
 import { LOCALES } from '@/i18n/locales';
 import { safeErrorClass } from '@interdomestik/domain-communications/server-error';
