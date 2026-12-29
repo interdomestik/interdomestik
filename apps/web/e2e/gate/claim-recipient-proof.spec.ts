@@ -83,8 +83,8 @@ async function recordObservation(page: Page, panel: Locator, copy: Copy, sample:
   );
 }
 
-async function expectFitted(page: Page, panel: Locator, width: number) {
-  await page.setViewportSize({ width, height: 900 });
+async function expectFitted(page: Page, panel: Locator, width: number, height = 900) {
+  await page.setViewportSize({ width, height });
   await expect(panel).toBeVisible();
   expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
   // Same limit as before; a page that scrolls sideways names the elements that stick out.
@@ -112,7 +112,13 @@ async function expectTextZoomFits(page: Page, panel: Locator) {
     return previous;
   });
   try {
-    await expectFitted(page, panel, 320);
+    // A short and a tall phone, before and after the panel's end is scrolled into view.
+    for (const height of [800, 900]) {
+      await page.evaluate(() => scrollTo(0, 0));
+      await expectFitted(page, panel, 320, height);
+      await panel.evaluate(node => node.scrollIntoView({ block: 'end' }));
+      await expectFitted(page, panel, 320, height);
+    }
   } finally {
     await page.evaluate(size => {
       document.documentElement.style.fontSize = size;
