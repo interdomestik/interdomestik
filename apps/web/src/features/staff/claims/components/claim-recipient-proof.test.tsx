@@ -285,9 +285,9 @@ it.each(['49', '49.125'])('uses the displayed UTC instant in a correction (:%s)'
   fillDispatch(true);
   submit(copy.entry.record);
   const panel = within(await screen.findByTestId('recipient-proof'));
-  const displayed = await panel.findAllByText(/\(14:30.* UTC\)/);
+  const displayed = await panel.findAllByText(/\(14:30[\d:.]* UTC\)/);
   expect(displayed).toHaveLength(2);
-  const clock = displayed[1].textContent?.match(/\(([^ ]+) UTC\)/)?.[1];
+  const clock = displayed[1].textContent?.match(/\(([\d:.]+) UTC\)/)?.[1];
   expect(clock).toBe(`14:30:${seconds}`);
   submit(proof.correct);
   set(proof.eventAt, `2026-01-02T${clock}`);
