@@ -41,6 +41,16 @@ vi.mock('next-intl/server', () => ({
 import AgentClientsPage from './_core.entry';
 
 describe('/agent/clients list header', () => {
+  it('heads the list as Clients', async () => {
+    render(
+      await AgentClientsPage({
+        params: Promise.resolve({ locale: 'sq' }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('clients');
+  });
+
   it('does not render enrollment CTA during pilot', async () => {
     const element = await AgentClientsPage({
       params: Promise.resolve({ locale: 'en' }),
@@ -67,7 +77,11 @@ describe('/agent/clients list header', () => {
 
       render(element);
 
-      expect(sections).toHaveBeenLastCalledWith({ users: [], canOpenProfiles: expected });
+      expect(sections).toHaveBeenLastCalledWith({
+        users: [],
+        canOpenProfiles: expected,
+        search: undefined,
+      });
     }
   );
 });
@@ -95,6 +109,18 @@ describe('/agent/clients?filter=renewals', () => {
     authorize.mockResolvedValueOnce(actor);
     await expect(open()).rejects.toThrow('notFound');
     expect(renewalRead).not.toHaveBeenCalled();
+  });
+
+  it('retains the renewal filter and search at the selected profile', async () => {
+    authorize.mockResolvedValueOnce(authorized);
+    renewalRead.mockResolvedValueOnce([
+      { id: 'client-1', name: 'Example', email: 'test@example.test' },
+    ]);
+    render(await open());
+    expect(screen.getByTestId('agent-renewal-list').querySelector('a')).toHaveAttribute(
+      'href',
+      '/agent/clients/client-1?search=Example&filter=renewals'
+    );
   });
 
   it('reads through session authority and reports a read failure instead of an empty list', async () => {
