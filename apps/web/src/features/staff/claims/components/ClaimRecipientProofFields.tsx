@@ -2,6 +2,7 @@
 
 import type { readCorrespondenceRecipientProof } from '@/actions/staff-claims/recipient-proof';
 import { formatPilotDateTime } from '@/lib/utils/date';
+import { cn } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { RegisterInput, RegisterSelect } from './case-register-controls';
 
@@ -13,8 +14,8 @@ export function ClaimRecipientProofFields({
 }: Readonly<{ included: boolean; onChange: (checked: boolean) => void }>) {
   const t = useTranslations('staff-correspondence');
   return (
-    <fieldset className="grid min-w-0 gap-3 rounded-md border p-3 sm:col-span-2 sm:grid-cols-2 [&_input:not([type=checkbox])]:min-h-11 [&_select]:min-h-11">
-      <label className="flex min-h-11 items-center gap-2 font-medium sm:col-span-2">
+    <fieldset className="grid min-w-0 grid-cols-1 gap-3 rounded-md border p-3 sm:col-span-2 [&_input:not([type=checkbox])]:min-h-11 [&_select]:min-h-11">
+      <label className="flex min-h-11 items-center gap-2 font-medium">
         <input
           type="checkbox"
           name="recipientProof"
@@ -47,14 +48,12 @@ export function ClaimRecipientProofFields({
               </option>
             ))}
           </RegisterSelect>
-          <div className="min-w-0 sm:col-span-2">
-            <RegisterInput
-              name="sourceReference"
-              label={t('proof.sourceReference')}
-              maxLength={1000}
-              required
-            />
-          </div>
+          <RegisterInput
+            name="sourceReference"
+            label={t('proof.sourceReference')}
+            maxLength={1000}
+            required
+          />
         </>
       )}
     </fieldset>
@@ -78,41 +77,43 @@ export function ClaimRecipientDispatchDetails({
   return (
     <>
       <ol className="grid gap-2" data-testid="recipient-proof-state" data-state={proof.state}>
-        {steps.map(step => (
-          <li
-            key={step}
-            aria-current={step === proof.state ? 'step' : undefined}
-            className="flex items-center gap-2 text-sm font-medium"
-          >
-            <span
-              className="grid size-6 shrink-0 place-items-center rounded-full bg-muted"
-              aria-hidden="true"
+        {steps.map(step => {
+          const reached =
+            step === 'sent' || step === proof.state || (step === 'delivered' && deliveryRecorded);
+          return (
+            <li
+              key={step}
+              aria-current={step === proof.state ? 'step' : undefined}
+              className={cn(
+                'flex items-center gap-2 text-sm font-medium',
+                !reached && 'text-card-foreground/75'
+              )}
             >
-              {step === 'sent' || step === proof.state || (step === 'delivered' && deliveryRecorded)
-                ? '✓'
-                : '·'}
-            </span>
-            {t(`proof.${step}`)}
-          </li>
-        ))}
+              <span
+                className={cn(
+                  'grid size-6 shrink-0 place-items-center rounded-full',
+                  reached
+                    ? 'bg-[hsl(var(--success-soft))] text-[hsl(var(--success-soft-foreground))]'
+                    : 'bg-muted'
+                )}
+                aria-hidden="true"
+              >
+                {reached ? '✓' : '·'}
+              </span>
+              {t(`proof.${step}`)}
+            </li>
+          );
+        })}
       </ol>
-      <dl className="grid gap-2 text-sm sm:grid-cols-2">
+      <dl className="grid gap-2 text-sm">
         <div>
-          <dt className="font-medium">{t('proof.destination')}</dt>
+          <dt className="sr-only">{t('proof.destination')}</dt>
           <dd>{proof.destination}</dd>
         </div>
         <div>
-          <dt className="font-medium">{t('proof.addressSource')}</dt>
+          <dt className="sr-only">{t('proof.addressSource')}</dt>
           <dd>
             {t(`proof.${proof.addressSource}`)} · {proof.sourceReference}
-          </dd>
-        </div>
-        <div>
-          <dt className="font-medium">{t('direction.outbound')}</dt>
-          <dd>
-            <time dateTime={proof.occurredAt}>
-              {formatPilotDateTime(proof.occurredAt, locale, '')}
-            </time>
           </dd>
         </div>
       </dl>

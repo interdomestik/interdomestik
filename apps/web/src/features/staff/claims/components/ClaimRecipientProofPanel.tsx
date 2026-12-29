@@ -1,8 +1,8 @@
 'use client';
 
 import { readCorrespondenceRecipientProof } from '@/actions/staff-claims/recipient-proof';
-import { formatPilotDateTime } from '@/lib/utils/date';
-import { Button } from '@interdomestik/ui';
+import { formatPilotDateTimeWithUtc } from '@/lib/utils/date';
+import { Button, cn } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   createContext,
@@ -52,51 +52,58 @@ function ObservationHistory({
 }>) {
   const t = useTranslations('staff-correspondence');
   const locale = useLocale();
-  const corrected = new Set(observations.map(row => row.correctsId));
   if (observations.length === 0) return null;
+  const observationIds = new Set(observations.map(row => row.id));
+  const corrections = new Map(
+    observations.flatMap(row => (row.correctsId ? [[row.correctsId, row] as const] : []))
+  );
   return (
     <div className="grid gap-2">
       <h5 className="font-semibold">{t('proof.history')}</h5>
       <ol className="grid gap-2">
-        {observations.map(row => (
-          <li
-            key={row.id}
-            id={`recipient-observation-${row.id}`}
-            className="grid gap-1 rounded-md border p-2 text-sm"
-          >
-            <p className="font-medium">
-              {t(`proof.${row.kind === 'correction' ? 'corrected' : row.kind}`)}
-            </p>
-            <time dateTime={row.eventAt}>{formatPilotDateTime(row.eventAt, locale, '')}</time>
-            {row.evidenceDocumentId && (
-              <p>{names.get(row.evidenceDocumentId) ?? t('citedDocument')}</p>
-            )}
-            {row.receiptReference && <p>{row.receiptReference}</p>}
-            {row.attestation && <p className="whitespace-pre-wrap">{row.attestation}</p>}
-            {corrected.has(row.id) && <p>{t('proof.corrected')}</p>}
-            {row.correctsId && (
-              <>
-                <a
-                  className="flex min-h-11 w-fit items-center underline"
-                  href={`#recipient-observation-${row.correctsId}`}
+        {observations.map(row => {
+          if (row.correctsId && observationIds.has(row.correctsId)) return null;
+          const correction = corrections.get(row.id);
+          return (
+            <li key={row.id} className="grid gap-2 rounded-md border p-2 text-sm">
+              <div className={cn('grid gap-1', correction && 'text-card-foreground/75')}>
+                <p className="font-medium">
+                  {t(`proof.${row.kind === 'correction' ? 'corrected' : row.kind}`)}
+                </p>
+                <time dateTime={row.eventAt}>
+                  {formatPilotDateTimeWithUtc(row.eventAt, locale, '')}
+                </time>
+                {row.evidenceDocumentId && (
+                  <p>{names.get(row.evidenceDocumentId) ?? t('citedDocument')}</p>
+                )}
+                {row.receiptReference && <p>{row.receiptReference}</p>}
+                {row.attestation && <p className="whitespace-pre-wrap">{row.attestation}</p>}
+                {row.correctionReason && (
+                  <p className="whitespace-pre-wrap">{row.correctionReason}</p>
+                )}
+              </div>
+              {correction && (
+                <div className="grid gap-1 border-t pt-2">
+                  <p className="font-medium">{t('proof.corrected')}</p>
+                  <time dateTime={correction.eventAt}>
+                    {formatPilotDateTimeWithUtc(correction.eventAt, locale, '')}
+                  </time>
+                  <p className="whitespace-pre-wrap">{correction.correctionReason}</p>
+                </div>
+              )}
+              {row.active && onCorrect && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-fit"
+                  onClick={() => onCorrect(row.id)}
                 >
-                  {t('proof.corrected')}
-                </a>
-                <p className="whitespace-pre-wrap">{row.correctionReason}</p>
-              </>
-            )}
-            {row.active && onCorrect && (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 w-fit"
-                onClick={() => onCorrect(row.id)}
-              >
-                {t('proof.correct')}
-              </Button>
-            )}
-          </li>
-        ))}
+                  {t('proof.correct')}
+                </Button>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
@@ -202,7 +209,7 @@ export function ClaimRecipientProofPanel({
             <Button
               type="button"
               variant="outline"
-              className="min-h-11 w-fit max-w-full whitespace-normal"
+              className="h-auto min-h-11 w-full whitespace-normal"
               onClick={() => openEditor('observation')}
             >
               {t('proof.addObservation')}

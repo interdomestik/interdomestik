@@ -2,7 +2,7 @@
 
 import { createClientUuidV4 } from '@/lib/client-request-id';
 import type { ActionResult } from '@/lib/safe-action';
-import { Button, Input } from '@interdomestik/ui';
+import { Button, Input, cn } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -144,12 +144,13 @@ export function RegisterSubmit({
 
 export function RegisterInput({
   label,
+  className,
   ...props
 }: ComponentProps<typeof Input> & { label: string }) {
   return (
-    <label className="grid min-w-0 content-start gap-1 text-sm font-medium">
+    <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm font-medium [overflow-wrap:anywhere]">
       {label}
-      <Input {...props} />
+      <Input className={cn('min-w-0 max-w-full', className)} {...props} />
     </label>
   );
 }
@@ -157,13 +158,17 @@ export function RegisterInput({
 export function RegisterSelect({
   label,
   children,
+  className,
   ...props
 }: ComponentProps<'select'> & { label: string }) {
   return (
-    <label className="grid min-w-0 content-start gap-1 text-sm font-medium">
+    <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm font-medium [overflow-wrap:anywhere]">
       {label}
       <select
-        className="h-10 min-w-0 rounded-md border border-slate-500 bg-background px-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+        className={cn(
+          'h-10 w-full min-w-0 max-w-full rounded-md border border-slate-500 bg-background px-2 focus-visible:outline-2 focus-visible:outline-offset-2',
+          className
+        )}
         {...props}
       >
         {children}

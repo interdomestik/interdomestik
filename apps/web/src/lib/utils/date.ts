@@ -46,6 +46,10 @@ export function formatPilotDate(value: DateValue, locale: string, fallback: stri
   const date = parseDate(value);
   if (!date) return fallback;
   const { day, month, year } = dateParts(date);
+  return formatCalendarDate(day, month, year, locale);
+}
+
+function formatCalendarDate(day: string, month: string, year: string, locale: string): string {
   return locale === 'en' ? `${month}/${day}/${year}` : `${day}.${month}.${year}`;
 }
 
@@ -54,6 +58,26 @@ export function formatPilotDateTime(value: DateValue, locale: string, fallback: 
   if (!date) return fallback;
   const { hour, minute } = dateParts(date);
   return `${formatPilotDate(date, locale, fallback)} ${hour}:${minute}`;
+}
+
+export function formatPilotDateTimeWithUtc(
+  value: DateValue,
+  locale: string,
+  fallback: string
+): string {
+  const date = parseDate(value);
+  if (!date) return fallback;
+  const local = formatPilotDateTime(date, locale, fallback);
+  const [utcDay, utcClock] = date.toISOString().split('T');
+  const utcTime = utcClock.slice(0, 5);
+  if (utcDay === pilotDateKey(date)) return `${local} (${utcTime} UTC)`;
+  const utcDate = formatCalendarDate(
+    utcDay.slice(-2),
+    utcDay.slice(-5, -3),
+    utcDay.slice(0, -6),
+    locale
+  );
+  return `${local} (${utcDate} ${utcTime} UTC)`;
 }
 
 /** Locale-specific medium date and short time for server-rendered displays with full ICU. */

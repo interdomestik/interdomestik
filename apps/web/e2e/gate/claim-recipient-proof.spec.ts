@@ -59,10 +59,22 @@ async function loseDispatchAnswer(page: Page, form: Locator, copy: Copy) {
   }
 }
 
-async function recordObservation(panel: Locator, copy: Copy, sample: Sample) {
+async function recordObservation(page: Page, panel: Locator, copy: Copy, sample: Sample) {
   await panel.getByRole('button', { name: copy.proof.addObservation }).click();
   const form = panel.getByRole('form');
   await expect(form.getByRole('heading', { name: copy.proof.title })).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const [fieldsetWidth, dateWidth, kindWidth] = await Promise.all(
+    [
+      form.locator('fieldset'),
+      form.getByLabel(copy.proof.eventAt),
+      form.getByLabel(copy.proof.observationKind),
+    ].map(async field => (await field.boundingBox())?.width ?? 0)
+  );
+  expect(fieldsetWidth).toBeGreaterThan(0);
+  expect(dateWidth).toBeGreaterThanOrEqual(fieldsetWidth - 1);
+  expect(kindWidth).toBeCloseTo(dateWidth, 0);
+  await page.setViewportSize({ width: 390, height: 900 });
   await form.getByLabel(copy.proof.eventAt).fill(currentUtc());
   await form.getByLabel(copy.proof.receiptReference).fill(sample.receipt);
   await form.getByLabel(copy.proof.attestation).fill(sample.note);
@@ -141,7 +153,7 @@ test('assigned staff record and reconcile the dispatch, delivery and correction'
     ).toBeVisible();
     await expectTextZoomFits(staffPage, panel);
     await expectFitted(staffPage, panel, 390);
-    await recordObservation(panel, copy, sample);
+    await recordObservation(staffPage, panel, copy, sample);
     await expectFitted(staffPage, panel, 1440);
     await correctObservation(panel, copy, sample);
 

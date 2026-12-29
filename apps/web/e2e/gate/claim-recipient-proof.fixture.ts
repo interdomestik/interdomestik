@@ -86,8 +86,7 @@ export async function withProofCase(
   }
 }
 
-// Right after saving, the panel stands above the list until the page refresh moves it into the
-// saved entry. Only the panel inside the entry is settled.
+// Scope the panel to the saved entry once the register has refreshed.
 export function entryPanel(page: Page, entryText: string) {
   return page
     .getByTestId('staff-correspondence-entry')
