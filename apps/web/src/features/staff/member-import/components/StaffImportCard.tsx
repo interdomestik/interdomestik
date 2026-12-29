@@ -1,6 +1,7 @@
 'use client';
 
 import { ImportRetryCard } from '@/components/membership/member-import-retry-card';
+import type { ImportAct } from '@/components/membership/use-member-import-act';
 import { useTranslations } from 'next-intl';
 import type { Dispatch } from 'react';
 import { viewOf, type Event, type ImportRequest, type State } from '../staff-import-state';
@@ -49,7 +50,7 @@ export function StaffImportCard({
   dispatch,
   asking,
   over,
-}: Readonly<{ state: State; dispatch: Dispatch<Event>; asking: boolean; over: boolean }>) {
+}: Readonly<{ state: State; dispatch: ImportAct<Event>; asking: boolean; over: boolean }>) {
   const t = useTranslations('sponsors.memberImportStaff');
   const { flow, request, owed } = state;
   const view = viewOf(state);

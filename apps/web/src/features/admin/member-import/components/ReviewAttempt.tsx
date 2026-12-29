@@ -1,13 +1,14 @@
 'use client';
 
 import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
+import { CANCEL_IMPORT_ASK, type ImportAct } from '@/components/membership/use-member-import-act';
 import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useId, useState, type Dispatch } from 'react';
+import { useId, useState } from 'react';
 import { canSend, type Event, type Owed, type State } from '../review/review-state';
 import { useReviewText } from './use-review-text';
 
-type Props = Readonly<{ owed: Owed; dispatch: Dispatch<Event>; asking: boolean }>;
+type Props = Readonly<{ owed: Owed; dispatch: ImportAct<Event>; asking: boolean }>;
 
 /** The original request as an answer of this epoch returned it. Without one there is nothing. */
 function OriginalFacts({ shown }: Pick<Owed, 'shown'>) {
@@ -130,7 +131,10 @@ export function OpenCard({ owed, dispatch, asking }: Props) {
             variant="secondary"
             aria-expanded={leaving}
             data-testid="import-review-leave-open"
-            onClick={() => setLeaving(shown => !shown)}
+            onClick={() => {
+              dispatch(CANCEL_IMPORT_ASK);
+              setLeaving(shown => !shown);
+            }}
           >
             {t('backOpen')}
           </Button>
@@ -143,7 +147,11 @@ export function OpenCard({ owed, dispatch, asking }: Props) {
                 aria-describedby={warningId}
                 data-testid="import-review-leave"
                 disabled={asking}
-                onClick={() => dispatch({ type: 'leave', confirmed: true })}
+                onClick={({ currentTarget }) =>
+                  dispatch(() =>
+                    currentTarget.isConnected ? { type: 'leave', confirmed: true } : null
+                  )
+                }
               >
                 {t('open.leave')}
               </Button>

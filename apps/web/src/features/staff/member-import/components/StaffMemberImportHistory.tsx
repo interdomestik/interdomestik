@@ -2,17 +2,18 @@
 
 import { MemberImportEmpty } from '@/components/membership/member-import-empty';
 import { MemberImportDetails } from '@/components/membership/member-import-details';
+import type { ImportAct } from '@/components/membership/use-member-import-act';
 import { MemberImportPages } from '@/components/membership/member-import-pages';
 import { Facts, StatusTag, statusTone } from '@/components/membership/member-import-card';
 import { toPilotDateTimeAttribute } from '@/lib/utils/date';
 import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useId, type Dispatch } from 'react';
+import { useId } from 'react';
 import type { StaffImports, StaffSubmission } from '../staff-import-contract';
 import { canCorrect, statusOf, type Event, type State } from '../staff-import-state';
 import { useStaffImportText } from './use-staff-import-text';
 
-type Props = Readonly<{ state: State; dispatch: Dispatch<Event> }>;
+type Props = Readonly<{ state: State; dispatch: ImportAct<Event> }>;
 
 function Instant({ value }: Readonly<{ value: string }>) {
   const text = useStaffImportText();
@@ -98,12 +99,13 @@ export function StaffMemberImportHistory({
       ) : (
         <Items state={state} dispatch={dispatch} items={list.submissions} />
       )}
-      <MemberImportPages
+      <MemberImportPages<Event>
         label={t('title')}
         page={page}
         more={list.hasMore}
         busy={busy || asking}
-        onPage={next => dispatch({ type: 'page', page: next })}
+        dispatch={dispatch}
+        toEvent={next => ({ type: 'page', page: next })}
       />
     </section>
   );

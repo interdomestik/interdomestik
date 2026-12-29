@@ -2,10 +2,11 @@
 
 import { statusTone, StatusTag } from '@/components/membership/member-import-card';
 import { MemberImportEmpty } from '@/components/membership/member-import-empty';
+import type { ImportAct } from '@/components/membership/use-member-import-act';
 import { MemberImportPages } from '@/components/membership/member-import-pages';
 import { MemberImportRows } from '@/components/membership/member-import-rows';
 import { useTranslations } from 'next-intl';
-import { Fragment, useId, type Dispatch } from 'react';
+import { Fragment, useId } from 'react';
 import type { ReviewItem } from '../review/review-contract';
 import { statusOf, type Event, type State } from '../review/review-state';
 import { Instant } from './ReviewQueue';
@@ -73,7 +74,7 @@ export function MemberImportReviewHistory({
   state,
   dispatch,
   asking,
-}: Readonly<{ state: State; dispatch: Dispatch<Event>; asking: boolean }>) {
+}: Readonly<{ state: State; dispatch: ImportAct<Event>; asking: boolean }>) {
   const t = useTranslations('sponsors.memberImportReview.history');
   const id = useId();
   const { lists, pages, read } = state.scope;
@@ -90,12 +91,13 @@ export function MemberImportReviewHistory({
       ) : (
         <Items state={state} items={lists.history} />
       )}
-      <MemberImportPages
+      <MemberImportPages<Event>
         label={t('title')}
         page={pages.historyPage}
         more={lists.moreHistory}
         busy={asking || read !== 'ready'}
-        onPage={historyPage => dispatch({ type: 'page', pages: { historyPage } })}
+        dispatch={dispatch}
+        toEvent={historyPage => ({ type: 'page', pages: { historyPage } })}
       />
     </section>
   );

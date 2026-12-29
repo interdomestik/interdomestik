@@ -1,9 +1,10 @@
 'use client';
 
 import { MemberImportRows } from '@/components/membership/member-import-rows';
+import { CANCEL_IMPORT_ASK, type ImportAct } from '@/components/membership/use-member-import-act';
 import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useId, useState, type Dispatch } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { Checked, Event, State } from '../staff-import-state';
 import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
 import { useStaffImportText } from './use-staff-import-text';
@@ -24,12 +25,13 @@ export function ConfirmCard({
   checked: Checked;
   expiresAt: number;
   unresolved: boolean;
-  dispatch: Dispatch<Event>;
+  dispatch: ImportAct<Event>;
   asking: boolean;
 }>) {
   const t = useTranslations('sponsors.memberImportStaff');
   const text = useStaffImportText();
   const [verified, setVerified] = useState(false);
+  const verification = useRef<HTMLInputElement>(null);
   const verifyId = useId();
   const { groups, predecessor } = checked;
   const rows = groups.reduce((sum, group) => sum + group.rowCount, 0);
@@ -61,7 +63,11 @@ export function ConfirmCard({
               type="button"
               data-testid="staff-import-submit"
               disabled={asking || !verified || state.scope.read !== 'ready'}
-              onClick={() => dispatch({ type: 'submit', verified })}
+              onClick={() =>
+                dispatch(() =>
+                  verification.current?.checked ? { type: 'submit', verified: true } : null
+                )
+              }
             >
               {t(unresolved ? 'reconfirm.submit' : 'steps.send')}
             </Button>
@@ -114,10 +120,14 @@ export function ConfirmCard({
         <p>{t('eligible.expires', { time: text.time(expiresAt) })}</p>
         <label htmlFor={verifyId} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
           <input
+            ref={verification}
             id={verifyId}
             type="checkbox"
             checked={verified}
-            onChange={event => setVerified(event.target.checked)}
+            onChange={event => {
+              setVerified(event.currentTarget.checked);
+              dispatch(CANCEL_IMPORT_ASK);
+            }}
             className="size-6 shrink-0 accent-[hsl(var(--primary))]"
           />
           <span>{t('verify')}</span>

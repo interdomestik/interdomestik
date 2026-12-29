@@ -1,5 +1,6 @@
 'use client';
 
+import { readWithinImportDeadline } from '@/components/membership/member-import-ask';
 import { hold, recall } from '@/components/membership/member-import-sealed';
 import { useMemberImportSession } from '@/components/membership/member-import-session';
 import {
@@ -19,8 +20,11 @@ import { reduce } from './staff-import-reducer';
 import { rules, type Event, type Proof, type State } from './staff-import-state';
 
 const ENDED = { type: 'ended' } as const;
-const prepare = async (event: Event): Promise<Event> =>
-  event.type === 'check' ? { ...event, copy: await copyImportFile(event.of) } : event;
+async function prepare(event: Event, signal: AbortSignal): Promise<Event | null> {
+  if (event.type !== 'check') return event;
+  const copy = await readWithinImportDeadline(signal, () => copyImportFile(event.of));
+  return copy === undefined ? null : { ...event, copy };
+}
 
 function proofOf({ flow, owed }: State): Proof | null {
   if (owed) return owed.proof;
@@ -48,7 +52,7 @@ export function useStaffImport(expected: string) {
     [current]
   );
   const gate = useMemberImportAct(scope, dispatch, gated, prepare, ENDED);
-  const { takeTicket } = gate;
+  const { act, takeTicket } = gate;
   const sent = useRef({ request: 0, sessions: 0 });
 
   useLayoutEffect(() => {
@@ -87,11 +91,16 @@ export function useStaffImport(expected: string) {
   useEffect(() => {
     if (token === undefined || expiresAt === undefined) return;
     const timer = setTimeout(
-      () => flushSync(() => dispatch({ type: 'expired', token })),
+      () => {
+        const present = proofOf(current.current);
+        if (present?.token === token && present.expiresAt === expiresAt) {
+          flushSync(() => act({ type: 'expired', token }));
+        }
+      },
       Math.max(0, expiresAt - Date.now())
     );
     return () => clearTimeout(timer);
-  }, [token, expiresAt]);
+  }, [act, current, token, expiresAt]);
 
   return { state, ...gate };
 }

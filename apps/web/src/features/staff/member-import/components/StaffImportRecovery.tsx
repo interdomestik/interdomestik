@@ -1,14 +1,15 @@
 'use client';
 
+import { CANCEL_IMPORT_ASK, type ImportAct } from '@/components/membership/use-member-import-act';
 import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useId, useState, type Dispatch } from 'react';
+import { useId, useState } from 'react';
 import type { Event, Owed } from '../staff-import-state';
 import { Facts, ImportStatusCard } from '@/components/membership/member-import-card';
 import { FormatIssues } from './StaffImportDiagnostics';
 import { useStaffImportText } from './use-staff-import-text';
 
-type Props = Readonly<{ owed: Owed; dispatch: Dispatch<Event>; asking: boolean }>;
+type Props = Readonly<{ owed: Owed; dispatch: ImportAct<Event>; asking: boolean }>;
 
 /** A submission nobody has confirmed. The outcome comes first; renewal only after one check. */
 export function OpenCard({ owed, dispatch, asking }: Props) {
@@ -57,7 +58,10 @@ export function OpenCard({ owed, dispatch, asking }: Props) {
             variant="secondary"
             aria-expanded={leaving}
             data-testid="staff-import-choose-other"
-            onClick={() => setLeaving(open => !open)}
+            onClick={() => {
+              dispatch(CANCEL_IMPORT_ASK);
+              setLeaving(open => !open);
+            }}
           >
             {t('chooseOther')}
           </Button>
@@ -70,7 +74,11 @@ export function OpenCard({ owed, dispatch, asking }: Props) {
                 aria-describedby={warningId}
                 data-testid="staff-import-leave"
                 disabled={asking}
-                onClick={() => dispatch({ type: 'leave', confirmed: true })}
+                onClick={({ currentTarget }) =>
+                  dispatch(() =>
+                    currentTarget.isConnected ? { type: 'leave', confirmed: true } : null
+                  )
+                }
               >
                 {t('abandon.leave')}
               </Button>

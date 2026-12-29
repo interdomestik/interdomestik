@@ -2,6 +2,7 @@
 
 import { ImportStatusCard } from '@/components/membership/member-import-card';
 import { MemberImportEmpty } from '@/components/membership/member-import-empty';
+import type { ImportAct } from '@/components/membership/use-member-import-act';
 import { MemberImportPages } from '@/components/membership/member-import-pages';
 import { OfficeNextAction } from '@/components/office/office-next-action';
 import { toPilotDateTimeAttribute } from '@/lib/utils/date';
@@ -82,7 +83,7 @@ export function ReviewQueue({
 }: Readonly<{
   state: State;
   flow: Extract<Flow, { at: 'queue' }>;
-  dispatch: Dispatch<Event>;
+  dispatch: ImportAct<Event>;
   asking?: boolean;
 }>) {
   const t = useTranslations('sponsors.memberImportReview.queue');
@@ -130,12 +131,13 @@ export function ReviewQueue({
           </RowList>
         </div>
       )}
-      <MemberImportPages
+      <MemberImportPages<Event>
         label={t('title')}
         page={page}
         more={more}
         busy={asking || state.scope.read !== 'ready'}
-        onPage={pendingPage => dispatch({ type: 'page', pages: { pendingPage } })}
+        dispatch={dispatch}
+        toEvent={pendingPage => ({ type: 'page', pages: { pendingPage } })}
       />
     </ImportStatusCard>
   );

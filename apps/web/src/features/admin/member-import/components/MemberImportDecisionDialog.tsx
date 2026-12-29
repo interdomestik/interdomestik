@@ -14,6 +14,7 @@ type Props = Readonly<{
   dispatch: Dispatch<Event>;
   asking?: boolean;
   notice?: boolean;
+  checkingDecision?: boolean;
 }>;
 
 // The shared layer has no confirm dialog in the form of the prototype yet: a sheet at the foot of a
@@ -34,6 +35,7 @@ export function MemberImportDecisionDialog({
   dispatch,
   asking = false,
   notice = false,
+  checkingDecision = false,
 }: Props) {
   const t = useTranslations('sponsors.memberImportReview');
   const shared = useTranslations('sponsors.memberImportStaff');
@@ -122,7 +124,7 @@ export function MemberImportDecisionDialog({
               type="button"
               variant="outline"
               data-testid="import-review-cancel"
-              disabled={sending}
+              disabled={sending && !checkingDecision}
               onClick={close}
             >
               {t('dialog.cancel')}

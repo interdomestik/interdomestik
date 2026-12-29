@@ -76,7 +76,7 @@ export function useMemberImportList<Pages, Lists>({
       queueMicrotask(() => {
         if (!scope.currentRead() || sent.current === id) return;
         sent.current = id;
-        confirm(scope.currentRead, send, () => deliver(LOST));
+        confirm(scope.currentRead, send, () => flushSync(() => listed(id, LOST)));
       });
     }
   }, [reading, bind, confirm, takeTicket, read, listed]);

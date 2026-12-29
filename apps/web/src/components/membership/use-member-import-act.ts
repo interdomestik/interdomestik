@@ -1,15 +1,21 @@
 import { useCallback, useRef, useState, type Dispatch } from 'react';
 import { flushSync } from 'react-dom';
+import { isAccountTabLeaving } from '@/lib/account-tab-browser';
 import { askSamePerson, type AccountAnswer } from './member-import-ask';
 import type { useMemberImportScope } from './use-member-import-scope';
 
 type Scope = Pick<ReturnType<typeof useMemberImportScope>, 'bind' | 'end'>;
 
+export const CANCEL_IMPORT_ASK = Symbol('cancel import ask');
+type DeferredPress<Event> = () => Event | null;
+type ImportIntent<Event> = Event | DeferredPress<Event> | typeof CANCEL_IMPORT_ASK;
+export type ImportAct<Event> = (event: ImportIntent<Event>) => void;
+
 export function useMemberImportAct<Event extends { type: string }>(
   scope: Scope,
   dispatch: Dispatch<Event>,
   gated: (event: Event) => boolean,
-  prepare: (event: Event) => Event | Promise<Event>,
+  prepare: (event: Event, signal: AbortSignal) => Event | null | Promise<Event | null>,
   ended: Event
 ) {
   const [asking, setAsking] = useState(false);
@@ -24,15 +30,26 @@ export function useMemberImportAct<Event extends { type: string }>(
     (valid: () => boolean, deliver: (answer: AccountAnswer) => void, cancel?: AbortSignal) => {
       const { expected, signal, alive } = bind();
       if (!signal) return;
-      const run = async () => {
-        const answer = await askSamePerson({
+      const question = lane.current.then(() =>
+        askSamePerson({
           expected,
-          signal: cancel ?? signal,
+          signal: cancel ? AbortSignal.any([signal, cancel]) : signal,
           alive: () => alive() && valid(),
-        });
-        deliver(answer);
-      };
-      lane.current = lane.current.then(run);
+        })
+      );
+      lane.current = question.then(
+        () => undefined,
+        () => undefined
+      );
+      void question.then(
+        answer => {
+          if (!alive() || !valid() || cancel?.aborted) return;
+          deliver(isAccountTabLeaving() ? 'unconfirmed' : answer);
+        },
+        () => {
+          if (alive() && valid() && !cancel?.aborted) deliver('unconfirmed');
+        }
+      );
     },
     [bind]
   );
@@ -66,28 +83,47 @@ export function useMemberImportAct<Event extends { type: string }>(
   }, [dispatch, end, ended]);
 
   const confirm = useCallback(
-    (valid: () => boolean, send: () => void, lost: () => void) => {
-      ask(valid, answer => {
-        if (answer === 'same') send();
-        if (answer === 'unconfirmed') lost();
-        if (answer === 'other') finish();
-      });
+    (valid: () => boolean, send: () => void, lost: () => void, cancel?: AbortSignal) => {
+      ask(
+        valid,
+        answer => {
+          if (answer === 'same') send();
+          if (answer === 'unconfirmed') lost();
+          if (answer === 'other') finish();
+        },
+        cancel
+      );
     },
     [ask, finish]
   );
 
   const start = useCallback(
-    async (event: Event, controller: AbortController, alive: () => boolean) => {
-      const prepared = await prepare(event);
-      if (controller.signal.aborted || !alive()) return;
+    async (
+      event: Event | DeferredPress<Event>,
+      controller: AbortController,
+      opening: AbortSignal
+    ) => {
+      const signal = AbortSignal.any([opening, controller.signal]);
+      const prepared = typeof event === 'function' ? event : await prepare(event, signal);
+      if (signal.aborted) return;
+      if (prepared === null) {
+        press.current = null;
+        controller.abort();
+        setAsking(false);
+        setNotice(true);
+        return;
+      }
       ask(
-        alive,
+        () => true,
         answer => {
-          if (press.current !== controller || !alive()) return;
+          if (press.current !== controller || signal.aborted) return;
           press.current = null;
           controller.abort();
           setAsking(false);
-          if (answer === 'same') commit(prepared);
+          if (answer === 'same') {
+            const present = typeof prepared === 'function' ? prepared() : prepared;
+            if (present) commit(present);
+          }
           if (answer === 'unconfirmed') setNotice(true);
           if (answer === 'other') finish();
         },
@@ -97,25 +133,21 @@ export function useMemberImportAct<Event extends { type: string }>(
     [ask, commit, finish, prepare]
   );
 
-  const act = useCallback(
-    (event: Event) => {
+  const act = useCallback<ImportAct<Event>>(
+    (event: ImportIntent<Event>) => {
       const { alive, signal } = bind();
       if (!signal || !alive()) return;
       setNotice(false);
-      if (!gated(event)) {
+      if (event === CANCEL_IMPORT_ASK || (typeof event !== 'function' && !gated(event))) {
         press.current?.abort();
         press.current = null;
         setAsking(false);
-        dispatch(event);
+        if (event !== CANCEL_IMPORT_ASK) dispatch(event);
       } else if (!press.current) {
         const controller = new AbortController();
-        signal.addEventListener('abort', () => controller.abort(), {
-          once: true,
-          signal: controller.signal,
-        });
         press.current = controller;
         setAsking(true);
-        void start(event, controller, alive);
+        void start(event, controller, signal);
       }
     },
     [bind, dispatch, gated, start]

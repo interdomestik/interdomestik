@@ -6,13 +6,22 @@ import { useMemberImportSession } from '@/components/membership/member-import-se
 import {
   gatedImportPress,
   useMemberImportAct,
+  type ImportAct,
 } from '@/components/membership/use-member-import-act';
 import {
   useMemberImportList,
   useMemberImportScope,
 } from '@/components/membership/use-member-import-scope';
 import { useRouter } from '@/i18n/routing';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  type Dispatch,
+} from 'react';
 import { flushSync } from 'react-dom';
 import type { ListAnswer, Original, ReviewAnswer, Target } from './review-contract';
 import { perform, readLists } from './review-requests';
@@ -26,6 +35,56 @@ const prepare = (event: Event) => event;
 function permitOf({ flow, owed }: State): Permit | null {
   if (owed) return owed.proof;
   return flow.at === 'detail' ? flow.view : null;
+}
+
+type DecisionGate = Pick<ReturnType<typeof useMemberImportAct<Event>>, 'confirm' | 'commit'>;
+
+function usePreparedQuestion({ confirm, commit }: DecisionGate, dispatch: Dispatch<Event>) {
+  const waiting = useRef<{ id: number; stop: AbortController } | null>(null);
+  const [waitingId, setWaitingId] = useState<number | null>(null);
+
+  const clear = useCallback(() => {
+    const question = waiting.current;
+    waiting.current = null;
+    setWaitingId(null);
+    return question;
+  }, []);
+
+  const cancel = useCallback(() => {
+    const question = clear();
+    if (!question) return;
+    question.stop.abort();
+    dispatch({ type: 'answered', id: question.id, answer: LOST });
+  }, [clear, dispatch]);
+
+  const ask = useCallback(
+    (id: number, answer: ReviewAnswer, currentRequest: () => boolean) => {
+      if (!currentRequest()) return;
+      const stop = new AbortController();
+      waiting.current = { id, stop };
+      setWaitingId(id);
+      confirm(
+        currentRequest,
+        () => {
+          clear();
+          commit({ type: 'answered', id, answer });
+        },
+        () => flushSync(cancel),
+        stop.signal
+      );
+    },
+    [cancel, clear, commit, confirm]
+  );
+  return { ask, cancel, waitingId };
+}
+
+function endsPreparedQuestion(event: Parameters<ImportAct<Event>>[0]) {
+  if (typeof event !== 'object') return false;
+  return (
+    event.type === 'dismiss' ||
+    event.type === 'expired' ||
+    (event.type === 'leave' && !event.confirmed)
+  );
 }
 
 export function useReview(expected: string) {
@@ -45,7 +104,15 @@ export function useReview(expected: string) {
     [current]
   );
   const gate = useMemberImportAct(scope, dispatch, gated, prepare, ENDED);
-  const { confirm, commit, takeTicket } = gate;
+  const { act: actOnGate, confirm, takeTicket } = gate;
+  const { ask: askPrepared, cancel, waitingId } = usePreparedQuestion(gate, dispatch);
+  const act = useCallback<ImportAct<Event>>(
+    event => {
+      if (endsPreparedQuestion(event)) cancel();
+      actOnGate(event);
+    },
+    [actOnGate, cancel]
+  );
   const sent = useRef({ request: 0, sessions: 0 });
 
   useLayoutEffect(() => {
@@ -73,18 +140,18 @@ export function useReview(expected: string) {
           deliver(answer);
           return;
         }
-        confirm(
-          opening.currentRequest,
-          () => commit({ type: 'answered', id, answer }),
-          () => deliver(LOST)
-        );
+        const { flow } = current.current;
+        if (flow.at === 'detail' && flow.view) askPrepared(id, answer, opening.currentRequest);
+        else deliver(LOST);
       });
     };
     if (takeTicket()) send();
     else if (kind === 'load') {
-      confirm(opening.currentRequest, send, () => deliver(LOST));
+      confirm(opening.currentRequest, send, () =>
+        flushSync(() => dispatch({ type: 'answered', id, answer: LOST }))
+      );
     } else if (opening.alive()) dispatch({ type: 'interrupted', id, unsent: true });
-  }, [request, bind, viewer, owed, confirm, commit, takeTicket]);
+  }, [request, bind, current, viewer, owed, confirm, askPrepared, takeTicket]);
 
   useEffect(() => {
     if (sent.current.sessions === sessions) return;
@@ -97,11 +164,15 @@ export function useReview(expected: string) {
   useEffect(() => {
     if (!permit) return;
     const timer = setTimeout(
-      () => flushSync(() => dispatch({ type: 'expired', token: permit.token })),
+      () => {
+        if (permitOf(current.current) === permit) {
+          flushSync(() => act({ type: 'expired', token: permit.token }));
+        }
+      },
       Math.max(0, permit.expiresAt - Date.now())
     );
     return () => clearTimeout(timer);
-  }, [permit]);
+  }, [act, current, permit]);
 
-  return { state, ...gate };
+  return { state, ...gate, act, checkingDecision: request?.id === waitingId };
 }

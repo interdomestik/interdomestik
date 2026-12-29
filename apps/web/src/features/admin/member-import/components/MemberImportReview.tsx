@@ -75,7 +75,7 @@ type Frame = Readonly<{
 /** One opening of the screen. */
 function Opened({ head, foot, expected }: Frame): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportReview');
-  const { state, act: dispatch, asking, notice, over } = useReview(expected);
+  const { state, act: dispatch, asking, notice, over, checkingDecision } = useReview(expected);
   const region = useRef<HTMLDivElement>(null);
   // The events of the dialog reach this region through React, although it is outside it in the DOM.
   const focus = useMemberImportFocus(region, state.focus, FOCUS);
@@ -139,6 +139,7 @@ function Opened({ head, foot, expected }: Frame): React.JSX.Element {
           dispatch={dispatch}
           asking={asking}
           notice={notice}
+          checkingDecision={checkingDecision}
         />
       )}
     </div>
