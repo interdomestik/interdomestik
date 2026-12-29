@@ -1,4 +1,4 @@
-import { provesNotAccepted } from '@interdomestik/database';
+import { provesNotAccepted } from '@interdomestik/database/constants';
 import type { DeliveryFailure } from '../delivery-outcome';
 import type { EmailTransport } from '../email';
 import type { ClaimedDelivery, Delivery, DeliveryTransport } from './types';

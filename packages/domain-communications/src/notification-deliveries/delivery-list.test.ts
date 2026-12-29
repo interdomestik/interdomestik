@@ -1,8 +1,5 @@
-import {
-  PROVEN_NOT_ACCEPTED,
-  type ProvenNotAccepted,
-  type TenantTransaction,
-} from '@interdomestik/database';
+import type { TenantTransaction } from '@interdomestik/database';
+import { PROVEN_NOT_ACCEPTED, type ProvenNotAccepted } from '@interdomestik/database/constants';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { expect, it, vi } from 'vitest';
 import { deliveryRanks, safeFailureCause, type DeliveryCursor } from './delivery-list';

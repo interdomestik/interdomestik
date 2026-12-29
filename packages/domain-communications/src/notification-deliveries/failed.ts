@@ -1,8 +1,5 @@
-import {
-  PROVEN_NOT_ACCEPTED,
-  provesNotAccepted,
-  type TenantTransaction,
-} from '@interdomestik/database';
+import type { TenantTransaction } from '@interdomestik/database';
+import { PROVEN_NOT_ACCEPTED, provesNotAccepted } from '@interdomestik/database/constants';
 import { notificationDeliveries as deliveries } from '@interdomestik/database/schema';
 import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
 import { accessTenant, deliveryRanks, safeFailureCause, type DeliveryPage } from './delivery-list';

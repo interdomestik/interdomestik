@@ -1,4 +1,4 @@
-import type { ProvenNotAccepted } from '@interdomestik/database';
+import type { ProvenNotAccepted } from '@interdomestik/database/constants';
 import { sql } from 'drizzle-orm';
 
 export const deliveryRanks = {

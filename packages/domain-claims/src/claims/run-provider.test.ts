@@ -1,9 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { provesNotAccepted } from '@interdomestik/database/constants';
 import { sendEmailOutcome } from '@interdomestik/domain-communications/email';
-import {
-  provesNotAccepted,
-  safeFailureCause,
-} from '@interdomestik/domain-communications/notification-deliveries';
+import { safeFailureCause } from '@interdomestik/domain-communications/notification-deliveries';
 import { delivery, harness } from './run.test-support';
 
 const mocks = vi.hoisted(() => ({

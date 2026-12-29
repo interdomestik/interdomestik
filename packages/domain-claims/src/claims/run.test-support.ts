@@ -1,5 +1,5 @@
-import { provesNotAccepted } from '@interdomestik/domain-communications/notification-deliveries';
 import type { TenantTransaction } from '@interdomestik/database';
+import { provesNotAccepted } from '@interdomestik/database/constants';
 import { auditLog, notificationDeliveries } from '@interdomestik/database/schema';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';

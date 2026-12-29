@@ -1,4 +1,4 @@
-import { provesNotAccepted } from '@interdomestik/database';
+import { provesNotAccepted } from '@interdomestik/database/constants';
 import { EventEmitter } from 'node:events';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

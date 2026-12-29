@@ -1,4 +1,4 @@
-import { provesNotAccepted } from '@interdomestik/database';
+import { provesNotAccepted } from '@interdomestik/database/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const transport = vi.hoisted(() => ({

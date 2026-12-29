@@ -1,5 +1,7 @@
 // Shared constants that are safe to import from both server and client code.
 
+export { PROVEN_NOT_ACCEPTED, provesNotAccepted, type ProvenNotAccepted } from './delivery-codes';
+
 export const CLAIM_STATUSES = [
   'draft',
   'submitted',

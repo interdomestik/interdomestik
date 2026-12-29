@@ -1,4 +1,4 @@
-import { provesNotAccepted, type ProvenNotAccepted } from '@interdomestik/database';
+import { provesNotAccepted, type ProvenNotAccepted } from '@interdomestik/database/constants';
 
 const unknownAdapterCodes = [
   'timeout',
