@@ -1,12 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { collectForwardedWriters } from './audit-forwarded-writers.test-support';
 
 export const auditFields = ['action', 'entityType', 'actorRole'] as const;
 export type AuditField = (typeof auditFields)[number];
 export type AuditWriterCode = { field: AuditField; code: string; file: string; line: number };
-const repo = resolve(import.meta.dirname, '../../../../../../..');
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../../..');
 const web = 'apps/web/src';
 
 function sources(dir: string): string[] {
@@ -81,7 +82,9 @@ function strings(node: ts.Node | undefined, depth = 0): string[] {
   if (ts.isLiteralTypeNode(node) || ts.isUnionTypeNode(node) || ts.isArrayLiteralExpression(node)) {
     return node
       .getChildren()
-      .flatMap(child => (ts.isSyntaxList(child) ? child.getChildren().flatMap(read) : read(child)));
+      .flatMap(child =>
+        child.kind === ts.SyntaxKind.SyntaxList ? child.getChildren().flatMap(read) : read(child)
+      );
   }
   if (ts.isAsExpression(node) || ts.isParenthesizedExpression(node)) return read(node.expression);
   if (ts.isConditionalExpression(node)) return [...read(node.whenTrue), ...read(node.whenFalse)];

@@ -8,6 +8,8 @@ import { auditFields, discoverAuditWriters } from './audit-writer-inventory.test
 
 vi.unmock('next-intl');
 
+type CatalogMessages = NonNullable<Parameters<typeof createTranslator>[0]['messages']>;
+
 const namespaces = [
   'admin-audit-log',
   'admin-branches',
@@ -42,7 +44,7 @@ describe('audit log code names', () => {
       const catalog = JSON.parse(readFileSync(url, 'utf8')) as AbstractIntlMessages;
       return mergeMessages(merged, catalog) as AbstractIntlMessages;
     }, {} as AbstractIntlMessages);
-    const t = createTranslator({
+    const t = createTranslator<CatalogMessages>({
       locale,
       messages,
       onError: error => {
