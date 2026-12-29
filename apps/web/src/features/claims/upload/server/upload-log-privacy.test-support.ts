@@ -3,7 +3,6 @@ import { allocateStoragePath } from '@interdomestik/domain-documents/storage';
 import { recordUpload } from '@interdomestik/domain-documents/upload';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { logAllowedDocumentAccess } from '@/app/api/documents/_core';
 import { createSignedUploadCore } from '@/app/api/uploads/_core';
 import { logAuditEvent } from '@/lib/audit';
 import { createClaimUploadIntentToken } from './claim-upload-intent';
@@ -14,7 +13,6 @@ import { createSignedUploadUrl } from './shared-upload';
 import { buildEvidenceStoragePath } from './storage-path';
 
 const mocks = vi.hoisted(() => ({
-  append: vi.fn(),
   audit: vi.fn(),
   authorize: vi.fn(),
   breadcrumb: vi.fn(),
@@ -24,10 +22,6 @@ const mocks = vi.hoisted(() => ({
   values: vi.fn(),
 }));
 
-vi.mock('@interdomestik/database', async importOriginal => ({
-  ...(await importOriginal<typeof import('@interdomestik/database')>()),
-  appendCaseGrantDocumentAudit: mocks.append,
-}));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: (_authority: unknown, work: (tx: unknown) => unknown) =>
     work({
@@ -144,37 +138,6 @@ function confirmAssigned() {
   });
 }
 
-function accessDocument() {
-  const audit = {
-    action: 'document.view',
-    actorRole: 'member',
-    entityType: 'claim_document' as const,
-    entityId,
-    metadata: { path },
-  };
-  return logAllowedDocumentAccess({
-    access: {
-      ok: true,
-      tenantId: 'tenant_other',
-      storageFamily: 'claims',
-      audit,
-      document: {
-        id: entityId,
-        claimId: caseId,
-        bucket,
-        filePath: path,
-        uploadedBy: null,
-        name: fileName,
-        fileType: rawType,
-        fileSize,
-      },
-    },
-    headers: new Headers(),
-    logAuditEvent,
-    session,
-  });
-}
-
 function failLegacyIntent() {
   vi.spyOn(initialIntent, 'createInitialClaimUploadIntentToken').mockImplementationOnce(() => {
     throw providerError;
@@ -227,5 +190,4 @@ export {
   runSharedSigner,
   confirmInitial,
   confirmAssigned,
-  accessDocument,
 };

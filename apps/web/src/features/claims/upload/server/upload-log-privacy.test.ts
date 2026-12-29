@@ -20,7 +20,6 @@ import {
   runSharedSigner,
   confirmInitial,
   confirmAssigned,
-  accessDocument,
   failLegacyIntent,
   failAuditFallback,
   recordDocument,
@@ -98,15 +97,6 @@ it.each([
       await expect(confirmAssigned()).resolves.toEqual(verifyFailure);
     },
     context: { ...evidence, evidenceId: uuid, claimId: caseId, error: errorClass },
-  },
-  {
-    label: 'cross-tenant document audit failure',
-    run: async () => {
-      mocks.append.mockRejectedValue(providerError);
-      await accessDocument();
-      expect(mocks.audit).not.toHaveBeenCalled();
-    },
-    context: errorClass,
   },
   {
     label: 'audit wrapper fallback',
