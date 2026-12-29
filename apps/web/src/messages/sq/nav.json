@@ -59,6 +59,11 @@
       "adminOverview": {
         "title": "Administrimi",
         "byStage": "Raste sipas fazës",
+        "stageSort": {
+          "label": "Rendit sipas",
+          "phase": "Fazës së rastit",
+          "count": "Numrit të rasteve"
+        },
         "unassigned": "{count, plural, one {# rast pa përgjegjës} other {# raste pa përgjegjës}}",
         "calm": "Nuk ka punë në pritje",
         "openList": "Hap listën"

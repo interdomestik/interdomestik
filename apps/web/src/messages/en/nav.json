@@ -59,6 +59,11 @@
       "adminOverview": {
         "title": "Administration",
         "byStage": "Cases by stage",
+        "stageSort": {
+          "label": "Sort by",
+          "phase": "Case stage",
+          "count": "Number of cases"
+        },
         "unassigned": "{count, plural, one {# unassigned case} other {# unassigned cases}}",
         "calm": "Nothing needs your attention",
         "openList": "Open list"

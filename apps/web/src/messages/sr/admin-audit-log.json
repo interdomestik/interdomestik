@@ -24,6 +24,7 @@
         "record": "Zapis",
         "branch": "Filijala"
       },
+      "view_proof": "Pogledaj dokaz",
       "no_branch": "Bez filijale",
       "system_actor": "Sistem"
     }

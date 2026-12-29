@@ -24,6 +24,7 @@
         "record": "Datensatz",
         "branch": "Filiale"
       },
+      "view_proof": "Nachweis ansehen",
       "no_branch": "Keine Filiale",
       "system_actor": "Systemvorgang"
     }

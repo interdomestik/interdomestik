@@ -132,6 +132,42 @@ describe('AuditLogPage', () => {
     ]);
   });
 
+  it('links only the payment attempt and carries the current audit filters and cursor', async () => {
+    const search = {
+      action: 'cash.payment_recorded',
+      from: '2026-12-01',
+      to: '2026-12-31',
+      beforeCreatedAt: '2026-12-08T08:00:00.000001Z',
+      beforeId: 'previous-row',
+    };
+    const payment = { ...row, action: search.action, entityType: 'payment_attempt' };
+    hoisted.list.mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          { ...payment, entityId: 'attempt-7' },
+          { ...payment, id: 'audit-2', entityType: 'claim', entityId: 'attempt-8' },
+          { ...payment, id: 'audit-3', entityId: '..' },
+          { ...payment, id: 'audit-4', entityId: 'bad\\id' },
+          { ...payment, id: 'audit-5', entityId: null },
+        ],
+        cursor: { createdAt: row.createdAt, id: 'next-row' },
+        actions: [search.action],
+      },
+    });
+
+    document.body.innerHTML = await render(search);
+    const links = document.querySelectorAll<HTMLAnchorElement>('[data-testid="audit-log-row"] a');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.textContent).toBe('view_proof');
+    expect(links[0]?.pathname).toBe('/admin/leads');
+    expect(Object.fromEntries(new URLSearchParams(links[0]?.search))).toEqual({
+      selected: 'attempt-7',
+      audit: '1',
+      ...search,
+    });
+  });
+
   it('refuses a half-given cursor before the action', async () => {
     const html = await render({ beforeId: 'x' });
     expect(hoisted.list).not.toHaveBeenCalled();

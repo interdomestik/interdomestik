@@ -24,6 +24,7 @@
         "record": "Regjistrimi",
         "branch": "Dega"
       },
+      "view_proof": "Shih dëshminë",
       "no_branch": "Pa degë",
       "system_actor": "Sistemi"
     }

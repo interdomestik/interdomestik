@@ -24,6 +24,7 @@
         "record": "Record",
         "branch": "Branch"
       },
+      "view_proof": "View proof",
       "no_branch": "No branch",
       "system_actor": "System"
     }

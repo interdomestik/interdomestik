@@ -7,12 +7,17 @@ import { Button, Input, PageHead } from '@interdomestik/ui';
 import { canAccessAuditLog } from '@/features/admin/access/admin-capabilities';
 import { Link } from '@/i18n/routing';
 import { auth } from '@/lib/auth';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
-import { parseAuditLogSearch, type AuditLogSearchInput } from './audit-log-query';
+import {
+  buildAuditLogQuery,
+  parseAuditLogSearch,
+  type AuditLogSearchInput,
+} from './audit-log-query';
 
 const PAGE_SIZE = 50;
 
@@ -21,17 +26,36 @@ type AuditLogRow = NonNullable<
   Extract<Awaited<ReturnType<typeof listAuditLog>>, { success: true }>['data']
 >['items'][number];
 
-function buildNextQuery(
-  filters: { action?: string; from?: string; to?: string },
-  cursor: { createdAt: string; id: string }
-): URLSearchParams {
-  const query = new URLSearchParams();
-  if (filters.action) query.set('action', filters.action);
-  if (filters.from) query.set('from', filters.from);
-  if (filters.to) query.set('to', filters.to);
-  query.set('beforeCreatedAt', cursor.createdAt);
-  query.set('beforeId', cursor.id);
-  return query;
+function AuditLogRecord({
+  item,
+  t,
+  currentQuery,
+}: Readonly<{ item: AuditLogRow; t: AuditLogT; currentQuery: string }>) {
+  const { entityId, entityType } = item;
+  const isPayment =
+    entityType === 'payment_attempt' && entityId && toLinkPathSegment(entityId) === entityId;
+  const proofQuery = new URLSearchParams(currentQuery);
+  if (isPayment) {
+    proofQuery.set('selected', entityId);
+    proofQuery.set('audit', '1');
+  }
+
+  return (
+    <div>
+      {entityType}
+      {entityId && <div className="break-all text-sm text-muted-foreground">{entityId}</div>}
+      {isPayment && (
+        <Link
+          href={`/admin/leads?${proofQuery}`}
+          prefetch={false}
+          className="inline-flex min-h-11 min-w-11 items-center font-medium text-primary underline"
+          data-testid="audit-log-payment-proof"
+        >
+          {t('view_proof')}
+        </Link>
+      )}
+    </div>
+  );
 }
 
 function AuditLogContent({
@@ -39,7 +63,14 @@ function AuditLogContent({
   items,
   t,
   locale,
-}: Readonly<{ ok: boolean; items: AuditLogRow[]; t: AuditLogT; locale: string }>) {
+  currentQuery,
+}: Readonly<{
+  ok: boolean;
+  items: AuditLogRow[];
+  t: AuditLogT;
+  locale: string;
+  currentQuery: string;
+}>) {
   if (!ok) {
     return (
       <CaseListState
@@ -83,12 +114,7 @@ function AuditLogContent({
             <span key="action" className="tabular-nums">
               {item.action}
             </span>,
-            <div key="record">
-              {item.entityType}
-              {item.entityId && (
-                <div className="text-sm text-muted-foreground">{item.entityId}</div>
-              )}
-            </div>,
+            <AuditLogRecord key="record" item={item} t={t} currentQuery={currentQuery} />,
             item.branchName ?? t('no_branch'),
           ],
         }))}
@@ -97,6 +123,18 @@ function AuditLogContent({
       />
     </div>
   );
+}
+
+function readAuditLog(parsed: ReturnType<typeof parseAuditLogSearch>) {
+  if (!parsed.success) return Promise.resolve({ success: false as const });
+  const { action, from, to } = parsed.filters;
+  return listAuditLog({
+    limit: PAGE_SIZE,
+    ...(parsed.cursor ? { cursor: parsed.cursor } : {}),
+    ...(action ? { action } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+  });
 }
 
 /**
@@ -113,23 +151,22 @@ export async function AuditLogPage({
   const t = await getTranslations({ locale, namespace: 'admin.auditLog' });
   const tCommon = await getTranslations({ locale, namespace: 'common' });
   const parsed = parseAuditLogSearch(search);
-  const result = parsed.success
-    ? await listAuditLog({
-        limit: PAGE_SIZE,
-        ...(parsed.cursor ? { cursor: parsed.cursor } : {}),
-        ...(parsed.filters.action ? { action: parsed.filters.action } : {}),
-        ...(parsed.filters.from ? { from: parsed.filters.from } : {}),
-        ...(parsed.filters.to ? { to: parsed.filters.to } : {}),
-      })
-    : { success: false as const };
+  const result = await readAuditLog(parsed);
   const items = result.success ? (result.data?.items ?? []) : [];
   const actions = result.success ? (result.data?.actions ?? []) : [];
   const nextCursor = result.success ? result.data?.cursor : null;
-  const filters: { action?: string; from?: string; to?: string } = parsed.success
-    ? parsed.filters
-    : {};
-  const nextQuery = nextCursor ? buildNextQuery(filters, nextCursor) : null;
-  const content = <AuditLogContent ok={result.success} items={items} t={t} locale={locale} />;
+  const { filters, cursor } = parsed.success ? parsed : { filters: {}, cursor: undefined };
+  const nextQuery = nextCursor ? buildAuditLogQuery(filters, nextCursor) : null;
+  const currentQuery = buildAuditLogQuery(filters, cursor).toString();
+  const content = (
+    <AuditLogContent
+      ok={result.success}
+      items={items}
+      t={t}
+      locale={locale}
+      currentQuery={currentQuery}
+    />
+  );
 
   return (
     <div {...OFFICE_FORM} className="space-y-3" data-testid="audit-log-page">

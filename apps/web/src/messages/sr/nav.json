@@ -59,6 +59,11 @@
       "adminOverview": {
         "title": "Administracija",
         "byStage": "Predmeti po fazi",
+        "stageSort": {
+          "label": "Sortiraj po",
+          "phase": "Fazi predmeta",
+          "count": "Broju predmeta"
+        },
         "unassigned": "{count, plural, one {# nedodeljen predmet} few {# nedodeljena predmeta} other {# nedodeljenih predmeta}}",
         "calm": "Nema posla na čekanju",
         "openList": "Otvori listu"
