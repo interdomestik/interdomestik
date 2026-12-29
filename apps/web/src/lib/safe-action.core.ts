@@ -41,20 +41,18 @@ type Authenticated =
 
 const SCOPE_CODES = new Set(['FORBIDDEN_NO_BRANCH', 'FORBIDDEN_NO_AGENT']);
 
-function readSession(headers: Headers, readOnly: boolean): Promise<AuthorizedSession | null> {
-  return readOnly ? authorizeReadOnlySessionTenant(headers) : authorizeSessionTenant(headers);
-}
-
 /**
  * Authentication and the session invariants, shared by both wrappers (design §1.1). An action that
  * declares `readOnlySession` never renews the session it reads; every other one still does.
  */
-export async function authenticate(readOnlySession = false): Promise<Authenticated> {
+export async function authenticate(
+  sessionReader: typeof authorizeReadOnlySessionTenant = authorizeSessionTenant
+): Promise<Authenticated> {
   const requestHeaders = await nextHeaders();
   assertPristineObjectPrototype();
   let authorized: AuthorizedSession | null;
   try {
-    authorized = await readSession(requestHeaders, readOnlySession);
+    authorized = await sessionReader(requestHeaders);
     assertPristineObjectPrototype();
   } catch (error) {
     if (!checkControlFlow(error)) throw error;
@@ -228,7 +226,9 @@ export async function runProtected<S extends z.ZodType, T>(
   let outcome: T | ActionFailure;
   let snapshotted = false;
   try {
-    const auth = await authenticate(def.readOnlySession);
+    const auth = await authenticate(
+      def.readOnlySession ? authorizeReadOnlySessionTenant : authorizeSessionTenant
+    );
     assertPristineObjectPrototype();
     actor = auth.actor;
     const failure =
