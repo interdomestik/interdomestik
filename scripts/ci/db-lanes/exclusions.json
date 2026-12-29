@@ -270,6 +270,18 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
+    "file": "apps/web/e2e/gate/member-upload-next-step-order.spec.ts",
+    "reason": "The Playwright gate runs it in KS and MK: a seeded member uploads to a synthetic request, goes Back, and a stale next step leads to the present one.",
+    "owner": "Web E2E",
+    "removeWhen": "An inventoried lane drives the same upload, history and next-step proofs with restricted RLS."
+  },
+  {
+    "file": "apps/web/e2e/gate/member-upload-request-race.spec.ts",
+    "reason": "The Playwright gate runs it in KS and MK: seeded members upload while a synthetic request opens, and an old link keeps the new receipt unlinked.",
+    "owner": "Web E2E",
+    "removeWhen": "An inventoried lane drives the same upload race and receipt proofs with restricted RLS."
+  },
+  {
     "file": "apps/web/e2e/gate/member-upload-steps.spec.ts",
     "reason": "The gate/member-upload-steps browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
