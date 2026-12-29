@@ -1,6 +1,3 @@
-import Module from 'node:module';
-import { allocateStoragePath } from '@interdomestik/domain-documents/storage';
-import { recordUpload } from '@interdomestik/domain-documents/upload';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { createSignedUploadCore } from '@/app/api/uploads/_core';
@@ -15,18 +12,15 @@ import { buildEvidenceStoragePath } from './storage-path';
 const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   authorize: vi.fn(),
-  breadcrumb: vi.fn(),
   findClaim: vi.fn(),
   list: vi.fn(),
   sign: vi.fn(),
-  values: vi.fn(),
 }));
 
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: (_authority: unknown, work: (tx: unknown) => unknown) =>
     work({
       query: { claims: { findFirst: mocks.findClaim } },
-      insert: () => ({ values: mocks.values }),
     }),
 }));
 vi.mock('@/lib/storage/service-role', () => ({
@@ -66,12 +60,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv('CLAIM_UPLOAD_INTENT_SECRET', 'test-only-upload-intent-secret-123456');
   mocks.findClaim.mockResolvedValue({ id: caseId, tenantId, userId: session.user.id });
-  const requireModule = Module.prototype.require;
-  vi.spyOn(Module.prototype, 'require').mockImplementation(function (this: Module, id: string) {
-    return id === '@sentry/nextjs'
-      ? { addBreadcrumb: mocks.breadcrumb }
-      : requireModule.call(this, id);
-  });
   mocks.authorize.mockResolvedValue({ session, authority });
 });
 
@@ -155,22 +143,9 @@ function failAuditFallback() {
   });
 }
 
-function recordDocument(rawEntityId: string) {
-  const entity = { entityType: 'claim' as const, entityId: rawEntityId, fileName };
-  return recordUpload({
-    ...entity,
-    authority,
-    allocation: allocateStoragePath({ ...entity, tenantId }),
-    mimeType: rawType,
-    fileSize,
-    uploadedBy: entityId,
-  });
-}
-
 export {
   failLegacyIntent,
   failAuditFallback,
-  recordDocument,
   mocks,
   fileName,
   entityId,

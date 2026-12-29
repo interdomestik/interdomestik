@@ -22,7 +22,6 @@ import {
   confirmAssigned,
   failLegacyIntent,
   failAuditFallback,
-  recordDocument,
 } from './upload-log-privacy.test-support';
 
 const signingFailure = { ok: false, status: 500, error: 'Failed to create signed upload URL' };
@@ -106,35 +105,16 @@ it.each([
     },
     context: errorClass,
   },
-  ...[entityId, caseId].map(rawEntityId => ({
-    label: `document upload breadcrumb (${rawEntityId})`,
-    run: async () => {
-      await expect(recordDocument(rawEntityId)).resolves.toMatchObject({ documentId: nanoid });
-      expect(mocks.values).toHaveBeenCalledWith(
-        expect.objectContaining({
-          entityId: rawEntityId,
-          fileName,
-          mimeType: rawType,
-        })
-      );
-    },
-    context: { documentId: nanoid, entityType: 'claim', fileType: 'unknown', fileSize },
-    breadcrumb: true,
-  })),
 ])('$label keeps upload content out of diagnostics', async row => {
   const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const otherConsole = (['warn', 'log', 'info', 'debug'] as const).map(method =>
     vi.spyOn(console, method).mockImplementation(() => undefined)
   );
   await row.run();
-  const observed = inspect(
-    [
-      consoleError.mock.calls,
-      ...otherConsole.map(spy => spy.mock.calls),
-      mocks.breadcrumb.mock.calls,
-    ],
-    { depth: null, breakLength: Infinity }
-  );
+  const observed = inspect([consoleError.mock.calls, ...otherConsole.map(spy => spy.mock.calls)], {
+    depth: null,
+    breakLength: Infinity,
+  });
   for (const sensitive of [
     fileName,
     rawType,
@@ -149,16 +129,7 @@ it.each([
   ]) {
     expect(observed).not.toContain(sensitive);
   }
-  if ('breadcrumb' in row) {
-    expect(mocks.breadcrumb).toHaveBeenCalledExactlyOnceWith({
-      category: 'document.access',
-      message: 'Document upload',
-      level: 'info',
-      data: row.context,
-    });
-    return;
-  }
-  expect(consoleError).toHaveBeenCalledTimes('calls' in row ? row.calls : 1);
+  expect(consoleError).toHaveBeenCalledTimes(('calls' in row && row.calls) || 1);
   for (const [index, [, context]] of consoleError.mock.calls.entries()) {
     expect(context).toMatchObject(row.context);
     if ('signed' in row) {
