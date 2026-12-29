@@ -10,6 +10,7 @@ import { readExpectedLedger } from '../../../../scripts/ci/runtime-attestation/j
 import { run as replay } from './staging-fresh-release.fixture';
 import {
   proveRuntimeDependencies,
+  recoveryFixtureUrl,
   removeProvisionedRuntime,
 } from './staging-reset-authority.fixture';
 import { checkPassword, readPhaseLog, startPhaseLog } from './staging-runtime-recovery-log.fixture';
@@ -22,29 +23,6 @@ type Hooks = {
 const root = fileURLToPath(new URL('../../../..', import.meta.url));
 const connect = <T>(url: URL, work: (sql: DisposableClient) => Promise<T>) =>
   withDisposableClient(url.toString(), { applicationName: 'a1_runtime_recovery_pg17' }, work);
-
-function fixtureUrl() {
-  const text = process.env.DATABASE_URL ?? '';
-  const marker = process.env.INTERDOMESTIK_PG17_FIXTURE_MARKER ?? '';
-  const match =
-    /^postgresql:\/\/a1_recovery_fixture:([a-f0-9]{48})@127\.0\.0\.1:([1-9]\d{0,4})\/postgres$/u.exec(
-      text
-    );
-  assert.ok(
-    match?.[0] === text &&
-      Number(match[2]) <= 65535 &&
-      /^[a-f0-9]{48}$/u.test(marker) &&
-      marker !== match[1] &&
-      /^[a-f0-9]{40}$/u.test(process.env.GITHUB_SHA ?? '') &&
-      process.env.A1_PG17_RECOVERY_CHECKOUT_SHA === process.env.GITHUB_SHA &&
-      process.env.REQUIRE_STAGING_PG17_FRESH_RELEASE === '1' &&
-      !process.env.DATABASE_URL_RLS &&
-      !process.env.SEED_TARGET_CONFIRM &&
-      !Object.keys(process.env).some(key => key.startsWith('PG')),
-    'recovery fixture inputs refused'
-  );
-  return { url: new URL(text), marker };
-}
 
 async function prepare(sql: DisposableClient, marker: string, ownerVerifier: string) {
   const [state] = await sql`SELECT current_setting('server_version_num') = '170012'
@@ -117,7 +95,7 @@ async function denials(admin: DisposableClient, runtime: DisposableClient) {
 test('A1 recovery from an empty journal on disposable PG17.12', async t => {
   const { recoverRuntime, scramVerifier } =
     await import('../../../../scripts/ci/runtime-attestation/a1-runtime-recovery.mjs');
-  const fixture = fixtureUrl();
+  const fixture = recoveryFixtureUrl();
   const ownerPassword = randomBytes(24).toString('hex');
   let password = randomBytes(24).toString('hex');
   const owner = new URL(fixture.url);
@@ -128,7 +106,7 @@ test('A1 recovery from an empty journal on disposable PG17.12', async t => {
   runtime.password = password;
   await connect(fixture.url, sql => prepare(sql, fixture.marker, scramVerifier(ownerPassword)));
   const applied = await connect(owner, sql => replay(sql, undefined, undefined, true));
-  assert.equal(applied.journalCount, 133);
+  assert.equal(applied.journalCount, 134);
   await connect(owner, sql => sql`ALTER ROLE postgres SET IntervalStyle = 'iso_8601'`);
   const [proof] = await connect(owner, sql =>
     sql.begin('read only', async tx => {

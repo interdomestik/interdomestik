@@ -1,5 +1,15 @@
 # Module contract for domain communications
 
+## WP-11 outcome store
+
+The notification delivery export owns reservation, authorization, completion and safe projection of outcome records. Migration 0133 enforces uniqueness on the pair of required tenant and delivery IDs. Only the winning reservation may authorize one provider call, after commit. Claim delivery records keep their original keys and may repeat only after proven non-send.
+
+Claim deliveries store `dispatch_authorized` in `last_error_code` in the same committed write as the transport. The failed list and redrive exclude uncertainty, and the unconfirmed list shows expired authorized leases and failed rows held for reconciliation.
+
+Before 0133 and before any application rollback, close and drain dispatch, the failed-delivery list and count, and redrive. Reopen only after every active reader and writer uses the marker-aware code. After rollback, keep redrive closed until rows carrying `dispatch_authorized`, `acceptance_unknown`, or `finish_missing` have also been reconciled. See the [0133 runtime runbook](../database/runtime-grants-continuation.md).
+
+Inbox outcomes stay closed after failure until the writer can prove that the inbox notice and its required restriction committed for that outcome ID.
+
 The package handles messages, notifications, and email and Web Push delivery.
 
 ## WP-11 preparation
@@ -17,6 +27,8 @@ The internal `src/claim-mail/catalogues` directory defines the copy keys and req
 `sendEmail` accepts an optional synchronous `canDispatch` check. Each SMTP or Resend handoff, including fallback, checks it immediately before invoking the provider. A refused handoff returns `email_dispatch_blocked`.
 
 `./notification-deliveries` owns transactional enqueue, failed delivery listing, and re-drive for `notification_deliveries` (declared in `packages/database/src/schema/notification-deliveries.ts`). `./notification-deliveries/worker` exposes lease operations and rendering to `@interdomestik/domain-claims/claims/notification-delivery-runner`, which runs scheduled and targeted dispatch. The consumer claims one row at a time under a lease and records its transport before calling a provider.
+
+The delivery module re-exports the database proof codes and predicate for delivery readers. Explicit codes outside the proof list remain unconfirmed. The claim runner validates provider outcomes before storing a result.
 
 Claim producers write deterministic inbox rows and queue eligible email and push deliveries in the same transaction as the claim event or message. Restricted inbox rows record the preview restriction. Domain claims selects staff recipients at enqueue and re-applies the same selection before delivery. `enqueueInformationRequestCreatedNotification`, `enqueueInformationRequestAnsweredNotification` and `enqueueClaimAssignedNotification` write deterministic in-app rows only, in the caller's transaction. The request notice goes to a member the caller has already locked in the claim tenant; the assignment notice is keyed by the assignment's audit row id. An answer whose assignee is missing, outside the tenant or no longer staff writes a `notification.unrouted` audit row instead.
 
