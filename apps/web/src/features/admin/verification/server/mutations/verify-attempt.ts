@@ -134,8 +134,11 @@ async function sendRejectionNotice(
     if (!sent.success)
       throw new Error('Payment verification notifier returned a failure', { cause: sent });
     return true;
-  } catch (err) {
-    console.error('Payment verification notice not sent', { attemptId: input.attemptId, err });
+  } catch (error) {
+    console.error('Payment verification notice not sent', {
+      attemptId: input.attemptId,
+      err: error,
+    });
     if (email)
       await finishCashMail(authority, email.id, {
         state: 'failed',
