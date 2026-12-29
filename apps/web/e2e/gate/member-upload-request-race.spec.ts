@@ -220,6 +220,7 @@ test('a stale link to A keeps B open and the new receipt unlinked', async ({
       await page
         .locator(`#information-request-${f.requestId}`)
         .getByTestId('member-claim-upload')
+        .filter({ visible: true })
         .click();
       await expect(page).toHaveURL(url => url.pathname + url.search === stale);
       await expect(visible(page, 'member-upload-page-ready')).toBeVisible();
