@@ -108,7 +108,11 @@ export async function AgentDashboardV2Page({
             </section>
           )}
           {contact && (
-            <section className={styles.hero} data-testid="agent-home-selected-contact">
+            <section
+              className={styles.hero}
+              id="agent-today-contact"
+              data-testid="agent-home-selected-contact"
+            >
               <p>{t('home.selectedContact')}</p>
               <div className={styles.artRow}>
                 <h2 className="text-xl">{contactName}</h2>
@@ -126,7 +130,12 @@ export async function AgentDashboardV2Page({
                   asChild
                   className="h-auto min-h-[51px] w-full gap-2.5 whitespace-normal py-2 text-base font-semibold"
                 >
-                  <Link href={{ pathname: '/agent/leads', query: { selected: contact.leadId } }}>
+                  <Link
+                    href={{
+                      pathname: '/agent/leads',
+                      query: { selected: contact.leadId, from: 'home' },
+                    }}
+                  >
                     {t('followUps.openLead')}
                     <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
                   </Link>
@@ -217,7 +226,7 @@ export async function AgentDashboardV2Page({
                   return {
                     id: member.id,
                     name: member.name,
-                    href: segment ? `/agent/clients/${segment}` : undefined,
+                    href: segment ? `/agent/clients/${segment}?from=home` : undefined,
                   };
                 })}
                 emptyLabel={tMembers('no_users')}
@@ -227,10 +236,10 @@ export async function AgentDashboardV2Page({
           )}
           <AgentHomeDisclosure label={tDock('more')} testId="agent-home-more">
             {contact?.kind === 'crm' && (
-              <RowList>
+              <RowList id="agent-more-list">
                 <Row
                   title={t('followUps.openLead')}
-                  href={`/agent/leads/${encodeURIComponent(contact.leadId)}`}
+                  href={`/agent/leads/${encodeURIComponent(contact.leadId)}?from=home`}
                   linkAs={Link}
                 />
               </RowList>

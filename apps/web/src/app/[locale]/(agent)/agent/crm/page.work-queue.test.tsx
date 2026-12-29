@@ -125,7 +125,7 @@ describe('CRMPage auth redirect', () => {
     expect(queue).toHaveTextContent('crm.taskQueue.priority.urgent');
     expect(screen.getAllByTestId('agent-crm-task-queue-open')[0]).toHaveAttribute(
       'href',
-      '/agent/leads/lead-1'
+      '/agent/leads/lead-1?from=crm'
     );
     expect(screen.getAllByTestId('agent-crm-task-queue-start')).toHaveLength(1);
     expect(screen.getAllByTestId('agent-crm-task-queue-complete')).toHaveLength(2);
@@ -180,7 +180,7 @@ describe('CRMPage auth redirect', () => {
     expect(completedQueue).toHaveTextContent('crm.taskQueue.completionReasons.resolved');
     expect(screen.getByTestId('agent-crm-task-completed-queue-open')).toHaveAttribute(
       'href',
-      '/agent/leads/lead-9'
+      '/agent/leads/lead-9?from=crm'
     );
     expect(screen.getAllByTestId('agent-crm-task-completed-queue-reopen')).toHaveLength(1);
     expect(screen.getAllByTestId('agent-crm-task-queue-start')).toHaveLength(1);

@@ -62,38 +62,46 @@ describe('AgentLeadDetailV2Page tenant contract', () => {
     expect(html).toContain('name="leadId" value="lead-1"');
   });
 
-  it('renders the due follow-up completion action from lead activities', async () => {
-    hoisted.getAgentCrmLeadActivitiesMock.mockResolvedValueOnce({
-      success: true,
-      activities: [
-        {
-          id: 'follow-up-1',
-          tenantId: 'tenant-1',
-          leadId: 'lead-1',
-          agentId: 'agent-1',
-          branchId: 'branch-1',
-          type: 'follow_up',
-          subject: 'Call back',
-          description: 'Needs a call.',
-          occurredAt: '2026-05-10T08:00:00.000Z',
-          scheduledAt: '2020-01-01T10:00:00.000Z',
-          completedAt: null,
-          createdAt: '2026-05-10T08:00:00.000Z',
-          agent: null,
-        },
-      ],
-    });
+  it.each([
+    ['en', 'Jan 1, 2020, 11:00 AM'],
+    ['sq', '1 jan 2020, 11:00 p.d.'],
+    ['mk', '1 јан. 2020 г., во 11:00'],
+  ] as const)(
+    'renders the due follow-up and its Skopje date and hour in %s',
+    async (locale, date) => {
+      hoisted.getAgentCrmLeadActivitiesMock.mockResolvedValueOnce({
+        success: true,
+        activities: [
+          {
+            id: 'follow-up-1',
+            tenantId: 'tenant-1',
+            leadId: 'lead-1',
+            agentId: 'agent-1',
+            branchId: 'branch-1',
+            type: 'follow_up',
+            subject: 'Call back',
+            description: 'Needs a call.',
+            occurredAt: '2026-05-10T08:00:00.000Z',
+            scheduledAt: '2020-01-01T10:00:00.000Z',
+            completedAt: null,
+            createdAt: '2026-05-10T08:00:00.000Z',
+            agent: null,
+          },
+        ],
+      });
 
-    const element = await AgentLeadDetailV2Page({ id: 'lead-1', locale: 'en' });
-    const html = renderToStaticMarkup(element);
+      const element = await AgentLeadDetailV2Page({ id: 'lead-1', locale });
+      const html = renderToStaticMarkup(element);
 
-    expect(html).toContain('Call back');
-    expect(html).toContain('Needs a call.');
-    expect(html).toContain('agent.leads_page:Due now localized');
-    expect(html).toContain('agent.leads_page:Complete follow-up localized');
-    expect(html).toContain('name="activityId" value="follow-up-1"');
-    expect(html).toContain('name="source" value="legacy_activity"');
-  });
+      expect(html).toContain('Call back');
+      expect(html).toContain('Needs a call.');
+      expect(html).toContain('agent.leads_page:Due now localized');
+      expect(html).toContain(`Due now localized - ${date}</p>`);
+      expect(html).toContain('agent.leads_page:Complete follow-up localized');
+      expect(html).toContain('name="activityId" value="follow-up-1"');
+      expect(html).toContain('name="source" value="legacy_activity"');
+    }
+  );
 
   it('renders task-backed follow-up completion with lifecycle version', async () => {
     hoisted.listCrmLeadFollowUpTasksForLeadMock.mockResolvedValueOnce([

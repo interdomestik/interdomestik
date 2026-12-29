@@ -280,3 +280,16 @@ describe('the bar and the account of the office', () => {
     }
   });
 });
+
+it.each(['standard', 'pro', 'office'])('marks existing Contacts on the alias for %s', tier => {
+  state.pathname = '/agent/workspace/leads';
+  render(agent(tier));
+  const dock = within(screen.getByTestId('role-shell-bottom-nav'));
+  const contacts = dock.queryByRole('link', { name: 'contacts' });
+  if (tier === 'standard') {
+    expect(contacts).toBeNull();
+  } else {
+    expect(contacts).toHaveAttribute('aria-current', 'page');
+    expect(contacts).toHaveAttribute('href', '/agent/leads');
+  }
+});

@@ -9,7 +9,7 @@ import { ArrowLeft, BadgeCheck, Mail } from 'lucide-react';
 import { AgentClientMembership, MemberRecord } from '../_core';
 
 interface MemberHeaderProps {
-  readonly backHref?: '/agent/members' | '/agent/clients';
+  readonly backHref?: string;
   readonly locale: string;
   readonly member: MemberRecord;
   readonly membership: AgentClientMembership;
