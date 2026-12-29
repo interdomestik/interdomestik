@@ -113,6 +113,7 @@ export function MemberUploadReceived({
             claimId={claimId}
             request={waitingRequest}
             testId="member-upload-still-waiting"
+            nextStep
           />
         )}
       </InformationRequestReadRecovery>

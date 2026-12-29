@@ -67,6 +67,7 @@ async function expectStillWaiting(page: Page, info: TestInfo, f: UploadCase, wai
   const copy = (locale === 'mk' ? mk : sq).claims.memberCase;
   const detail = routes.memberClaimDetail(f.claimId, info);
   const href = `${detail}/upload?request=${waitingId}`;
+  const nextHref = `${href}&step=next`;
   const receipt = page.getByTestId('member-upload-received').filter({ visible: true });
   const stored = await db.query.claimDocuments.findFirst({
     where: and(
@@ -87,7 +88,7 @@ async function expectStillWaiting(page: Page, info: TestInfo, f: UploadCase, wai
   await expect(receipt.getByTestId('member-upload-still-waiting')).toContainText(waitingTitle);
   await expect(receipt.getByTestId('member-upload-still-waiting-upload')).toHaveAttribute(
     'href',
-    href
+    nextHref
   );
   await expect(receipt.getByText(copy.received.pendingReview, { exact: true })).toHaveCount(0);
   await expect(receipt.getByText(copy.request.closedWith, { exact: true })).toHaveCount(0);
@@ -105,11 +106,11 @@ async function expectStillWaiting(page: Page, info: TestInfo, f: UploadCase, wai
   });
   await expect(
     page.getByTestId('member-cases-next-request-upload').filter({ visible: true })
-  ).toHaveAttribute('href', `${href}&step=next`);
+  ).toHaveAttribute('href', nextHref);
   await gotoApp(page, `${member}/documents`, info, { marker: 'member-documents-page-ready' });
   await expect(
     page.getByTestId('member-documents-turn-upload').filter({ visible: true })
-  ).toHaveAttribute('href', `${href}&step=next`);
+  ).toHaveAttribute('href', nextHref);
   await expect(
     page.getByTestId(`member-documents-claim-${f.claimId}`).filter({ visible: true })
   ).toContainText(general.name);

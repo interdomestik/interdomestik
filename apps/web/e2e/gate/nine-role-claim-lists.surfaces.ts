@@ -109,8 +109,10 @@ async function expectMemberSearch(page: Page, info: TestInfo, caseId: string, li
   await expect(settled).toBeVisible();
   const rows = list.getByTestId('member-case-row').filter({ visible: true });
   await expect(rows).toHaveCount(listed ? 1 : 0);
-  const hit = rows.locator(`a[href$="/member/claims/${caseId}"]`).filter({ visible: true });
+  const caseLink = `a[href$="/member/claims/${caseId}"]`;
+  const hit = rows.locator(caseLink).filter({ visible: true });
   await expect(hit).toHaveCount(listed ? 1 : 0);
+  await expect(page.locator(caseLink).filter({ visible: true })).toHaveCount(listed ? 1 : 0);
   await expect(page.getByTestId('member-cases-next-request').filter({ visible: true })).toHaveCount(
     0
   );

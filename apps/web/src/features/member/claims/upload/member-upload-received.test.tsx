@@ -7,6 +7,7 @@ import sq from '@/messages/sq/claims.json';
 
 vi.mock('@/i18n/routing', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
+  getPathname: ({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`,
   Link: ({ children, href, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a href={href?.toString()} {...props}>
       {children}
@@ -83,8 +84,8 @@ describe('MemberUploadReceived', () => {
     ).toBeTruthy();
   });
 
-  it('puts the remaining request and its deadline inside one link to that upload', () => {
-    received('sq', {
+  it.each(['sq', 'mk'] as const)('marks the remaining request link in %s', locale => {
+    received(locale, {
       requestId: 'submitted',
       waitingRequest: {
         requestId: 'waiting',
@@ -105,7 +106,10 @@ describe('MemberUploadReceived', () => {
     expect(row).toContainElement(upload);
     expect(upload).toHaveTextContent('Fotoja e numrit të shasisë');
     expect(upload.querySelector('time')).toHaveAttribute('datetime', '2096-12-24T10:20:00.000Z');
-    expect(upload).toHaveAttribute('href', '/member/claims/claim-1/upload?request=waiting');
+    expect(upload).toHaveAttribute(
+      'href',
+      `/${locale}/member/claims/claim-1/upload?request=waiting&step=next`
+    );
   });
 
   it('invents neither a time nor a reference', () => {
