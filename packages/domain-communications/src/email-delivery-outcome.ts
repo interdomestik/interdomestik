@@ -74,6 +74,7 @@ export function emailTimeoutFailure(transport?: 'smtp' | 'resend'): DeliveryFail
 }
 
 const RESEND_PRE_ACCEPTANCE_STATUSES = new Set([400, 401, 403, 422, 429]);
+const RESEND_RETRYABLE_STATUSES = new Set([408, 409, 429]);
 const RESEND_PRE_REQUEST_CODES = new Set([
   'ECONNREFUSED',
   'ENOTFOUND',
@@ -138,7 +139,7 @@ export async function sendResendOutcome(
 function resendHttpFailure(status: number): DeliveryFailure {
   return {
     ok: false,
-    retryable: status >= 500 || [408, 409, 429].includes(status),
+    retryable: status >= 500 || RESEND_RETRYABLE_STATUSES.has(status),
     code: RESEND_PRE_ACCEPTANCE_STATUSES.has(status) ? 'resend_rejected' : 'resend_ambiguous',
     detail: `resend ${status}`,
   };

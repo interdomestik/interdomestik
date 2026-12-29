@@ -14,7 +14,7 @@ import {
   type DeliveryPage,
 } from '@interdomestik/domain-communications/notification-deliveries';
 import { ROLES } from '@interdomestik/shared-auth';
-import { and, desc, eq, inArray, isNotNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import { definiteAuthorizedRenewalFailureCodes } from './recovery';
 
 const ADMIN_ROLES: ReadonlySet<string> = new Set([
@@ -23,13 +23,41 @@ const ADMIN_ROLES: ReadonlySet<string> = new Set([
   ROLES.super_admin,
 ]);
 
-async function readSponsorDeliveries(
+function readSponsorDeliveries(
+  tx: TenantTransaction,
+  tenantId: string,
+  page: Pick<DeliveryPage, 'cursor' | 'limit'>
+) {
+  return readOutboxDeliveries(
+    tx,
+    tenantId,
+    page,
+    deliveryRanks.sponsor,
+    ne(outbox.kind, 'renewal_notice')
+  );
+}
+
+function readCompanyDeliveries(
+  tx: TenantTransaction,
+  tenantId: string,
+  page: Pick<DeliveryPage, 'cursor' | 'limit'>
+) {
+  return readOutboxDeliveries(
+    tx,
+    tenantId,
+    page,
+    deliveryRanks.company,
+    eq(outbox.kind, 'renewal_notice')
+  );
+}
+
+async function readOutboxDeliveries(
   tx: TenantTransaction,
   tenantId: string,
   page: Pick<DeliveryPage, 'cursor' | 'limit'>,
-  company: boolean
+  rank: typeof deliveryRanks.sponsor | typeof deliveryRanks.company,
+  kindFilter: SQL
 ) {
-  const rank = company ? deliveryRanks.company : deliveryRanks.sponsor;
   const { cursor } = page;
   // PR 5 gives the sender a fenced record. Today the last code can overwrite an uncertain attempt.
   const rows = await tx
@@ -44,7 +72,7 @@ async function readSponsorDeliveries(
     .where(
       and(
         eq(outbox.tenantId, tenantId),
-        company ? eq(outbox.kind, 'renewal_notice') : ne(outbox.kind, 'renewal_notice'),
+        kindFilter,
         or(
           eq(outbox.state, 'failed'),
           and(eq(outbox.state, 'claimed'), sql`${outbox.leaseUntil} <= statement_timestamp()`)
@@ -165,9 +193,9 @@ export async function projectBillingDeliveries(
     if (!ownTenantAdmin) return [];
     return await readIndividualDeliveries(tx, tenantId, page);
   }
-  const sponsor = await readSponsorDeliveries(tx, accessTenantId, page, false);
+  const sponsor = await readSponsorDeliveries(tx, accessTenantId, page);
   if (!ownTenantAdmin) return sponsor;
   const individual = await readIndividualDeliveries(tx, tenantId, page);
-  const company = await readSponsorDeliveries(tx, tenantId, page, true);
+  const company = await readCompanyDeliveries(tx, tenantId, page);
   return [...sponsor, ...individual, ...company];
 }

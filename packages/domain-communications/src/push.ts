@@ -19,6 +19,8 @@ import {
 } from './delivery-outcome';
 import type { AuditLogger } from './types';
 
+const PUSH_REFUSAL_STATUSES = new Set([400, 401, 403, 413, 429]);
+
 export type PushPayload = {
   title: string;
   body: string;
@@ -104,7 +106,7 @@ export async function sendPushOutcome(
     }
     const status = providerStatus(providerField(error, 'statusCode'));
     const gone = status === 404 || status === 410;
-    const refused = status !== undefined && [400, 401, 403, 413, 429].includes(status);
+    const refused = status !== undefined && PUSH_REFUSAL_STATUSES.has(status);
     let code: 'subscription_gone' | 'push_rejected' | 'push_unknown' = 'push_unknown';
     if (gone) code = 'subscription_gone';
     else if (refused) code = 'push_rejected';

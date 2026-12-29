@@ -21,6 +21,7 @@ vi.mock('node:net', async importOriginal => ({
 const recipient = 'member@example.com';
 const rendered = { subject: 'Claim\r\n update', html: '<p>Update</p>', text: 'Update' };
 const options = { idempotencyKey: 'dlv-42', timeoutMs: 50 };
+const resendRejectedStatuses = new Set([400, 401, 403, 422, 429]);
 describe('sendEmailOutcome', () => {
   beforeEach(() => {
     sendMail.mockReset();
@@ -167,7 +168,7 @@ describe('sendEmailOutcome', () => {
     fetchEmail.mockResolvedValue(new Response('private response text', { status }));
     await expect(sendEmailOutcome('resend', recipient, rendered, options)).resolves.toMatchObject({
       ok: false,
-      code: [400, 401, 403, 422, 429].includes(status) ? 'resend_rejected' : 'resend_ambiguous',
+      code: resendRejectedStatuses.has(status) ? 'resend_rejected' : 'resend_ambiguous',
       detail: `resend ${status}`,
     });
     expect(sendMail).not.toHaveBeenCalled();

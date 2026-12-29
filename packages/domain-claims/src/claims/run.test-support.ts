@@ -119,9 +119,9 @@ export function harness(
   function lockDueDelivery(where: SQL) {
     const query = dialect.sqlToQuery(where);
     queries.push(query.sql);
-    const ids = query.sql.includes(' in (') ? query.params.slice(3) : null;
+    const ids = query.sql.includes(' in (') ? new Set(query.params.slice(3)) : null;
     const candidate = deliveries
-      .filter(row => !ids || ids.includes(row.id))
+      .filter(row => !ids || ids.has(row.id))
       .filter(
         row =>
           (row.state === 'queued' && Date.parse(row.nextAttemptAt) <= clock) ||

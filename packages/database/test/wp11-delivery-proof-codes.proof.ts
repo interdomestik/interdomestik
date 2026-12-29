@@ -6,7 +6,7 @@ import { runSequentially } from './in-order';
 import { withOutcomeRuntime } from './wp11-outcome-runtime.proof';
 import { home } from './wp11-delivery-outcomes-hold.proof';
 
-const proven = [
+const proven = new Set([
   'facts_unavailable',
   'render_failed',
   'transport_deadline_elapsed',
@@ -25,7 +25,7 @@ const proven = [
   'resend_rejected',
   'push_rejected',
   'subscription_gone',
-];
+]);
 const unknown = [
   'timeout',
   'smtp_ambiguous',
@@ -73,7 +73,7 @@ async function proveReaderAndRedrive(admin: Sql) {
   });
   await runSequentially([...proven, ...unknown], async code => {
     const id = await seed(admin, 'failed', code);
-    const isProven = code !== null && proven.includes(code);
+    const isProven = code !== null && proven.has(code);
     await withOutcomeRuntime(
       home,
       async tx => {
@@ -122,7 +122,7 @@ async function proveClaimMatrix(admin: Sql) {
 
   await runSequentially([...proven, ...unknown], async code => {
     const id = await seed(admin, 'queued', code);
-    if (code !== null && proven.includes(code)) {
+    if (code !== null && proven.has(code)) {
       assert.equal((await claim(id))?.status, 'claimed', code);
       return;
     }

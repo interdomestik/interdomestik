@@ -124,6 +124,7 @@ export function checkReleaseOwnerPrefixes(
   checkPrivacyOwnerPrefix(identities.privacy, ledgerCount, identities.privacyMapRevision);
 }
 const ownerPrefixes = ['wp08', 'k1', 'office', 'privacy'] as const;
+const privacyMapRevisions = new Set([0, 132, 133]);
 type OwnerPrefix = (typeof ownerPrefixes)[number];
 type ReleasePublicProbe = PublicProbe & {
   identity_count: number;
@@ -249,7 +250,7 @@ export async function observeReleasePublicSchema(sql: MigrationExecutionSql, exp
   });
   if (
     malformedOwner ||
-    ![0, 132, 133].includes(row.privacy_map_revision) ||
+    !privacyMapRevisions.has(row.privacy_map_revision) ||
     !Number.isSafeInteger(count) ||
     count < 0 ||
     count > functions.length ||

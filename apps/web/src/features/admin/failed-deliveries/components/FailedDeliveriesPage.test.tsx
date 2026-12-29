@@ -205,8 +205,8 @@ describe('FailedDeliveriesPage', () => {
     });
 
     const first = await render();
-    const href = first
-      .match(/<a href="([^"]+)"[^>]*data-testid="failed-deliveries-next"/)?.[1]
+    const href = /<a href="([^"]+)"[^>]*data-testid="failed-deliveries-next"/
+      .exec(first)?.[1]
       ?.replaceAll('&amp;', '&');
     expect(href).toBeDefined();
     const url = new URL(href ?? '', 'https://example.invalid');

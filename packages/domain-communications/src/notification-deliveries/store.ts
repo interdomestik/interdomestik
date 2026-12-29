@@ -17,10 +17,12 @@ import type {
   PushDeliverySubscription,
 } from './types';
 
-function dispatchMarker(expected: boolean) {
-  return expected
-    ? eq(deliveries.lastErrorCode, claimDeliveryCodes.authorized)
-    : sql`${deliveries.lastErrorCode} is distinct from ${claimDeliveryCodes.authorized}`;
+function hasDispatchMarker() {
+  return eq(deliveries.lastErrorCode, claimDeliveryCodes.authorized);
+}
+
+function lacksDispatchMarker() {
+  return sql`${deliveries.lastErrorCode} is distinct from ${claimDeliveryCodes.authorized}`;
 }
 
 function isStale() {
@@ -66,7 +68,7 @@ export async function refundNotificationAttempt(
       transport: restoreTransport ? row.transport : undefined,
       lastErrorCode: code,
     })
-    .where(and(underLease(row), dispatchMarker(restoreTransport)))
+    .where(and(underLease(row), restoreTransport ? hasDispatchMarker() : lacksDispatchMarker()))
     .returning({ id: deliveries.id });
   return Boolean(refunded);
 }
@@ -81,7 +83,7 @@ export async function writeNotificationTransport(
   const [locked] = await tx
     .select({ id: deliveries.id })
     .from(deliveries)
-    .where(and(underLease(row), dispatchMarker(false)))
+    .where(and(underLease(row), lacksDispatchMarker()))
     .for('update');
   if (!locked) return 'lease_lost';
   const writeStartedAt = now();
@@ -91,7 +93,7 @@ export async function writeNotificationTransport(
     .where(
       and(
         underLease(row),
-        dispatchMarker(false),
+        lacksDispatchMarker(),
         sql`${deliveries.leaseUntil} - clock_timestamp() >= interval '5 minutes'`,
         not(isStale())
       )
@@ -134,7 +136,13 @@ async function finishDeliveryUnderLease(
   const [finished] = await tx
     .update(deliveries)
     .set(fields)
-    .where(and(underLease(row), dispatchMarker(authorized), stale ? isStale() : undefined))
+    .where(
+      and(
+        underLease(row),
+        authorized ? hasDispatchMarker() : lacksDispatchMarker(),
+        stale ? isStale() : undefined
+      )
+    )
     .returning({ id: deliveries.id });
   if (finished) return fields.state;
   if (stale && (await refundNotificationAttempt(tx, row, authorized))) return 'queued';

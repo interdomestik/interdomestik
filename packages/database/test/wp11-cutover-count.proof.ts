@@ -7,7 +7,7 @@ import { runSequentially } from './in-order';
 function documentedCount(path: string) {
   const doc = readFileSync(new URL(path, import.meta.url), 'utf8');
   const match =
-    /\x60\x60\x60sql\n(select\n  \(select count\(\*\) from public\.notification_deliveries d[\s\S]+?)\n\x60\x60\x60/u.exec(
+    /\x60\x60\x60sql\n(select\n {2}\(select count\(\*\) from public\.notification_deliveries d[\s\S]+?)\n\x60\x60\x60/u.exec(
       doc
     );
   assert.ok(match?.[1]);

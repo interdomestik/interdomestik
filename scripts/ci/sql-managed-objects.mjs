@@ -3,6 +3,7 @@ import path from 'node:path';
 import { compareCodeUnits } from './db-access-order.mjs';
 
 export const SQL_SHARD_DIR = 'scripts/ci/sql-managed-objects.d';
+const missingOrNonRegularShardCodes = new Set(['ENOENT', 'ELOOP', 'EISDIR', 'ENXIO']);
 // Append continuations here. Directory contents never grant registry membership or a larger budget.
 export const SQL_REGISTRY_FILES = Object.freeze([
   'scripts/ci/sql-managed-objects.json',
@@ -20,7 +21,7 @@ function readShard(root, file) {
     // Avoid waiting for a writer if a FIFO is substituted for a shard.
     fd = fs.openSync(location, O_RDONLY | (O_NOFOLLOW ?? 0) | (O_NONBLOCK ?? 0));
   } catch (error) {
-    if (['ENOENT', 'ELOOP', 'EISDIR', 'ENXIO'].includes(error.code)) throw new Error(message);
+    if (missingOrNonRegularShardCodes.has(error.code)) throw new Error(message);
     throw error;
   }
   try {

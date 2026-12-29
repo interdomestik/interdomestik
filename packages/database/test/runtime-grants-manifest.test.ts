@@ -37,7 +37,7 @@ test('the integrated SQL and inventory describe the same complete runtime grants
   const list = sql.split('-- BEGIN RUNTIME GRANT LIST')[1].split('-- END RUNTIME GRANT LIST')[0];
   const granted = provisionerGrants(list);
   assert.equal(granted.size, 105);
-  const signatures = sql.match(/granted_routines constant regprocedure\[\] := ARRAY\[([^\]]+)\]/u);
+  const signatures = /granted_routines constant regprocedure\[\] := ARRAY\[([^\]]+)\]/u.exec(sql);
   assert.ok(signatures);
   const routines = [...signatures[1].matchAll(/'([^']+)'/gu)].map(match => match[1]);
   assert.deepEqual(
@@ -56,8 +56,8 @@ test('the integrated SQL and inventory describe the same complete runtime grants
 
 test('0132 documents the exact recipient proof tables and runtime grants', () => {
   const sql = migration('0132_wp12_recipient_proof');
-  const tables = sql.match(/new_grants constant text := \$a\$([\s\S]+?)\$a\$/u);
-  const routines = sql.match(/new_routines constant text := \$a\$([\s\S]+?)\$a\$/u);
+  const tables = /new_grants constant text := \$a\$([\s\S]+?)\$a\$/u.exec(sql);
+  const routines = /new_routines constant text := \$a\$([\s\S]+?)\$a\$/u.exec(sql);
   assert.ok(tables && routines);
   assert.deepEqual(new Set(createdRelations(sql)), new Set(recipientProofRelations.keys()));
   assert.deepEqual(
@@ -77,7 +77,7 @@ test('0132 documents the exact recipient proof tables and runtime grants', () =>
 
 test('0133 inventories only the outcome grants and denies direct trigger execution', () => {
   const sql = migration('0133_wp11_delivery_outcomes');
-  const grants = sql.match(/new_grants constant text := \$a\$([\s\S]+?)\$a\$/u);
+  const grants = /new_grants constant text := \$a\$([\s\S]+?)\$a\$/u.exec(sql);
   assert.ok(grants);
   assert.deepEqual(createdRelations(sql), [...deliveryOutcomeRelations.keys()]);
   assert.deepEqual(provisionerGrants(grants[1]), deliveryOutcomeRelations);
@@ -94,8 +94,8 @@ test('0133 inventories only the outcome grants and denies direct trigger executi
 
 test('P0001 changes only the database-local key predicate in the provisioner', () => {
   const functionBody = (sql: string) =>
-    sql.match(
-      /CREATE OR REPLACE FUNCTION public\.interdomestik_apply_runtime_grants\(target name\)[\s\S]*?\$runtime_grants\$;/u
+    /CREATE OR REPLACE FUNCTION public\.interdomestik_apply_runtime_grants\(target name\)[\s\S]*?\$runtime_grants\$;/u.exec(
+      sql
     )?.[0];
   const previous = functionBody(migration('0116_wp15_runtime_grants'));
   const p0001 = migration('0117_p0001_platform_jwt_exp');
@@ -111,7 +111,7 @@ test('P0001 changes only the database-local key predicate in the provisioner', (
 
 test('runtime relation FORCE RLS expectations match the journal', () => {
   const sql = migration('0116_wp15_runtime_grants');
-  const list = sql.match(/forced_rls_relations constant text\[\] := ARRAY\[([^\]]+)\]/u);
+  const list = /forced_rls_relations constant text\[\] := ARRAY\[([^\]]+)\]/u.exec(sql);
   assert.ok(list);
   const expected = new Set<string>();
   for (const { tag } of journal.entries) {
@@ -148,9 +148,10 @@ test('the release ACL evidence and final EXECUTE denial cover every 0114 ownersh
   assert.equal(transfers.length, 7);
   assert.equal(new Set(transfers.map(([, , owner]) => owner)).size, 2);
   const protectedRoutines = transfers.map(([, signature]) => signature);
-  const denial = migration('0116_wp15_runtime_grants').match(
-    /unnest\(ARRAY\[([^\]]+)\]::regprocedure\[\] \|\| provision_function\) AS protected/u
-  );
+  const denial =
+    /unnest\(ARRAY\[([^\]]+)\]::regprocedure\[\] \|\| provision_function\) AS protected/u.exec(
+      migration('0116_wp15_runtime_grants')
+    );
   assert.ok(denial);
   const signatures = (source: string) =>
     [...source.matchAll(/'(public\.[^']+\))'/gu)]
