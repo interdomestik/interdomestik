@@ -9,10 +9,10 @@ import { OpsStatusBadge } from '@/components/ops/OpsStatusBadge';
 import { OpsTable } from '@/components/ops/OpsTable';
 import { getLeadActions, toOpsStatus, type OpsActionConfig } from '@/components/ops/adapters/leads';
 import { useOpsSelectionParam } from '@/components/ops/useOpsSelectionParam';
-import { Link } from '@/i18n/routing';
+import { AgentContactsBackLink } from './agent-contacts-back-link';
 import { CreateLeadDialog } from './CreateLeadDialog';
 import { PageHead } from '@interdomestik/ui';
-import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
@@ -136,8 +136,10 @@ export function AgentLeadsProPage({
   });
 
   const filteredLeads = filterAgentLeadRows(leads, activeTab, searchQuery);
-  const isSearching = searchQuery.length > 0;
-  const listEmptyTitle = paymentPending ? tHome('paymentQueueEmpty') : cohort?.emptyTitle;
+  const isFiltering = searchQuery.length > 0 || activeTab !== 'all';
+  const listEmptyTitle = paymentPending
+    ? tHome('paymentQueueEmpty')
+    : (cohort?.emptyTitle ?? t('empty_title'));
 
   const { columns, tableRows } = useAgentLeadRows(
     filteredLeads,
@@ -151,15 +153,7 @@ export function AgentLeadsProPage({
       className="min-w-0 flex flex-col space-y-3 [overflow-wrap:anywhere]"
       data-testid="agent-leads-pro"
     >
-      <Link
-        href={paymentPending || cohort ? '/agent/leads' : '/agent/members'}
-        data-slot="page-head-back"
-        data-testid="agent-pro-back-button"
-        className="inline-flex min-h-11 w-fit items-center gap-2"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        {paymentPending || cohort ? t('tabs.all') : t('back_to_members')}
-      </Link>
+      <AgentContactsBackLink filteredView={Boolean(paymentPending || cohort)} />
       <PageHead
         title={cohort?.title ?? (paymentPending ? tHome('waitingForPayment') : t('title'))}
         description={cohort?.description ?? (paymentPending ? undefined : t('subtitle'))}
@@ -183,10 +177,12 @@ export function AgentLeadsProPage({
         <OpsQueryState
           appearance="office"
           isEmpty={filteredLeads.length === 0}
-          isFiltered={isSearching}
+          isFiltered={isFiltering}
           error={readFailed}
+          emptyTestId="agent-contacts-empty"
+          errorTestId="agent-contacts-failed"
           errorTitle={tHome('paymentQueueReadFailed')}
-          officeEmptyTitle={isSearching ? undefined : listEmptyTitle}
+          officeEmptyTitle={isFiltering ? undefined : listEmptyTitle}
         >
           <OpsTable
             mobileCards
@@ -202,7 +198,7 @@ export function AgentLeadsProPage({
       </div>
 
       <OpsDrawer
-        open={!!selectedId}
+        open={Boolean(selectedLead)}
         onOpenChange={open => !open && handleCloseDrawer()}
         title={selectedLead ? `${selectedLead.firstName} ${selectedLead.lastName}` : t('details')}
       >

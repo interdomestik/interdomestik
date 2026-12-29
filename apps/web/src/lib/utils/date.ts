@@ -66,6 +66,15 @@ export function formatPilotDateTime(value: DateValue, locale: string, fallback: 
   return `${formatPilotDate(date, locale, fallback)} ${hour}:${minute}`;
 }
 
+/** Locale-specific medium date and short time for server-rendered displays with full ICU. */
+export function formatPilotLocalizedDateTime(value: Date, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: PILOT_TIME_ZONE,
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(value);
+}
+
 /** The ISO instant for a `<time dateTime>`, read by the same rule as the formatters; else undefined. */
 export function toPilotDateTimeAttribute(value: DateValue): string | undefined {
   return parseDate(value)?.toISOString();

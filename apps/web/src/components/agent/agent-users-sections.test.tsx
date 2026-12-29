@@ -22,7 +22,8 @@ vi.mock('next-intl', () => ({
       'sections.attention': 'Needs Attention',
       'sections.all': 'All Members',
       view_profile: 'View Profile',
-      no_users: 'No users found',
+      empty: 'The list is empty.',
+      filteredEmpty: 'No results match.',
       expandAll: `Shfaq të gjithë (${values?.count})`,
     };
     return translations[key] || key;
@@ -69,7 +70,7 @@ describe('AgentUsersSections', () => {
 
   it('renders empty state when no users', () => {
     render(<AgentUsersSections canOpenProfiles users={[]} />);
-    expect(screen.getByText('No users found')).toBeInTheDocument();
+    expect(screen.getByTestId('agent-clients-empty')).toHaveTextContent('The list is empty.');
   });
 
   it.each(['sponsor', 'subscription', 'none'] as const)(
@@ -265,4 +266,12 @@ describe('AgentUsersSections', () => {
     );
     expect(screen.getByText('07.11.2027')).toBeInTheDocument();
   });
+});
+
+it('retains the Clients search on the link to a profile', () => {
+  render(<AgentUsersSections canOpenProfiles users={[mockUsers[1]]} search="Jane & Doe" />);
+  expect(screen.getByRole('link', { name: 'View Profile' })).toHaveAttribute(
+    'href',
+    '/agent/clients/user-2?search=Jane+%26+Doe'
+  );
 });

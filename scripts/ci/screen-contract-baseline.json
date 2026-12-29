@@ -701,7 +701,6 @@
         "CHK-09|apps/web/src/features/admin/lead-duplicates/components/LeadDuplicateReviewPanel.tsx|next-intl.dateTime",
         "CHK-09|apps/web/src/features/admin/verification/components/VerificationStats.tsx|toLocaleString",
         "CHK-09|apps/web/src/features/admin/verification/components/VerificationTable.tsx|toLocaleString",
-        "CHK-09|apps/web/src/features/agent/leads/components/AgentLeadDetailV2Page.tsx|Intl.DateTimeFormat",
         "CHK-09|apps/web/src/features/agent/leads/components/AgentLeadDetailV2Page.tsx|Intl.NumberFormat",
         "CHK-09|apps/web/src/features/agent/leads/components/AgentLeadDetailV2Page.tsx|toLocaleDateString",
         "CHK-09|apps/web/src/features/claims/communication/claim-message-summary.tsx|next-intl.dateTime",

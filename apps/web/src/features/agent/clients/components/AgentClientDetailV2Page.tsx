@@ -19,7 +19,7 @@ export async function AgentClientDetailV2Page({
   id,
   locale,
 }: {
-  backHref?: '/agent/members' | '/agent/clients';
+  backHref?: string;
   id: string;
   locale: string;
 }): Promise<React.JSX.Element> {

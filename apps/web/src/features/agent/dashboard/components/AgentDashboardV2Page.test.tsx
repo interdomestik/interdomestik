@@ -100,7 +100,9 @@ describe('AgentDashboardV2Page tenant boundary', () => {
       'Mimoza Mula'
     );
     expect(
-      screen.getByTestId('agent-home-more').querySelector('a[href="/agent/leads/overdue"]')
+      screen
+        .getByTestId('agent-home-more')
+        .querySelector('a[href="/agent/leads/overdue?from=home"]')
     ).toBeInTheDocument();
     expect(hoisted.readAgentHomeCrmContact).toHaveBeenCalledExactlyOnceWith(sessionAuthority);
   });
@@ -135,7 +137,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     expect(within(card).getByText('New Contact')).toBeVisible();
     expect(within(card).getByRole('link', { name: 'followUps.openLead' })).toHaveAttribute(
       'href',
-      '/agent/leads?selected=new+a'
+      '/agent/leads?selected=new+a&from=home'
     );
     expect(within(card).queryByRole('button', { name: 'home.logConversation' })).toBeNull();
   });
@@ -260,7 +262,7 @@ describe('AgentDashboardV2Page tenant boundary', () => {
     const rows = view.queryAllByRole('listitem');
     expect(homeCount.textContent).toBe(String(rows.length));
     expect(rows.map(row => within(row).getByRole('link').getAttribute('href'))).toEqual(
-      renewals.map(client => `/agent/clients/${client.id}`)
+      renewals.map(client => `/agent/clients/${client.id}?filter=renewals`)
     );
     expect(view.getByRole('link', { name: 'back' })).toHaveAttribute('href', '/agent');
     expect(hoisted.getAgentRenewals).toHaveBeenCalledWith({

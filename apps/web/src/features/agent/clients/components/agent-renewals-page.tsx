@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { getAgentRenewals } from '@/actions/agent-users/get';
+import { agentListLink } from '@/features/agent/list-link';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
@@ -74,7 +75,11 @@ export async function AgentRenewalsPage({
                       </span>
                     </>
                   }
-                  href={segment ? `/agent/clients/${segment}` : undefined}
+                  href={
+                    segment
+                      ? agentListLink(`/agent/clients/${segment}`, { search, filter: 'renewals' })
+                      : undefined
+                  }
                   linkAs={Link}
                   className="flex min-h-[44px] w-full min-w-0 items-center gap-3 rounded-md py-2 hover:bg-muted/50 [&_[data-slot=row-arrow]]:size-4 [&_[data-slot=row-arrow]]:shrink-0 [&_[data-slot=row-arrow]]:text-primary [&_[data-slot=row-detail]]:block [&_[data-slot=row-detail]]:text-sm [&_[data-slot=row-detail]]:text-muted-foreground [&_[data-slot=row-text]]:min-w-0 [&_[data-slot=row-text]]:flex-1 [&_[data-slot=row-title]]:block [&_[data-slot=row-title]]:font-semibold"
                 />

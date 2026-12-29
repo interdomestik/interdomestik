@@ -1,8 +1,4 @@
 import {
-  completeAgentLeadFollowUp,
-  scheduleAgentLeadFollowUp,
-} from '@/actions/agent-crm-follow-up';
-import {
   AgentLeadDetailsAccessDeniedError,
   getAgentLeadDetailsCore,
 } from '@/app/[locale]/(agent)/agent/leads/[id]/_core';
@@ -16,15 +12,12 @@ import { listCrmLeadFollowUpTasksForLead } from '@/adapters/crm/lead-follow-up-r
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import type { CrmActorContext } from '@interdomestik/domain-crm/context';
 import { getAgentCrmLeadActivities } from '@interdomestik/domain-crm/lead-activities';
-import {
-  deriveCrmLeadNextAction,
-  type CrmLeadNextAction,
-} from '@interdomestik/domain-crm/leads/follow-up';
+import { deriveCrmLeadNextAction } from '@interdomestik/domain-crm/leads/follow-up';
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui';
-import { CheckCircle2, PlusCircle } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
+import { AgentLeadFollowUpCard } from './agent-lead-follow-up-card';
 import { localizeLeadStage } from './localize-lead-stage';
 
 export type LeadDetailTranslator = Awaited<ReturnType<typeof getTranslations>>;
@@ -62,91 +55,17 @@ function formatDealValue(valueCents: number | null | undefined, locale: AppLocal
   }).format((valueCents ?? 0) / 100);
 }
 
-function formatFollowUpDate(value: string, locale: AppLocale) {
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
-}
-
-function AgentLeadFollowUpCard({
-  id,
-  locale,
-  nextAction,
-  t,
-}: Readonly<{
-  id: string;
-  locale: AppLocale;
-  nextAction: CrmLeadNextAction;
-  t: LeadDetailTranslator;
-}>) {
-  return (
-    <Card data-testid="agent-lead-follow-up-card">
-      <CardHeader>
-        <CardTitle>{t('followUp.title')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {nextAction.kind === 'none' ? (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">{t('followUp.empty')}</p>
-            <form action={scheduleAgentLeadFollowUp}>
-              <input type="hidden" name="leadId" value={id} />
-              <input type="hidden" name="subject" value={t('followUp.defaultSubject')} />
-              <Button type="submit" size="sm" data-testid="agent-lead-schedule-follow-up">
-                <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                {t('followUp.scheduleNow')}
-              </Button>
-            </form>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div>
-              <p className="font-medium">{nextAction.subject}</p>
-              <p className="text-sm text-muted-foreground">
-                {nextAction.kind === 'follow_up_due'
-                  ? t('followUp.dueNow')
-                  : t('followUp.scheduled')}
-                {' - '}
-                {formatFollowUpDate(nextAction.scheduledAt, locale)}
-              </p>
-              {nextAction.description ? (
-                <p className="mt-2 text-sm text-muted-foreground">{nextAction.description}</p>
-              ) : null}
-            </div>
-            <form action={completeAgentLeadFollowUp}>
-              <input type="hidden" name="leadId" value={id} />
-              <input type="hidden" name="activityId" value={nextAction.activityId} />
-              <input type="hidden" name="source" value={nextAction.source ?? 'legacy_activity'} />
-              {nextAction.source === 'crm_task' && nextAction.expectedLifecycleVersion ? (
-                <input
-                  type="hidden"
-                  name="expectedLifecycleVersion"
-                  value={nextAction.expectedLifecycleVersion}
-                />
-              ) : null}
-              <Button
-                type="submit"
-                size="sm"
-                variant="outline"
-                data-testid="agent-lead-complete-follow-up"
-              >
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                {t('followUp.complete')}
-              </Button>
-            </form>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
 export async function AgentLeadDetailV2Page({
   id,
   locale,
-}: Readonly<{ id: string; locale: AppLocale }>) {
+  from,
+}: Readonly<{ id: string; locale: AppLocale; from?: string | string[] }>) {
   setRequestLocale(locale);
   const t = await getTranslations('agent.leads_page');
+  const tCommon = await getTranslations('common');
+  let backHref = '/agent/leads';
+  if (from === 'home') backHref = '/agent#agent-more-list';
+  if (from === 'crm') backHref = '/agent/crm';
   const authorized = await authorizeSessionTenant(await headers());
 
   if (!authorized) {
@@ -219,7 +138,9 @@ export async function AgentLeadDetailV2Page({
       <div className="flex items-center justify-between">
         <div>
           <Button variant="ghost" size="sm" asChild className="mb-2 pl-0 hover:bg-transparent">
-            <Link href="/agent/leads">{t('backToLeads')}</Link>
+            <Link href={backHref}>
+              {backHref === '/agent/leads' ? t('backToLeads') : tCommon('back')}
+            </Link>
           </Button>
           <h1 className="text-3xl font-bold tracking-tight">
             {lead.fullName || lead.companyName || t('detailTitleFallback')}
