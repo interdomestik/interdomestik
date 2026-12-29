@@ -1,9 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
 const updateLeadStatus = vi.fn();
+const usePathname = vi.fn(() => '/agent/leads');
+const readQuery = vi.fn(() => '');
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(readQuery()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 vi.mock('next-intl', () => ({
   useLocale: () => 'sq',
@@ -66,9 +72,8 @@ vi.mock('next-intl', () => ({
 }));
 
 vi.mock('@/i18n/routing', () => ({
-  Link: ({ children, href }: { children: ReactNode; href: string }) => (
-    <a href={href}>{children}</a>
-  ),
+  usePathname: () => usePathname(),
+  Link: (props: ComponentProps<'a'>) => <a {...props} />,
 }));
 
 vi.mock('@/components/ops/useOpsSelectionParam', () => ({
@@ -97,7 +102,13 @@ vi.mock('@/components/ops/OpsFiltersBar', () => ({
 }));
 
 vi.mock('@/components/ops/OpsQueryState', () => ({
-  OpsQueryState: ({ children }: { children: ReactNode }) => <>{children}</>,
+  OpsQueryState: ({
+    children,
+    officeEmptyTitle,
+  }: {
+    children: ReactNode;
+    officeEmptyTitle?: string;
+  }) => <div data-empty-title={officeEmptyTitle}>{children}</div>,
 }));
 
 vi.mock('@/components/ops/OpsTable', () => ({
@@ -111,7 +122,8 @@ vi.mock('@/components/ops/OpsTable', () => ({
 }));
 
 vi.mock('@/components/ops/OpsDrawer', () => ({
-  OpsDrawer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  OpsDrawer: ({ children, open }: { children: ReactNode; open: boolean }) =>
+    open ? <dialog open>{children}</dialog> : null,
 }));
 
 vi.mock('@/components/ops/OpsTimeline', () => ({
@@ -221,4 +233,31 @@ describe('AgentLeadsProPage', () => {
     );
     expect(toast.success).not.toHaveBeenCalled();
   });
+});
+
+it('returns from the Contacts alias to Requests in the same portal', () => {
+  usePathname.mockReturnValueOnce('/agent/workspace/leads');
+  const { container } = render(<AgentLeadsProPage leads={[]} />);
+  expect(container.querySelector('[data-testid="agent-pro-back-button"]')).toHaveAttribute(
+    'href',
+    '/agent/workspace'
+  );
+  expect(container.querySelector('[data-empty-title]')).toHaveAttribute(
+    'data-empty-title',
+    'Nuk u gjetën lead-e'
+  );
+});
+
+it('returns the contact opened from Today to its card', () => {
+  readQuery.mockReturnValueOnce('selected=lead-1&from=home');
+  render(<AgentLeadsProPage leads={[]} />);
+  expect(screen.getByTestId('agent-pro-back-button')).toHaveAttribute(
+    'href',
+    '/agent#agent-today-contact'
+  );
+});
+
+it('shows an empty contact list without opening a drawer for a stale selection', () => {
+  render(<AgentLeadsProPage leads={[]} />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
