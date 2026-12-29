@@ -63,17 +63,21 @@ function watchImportFrames({
   requestAnimationFrame(inspectFrame);
 }
 
+async function expectNoPreviousImportContent(page: Page, fileName: string) {
+  await Promise.all([
+    expect(page.locator(previousImport)).toHaveCount(0),
+    expect(page.locator('body')).not.toContainText(fileName, { useInnerText: true }),
+  ]);
+}
+
 export async function expectNoPreviousImport(page: Page, fileName: string) {
-  await expect(page.locator(previousImport)).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText(fileName, { useInnerText: true });
-  const selectedFiles = await page
+  await expectNoPreviousImportContent(page, fileName);
+  const selectedFileCount = await page
     .locator(fileInput)
     .evaluateAll(inputs =>
-      inputs.flatMap(input =>
-        Array.from((input as HTMLInputElement).files ?? [], file => file.name)
-      )
+      inputs.reduce((count, input) => count + ((input as HTMLInputElement).files?.length ?? 0), 0)
     );
-  expect(selectedFiles).toEqual([]);
+  expect(selectedFileCount).toBe(0);
 }
 
 export async function switchAccountAndReopenImport(page: Page, peer: Page, fileName: string) {
@@ -108,13 +112,12 @@ export async function switchAccountAndReopenImport(page: Page, peer: Page, fileN
     )
     .toBe(true);
   await expectNoPreviousImport(page, fileName);
-  expect(flashes, 'Previous import content painted after the account switch').toEqual([]);
+  expect(flashes, 'Previous import content painted after the account switch').toHaveLength(0);
 
   // Reopen from the switched tab, so this also checks its own cookies and browser state.
   await page.goto(importUrl);
   await expect(emptyHistory).toBeVisible();
   await expect(page.getByTestId('staff-import-choose').locator(fileInput)).toHaveValue('');
-  await expect(page.locator(previousImport)).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText(fileName, { useInnerText: true });
-  expect(flashes, 'Previous import content painted after the account switch').toEqual([]);
+  await expectNoPreviousImportContent(page, fileName);
+  expect(flashes, 'Previous import content painted after the account switch').toHaveLength(0);
 }
