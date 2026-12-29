@@ -1,5 +1,6 @@
 import {
   deliveryOutcomesAnchor,
+  privacyCopyAnchor,
   privacyReadRightsAnchor,
   privacyRequestsAnchor,
   recipientProofAnchor,
@@ -14,6 +15,7 @@ import {
   k1PolicyAndPrivilegeShape,
   k1PolicyAndPrivilegeShapeAfterOffice,
   k1PolicyAndPrivilegeShapeAfterPrivacyRights,
+  k1PolicyAndPrivilegeShapeAfterPrivacyCopy,
 } from './release-k1-pins';
 
 // pg_get_expr emits standard SQL quoting. Copy quoted spans (including adjacent
@@ -119,6 +121,7 @@ function k1CatalogPins(catalog: Catalog, count: number) {
   if (catalog.office === true) {
     if (count === k1OfficeIdx + 1 || count === privacyRequestsAnchor.idx + 1)
       return k1PolicyAndPrivilegeShapeAfterOffice;
+    if (count === privacyCopyAnchor.idx + 1) return k1PolicyAndPrivilegeShapeAfterPrivacyCopy;
     // 0132 and 0133 leave the K1 catalog's relations and roles as in 0131.
     if (
       [privacyReadRightsAnchor, recipientProofAnchor, deliveryOutcomesAnchor].some(

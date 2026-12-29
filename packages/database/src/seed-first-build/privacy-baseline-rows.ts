@@ -4,6 +4,7 @@ import { CANONICAL_ROOT } from '../migration-corpus-root';
 import { sha256 } from '../release-migration-journal';
 import {
   deliveryOutcomesAnchor,
+  privacyCopyAnchor,
   privacyRequestsAnchor,
   recipientProofAnchor,
 } from '../release-privacy-owner-pins';
@@ -20,6 +21,19 @@ function readAnchoredMigration(anchor: { tag: string; hash: string }) {
 const migration = readAnchoredMigration(privacyRequestsAnchor);
 const recipientMigration = readAnchoredMigration(recipientProofAnchor);
 const outcomesMigration = readAnchoredMigration(deliveryOutcomesAnchor);
+const copyMigration = readAnchoredMigration(privacyCopyAnchor);
+
+function copyRequestTextColumns() {
+  const update = /UPDATE public\.privacy_map SET text_columns = ARRAY\[([\s'_,a-z]+)\]/gu;
+  const replacements = [...copyMigration.matchAll(update)].map(([, columns]) =>
+    columns.replace(/[\s']/gu, '').split(',')
+  );
+  const [columns, checked] = replacements;
+  if (replacements.length !== 2 || !columns || columns.join(',') !== checked?.join(',')) {
+    throw new Error('Privacy request column inventory update is missing or inconsistent');
+  }
+  return columns;
+}
 
 // The anchored journal uses one tuple per line, with bare booleans, integers and NULL,
 // simple quoted identifiers and brace-delimited identifier arrays.
@@ -68,9 +82,15 @@ function readRows(
     if (left < right) return -1;
     return left > right ? 1 : 0;
   });
-  return freezeSnapshot(
-    rows.map(fields => Object.fromEntries(columns.map((column, index) => [column, fields[index]])))
+  const mapped = rows.map(fields =>
+    Object.fromEntries(columns.map((column, index) => [column, fields[index]]))
   );
+  if (table === 'privacy_map') {
+    const request = mapped.find(row => row.table_name === 'privacy_requests');
+    if (!request) throw new Error('Privacy request inventory row is missing');
+    request.text_columns = copyRequestTextColumns();
+  }
+  return freezeSnapshot(mapped);
 }
 
 export const privacyMapRows = readRows(
@@ -87,7 +107,7 @@ export const privacyMapRows = readRows(
     'text_columns',
   ],
   1,
-  [migration, recipientMigration, outcomesMigration]
+  [migration, recipientMigration, outcomesMigration, copyMigration]
 );
 export const privacyMapLinkRows = readRows(
   'privacy_map_links',

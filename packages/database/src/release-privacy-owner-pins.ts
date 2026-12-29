@@ -143,3 +143,45 @@ export const privacyOwnerRoutines = [
     executors: ['interdomestik_privacy_owner'],
   },
 ] as const;
+
+// Unmeasured values deliberately fail release admission until the PostgreSQL catalog proof.
+export const privacyCopyAnchor = {
+  idx: 134,
+  tag: '0134_wp13c_privacy_copy',
+  when: 1798581600000,
+  hash: '3f45723493a36aee321fa2420ce15e77fff33fb1c024b4407dfb4a346bd2348a',
+  gapClassifierDefinition: 'NEEDS_MEASURE_0134_CLASSIFIER',
+} as const;
+export const privacyRightsAfter0134 = 'NEEDS_MEASURE_0134_PRIVACY_RIGHTS';
+
+const privacyCopyReplacements = [
+  { signature: 'public.privacy_entry_failure(text)', executors: [] },
+  { signature: 'public.privacy_scope(text)', executors: [] },
+  {
+    signature: 'public.privacy_record_role_check(text, integer, integer)',
+    executors: ['interdomestik_privacy_approver'],
+  },
+  { signature: 'public.privacy_use_role_check(text, integer, text)', executors: [] },
+  {
+    signature: 'public.privacy_record_role_check(text, integer, integer, text, uuid)',
+    executors: ['interdomestik_privacy_approver'],
+  },
+  {
+    signature: 'public.privacy_approve(text, text, text, text[])',
+    executors: ['interdomestik_privacy_approver'],
+  },
+  { signature: 'public.privacy_export(text)', executors: ['interdomestik_privacy_operator'] },
+] as const;
+
+export const privacyOwnerRoutinesAfter0134 = [
+  ...privacyOwnerRoutines.filter(
+    ({ signature }) =>
+      signature !== 'public.privacy_use_role_check(text)' &&
+      !privacyCopyReplacements.some(replacement => replacement.signature === signature)
+  ),
+  ...privacyCopyReplacements.map(spec => ({
+    ...spec,
+    owner: privacyOwner,
+    definition: `NEEDS_MEASURE_0134:${spec.signature}`,
+  })),
+];

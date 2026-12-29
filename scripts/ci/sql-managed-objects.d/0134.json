@@ -1,0 +1,589 @@
+{
+  "objects": [
+    {
+      "key": "function [\"public\",\"privacy_approve(p_request text, p_proof text, p_review_digest text, p_confirmations text[])\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_entry_failure(p_code text)\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_export(p_request text)\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_map_gaps()\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_record_role_check(p_request text, p_scope_run integer, p_found integer)\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_record_role_check(p_request text, p_scope_run integer, p_found integer, p_step text, p_nonce uuid)\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_scope(p_request text)\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_use_role_check(p_request text, p_scope_run integer, p_step text)\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"account\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"account\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"audit_log\",\"privacy_owner_audit_subject\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"audit_log\",\"privacy_owner_export_receipt\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"audit_log\",\"privacy_owner_export_receipt_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"audit_log\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"audit_log\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"billing_invoices\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"billing_invoices\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_authorities\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_authorities\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_case_fields\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_case_fields\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_document_ai_extraction_consents\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_document_ai_extraction_consents\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_documents\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_documents\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_escalation_agreements\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_escalation_agreements\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_information_requests\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_information_requests\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_messages\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_messages\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_stage_history\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_stage_history\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"crm_leads\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"crm_leads\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"document_access_log\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"document_access_log\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"documents\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"documents\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"email_campaign_logs\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"email_campaign_logs\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"engagement_email_sends\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"engagement_email_sends\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"free_start_drafts\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"free_start_drafts\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"lead_downloads\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"lead_downloads\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"lead_payment_attempts\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"lead_payment_attempts\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"legal_acceptances\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"legal_acceptances\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_activities\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_activities\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_leads\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_leads\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_notes\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_notes\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_referral_rewards\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_referral_rewards\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_cards\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_cards\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_family_members\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_family_members\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_rows\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_rows\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_payments\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_payments\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_periods\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_periods\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_renewal_notices\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_renewal_notices\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_sales\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_sales\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"notification_deliveries\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"notification_deliveries\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"notifications\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"notifications\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"nps_survey_responses\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"nps_survey_responses\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"office_agent_contact_requests\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"office_agent_contact_requests\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"office_registrations\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"office_registrations\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"partner_discount_usage\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"partner_discount_usage\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"policies\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"policies\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"privacy_confirmations\",\"privacy_confirmation_read\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"privacy_confirmations\",\"privacy_confirmation_replace\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"privacy_confirmations\",\"privacy_confirmation_write\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"push_subscriptions\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"push_subscriptions\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"referrals\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"referrals\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"service_requests\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"service_requests\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"service_usage\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"service_usage\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"session\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"session\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"sponsor_roster_entries\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"sponsor_roster_entries\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"subscriptions\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"subscriptions\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"support_handoffs\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"support_handoffs\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user_locale_preferences\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user_locale_preferences\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user_notification_preferences\",\"privacy_owner_lock\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user_notification_preferences\",\"privacy_owner_lock_only\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "rls-force [\"public\",\"privacy_confirmations\"]",
+      "value": "forced",
+      "migration": "0134_wp13c_privacy_copy"
+    }
+  ]
+}
