@@ -23,6 +23,8 @@ import {
   Users,
 } from 'lucide-react';
 
+import { assignedBranchHome } from './branch-home-links';
+
 type SidebarItem = {
   title: string;
   href: string;
@@ -36,11 +38,13 @@ export function adminSidebarItems(
   branchId: string | null | undefined,
   capabilities: AdminNavigationCapabilities
 ): SidebarItem[] {
+  const branchHome = assignedBranchHome(branchId);
   return [
     {
       title: 'dashboard',
       href: '/admin/overview',
       icon: LayoutDashboard,
+      hidden: role === ROLES.branch_manager,
     },
     {
       title: 'branches',
@@ -50,9 +54,9 @@ export function adminSidebarItems(
     },
     {
       title: 'branchDashboard',
-      href: `/admin/branches/${branchId?.trim()}`,
+      href: branchHome ?? '',
       icon: Home,
-      hidden: role !== ROLES.branch_manager || !branchId?.trim(),
+      hidden: role !== ROLES.branch_manager || !branchHome,
     },
     {
       title: 'claims',

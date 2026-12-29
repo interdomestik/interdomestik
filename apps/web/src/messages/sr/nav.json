@@ -61,9 +61,113 @@
       "adminOverview": {
         "title": "Administracija",
         "byStage": "Predmeti po fazi",
+        "stageSort": {
+          "label": "Sortiraj po",
+          "phase": "Fazi predmeta",
+          "count": "Broju predmeta"
+        },
         "unassigned": "{count, plural, one {# nedodeljen predmet} few {# nedodeljena predmeta} other {# nedodeljenih predmeta}}",
         "calm": "Nema posla na čekanju",
         "openList": "Otvori listu"
+      }
+    },
+    "publicHome": {
+      "entries": {
+        "vehicle": {
+          "title": "Šteta na vozilu",
+          "hint": "Procena štete"
+        },
+        "property": {
+          "title": "Šteta na imovini",
+          "hint": "Potrebni dokazi"
+        },
+        "injury": {
+          "title": "Telesna povreda",
+          "hint": "Samo informacije"
+        },
+        "diaspora": {
+          "title": "Dijaspora",
+          "hint": "Šteta na putovanju"
+        },
+        "greenCard": {
+          "title": "Zeleni karton",
+          "hint": "Strane tablice"
+        },
+        "flight": {
+          "title": "Kašnjenje leta",
+          "hint": "U pripremi"
+        }
+      },
+      "benefits": {
+        "title": "Šta dobijate kao član IDA?",
+        "filterLabel": "Usluge prema dostupnosti",
+        "all": "Sve",
+        "pilot": "U pilotu",
+        "information": "Smernice",
+        "outside": "Van pilota",
+        "pilotLimit": "Prve smernice su besplatne.",
+        "informationLimit": "Ograničene smernice o dokumentima i sledećem koraku.",
+        "outsideLimit": "Ove usluge nisu dostupne u pilotu.",
+        "services": {
+          "s01": {
+            "alt": "Vaga i knjiga na stolu.",
+            "title": "Osnov zahteva",
+            "description": "Saznajte koji dokazi nedostaju kada vozači daju različite iskaze."
+          },
+          "s02": {
+            "alt": "Ruka piše po obrascu.",
+            "title": "Postupak po zahtevu",
+            "description": "Saznajte kome da pošaljete zahtev i gde da proverite rok."
+          },
+          "s03": {
+            "alt": "Žena pregleda zavijen ručni zglob muškarca.",
+            "title": "Povrede posle nezgode",
+            "description": "Saznajte kada je potreban pristanak za pregled medicinske dokumentacije."
+          },
+          "s04": {
+            "alt": "Žena fotografiše oštećenje na automobilu.",
+            "title": "Procena štete osiguravača",
+            "description": "Pilot nudi samo smernice.",
+            "summary": "Pitajte kancelariju o proceni štete osiguravača."
+          },
+          "s05": {
+            "alt": "Žena pregleda ruku muškarca.",
+            "title": "Razmatranje invaliditeta",
+            "description": "Saznajte zašto su važni uslovi i tačna tabela iz polise."
+          },
+          "s06": {
+            "alt": "Automobil i kamion posle sudara.",
+            "title": "Pomoć odmah",
+            "description": "Dobijte prve smernice posle nezgode, i bez naloga."
+          },
+          "s07": {
+            "alt": "Dve osobe razgovaraju za stolom.",
+            "title": "Sastanak sa veštakom",
+            "description": "Saznajte šta bi veštak proverio i ko bi platio."
+          },
+          "s08": {
+            "alt": "Kalkulator, plava kartica i novčići.",
+            "title": "Popust za članove",
+            "description": "Popust zavisi od uslova."
+          },
+          "s09": {
+            "alt": "Dve osobe čitaju dokumente za stolom.",
+            "title": "Sudsko razmatranje",
+            "description": "Saznajte koje su mogućnosti i troškovi posle odbijanja zahteva."
+          },
+          "s10": {
+            "alt": "Žena pruža plavu fasciklu muškarcu.",
+            "title": "Predmet kod advokata",
+            "description": "Zastupanje zahteva poseban sporazum i ovlašćenje."
+          }
+        },
+        "free": "Besplatno"
+      },
+      "bottomNav": {
+        "label": "Javna navigacija",
+        "plans": "Planovi",
+        "report": "Prijavi",
+        "home": "Početna"
       }
     },
     "memberImport": "Uvoz članova"

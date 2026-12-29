@@ -38,11 +38,11 @@
       ]
     },
     "publicHome": {
-      "title": "Ndihmë pas një dëmi",
-      "intro": "Ju tregojmë çfarë provash duhen për dëmin në automjet ose në pronë.",
-      "freeGuidance": "Udhëzime falas",
-      "annualPlan": "{name} · {price}/vit",
-      "plans": "Planet dhe çmimet",
+      "title": "Kur ju ndodh një dëm, nuk jeni vetëm.",
+      "intro": "Interdomestik ofron asistencë për dëmet.",
+      "assistance": "Zyra shqyrton provat dhe vlerëson nëse plani mbulon rastin.",
+      "annualPlan": "{name} {price} në vit",
+      "plans": "Krahasoni planet",
       "report": "Raportoni aksidentin",
       "stepsTitle": "Si funksionon?",
       "open": "Hapni rastin",
@@ -83,15 +83,15 @@
       "titleAccent": "para dhe pas dëmit.",
       "membershipLink": "Çfarë përfshin anëtarësimi?",
       "offer": {
-        "kicker": "Vlerësim alternativ · Mendim i dytë",
+        "kicker": "Orientim për vlerësimin e dëmit",
         "title": "Siguruesi ju bëri një ofertë?",
-        "body": "Na shkruani për ofertën. Ju themi çfarë mungon dhe çfarë t’i kërkoni siguruesit. Falas, edhe nëse nuk jeni anëtar.",
+        "body": "Na shkruani nëse keni pyetje për vlerësimin e dëmit nga siguruesi.",
         "points": {
-          "free": "Shikimi i parë është falas për të gjithë",
-          "written": "Ju përgjigjemi me shkrim, gjatë orarit të punës",
-          "members": "Për anëtarët: krahasim i plotë me preventivin e servisit dhe ndjekje e rastit"
+          "free": "Përgjigjemi gjatë orarit të punës.",
+          "written": "Mund të pyesni si ta lexoni vlerësimin.",
+          "members": "Ofrojmë vetëm orientim për vlerësimin."
         },
-        "action": "Kërkoni shikimin falas",
+        "action": "Na pyesni për vlerësimin",
         "warning": "Mos e pranoni ofertën para se ta dini a është përfshirë gjithçka.",
         "limit": "Është orientim, jo ekspertizë. Shumë apo rezultat nuk premtohet."
       },
@@ -110,7 +110,7 @@
       },
       "step": {
         "offer": {
-          "title": "Shikim falas i ofertës",
+          "title": "Pyetje për vlerësimin e dëmit",
           "needTitle": "Çfarë na duhet",
           "need": {
             "offer": "Oferta e siguruesit",
@@ -118,9 +118,9 @@
             "estimate": "Preventivi i servisit, nëse e keni"
           },
           "howTitle": "Si merrni përgjigjen",
-          "how": "Ju shkruajmë gjatë orarit të punës: çfarë mungon dhe çfarë t’i kërkoni siguruesit.",
+          "how": "Na shkruani gjatë orarit të punës për të pyetur rreth vlerësimit.",
           "notOpen": "Dërgimi i dokumenteve nga kjo faqe ende nuk është hapur. Na shkruani së pari dhe mos dërgoni dokumente derisa t’ju tregojmë si.",
-          "message": "Përshëndetje. Siguruesi më ka bërë një ofertë dhe dua shikimin e parë falas."
+          "message": "Përshëndetje. Kam një pyetje për vlerësimin e dëmit nga siguruesi."
         },
         "legal": {
           "title": "Baza juridike",
@@ -141,7 +141,7 @@
     "story": {
       "services": {
         "title": "Edhe për këto raste",
-        "lead": "Vlerësimi alternativ, baza juridike dhe tetë shërbime të tjera. Për çdo shërbim me pagesë, kushtet i merrni para se të jepni pëlqimin.",
+        "lead": "Shihni cilat shërbime janë në pilot dhe cilat ofrojnë vetëm orientim.",
         "legal": {
           "title": "Baza juridike",
           "body": "Para se të bëni një kërkesë, e kuptoni ku mbështetet ajo.",
@@ -200,7 +200,7 @@
         "title": "Çfarë merrni si anëtar?",
         "facts": {
           "orientation": "Orientim për hapat e parë dhe ndihmë me dokumentet",
-          "compare": "Krahasim i plotë i ofertës me preventivin e servisit",
+          "compare": "Orientim për vlerësimin nga siguruesi",
           "updates": "Njoftim për ecurinë e kërkesës",
           "together": "Rasti, dokumentet dhe mesazhet në një vend"
         },
@@ -217,7 +217,7 @@
       },
       "free": {
         "title": "Falas për të gjithë",
-        "text": "Shikimi i parë i ofertës së siguruesit dhe udhëzimet për sigurinë, fotot dhe dokumentet janë falas, edhe pa anëtarësim.",
+        "text": "Udhëzimet për sigurinë, fotot dhe dokumentet janë falas, edhe pa anëtarësim.",
         "action": "Hapni udhëzimet falas"
       },
       "steps": {
@@ -232,7 +232,7 @@
         },
         "after": {
           "title": "Pas dëmit",
-          "text": "Si anëtar, hapni rastin, ju themi cilat dokumente mungojnë dhe ju njoftojmë për ecurinë. Kur vjen oferta, e krahasojmë me preventivin e servisit."
+          "text": "Si anëtar, hapni rastin dhe ndiqni ecurinë."
         }
       },
       "trust": {
