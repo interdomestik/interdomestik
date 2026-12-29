@@ -120,8 +120,19 @@ async function expectResponsiveProfileShell(
     expect(Math.abs(left.top - right.top)).toBeLessThanOrEqual(1);
     expect(left.right).toBeLessThanOrEqual(right.left + 1);
 
-    const stats = await elementRect(claimsStatsCard);
-    const recent = await elementRect(recentClaimsCard);
+    // Both in one reading: after the resize the frame changes its padding once more,
+    // and two readings would compare the position before it with the position after it.
+    const { stats, recent } = await recentClaimsCard.evaluate(
+      (recentElement, statsElement) => {
+        if (!statsElement) throw new Error('claims stats card is missing');
+        const [stats, recent] = [statsElement, recentElement].map(element => {
+          const { bottom, left, right, top } = element.getBoundingClientRect();
+          return { bottom, left, right, top };
+        });
+        return { stats, recent };
+      },
+      await claimsStatsCard.elementHandle()
+    );
     expectWithinViewport(stats, viewport.width);
     expectWithinViewport(recent, viewport.width);
     expect(Math.abs(stats.left - recent.left)).toBeLessThanOrEqual(1);
