@@ -23,7 +23,7 @@ import { subject, tenant } from './privacy-rights.fixture';
 export const steps = ['approve', 'export'] as const;
 export type Step = (typeof steps)[number];
 export type ChallengeRequest = { number: string; email: string; user: string; tenant: string };
-type CommandResult = { ok: true } | { ok: false; code: string | undefined };
+type CommandResult = { ok: true } | { ok: false; code: string | undefined; message: string };
 export type Command = {
   pid: number;
   challenge: Promise<string>;
@@ -80,7 +80,7 @@ export async function withCommand(
         },
         (error: postgres.PostgresError) => {
           completed = true;
-          return { ok: false, code: error.code };
+          return { ok: false, code: error.code, message: error.message };
         }
       );
       const challenge = Promise.race([

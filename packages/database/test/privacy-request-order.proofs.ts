@@ -23,6 +23,11 @@ import {
   type Step,
 } from './privacy-request-challenge.proofs';
 import { changed, other, withPrivacyBench, type Bench } from './privacy-request.fixture';
+import {
+  provesCustodianDisconnect,
+  reconcilesDisconnectedCommand,
+} from './privacy-request-disconnect.proofs';
+import { pauseAtConsumption, removeConsumptionPause } from './privacy-request-consumption.fixture';
 
 async function insertStaff(sql: postgres.TransactionSql | postgres.Sql, subject: ChallengeRequest) {
   await sql`insert into public.user_roles (id, tenant_id, user_id, role)
@@ -94,15 +99,6 @@ async function writerFirst(bench: Bench, step: Step) {
   await bench.admin`delete from public.user_roles where tenant_id = ${other.tenant} and role = 'staff'`;
 }
 
-const pauseAtConsumption = `create function test_privacy_after_consume() returns trigger
-language plpgsql as $$ begin
-  perform pg_advisory_xact_lock(446713);
-  return null;
-end; $$;
-create trigger test_privacy_after_consume after update of roles_checked_binding on public.privacy_requests
-for each row when (old.roles_checked_binding is not null and new.roles_checked_binding is null)
-execute function test_privacy_after_consume()`;
-
 async function commandHoldsFirst(
   bench: Bench,
   step: Step,
@@ -110,35 +106,28 @@ async function commandHoldsFirst(
   write: () => Promise<unknown>
 ) {
   const { admin, approver, second } = bench;
-  await changed(
-    admin,
-    pauseAtConsumption,
-    'drop trigger test_privacy_after_consume on public.privacy_requests; drop function test_privacy_after_consume()',
-    () =>
-      withCommand(bench, step, request, async command => {
-        const nonce = await command.challenge;
-        const writer = write();
-        void writer.catch(() => undefined);
-        try {
-          await waitForLockWaiters(admin, command.pid, 1);
-          await second.begin(async tx => {
-            const [{ pid }] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
-            await tx`select pg_advisory_xact_lock(446713)`;
-            // The separate recorder has to commit while the command still owns the account lock.
-            assert.equal(
-              await record(approver, request.number, step, nonce, 0),
-              'ROLE_CHECK_CLEAR'
-            );
-            await waitForLockWaiters(admin, pid, 2);
-            const finishedEarly = await Promise.race([writer.then(() => true), delay(100, false)]);
-            assert.equal(finishedEarly, false);
-          });
-        } finally {
-          await admin`select pg_cancel_backend(${command.pid})`;
-          await Promise.allSettled([command.finished, writer]);
-        }
-        await writer;
-      })
+  await changed(admin, pauseAtConsumption, removeConsumptionPause, () =>
+    withCommand(bench, step, request, async command => {
+      const nonce = await command.challenge;
+      const writer = write();
+      void writer.catch(() => undefined);
+      try {
+        await waitForLockWaiters(admin, command.pid, 1);
+        await second.begin(async tx => {
+          const [{ pid }] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+          await tx`select pg_advisory_xact_lock(446713)`;
+          // The separate recorder has to commit while the command still owns the account lock.
+          assert.equal(await record(approver, request.number, step, nonce, 0), 'ROLE_CHECK_CLEAR');
+          await waitForLockWaiters(admin, pid, 2);
+          const finishedEarly = await Promise.race([writer.then(() => true), delay(100, false)]);
+          assert.equal(finishedEarly, false);
+        });
+      } finally {
+        await admin`select pg_cancel_backend(${command.pid})`;
+        await Promise.allSettled([command.finished, writer]);
+      }
+      await writer;
+    })
   );
   await assertNoReceipt(admin, request.number);
 }
@@ -179,6 +168,8 @@ export const proveBothSteps = (t: TestContext) => {
     ['stale and cross-bound responses stay unusable', refusesStaleBindings],
     ['concurrent scope and null finding', scopeSupersedesTheChallenge],
     ['disconnect and old challenge', lostConnectionInvalidatesChallenge],
+    ['custodian disconnect before and after recording', provesCustodianDisconnect],
+    ['receipt reconciliation after a disconnected command', reconcilesDisconnectedCommand],
     ['statement timeout and released lock', timeoutReleasesAccount],
     ['unsafe logging settings', rejectsUnsafeLogging],
   ] as const;
