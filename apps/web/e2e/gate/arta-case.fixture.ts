@@ -49,6 +49,9 @@ export type Arta = {
   readDrafts: () => Promise<(typeof freeStartDrafts.$inferSelect)[]>;
 };
 
+/** Plain members only: the seed tool receives them as JSON in a child process. */
+export const artaLegalMember = ({ id, tenantId, email }: Arta) => ({ id, tenantId, email });
+
 async function signInMember(page: Page, info: TestInfo, member: Arta) {
   const origin = new URL(String(info.project.use.baseURL)).origin;
   const response = await page.request.post(origin + '/api/auth/sign-in/email', {
@@ -106,7 +109,7 @@ async function seedArta(arta: Arta, seedId: string) {
       currentPeriodEnd: new Date('2096-01-01T00:00:00Z'),
     });
   });
-  await fixtureLegalAcceptance('seed', [arta]);
+  await fixtureLegalAcceptance('seed', [artaLegalMember(arta)]);
 }
 
 function storageMode(info: TestInfo) {

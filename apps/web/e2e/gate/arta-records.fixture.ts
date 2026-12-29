@@ -28,7 +28,7 @@ import {
 } from '@interdomestik/database';
 import { expect } from '@playwright/test';
 import { fixtureLegalAcceptance } from '../fixtures/legal-acceptance.fixture';
-import type { Arta } from './arta-case.fixture';
+import { artaLegalMember, type Arta } from './arta-case.fixture';
 import { inSequence } from './in-sequence';
 import { teardown } from './s5-saved-draft.fixture';
 
@@ -167,7 +167,7 @@ async function removeArtaCases(tenantId: string, ids: string[]) {
 
 async function removeArtaMember(arta: Arta) {
   const drafts = await arta.readDrafts();
-  await fixtureLegalAcceptance('clean', [arta]);
+  await fixtureLegalAcceptance('clean', [artaLegalMember(arta)]);
   await dbAdmin.transaction(async tx => {
     await tx
       .delete(auditLog)
