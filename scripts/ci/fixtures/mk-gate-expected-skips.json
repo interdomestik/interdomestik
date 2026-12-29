@@ -156,6 +156,9 @@
         "admin Ops commits status and internal notes, preserves cooldown, and keeps branch manager read-only"
       ]
     ],
+    "gate/admin-payment-back.spec.ts": [
+      ["branch manager closes a payment without adding a stop to Back"]
+    ],
     "gate/admin-unassigned-staff-target.spec.ts": [
       [
         "admin deliberately assigns an unassigned case to eligible staff and keeps the result after reload"
