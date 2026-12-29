@@ -109,7 +109,7 @@ export async function recordBases(page: Page, copy: Copy, locale: 'mk' | 'sq', s
   const panel = page.getByRole('region', { name: copy.authorities.title, includeHidden: true });
   await openStaffCaseRow(panel);
   const form = panel.getByRole('form', { name: copy.authorities.record });
-  for (const kind of kinds) {
+  const record = async (kind: (typeof kinds)[number]) => {
     const label = copy.authorities.kinds[kind];
     await form.getByLabel(copy.authorities.kind).selectOption(kind);
     await form.getByLabel(copy.authorities.instrument).selectOption({ label: sample.file });
@@ -125,7 +125,11 @@ export async function recordBases(page: Page, copy: Copy, locale: 'mk' | 'sq', s
     await expect(
       panel.getByText(copy.authorities.versionValue.replace('{version}', label))
     ).toBeVisible();
-  }
+  };
+  // One form, one record after the other.
+  await record(kinds[0]);
+  await record(kinds[1]);
+  await record(kinds[2]);
 }
 
 export async function openRegister(page: Page, claim: DoorClaim, info: TestInfo) {
@@ -148,10 +152,10 @@ export async function prepareDispatch(page: Page, copy: Copy, sample: Sample) {
   await form.getByLabel(copy.proof.destination).fill(sample.destination);
   await form.getByLabel(copy.proof.addressSource).selectOption('policy_or_contract');
   await form.getByLabel(copy.proof.sourceReference).fill(sample.source);
-  for (const kind of kinds.slice(0, 2)) {
-    const label = copy.authorities.kinds[kind];
-    await form.getByLabel(label).selectOption({ label });
-  }
+  const recovery = copy.authorities.kinds[kinds[0]];
+  await form.getByLabel(recovery).selectOption({ label: recovery });
+  const representation = copy.authorities.kinds[kinds[1]];
+  await form.getByLabel(representation).selectOption({ label: representation });
   await form.getByRole('checkbox', { name: sample.file, exact: true }).check();
   const sharing = copy.authorities.kinds.consent_or_lawful_basis;
   await form.getByLabel(sharing).selectOption({ label: sharing });
