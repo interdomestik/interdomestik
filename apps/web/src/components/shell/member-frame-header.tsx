@@ -1,5 +1,6 @@
 'use client';
 
+import type { LocaleQueryRetention } from '@/lib/locale-switch-href';
 import { useLocaleSwitch } from '@/hooks/use-locale-switch';
 import { Link } from '@/i18n/routing';
 import { useLocale, useTranslations } from 'next-intl';
@@ -39,7 +40,7 @@ const CHOICES = [
 /** The prototype's two languages; the account menu keeps all five. */
 export function MemberFrameLanguages({
   retainedLocaleQueryKeys = [],
-}: Readonly<{ retainedLocaleQueryKeys?: readonly string[] }>): ReactNode {
+}: Readonly<{ retainedLocaleQueryKeys?: LocaleQueryRetention }>): ReactNode {
   const t = useTranslations('nav');
   const current = useLocale();
   const switchLocale = useLocaleSwitch(retainedLocaleQueryKeys);

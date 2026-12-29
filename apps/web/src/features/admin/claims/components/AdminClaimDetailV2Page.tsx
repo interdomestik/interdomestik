@@ -1,3 +1,5 @@
+import { CasePhase } from '@/components/case-phase/CasePhase';
+import { casePhaseFromStatus } from '@/components/case-phase/case-phase';
 import { isInboundPilotCase } from '@interdomestik/domain-claims/claims/inbound-upload';
 import { caseRegister } from '@/features/staff/claims/components/StaffClaimCaseRegister';
 import { clampPage } from '@/lib/pagination';
@@ -62,6 +64,24 @@ export async function AdminClaimDetailV2Page({
       action => action?.type === 'assign' || action?.type === 'reassign'
     );
 
+  const summaryFirst = canAssign && data.isUnassigned;
+  const handling = (
+    <div data-admin-claim-handling="" data-workspace-controls="">
+      {showStaffSearch && (
+        <ClaimStaffSearch claimId={data.id} search={search} nextCursor={staffPage.nextCursor} />
+      )}
+      <NextActionsCard
+        claim={data}
+        nextActions={nextActions}
+        locale={locale}
+        currentUserId={session.user.id}
+        allStaff={staffPage?.items ?? []}
+        canAssign={canAssign}
+        readOnly={!canAssign}
+      />
+    </div>
+  );
+
   return (
     <div
       data-admin-claim-detail=""
@@ -70,6 +90,15 @@ export async function AdminClaimDetailV2Page({
       <div className={styles.header}>
         <ClaimHeader claim={data} showAssignee={canAssign} locale={locale} />
       </div>
+
+      {summaryFirst && (
+        <>
+          <div data-testid="admin-unassigned-summary">
+            <CasePhase phase={casePhaseFromStatus(data.status)} turn={null} size="officeList" />
+          </div>
+          {handling}
+        </>
+      )}
 
       {/* 3-Pane Cockpit Layout: 3 | 6 | 3 */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
@@ -88,25 +117,7 @@ export async function AdminClaimDetailV2Page({
 
         {/* CENTER PANE: Action Workflow */}
         <div className="col-span-1 md:col-span-12 lg:col-span-6 flex min-w-0 flex-col gap-6">
-          {/* 1. Next Actions (Primary) */}
-          <div data-admin-claim-handling="" data-workspace-controls="">
-            {showStaffSearch && (
-              <ClaimStaffSearch
-                claimId={data.id}
-                search={search}
-                nextCursor={staffPage.nextCursor}
-              />
-            )}
-            <NextActionsCard
-              claim={data}
-              nextActions={nextActions}
-              locale={locale}
-              currentUserId={session.user.id}
-              allStaff={staffPage?.items ?? []}
-              canAssign={canAssign}
-              readOnly={!canAssign}
-            />
-          </div>
+          {!summaryFirst && handling}
 
           {/* 2. Messaging (Communication) */}
           {deniesClaimMessageContent(session.user.role) ? (

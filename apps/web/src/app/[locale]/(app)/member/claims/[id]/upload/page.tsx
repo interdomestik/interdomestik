@@ -6,6 +6,7 @@ import {
   MemberUploadSteps,
   type MemberUploadRequestState,
 } from '@/features/member/claims/upload/member-upload-steps';
+import { redirect } from '@/i18n/routing';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import {
   getInformationRequests,
@@ -24,15 +25,15 @@ type Props = Readonly<{
 
 function requestState(
   requestId: string | undefined,
-  requests: readonly PublicInformationRequest[] | null
+  requests: readonly PublicInformationRequest[] | null,
+  request: PublicInformationRequest | undefined
 ): MemberUploadRequestState {
   // A failed read is never "no deadline", whether or not the link names a request.
   if (!requests) return { kind: 'unread', requestId };
   const turn = resolveMemberCaseTurn(requests);
   const dueAt = turn.kind === 'member' ? turn.request.dueAt : undefined;
   if (!requestId) return { kind: 'none', dueAt };
-  const request = requests.find(item => item.requestId === requestId && item.status === 'open');
-  if (!request) return { kind: 'closed', dueAt };
+  if (request?.status !== 'open') return { kind: 'closed', dueAt };
   const { requestedInformation, explanationForMember } = request;
   return {
     kind: 'open',
@@ -52,7 +53,7 @@ export default async function MemberUploadPage({ params, searchParams }: Props) 
   const caseHref = memberCaseHref(id);
   if (!claim || !caseHref) return notFound();
 
-  const { request } = await searchParams;
+  const { request, step } = await searchParams;
   const requestId = typeof request === 'string' ? request : undefined;
   const requests = await getInformationRequests(
     withMemberActorRoleOnSession(session),
@@ -63,6 +64,15 @@ export default async function MemberUploadPage({ params, searchParams }: Props) 
     return null;
   });
 
+  const linkedRequest = requests?.find(item => item.requestId === requestId);
+  if (
+    step === 'next' &&
+    requests !== null &&
+    (linkedRequest?.status !== 'open' || linkedRequest.progress !== 'awaiting_evidence')
+  ) {
+    return redirect({ href: caseHref, locale });
+  }
+
   return (
     <div data-testid="member-upload-page-ready" data-wp18-theme="member" data-density="calm">
       <MemberUploadSteps
@@ -70,7 +80,7 @@ export default async function MemberUploadPage({ params, searchParams }: Props) 
         caseHref={caseHref}
         caseTitle={claim.title}
         claimId={claim.id}
-        request={requestState(requestId, requests)}
+        request={requestState(requestId, requests, linkedRequest)}
       />
     </div>
   );

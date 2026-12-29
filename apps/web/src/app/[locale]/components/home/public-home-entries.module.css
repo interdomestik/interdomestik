@@ -1,0 +1,111 @@
+.entries {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.entry {
+  --entry-surface: hsl(var(--info-soft));
+  --entry-border: hsl(var(--info-border));
+  --entry-icon: hsl(var(--info-soft-foreground));
+
+  display: grid;
+  min-height: 46px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: start;
+  gap: 2px 4px;
+  padding: 6px;
+  border: 1px solid var(--entry-border);
+  border-radius: 0.75rem;
+  background: var(--entry-surface);
+  color: hsl(var(--home-text));
+  font-size: 0.875rem;
+  line-height: 1.18;
+}
+
+.entry[data-home-entry='property'] {
+  --entry-surface: hsl(var(--success-surface));
+  --entry-border: hsl(var(--success-border));
+  --entry-icon: hsl(var(--success-soft-foreground));
+}
+
+.entry[data-home-entry='injury'] {
+  --entry-surface: var(--home-orange-surface);
+  --entry-border: var(--home-orange-border);
+  --entry-icon: var(--home-orange-icon);
+}
+
+.entry[data-home-entry='diaspora'] {
+  --entry-surface: var(--home-violet-surface);
+  --entry-border: var(--home-violet-border);
+  --entry-icon: var(--home-violet-icon);
+}
+
+.entry svg {
+  color: var(--entry-icon);
+}
+
+.entry .entryArrow {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.entry small {
+  grid-column: 1 / -1;
+  color: var(--home-copy-muted);
+  font-size: 0.8125rem;
+}
+
+.entryRow {
+  --entry-surface: hsl(var(--home-surface));
+  --entry-border: var(--home-edge);
+
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) auto;
+  align-items: center;
+  padding-inline: 8px;
+}
+
+.entryRow small {
+  grid-column: auto;
+  text-align: end;
+}
+
+.entryRow .entryArrow {
+  grid-column: 4;
+}
+
+.entryRow[data-home-entry='greenCard'] > svg:first-child {
+  color: hsl(var(--success-soft-foreground));
+}
+
+.entryRow[data-home-entry='flight'] small {
+  padding: 3px 5px;
+  border-radius: 6px;
+  background: hsl(var(--background));
+}
+
+.entry:hover {
+  border-color: hsl(var(--home-primary));
+}
+
+.entry:focus-visible {
+  outline: 3px solid hsl(var(--home-primary));
+  outline-offset: 1px;
+}
+
+@media (min-width: 43rem) {
+  .entry {
+    min-height: 54px;
+    padding-inline: 12px;
+    column-gap: 8px;
+    font-size: 1rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .entry:focus-visible {
+    outline-color: Highlight;
+  }
+}

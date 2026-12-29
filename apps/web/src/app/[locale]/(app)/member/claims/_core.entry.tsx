@@ -1,37 +1,66 @@
-import { CasePhase } from '@/components/case-phase/CasePhase';
-import { CASE_PHASES, type CasePhaseName } from '@/components/case-phase/case-phase';
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { requireMemberAcceptancePage } from '@/lib/privacy/require-member-acceptance';
 import { MemberClaimsTable } from '@/components/dashboard/claims/member-claims-table';
 import { MemberPage } from '@/components/member-page/member-page';
 import { Link, redirect } from '@/i18n/routing';
-import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
+import { parseClaimsListAddress } from '@/lib/api/claims-list-address';
+import { getMemberCases } from '@/server/domains/claims/member-list';
+import { MemberCaseSnapshotChanged } from '@/server/domains/claims/member-list-query';
+import * as Sentry from '@sentry/nextjs';
 import { PageHead } from '@interdomestik/ui';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { withMemberActorRoleOnSession } from '../actor-role-on-session';
+import { resolveMemberActorRoleOnSession } from '../actor-role-on-session';
 import { resolveMemberNewCaseEntry } from './new-case-entry.server';
 
-export default async function ClaimsPage({ params }: { params: Promise<{ locale: string }> }) {
+type ClaimsPageProps = Readonly<{
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}>;
+
+function showsMemberList(role: string | null | undefined, locale: string) {
+  // The claims reader refuses agent authority, even on a member surface.
+  if (role === 'agent') return false;
+  const portalRole = resolveMemberActorRoleOnSession(role);
+  if (portalRole === 'member') return true;
+  if (portalRole === 'staff') redirect({ href: '/staff/claims', locale });
+  if (portalRole === 'admin') redirect({ href: '/admin', locale });
+  console.warn(`[ClaimsPage] Access denied for role: ${portalRole}`);
+  return false;
+}
+
+export default async function ClaimsPage({ params, searchParams }: ClaimsPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
 
   const admission = await requireMemberAcceptancePage();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
-  const { session } = admission.authorized;
-  const memberSession = withMemberActorRoleOnSession(session);
+  if (!showsMemberList(admission.authorized.session.user.role, locale)) return null;
 
-  // The member surface maps agent/user sessions to the exercised member role.
-  const isMember = memberSession.user.role === 'member';
-
-  if (!isMember) {
-    if (memberSession.user.role === 'staff') {
-      redirect({ href: '/staff/claims', locale });
-    } else if (memberSession.user.role === 'admin') {
-      redirect({ href: '/admin', locale });
+  const query = await searchParams;
+  const address = parseClaimsListAddress({
+    get(key) {
+      const value = query[key];
+      return (Array.isArray(value) ? value[0] : value) ?? null;
+    },
+  });
+  const { page, search, statusFilter, memberBucket, memberExactStatus } = address;
+  let answer: Awaited<ReturnType<typeof getMemberCases>> | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      answer = await getMemberCases({
+        page,
+        perPage: 10,
+        search,
+        statusFilter,
+        memberBucket,
+        ...(memberExactStatus && { memberExactStatus }),
+      });
+      break;
+    } catch (error) {
+      if (error instanceof MemberCaseSnapshotChanged && attempt < 2) continue;
+      Sentry.captureException(error);
+      break;
     }
-    // Fallback for unknown roles
-    console.warn(`[ClaimsPage] Access denied for role: ${memberSession.user.role}`);
-    return null;
   }
 
   const [t, home, newCase] = await Promise.all([
@@ -51,17 +80,9 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
       />
       <div className="min-w-0" data-testid="member-claims-body">
         <MemberClaimsTable
-          viewer={memberListViewer(session.user)}
-          phases={Object.fromEntries(
-            (Object.keys(CASE_PHASES) as CasePhaseName[]).map(phase => [
-              phase,
-              {
-                neutral: <CasePhase phase={phase} size="small" turn={null} />,
-                you: <CasePhase phase={phase} size="small" turn="you" />,
-                office: <CasePhase phase={phase} size="small" turn="office" />,
-              },
-            ])
-          )}
+          answer={answer}
+          search={address.search}
+          status={address.status}
           newCaseHref={newCase.href}
           newCaseLabel={newCase.kind === 'membership' ? newCaseLabel : undefined}
           newCaseAction={newCaseLabel}

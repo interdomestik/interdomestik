@@ -135,6 +135,18 @@ describe('AdminOverviewPage', () => {
     expect(
       within(screen.getByTestId('admin-overview-kpi-active-claims')).getByText('108')
     ).toBeVisible();
+
+    const sort = within(phases).getByRole('combobox', { name: 'Подреди според' });
+    expect(sort).toHaveValue('phase');
+    fireEvent.change(sort, { target: { value: 'count' } });
+    const sorted = within(phases).getAllByTestId('admin-overview-stage-row');
+    expect(sort).toHaveValue('count');
+    expect(sorted).toEqual([rows[0], rows[4], rows[3], rows[1], rows[2], rows[5]]);
+    expect(
+      sorted.map(row => within(row).queryByRole('link')?.getAttribute('href') ?? null)
+    ).toEqual([hrefs[0], hrefs[4], hrefs[3], hrefs[1], hrefs[2], hrefs[5]]);
+    fireEvent.change(sort, { target: { value: 'phase' } });
+    expect(within(phases).getAllByTestId('admin-overview-stage-row')).toEqual(rows);
   });
 
   it('propagates an overview queue read failure', async () => {

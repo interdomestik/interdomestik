@@ -23,6 +23,7 @@ vi.mock('@/i18n/routing', () => ({
   Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
     <a {...props} />
   ),
+  getPathname: ({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`,
 }));
 
 const [submitted, draft] = summaries as [CaseSummary, CaseSummary];

@@ -227,9 +227,9 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
           expect(await noOverflow(page)).toBe(true);
           await page.addStyleTag({ content: 'html{font-size:200%!important}' });
           expect(await noOverflow(page)).toBe(true);
-          // What a chosen situation opens has to fit as well.
           await declineCookies(page);
-          await page.getByTestId('public-home-accident').click();
+          await openPublicHomeRow(page, 'public-entry-after-shortcut');
+          await page.getByTestId('public-entry-vehicle').click();
           await expect.poll(() => page.url()).toMatch(/#(?:free-start-intake|vehicle-guidance)$/);
           expect(await noOverflow(page)).toBe(true);
         },
@@ -249,7 +249,6 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
       for (const situation of ['vehicle', 'property', 'injury', 'flight'] as const) {
         await page.getByTestId(`public-entry-${situation}`).click();
         await expect(intake).toBeVisible();
-        // The first choice carries the kind of case, so it is not asked again.
         await expect(page.getByTestId(`free-start-category-${situation}`)).toHaveCount(0);
         await expect(page.locator(CHOSEN[situation])).toBeVisible();
       }
@@ -263,7 +262,8 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
       async page => {
         await openStory(page, info, 'open');
         await declineCookies(page);
-        const vehicle = page.getByTestId('public-home-accident');
+        await openPublicHomeRow(page, 'public-entry-after-shortcut');
+        const vehicle = page.getByTestId('public-entry-vehicle');
         await expect(vehicle).toHaveAttribute('data-public-entry-ready', 'true');
         await vehicle.focus();
         await page.keyboard.press('Enter');

@@ -135,7 +135,7 @@ export function MemberEvidenceDownloadButton({
     <div className="min-w-0 max-w-full space-y-1 [overflow-wrap:anywhere]">
       <Button
         type="button"
-        className="h-auto min-h-9 max-w-full whitespace-normal"
+        className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal"
         size="sm"
         variant="outline"
         aria-busy={state === 'preparing'}

@@ -59,9 +59,113 @@
       "adminOverview": {
         "title": "Administrimi",
         "byStage": "Raste sipas fazës",
+        "stageSort": {
+          "label": "Rendit sipas",
+          "phase": "Fazës së rastit",
+          "count": "Numrit të rasteve"
+        },
         "unassigned": "{count, plural, one {# rast pa përgjegjës} other {# raste pa përgjegjës}}",
         "calm": "Nuk ka punë në pritje",
         "openList": "Hap listën"
+      }
+    },
+    "publicHome": {
+      "entries": {
+        "vehicle": {
+          "title": "Dëm në veturë",
+          "hint": "Vlerësimi i dëmit"
+        },
+        "property": {
+          "title": "Dëm në pronë",
+          "hint": "Provat që duhen"
+        },
+        "injury": {
+          "title": "Lëndim trupor",
+          "hint": "Vetëm informacion"
+        },
+        "diaspora": {
+          "title": "Diaspora",
+          "hint": "Dëm në udhëtim"
+        },
+        "greenCard": {
+          "title": "Kartoni i gjelbër",
+          "hint": "Targa të huaja"
+        },
+        "flight": {
+          "title": "Vonesa e fluturimit",
+          "hint": "Në përgatitje"
+        }
+      },
+      "benefits": {
+        "title": "Çfarë përfitoni si anëtar i IDA-s?",
+        "filterLabel": "Shërbimet sipas kushteve",
+        "all": "Të gjitha",
+        "pilot": "Në pilot",
+        "information": "Orientim",
+        "outside": "Jashtë pilotit",
+        "pilotLimit": "Udhëzimi i parë është falas.",
+        "informationLimit": "Udhëzim i kufizuar për dokumentet dhe hapin tjetër.",
+        "outsideLimit": "Këto shërbime nuk ofrohen në pilot.",
+        "services": {
+          "s01": {
+            "alt": "Peshore dhe libër mbi një tavolinë.",
+            "title": "Baza e kërkesës",
+            "description": "Dalloni provat që mungojnë kur shoferët japin versione të ndryshme."
+          },
+          "s02": {
+            "alt": "Një dorë shënon në një formular.",
+            "title": "Procedura e kërkesës",
+            "description": "Mësoni kujt t’ia dërgoni kërkesën dhe ku ta kontrolloni afatin."
+          },
+          "s03": {
+            "alt": "Një grua kontrollon kyçin e fashuar të një burri.",
+            "title": "Lëndimet pas aksidentit",
+            "description": "Shihni kur kërkohet pëlqimi për shqyrtimin e dokumenteve mjekësore."
+          },
+          "s04": {
+            "alt": "Një grua fotografon dëmtimin e një veture.",
+            "title": "Vlerësimi i dëmit nga siguruesi",
+            "description": "Në pilot ofrohet vetëm orientim.",
+            "summary": "Pyetni zyrën për vlerësimin e dëmit nga siguruesi."
+          },
+          "s05": {
+            "alt": "Një grua kontrollon krahun e një burri.",
+            "title": "Shqyrtimi i invaliditetit",
+            "description": "Shihni pse duhen kushtet dhe tabela e saktë e policës."
+          },
+          "s06": {
+            "alt": "Një veturë dhe një kamion të përplasur.",
+            "title": "Ndihmë tani",
+            "description": "Merrni udhëzimet e para pas aksidentit, edhe pa llogari."
+          },
+          "s07": {
+            "alt": "Dy persona bisedojnë në një tavolinë.",
+            "title": "Takim me ekspertin",
+            "description": "Kuptoni çfarë do të kontrollonte eksperti dhe kush do të paguante."
+          },
+          "s08": {
+            "alt": "Makinë llogaritëse, kartë blu dhe monedha.",
+            "title": "Zbritja e anëtarit",
+            "description": "Zbritja varet nga kushtet."
+          },
+          "s09": {
+            "alt": "Dy persona lexojnë dokumente në një tavolinë.",
+            "title": "Shqyrtimi gjyqësor",
+            "description": "Kuptoni mundësitë dhe kostot pas refuzimit të kërkesës."
+          },
+          "s10": {
+            "alt": "Një grua i jep një dosje blu një burri.",
+            "title": "Dosja te avokati",
+            "description": "Përfaqësimi kërkon marrëveshje dhe mandat të veçantë."
+          }
+        },
+        "free": "Falas"
+      },
+      "bottomNav": {
+        "label": "Navigimi publik",
+        "plans": "Planet",
+        "report": "Raporto",
+        "home": "Ballina"
       }
     }
   }

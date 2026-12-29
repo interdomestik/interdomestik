@@ -378,6 +378,7 @@
         "addAnother": "Dodajte još jedan dokument"
       },
       "case": {
+        "whatConfirmed": "Šta je potvrđeno?",
         "yourDeadline": "Vaš rok",
         "deadlinePassed": "Rok kancelarije je istekao",
         "returned": "Korak unazad",
@@ -437,6 +438,7 @@
         "requestGone": "Ovaj zahtev kancelarije više nije otvoren. Dokument možete da dodate u slučaj."
       },
       "received": {
+        "pendingReview": "Čeka se provera kancelarije",
         "title": "Dokument je primljen",
         "what": "Pregleda dokument. Svaku promenu vidite u slučaju.",
         "reference": "Broj slučaja",

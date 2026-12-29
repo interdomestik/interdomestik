@@ -1,3 +1,4 @@
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { ensureTenantId, UnauthorizedError } from '@interdomestik/shared-auth';
 
 // Define a minimal session interface that matches what we expect from auth()
@@ -22,6 +23,12 @@ export interface ClaimsSession {
   };
 }
 
+/** A session and the tenant authority minted from it by authorizeSessionTenant. */
+export type ClaimsListAuthorization = Readonly<{
+  session: ClaimsSession;
+  authority: TenantAuthority;
+}>;
+
 export function ensureClaimsAccess(session: ClaimsSession | null): ClaimsAccessContext {
   if (!session || !session.user) {
     throw new UnauthorizedError();
@@ -32,9 +39,6 @@ export function ensureClaimsAccess(session: ClaimsSession | null): ClaimsAccessC
   const role = user.role || 'member';
   const branchId = user.branchId || null;
   const userId = user.id;
-
-  // getClaimsListV2 backs the member claims surface (/api/claims). The query builder in queries.ts
-  // scopes every role to the claims it owns (eq(claims.userId, userId)).
 
   // We return the context, the Query Builder will apply the strict filters.
   return {

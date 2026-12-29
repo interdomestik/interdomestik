@@ -4,6 +4,7 @@ import { CoverageMatrix } from '@/components/commercial/coverage-matrix';
 import { buildCoverageMatrixProps } from '@/components/commercial/coverage-matrix-content';
 import { getPublicPlanDisplay } from '@/components/pricing/pricing-table/plan-model';
 import { MembershipOpsPage } from '@/features/member/membership/components/MembershipOpsPage';
+import * as Sentry from '@sentry/nextjs';
 import { ensureTenantId } from '@interdomestik/shared-auth';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { unstable_rethrow } from 'next/navigation';
@@ -13,20 +14,22 @@ import {
   getMemberMembershipOverviewCore,
 } from './_core';
 
+function reportReadFailure(error: unknown) {
+  unstable_rethrow(error);
+  Sentry.captureException(error);
+  return undefined;
+}
+
 async function loadMembership(identity: { userId: string; tenantId: string }) {
-  try {
-    const overview = await getMemberMembershipOverviewCore(identity);
-    const documents = await getMemberDocumentsCore(identity);
-    // With a subscription record the detail view carries the leave action itself.
-    const leaveEntryId =
-      overview.subscriptions.length === 0
-        ? await getMemberLeavableSponsorEntryCore(identity)
-        : null;
-    return { ok: true, ...overview, documents, leaveEntryId } as const;
-  } catch (error) {
-    unstable_rethrow(error);
-    return { ok: false } as const;
-  }
+  const overview = await getMemberMembershipOverviewCore(identity).catch(reportReadFailure);
+  if (!overview) return { ok: false } as const;
+  const [documents, leaveEntryId] = await Promise.all([
+    getMemberDocumentsCore(identity).catch(reportReadFailure),
+    overview.subscriptions.length === 0
+      ? getMemberLeavableSponsorEntryCore(identity).catch(reportReadFailure)
+      : null,
+  ]);
+  return { ok: true, ...overview, documents, leaveEntryId } as const;
 }
 
 export default async function MembershipPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -63,7 +66,8 @@ export default async function MembershipPage({ params }: { params: Promise<{ loc
           ? {
               subscriptions: result.subscriptions,
               documents: result.documents,
-              leaveEntryId: result.leaveEntryId,
+              leaveReadFailed: result.leaveEntryId === undefined,
+              leaveEntryId: result.leaveEntryId ?? null,
               cardProof: result.cardSubscription,
               showCardLink: result.cardSubscription !== null,
               publicOffer,

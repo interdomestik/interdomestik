@@ -1,4 +1,8 @@
-import type { MemberCaseCounts, MemberCaseFilter } from '@/lib/api/member-case-filters';
+import type {
+  MemberCaseCounts,
+  MemberCaseFilter,
+  MemberNextRequest,
+} from '@/lib/api/member-case-filters';
 import type { ClaimStatus } from '@interdomestik/database/constants';
 import { LIFECYCLE_ACTIVE_STATUSES } from '@interdomestik/domain-claims/claims/lifecycle-read-sql';
 
@@ -14,12 +18,14 @@ export interface ClaimsListV2Filters {
   page?: number;
   perPage?: number;
   statusFilter?: ClaimStatusFilter;
-  memberView?: boolean;
-  memberBucket?: Exclude<MemberCaseFilter, 'all'>;
-  memberExactStatus?: ClaimStatus;
   statuses?: ClaimStatus[];
   assignment?: 'all' | 'assigned' | 'unassigned' | 'me';
   search?: string;
+}
+
+export interface MemberCasesFilters extends ClaimsListV2Filters {
+  memberBucket?: Exclude<MemberCaseFilter, 'all'>;
+  memberExactStatus?: ClaimStatus;
 }
 
 export interface ClaimsListV2Row {
@@ -51,7 +57,6 @@ export interface ClaimsListV2Row {
 
 export interface ClaimsListV2Dto {
   rows: ClaimsListV2Row[];
-  memberCounts?: MemberCaseCounts;
   totals: {
     active: number;
     draft: number;
@@ -63,6 +68,11 @@ export interface ClaimsListV2Dto {
     totalCount: number;
     totalPages: number;
   };
+}
+
+export interface MemberCasesDto extends ClaimsListV2Dto {
+  memberCounts: MemberCaseCounts;
+  nextRequest: MemberNextRequest<Date> | null;
 }
 
 // The domain lifecycle set is the single definition of an active claim, so airline-stage claims

@@ -1,3 +1,4 @@
+import claimMessages from '@/messages/sq/admin-claims.json';
 import sq from '@/messages/sq/admin-branches.json';
 import { render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -27,7 +28,11 @@ const base: BranchDashboardV2Data = {
 
 function renderHome(overrides: Partial<BranchDashboardV2Data> = {}) {
   return render(
-    <NextIntlClientProvider locale="sq" messages={sq} timeZone="UTC">
+    <NextIntlClientProvider
+      locale="sq"
+      messages={{ admin: { ...sq.admin, ...claimMessages.admin } }}
+      timeZone="UTC"
+    >
       <BranchHome data={{ ...base, ...overrides }} back={null} />
     </NextIntlClientProvider>
   );
@@ -50,7 +55,12 @@ describe('BranchHome', () => {
     expect(screen.queryByTestId('branch-home-load-fill')).not.toBeInTheDocument();
 
     const summary = screen.getByRole('region', { name: 'Përmbledhja e degës' });
-    expect(within(summary).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(summary).getAllByRole('link')).toHaveLength(2);
+    const lateLink = within(summary).getByRole('link', { name: 'Raste të vonuara' });
+    expect(lateLink).toHaveAttribute('href', '#branch-late-cases');
+    expect(document.getElementById('branch-late-cases')).toContainElement(
+      screen.getByTestId('branch-home-calm')
+    );
     expect(
       within(summary)
         .getAllByRole('definition')
@@ -66,11 +76,11 @@ describe('BranchHome', () => {
     renderHome({ kpis: { ...kpis, slaBreaches: 2 }, oldestLateCase: { id: 'oldest/x', title } });
 
     const hero = screen.getByTestId('branch-home-late');
-    expect(within(hero).getByText('Afati ka kaluar')).toBeVisible();
+    expect(within(hero).getByText(/Dorëzuar.*Krijuar më.*>\s*30 ditë/)).toBeVisible();
     expect(within(hero).getByRole('heading', { name: title })).toBeVisible();
     expect(within(hero).getByRole('link', { name: 'Shih rastin e vonuar' })).toHaveAttribute(
       'href',
-      '/admin/claims/oldest%2Fx'
+      '/admin/claims/oldest%2Fx?fromBranch=1'
     );
     expect(hero.querySelector('svg[focusable=false]')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByTestId('branch-kpi-sla-breaches')).toHaveTextContent('2');
@@ -86,7 +96,13 @@ describe('BranchHome', () => {
     });
 
     expect(screen.getByRole('heading', { name: branchName })).toBeVisible();
-    const rows = screen.getAllByTestId('branch-home-person');
+    const team = screen.getByRole('region', { name: 'Ngarkesa e ekipit' });
+    expect(screen.getByRole('link', { name: 'Ngarkesa e ekipit' })).toHaveAttribute(
+      'href',
+      '#' + team.id
+    );
+    expect(team.id).toBe('branch-team-load');
+    const rows = within(team).getAllByTestId('branch-home-person');
     expect(rows[0]).toHaveTextContent(personName);
     expect(rows.map(row => within(row).getByTestId('branch-home-person-load').textContent)).toEqual(
       ['5', '3', '1']
