@@ -1,5 +1,5 @@
 import './page-vehicle-mocks.setup';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { hoisted, mockClaimOnce, renderWorkspacePage } from './page-workspace-test-support';
 
@@ -18,13 +18,20 @@ describe('staff claim workspace link to the case conversation', () => {
 
     expect(messagesLink()).toHaveAttribute('href', '#staff-claim-messages');
     const entry = screen.getByTestId('staff-claim-messages-entry');
-    const section = document.getElementById('staff-claim-messages');
-    expect(section).toBeInTheDocument();
-    fireEvent.click(entry);
-    expect(section).toHaveFocus();
-    messagesLink()?.focus();
-    fireEvent.click(messagesLink()!);
-    expect(section).toHaveFocus();
+    const section = screen.getByTestId('staff-claim-detail-messaging');
+    const original = location.href;
+    try {
+      fireEvent.click(entry);
+      expect(section).toHaveFocus();
+      entry.focus();
+      fireEvent.click(entry);
+      expect(section).toHaveFocus();
+      history.replaceState(history.state, '', original);
+      expect(fireEvent.click(messagesLink()!)).toBe(true);
+      await waitFor(() => expect(location.hash).toBe('#staff-claim-messages'));
+    } finally {
+      history.replaceState(history.state, '', original);
+    }
   });
 
   it('offers the existing Late facet from an admitted staff case', async () => {
@@ -46,7 +53,7 @@ describe('staff claim workspace link to the case conversation', () => {
 
       const requests = document.getElementById('staff-claim-requests');
       expect(requests?.closest('details')).toHaveAttribute('open');
-      expect(requests).toHaveFocus();
+      await waitFor(() => expect(requests).toHaveFocus());
     } finally {
       history.replaceState(null, '', original);
     }

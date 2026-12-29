@@ -64,7 +64,6 @@ export function StaffClaimWorkspaceHeader({
               <li className="max-w-full" key={section.id}>
                 <a
                   data-section={section.id}
-                  data-claim-row-jump={section.id === SECTION_MESSAGES ? true : undefined}
                   data-testid="staff-claim-workspace-nav-link"
                   href={`#${section.id}`}
                 >
@@ -132,7 +131,7 @@ export function StaffClaimWorkspaceHeader({
           {messages && (
             <a
               href={`#${messages.id}`}
-              data-claim-row-jump
+              data-claim-row-jump="section"
               data-testid="staff-claim-messages-entry"
             >
               {messages.label}
