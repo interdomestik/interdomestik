@@ -43,10 +43,10 @@ const request = {
   dueAt: '2026-12-29T11:00:00.000Z',
   status: 'open',
 };
-async function page(id = 'claim-1', requestId?: string, step?: string) {
+async function page(id = 'claim-1', requestId?: string, step?: string, locale = 'sq') {
   render(
     await MemberUploadPage({
-      params: Promise.resolve({ locale: 'sq', id }),
+      params: Promise.resolve({ locale, id }),
       searchParams: Promise.resolve({ request: requestId, step }),
     })
   );
@@ -124,19 +124,22 @@ describe('member upload page', () => {
     expect(shownRequest()).toEqual({ kind: 'closed', dueAt: request.dueAt });
   });
 
-  it('returns a stale next step to the case but allows another file from its card', async () => {
-    mocks.requests.mockResolvedValue([
-      { ...request, progress: 'submitted' },
-      { ...request, requestId: 'request-2', progress: 'awaiting_evidence' },
-    ]);
-    await expect(page('claim-1', 'request-1', 'next')).rejects.toThrow('redirect');
-    expect(mocks.redirect).toHaveBeenCalledWith({ href: '/member/claims/claim-1', locale: 'sq' });
-    expect(mocks.steps).not.toHaveBeenCalled();
-    await page('claim-1', 'request-1');
-    expect(shownRequest()).toMatchObject({ kind: 'open', request: { requestId: 'request-1' } });
-    await page('claim-1', 'request-1', 'unknown');
-    expect(shownRequest()).toMatchObject({ kind: 'open' });
-  });
+  it.each(['sq', 'mk'])(
+    'returns a stale %s next step to the case and allows another file from its card',
+    async locale => {
+      mocks.requests.mockResolvedValue([
+        { ...request, progress: 'submitted' },
+        { ...request, requestId: 'request-2', progress: 'awaiting_evidence' },
+      ]);
+      await expect(page('claim-1', 'request-1', 'next', locale)).rejects.toThrow('redirect');
+      expect(mocks.redirect).toHaveBeenCalledWith({ href: '/member/claims/claim-1', locale });
+      expect(mocks.steps).not.toHaveBeenCalled();
+      await page('claim-1', 'request-1', undefined, locale);
+      expect(shownRequest()).toMatchObject({ kind: 'open', request: { requestId: 'request-1' } });
+      await page('claim-1', 'request-1', 'unknown', locale);
+      expect(shownRequest()).toMatchObject({ kind: 'open' });
+    }
+  );
 
   it('refuses a marked foreign request and keeps a failed read distinct', async () => {
     await page('claim-1', 'foreign-request', 'next');

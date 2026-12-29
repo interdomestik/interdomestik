@@ -51,18 +51,26 @@ async function opsQuery(filter: OpsFilter): Promise<URLSearchParams> {
   return query;
 }
 
-function surfacePath(surface: ListSurface, info: TestInfo, search?: string): string {
+function surfacePath(
+  surface: Exclude<ListSurface, 'member'>,
+  info: TestInfo,
+  search?: string
+): string {
   const query = search ? `search=${encodeURIComponent(search)}` : '';
   if (surface === 'staff') return `${routes.staffClaims(info)}?${query}`;
   if (surface === 'admin') return `/admin/claims?${query}`;
   if (surface === 'ops') return '/admin/claims?view=ops';
-  if (surface === 'member') return `${routes.memberClaims(info)}?${query}`;
   if (surface === 'workspace') return routes.agentWorkspaceClaims(info);
   return '/agent/claims';
 }
 
 /** Searches each surface by a term it indexes and returns the locator for the case's row. */
-async function openRow(page: Page, info: TestInfo, surface: ListSurface, caseId: string) {
+async function openRow(
+  page: Page,
+  info: TestInfo,
+  surface: Exclude<ListSurface, 'member'>,
+  caseId: string
+) {
   const marker = READY_MARKERS[surface];
   const title = await caseTitle(caseId);
   if (surface === 'agent' || surface === 'workspace') {
@@ -76,17 +84,6 @@ async function openRow(page: Page, info: TestInfo, surface: ListSurface, caseId:
       '[data-testid="agent-claim-row"], [data-testid="claim-row"], a[href*="/claims"]'
     );
   }
-  if (surface === 'member') {
-    const response = await gotoApp(page, surfacePath(surface, info, caseId), info, { marker });
-    expect(response?.status(), `member read ${caseId}`).toBe(200);
-    const list = page.getByTestId('member-claims-table-region').filter({ visible: true });
-    await expect(list.getByTestId('member-claims-read-failed')).toHaveCount(0);
-    await expect(list.getByRole('table').or(list.getByTestId('member-claims-empty'))).toBeVisible();
-    await expect(
-      page.getByTestId('member-cases-next-request').filter({ visible: true })
-    ).toHaveCount(0);
-    return page.locator(`a[href$="/member/claims/${caseId}"]`);
-  }
   if (surface === 'staff') {
     await gotoApp(page, surfacePath(surface, info, title), info, { marker });
     return page.getByTestId('staff-claim-title').and(page.getByText(title, { exact: true }));
@@ -99,8 +96,32 @@ async function openRow(page: Page, info: TestInfo, surface: ListSurface, caseId:
   return page.locator(`a[data-testid="view-claim"][href$="/admin/claims/${caseId}"]`);
 }
 
+async function expectMemberSearch(page: Page, info: TestInfo, caseId: string, listed: boolean) {
+  const path = `${routes.memberClaims(info)}?search=${encodeURIComponent(caseId)}`;
+  const response = await gotoApp(page, path, info, { marker: READY_MARKERS.member });
+  expect(response?.status(), `member read ${caseId}`).toBe(200);
+  await expect(page).toHaveURL(url => url.pathname + url.search === path);
+  await expect(page.getByTestId('not-found-page')).toHaveCount(0);
+
+  const list = page.getByTestId('member-claims-table-region').filter({ visible: true });
+  await expect(list.getByTestId('member-claims-read-failed')).toHaveCount(0);
+  const settled = listed ? list.getByRole('table') : list.getByTestId('member-claims-empty');
+  await expect(settled).toBeVisible();
+  const rows = list.getByTestId('member-case-row').filter({ visible: true });
+  await expect(rows).toHaveCount(listed ? 1 : 0);
+  const hit = rows.locator(`a[href$="/member/claims/${caseId}"]`).filter({ visible: true });
+  await expect(hit).toHaveCount(listed ? 1 : 0);
+  await expect(page.getByTestId('member-cases-next-request').filter({ visible: true })).toHaveCount(
+    0
+  );
+}
+
 export async function expectListRow(page: Page, info: TestInfo, row: ListRow) {
   const [surface, caseId, listed] = row;
+  if (surface === 'member') {
+    await expectMemberSearch(page, info, caseId, listed);
+    return;
+  }
   const label = `${surface} list ${caseId}`;
   // Navigation can keep an earlier render hidden in the DOM; only the visible list counts.
   const hit: Locator = (await openRow(page, info, surface, caseId)).filter({ visible: true });

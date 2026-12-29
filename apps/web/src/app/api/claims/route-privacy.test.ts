@@ -36,19 +36,21 @@ describe('claims API role projection', () => {
     h.query.mockResolvedValue({ rows: [ownClaimRow], facets });
   });
 
-  it.each(['member', 'staff'])('ignores the retired member projection for %s', async role => {
+  it.each([
+    'member',
+    'user',
+    'agent',
+    'staff',
+    'branch_manager',
+    'admin',
+    'tenant_admin',
+    'super_admin',
+  ])('refuses the retired member projection for %s before reading claims', async role => {
     h.session.mockResolvedValue({ user: { id: 'actor-1', tenantId: 'tenant-ks', role } });
-    const ordinary = await GET(new Request('http://localhost/api/claims'));
-    const retired = await GET(
-      new Request('http://localhost/api/claims?memberView=1&viewer=foreign')
-    );
-    expect(retired.status).toBe(200);
-    const body = await retired.json();
-    expect(body).toEqual(await ordinary.json());
-    for (const key of ['viewer', 'nextRequest', 'memberCounts']) {
-      expect(body).not.toHaveProperty(key);
-    }
-    expect(h.query.mock.calls[1]?.[1]).not.toHaveProperty('memberView');
+    const response = await GET(new Request('http://localhost/api/claims?memberView=1'));
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ error: 'FORBIDDEN' });
+    expect(h.query).not.toHaveBeenCalled();
   });
 
   it.each(['member', 'user'])('minimizes operational data for %s', async role => {

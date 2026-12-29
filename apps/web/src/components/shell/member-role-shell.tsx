@@ -32,7 +32,9 @@ function localeQueryKeys(pathname: string) {
   if (pathname === '/member/diaspora') return DIASPORA_LOCALE_QUERY_KEYS;
   if (pathname === CASES) return ['status', 'search', 'page'];
   if (pathname === MEMBERSHIP) return ['selected'];
-  return UPLOAD_PATH.test(pathname) ? ['request'] : undefined;
+  const uploadPrefix = pathname.match(UPLOAD_PATH)?.[0];
+  if (!uploadPrefix) return undefined;
+  return uploadPrefix === pathname ? ['request', 'step'] : ['request'];
 }
 
 /** White until the membership is read, and when it could not be: nothing is promised meanwhile. */

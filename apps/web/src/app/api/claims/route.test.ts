@@ -107,25 +107,36 @@ describe('GET /api/claims', () => {
     expect(hoisted.getClaimsListV2).not.toHaveBeenCalled();
   });
 
-  it.each(['1.5', '-1', '0', 'NaN', '99999999999999999'])(
-    'uses page one for invalid page %s',
-    async page => {
-      hoisted.authorizeSessionTenant.mockResolvedValue(AUTHORIZED);
-      hoisted.getClaimsListV2.mockResolvedValue({
-        rows: [],
-        totals: { active: 0, draft: 0, closed: 0 },
-        pagination: { page: 1, perPage: 10, totalCount: 0, totalPages: 0 },
-      });
-      const response = await GET(new Request(`http://localhost:3000/api/claims?page=${page}`));
-      expect(response.status).toBe(200);
-      expect(hoisted.getClaimsListV2).toHaveBeenCalledExactlyOnceWith(AUTHORIZED, {
-        page: 1,
-        perPage: 10,
-        statusFilter: undefined,
-        search: undefined,
-      });
-    }
-  );
+  it('returns a failed member read without leaking database details', async () => {
+    hoisted.authorizeSessionTenant.mockResolvedValue(AUTHORIZED);
+    hoisted.getClaimsListV2.mockRejectedValueOnce(new Error('private database diagnostics'));
+    const response = await GET(new Request('http://localhost:3000/api/claims'));
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ success: false, error: 'Internal Server Error' });
+  });
+
+  it.each([
+    ['1.5', 1.5],
+    ['-1', -1],
+    ['0', 1],
+    ['NaN', 1],
+    ['99999999999999999', 100000000000000000],
+  ])('keeps the API pagination input %s compatible with main', async (page, expectedPage) => {
+    hoisted.authorizeSessionTenant.mockResolvedValue(AUTHORIZED);
+    hoisted.getClaimsListV2.mockResolvedValue({
+      rows: [],
+      totals: { active: 0, draft: 0, closed: 0 },
+      pagination: { page: 1, perPage: 10, totalCount: 0, totalPages: 0 },
+    });
+    const response = await GET(new Request(`http://localhost:3000/api/claims?page=${page}`));
+    expect(response.status).toBe(200);
+    expect(hoisted.getClaimsListV2).toHaveBeenCalledExactlyOnceWith(AUTHORIZED, {
+      page: expectedPage,
+      perPage: 10,
+      statusFilter: undefined,
+      search: undefined,
+    });
+  });
 
   it('resolves the session authority from the request headers', async () => {
     hoisted.authorizeSessionTenant.mockResolvedValue(AUTHORIZED);
@@ -238,6 +249,6 @@ describe('GET /api/claims', () => {
     const data = await response.json();
 
     expect(response.status).toBe(500);
-    expect(data).toEqual({ success: false, error: 'Boom' });
+    expect(data).toEqual({ success: false, error: 'Internal Server Error' });
   });
 });

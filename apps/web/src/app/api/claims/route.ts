@@ -18,10 +18,14 @@ export const GET = withMemberAcceptance(
     Sentry.setTag('slo_alert', 'd07.api.claims.latency');
 
     const { searchParams } = new URL(request.url);
-    if (searchParams.getAll('scope').includes('agent_queue')) {
+    if (
+      searchParams.getAll('scope').includes('agent_queue') ||
+      searchParams.get('memberView') === '1'
+    ) {
       return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
     }
-    const { page, statusFilter, search } = parseClaimsListAddress(searchParams);
+    const page = Number(searchParams.get('page')) || 1;
+    const { statusFilter, search } = parseClaimsListAddress(searchParams);
 
     try {
       const result = await getClaimsListV2(authorized, { page, perPage: 10, statusFilter, search });
@@ -40,11 +44,10 @@ export const GET = withMemberAcceptance(
         return NextResponse.json({ error: 'FORBIDDEN' }, { status: 403 });
       }
       console.error('Claims V2 API Error:', error);
-      const message = error instanceof Error ? error.message : 'Internal Server Error';
       return NextResponse.json(
         {
           success: false,
-          error: message,
+          error: 'Internal Server Error',
         },
         { status: 500 }
       );
