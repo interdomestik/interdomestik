@@ -157,7 +157,9 @@
       ]
     ],
     "gate/admin-payment-back.spec.ts": [
-      ["branch manager closes a payment without adding a stop to Back"]
+      ["branch manager closes a payment without adding a stop to Back"],
+      ["admin retains the audit page and payment return across languages at 390px"],
+      ["admin retains the audit page and payment return across languages at 1440px"]
     ],
     "gate/admin-unassigned-staff-target.spec.ts": [
       [

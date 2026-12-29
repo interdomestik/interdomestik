@@ -1,5 +1,5 @@
 import { toLinkPathSegment } from '@/lib/link-path-segment';
-import { auditLogSearchFields } from '../audit-log-search-fields';
+import { auditLogSearchFields } from '@/lib/audit-log-search-fields';
 
 type Param = string | string[] | undefined;
 

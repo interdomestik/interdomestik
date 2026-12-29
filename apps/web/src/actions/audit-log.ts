@@ -1,6 +1,6 @@
 'use server';
 
-import { auditLogSearchFields } from '@/features/admin/audit-log/audit-log-search-fields';
+import { auditLogSearchFields } from '@/lib/audit-log-search-fields';
 import {
   AUDIT_LOG_PAGE_SIZE,
   listTenantAuditLog,

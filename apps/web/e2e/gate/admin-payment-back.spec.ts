@@ -157,13 +157,13 @@ for (const width of [390, 1440]) {
     await signInAs(page, info, actor, '10.0.78.32');
     await withAuditPaymentRows(E2E_USERS[actor].tenantId, payment.id, width, async fixture => {
       await gotoApp(page, `/${start}/admin/audit-log`, info, { marker: 'audit-log-page' });
-      const form = page.getByTestId('audit-log-filters');
+      const form = page.getByTestId('audit-log-filters').filter({ visible: true });
       await form.locator('select[name="action"]').selectOption(fixture.action);
       await form.locator('input[name="from"]').fill(fixture.day);
       await form.locator('input[name="to"]').fill(fixture.day);
       await form.getByTestId('audit-log-apply').click();
       await expect(page).toHaveURL(url => url.searchParams.get('to') === fixture.day);
-      await page.getByTestId('audit-log-next').click();
+      await page.getByTestId('audit-log-next').filter({ visible: true }).click();
 
       const proof = page.getByTestId('audit-log-payment-proof').filter({ visible: true });
       const rows = page.getByTestId('audit-log-row').filter({ visible: true });
@@ -189,7 +189,7 @@ for (const width of [390, 1440]) {
       await expect(drawer).toBeHidden();
       await switchAuditLanguage(page, width, start);
       await expect(page).toHaveURL(url => url.pathname === routes.adminLeads(start));
-      await page.getByTestId('verification-audit-return').click();
+      await page.getByTestId('verification-audit-return').filter({ visible: true }).click();
       await expectAuditAddress(page, start, auditPage.search);
       await expectAuditRows(rows, [payment.id, fixture.otherEntity]);
     });
