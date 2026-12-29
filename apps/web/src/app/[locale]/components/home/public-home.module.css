@@ -5,6 +5,7 @@
   --home-primary: 213.51 94% 39.22%;
   --home-primary-hover: 213.88 94.44% 35.29%;
   --home-edge: #d9e4f1;
+  --home-control-edge: 33 50% 43%;
   --home-incident: 40 100% 96.47%;
   --home-incident-text: 28.6 80% 26.08%;
   --home-step-text: 160.91 81.48% 21.18%;
@@ -180,7 +181,7 @@
 .accident {
   min-height: 46px;
   padding: 8px 14px;
-  border: 1px solid hsl(var(--warning-border));
+  border: 1px solid hsl(var(--home-control-edge));
   border-radius: 1.1rem;
   background: hsl(var(--home-incident));
   color: hsl(var(--home-incident-text));
