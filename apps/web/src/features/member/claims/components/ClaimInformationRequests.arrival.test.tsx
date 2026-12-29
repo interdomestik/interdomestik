@@ -1,5 +1,6 @@
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
-import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,6 +68,40 @@ describe('member information request arrival', () => {
     // A refresh with new data is an unrelated render: no second jump.
     view.rerender(intl(memberList([request, { ...other, progress: 'submitted' }])));
     expect(scroll).toHaveBeenCalledOnce();
+  });
+
+  it('Tabs from each focused request card to its own single upload', async () => {
+    window.history.replaceState(null, '', arrivalHash(request.requestId));
+    const user = userEvent.setup();
+    render(
+      intl(
+        <ClaimInformationRequests
+          audience="member"
+          claimId="claim-1"
+          requests={[request, other]}
+          showConfirmation
+        />
+      )
+    );
+    const target = card(request.requestId);
+    expect(target.closest('details')).toHaveAttribute('open');
+    expect(target).toHaveFocus();
+    await user.tab();
+    expect(within(target).getByRole('link')).toHaveFocus();
+    expect(document.activeElement).toHaveAttribute(
+      'href',
+      `/member/claims/claim-1/upload?request=${request.requestId}`
+    );
+    expect(within(card(other.requestId)).getByRole('link')).not.toHaveFocus();
+    const following = card(other.requestId);
+    following.focus();
+    await user.tab();
+    const followingUpload = within(following).getByRole('link');
+    expect(followingUpload).toHaveFocus();
+    expect(followingUpload).toHaveAttribute(
+      'href',
+      `/member/claims/claim-1/upload?request=${other.requestId}`
+    );
   });
 
   it('lands after a failed read recovers into the list', () => {

@@ -139,6 +139,56 @@ describe('member upload confirmation page', () => {
     expect(mocks.received).toHaveBeenCalledWith(expect.objectContaining({ requestId: undefined }));
   });
 
+  const waitingRequest: PublicInformationRequest = {
+    ...openRequest,
+    requestId: 'request-b',
+    requestedInformation: 'Photo of the chassis',
+    progress: 'awaiting_evidence',
+    evidence: [],
+  };
+
+  it.each([false, true])('keeps B waiting after a general or stale A upload (%s)', async stale => {
+    const closed: PublicInformationRequest = {
+      ...otherRequest,
+      status: 'fulfilled',
+      fulfilledAt: stored.toISOString(),
+      fulfilledDocumentId: 'document-2',
+    };
+    mocks.requests.mockResolvedValue(stale ? [closed, waitingRequest] : [waitingRequest]);
+    await page();
+    expect(mocks.received).toHaveBeenCalledWith(
+      expect.objectContaining({
+        documentName: document.name,
+        requestId: undefined,
+        seen: false,
+        closedWithFile: false,
+        waitingRequest,
+      })
+    );
+  });
+
+  it('reports acknowledgement and fulfilment only for the exact document', async () => {
+    mocks.requests.mockResolvedValue([
+      {
+        ...openRequest,
+        status: 'fulfilled',
+        fulfilledAt: stored.toISOString(),
+        fulfilledDocumentId: document.id,
+        evidence: [{ ...evidence, acknowledgedAt: stored.toISOString() }],
+      },
+      waitingRequest,
+    ]);
+    await page();
+    expect(mocks.received).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: undefined,
+        seen: true,
+        closedWithFile: true,
+        waitingRequest,
+      })
+    );
+  });
+
   it('keeps the receipt complete when requests cannot be read', async () => {
     const failure = new Error('requests unavailable');
     mocks.requests.mockRejectedValue(failure);
@@ -149,6 +199,14 @@ describe('member upload confirmation page', () => {
         receivedAt: stored.toISOString(),
         reference: 'KS-2026-000123',
         requestId: undefined,
+      })
+    );
+    expect(mocks.received).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestsUnread: true,
+        waitingRequest: undefined,
+        seen: undefined,
+        closedWithFile: undefined,
       })
     );
     expect(screen.getByTestId('received')).toBeInTheDocument();

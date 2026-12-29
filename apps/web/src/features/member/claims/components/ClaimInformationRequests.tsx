@@ -4,16 +4,17 @@ import {
   EvidenceAcknowledgementButton,
   RequestFulfilmentButton,
 } from '@/features/member/claims/components/information-request-staff-actions';
-import { MemberInformationRequestCard } from '@/features/member/claims/components/member-information-request-card';
 import { InformationRequestReadRecovery } from '@/features/member/claims/components/information-request-read-recovery';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import { Button, Card, CardContent, CardHeader, CardTitle } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatPilotDateTime, resolveDateLocale } from '@/lib/utils/date';
 import { getRequestNextAction } from './information-request-next-action';
 import { useInformationRequestArrival } from './information-request-arrival';
+import { MemberClaimSection } from './member-claim-section';
+import { CircleCheck } from 'lucide-react';
 import { InformationRequestEvidenceReceipt } from './information-request-evidence-receipt';
 import styles from './information-request-documents.module.css';
 
@@ -37,13 +38,17 @@ export function ClaimInformationRequests({
   canAcknowledge = false,
   claimId,
   requests,
-  uploadInEvidence = false,
+  confirmationLabel,
+  confirmationSummary,
+  renderMemberRequest,
 }: {
   readonly audience: 'member' | 'staff';
   readonly canAcknowledge?: boolean;
   readonly claimId: string;
   readonly requests: PublicInformationRequest[] | null;
-  readonly uploadInEvidence?: boolean;
+  readonly confirmationLabel?: string;
+  readonly confirmationSummary?: string;
+  readonly renderMemberRequest?: (request: PublicInformationRequest) => ReactNode;
 }) {
   const t = useTranslations('claims.informationRequests');
   const locale = useLocale();
@@ -71,6 +76,13 @@ export function ClaimInformationRequests({
   // One persistent region across failure, retry and success keeps keyboard focus recoverable.
   if (displayRequests === null) return <InformationRequestReadRecovery failed />;
   if (!displayRequests.length) {
+    if (confirmationLabel) {
+      return (
+        <InformationRequestReadRecovery failed={false} quiet>
+          <p data-testid="information-request-empty">{t('empty')}</p>
+        </InformationRequestReadRecovery>
+      );
+    }
     return (
       <InformationRequestReadRecovery failed={false}>
         <Card>
@@ -92,14 +104,7 @@ export function ClaimInformationRequests({
       ) : null}
       {displayRequests.map(request => {
         if (audience === 'member') {
-          return (
-            <MemberInformationRequestCard
-              key={request.requestId}
-              claimId={claimId}
-              request={request}
-              uploadInEvidence={uploadInEvidence}
-            />
-          );
+          return renderMemberRequest?.(request);
         }
         const next = getRequestNextAction(request);
         const dueAtLabel = `${deadlineFormatter.format(new Date(request.dueAt))} UTC`;
@@ -221,5 +226,20 @@ export function ClaimInformationRequests({
       })}
     </div>
   );
-  return <InformationRequestReadRecovery failed={false}>{list}</InformationRequestReadRecovery>;
+  return (
+    <InformationRequestReadRecovery failed={false}>
+      {memberList && confirmationLabel ? (
+        <MemberClaimSection
+          label={confirmationLabel}
+          icon={CircleCheck}
+          summaryText={confirmationSummary}
+          childErrorLabel={t('downloadError')}
+        >
+          {list}
+        </MemberClaimSection>
+      ) : (
+        list
+      )}
+    </InformationRequestReadRecovery>
+  );
 }

@@ -1,11 +1,11 @@
 'use client';
 
-import { CASE_PHASES, casePhaseFromStatus } from '@/components/case-phase/case-phase';
+import { memberCaseHeroState } from './member-case-hero-state';
 import { ChassisPhotoArt, DocumentRequestArt } from '@/components/dashboard/member-home-art';
 import { asksForChassisPhoto, previewWords } from '@/components/dashboard/member-home-case';
 import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import { formatPilotDate, formatPilotDateTime, formatPilotTime } from '@/lib/utils/date';
-import { Upload } from 'lucide-react';
+import { ArrowRight, Upload } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { MemberClaimDetailOpsClaim } from './member-claim-detail-types';
 import { DETAIL_BUTTON } from './member-claim-detail-styles';
@@ -20,9 +20,11 @@ export function CaseDocumentLink({
   claimId,
   requestId,
   photo = false,
-}: Readonly<{ claimId: string; requestId?: string; photo?: boolean }>) {
-  const t = useTranslations('claims.memberCase.case');
+  additional = false,
+}: Readonly<{ claimId: string; requestId?: string; photo?: boolean; additional?: boolean }>) {
+  const t = useTranslations('claims.memberCase');
   const home = useTranslations('dashboard.portal.home');
+  const documentLabel = additional ? t('request.addAnother') : t('case.addDocument');
   return (
     <MemberUploadLink
       className={`${DETAIL_BUTTON} w-full min-w-0 gap-[8px]`}
@@ -30,9 +32,9 @@ export function CaseDocumentLink({
       requestId={requestId}
       size="xl"
       testId="member-claim-upload"
-      variant={requestId ? 'default' : 'secondary'}
+      variant={requestId && !additional ? 'default' : 'secondary'}
     >
-      <span className="min-w-0">{photo ? home('add_photo') : t('addDocument')}</span>
+      <span className="min-w-0">{photo ? home('add_photo') : documentLabel}</span>
       <Upload
         aria-hidden="true"
         className="size-5 shrink-0"
@@ -40,30 +42,6 @@ export function CaseDocumentLink({
       />
     </MemberUploadLink>
   );
-}
-
-export function memberCaseHeroState(
-  claim: Pick<MemberClaimDetailOpsClaim, 'caseCompanionNextStep' | 'status' | 'timeline'>,
-  turn: MemberCaseTurn
-) {
-  if (claim.caseCompanionNextStep.renderMode === 'erased') return 'restricted';
-  if (claim.status === 'resolved' || claim.status === 'rejected') return claim.status;
-  if (turn.kind === 'unread') return 'unread';
-  const current = casePhaseFromStatus(claim.status);
-  const latest = claim.timeline.find(event => event.isPublic && event.statusFrom !== null);
-  const from = latest && casePhaseFromStatus(latest.statusFrom);
-  if (
-    current &&
-    from &&
-    latest?.statusTo === claim.status &&
-    (CASE_PHASES[from].step ?? 0) > (CASE_PHASES[current].step ?? 0)
-  )
-    return 'returned';
-  if (turn.kind === 'member') return 'you';
-  if (turn.kind === 'office') return 'office';
-  if (current === 'court') return 'court';
-  if (claim.caseCompanionNextStep.owner === 'insurer') return 'other';
-  return current === 'draft' ? 'draft' : 'office';
 }
 
 export function MemberCaseHero({
@@ -84,9 +62,7 @@ export function MemberCaseHero({
   const state = memberCaseHeroState(claim, turn);
   const memberRequest =
     turn.kind === 'member' && (state === 'you' || state === 'returned') ? turn.request : null;
-  const officeRequest =
-    turn.kind === 'office' && (state === 'office' || state === 'returned') ? turn.request : null;
-  const explanation = memberRequest?.explanationForMember ?? officeRequest?.explanationForMember;
+  const officeTurn = turn.kind === 'office' && (state === 'office' || state === 'returned');
   const photo = memberRequest ? asksForChassisPhoto(memberRequest) : false;
   const headline = {
     you: copy('phase.you'),
@@ -114,15 +90,21 @@ export function MemberCaseHero({
     }
     return null;
   };
-  const target = closedSection();
+  const target =
+    state === 'office' || officeTurn ? MEMBER_CLAIM_DETAIL_SECTION_IDS.progress : closedSection();
+  let targetLabel = home('view_progress');
+  if (state === 'resolved') targetLabel = copy('case.result');
+  if (state === 'rejected') targetLabel = t('detail.continuity.evidence');
 
   function renderRequest(request: NonNullable<typeof memberRequest>) {
     return (
       <>
         <p data-testid="member-case-turn-what">
-          {photo ? home('chassis_missing') : previewWords(request.requestedInformation, 12)}
+          {photo ? home('chassis_missing') : request.requestedInformation}
         </p>
-        {explanation && <p className="whitespace-pre-wrap">{explanation}</p>}
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {request.explanationForMember}
+        </p>
         <dl className={styles.deadline}>
           <div>
             <dt>{copy('case.yourDeadline')}</dt>
@@ -156,28 +138,26 @@ export function MemberCaseHero({
       ) : (
         <>
           {publicNote && <p>{previewWords(publicNote, 12)}</p>}
-          <MemberCaseTurnBox
-            nextStep={claim.caseCompanionNextStep}
-            turn={end || state === 'restricted' ? { kind: 'lifecycle' } : turn}
-            hasPhaseLabel={hasPhaseLabel}
-          />
-          {explanation && <p className="whitespace-pre-wrap">{explanation}</p>}
-          {turn.kind === 'office' && (
-            <>
-              <p>{copy('phase.noAction')}</p>
-              {officeRequest && <p>{copy('upload.toDocuments')}</p>}
-            </>
+          {officeTurn ? (
+            <p data-testid="member-case-turn-what">{copy('phase.noAction')}</p>
+          ) : (
+            <MemberCaseTurnBox
+              nextStep={claim.caseCompanionNextStep}
+              turn={end || state === 'restricted' ? { kind: 'lifecycle' } : turn}
+              hasPhaseLabel={hasPhaseLabel}
+            />
           )}
           {target && (
             <a
               href={`#${target}`}
-              className={`${DETAIL_BUTTON} inline-flex items-center text-primary underline`}
+              className={`${DETAIL_BUTTON} inline-flex items-center gap-2 text-primary underline`}
               onClick={event => {
                 const section = event.currentTarget.ownerDocument.getElementById(target);
                 if (section) revealClaimSection(section);
               }}
             >
-              {state === 'resolved' ? copy('case.result') : t('detail.continuity.evidence')}
+              {targetLabel}
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
             </a>
           )}
         </>

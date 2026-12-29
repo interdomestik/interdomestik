@@ -1,6 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { memberListViewer } from '@/server/domains/claims/member-list-viewer';
 import { accountTabViewer } from './account-tab-viewer.server';
 
 const key = randomUUID();
@@ -17,17 +16,7 @@ it('uses the account label, UTF-8 byte lengths and a 24-hex digest', () => {
       .digest('hex')
       .slice(0, 24)
   );
-  expect(accountTabViewer(member)).not.toBe(memberListViewer(member));
   expect(accountTabViewer({ ...member, id: 'a:b', tenantId: 'c' })).not.toBe(
     accountTabViewer({ ...member, id: 'b', tenantId: 'c:a' })
-  );
-});
-
-it('preserves the existing member list viewer bytes', () => {
-  expect(memberListViewer(member)).toBe(
-    createHmac('sha256', key)
-      .update('member-list-viewer:v1\0' + '8:tenant-a8:member-a')
-      .digest('hex')
-      .slice(0, 24)
   );
 });

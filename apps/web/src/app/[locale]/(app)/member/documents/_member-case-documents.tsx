@@ -1,13 +1,12 @@
 'use client';
 
 import { MemberEvidenceDownloadButton } from '@/features/member/claims/components/member-evidence-download-button';
-import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
 import { Link } from '@/i18n/routing';
 import { STATIC_CHILD_SEGMENTS, toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDate } from '@/lib/utils/date';
 import type { MemberCaseDocuments as CaseDocuments } from '@interdomestik/domain-documents/member-case-documents';
 import { Button, Card, Status } from '@interdomestik/ui';
-import { FileText, Upload } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import styles from './member-documents.module.css';
@@ -19,13 +18,10 @@ export function MemberCaseDocuments({
   claimId,
   title,
   documents,
-  requestId,
 }: Readonly<{
   claimId: string;
   title: string | null;
   documents: readonly MemberDocumentItem[];
-  /** The open request of the office in this case, when it is the next one. */
-  requestId?: string;
 }>) {
   const t = useTranslations('claims.memberCase');
   const caseSegment = toLinkPathSegment(claimId, STATIC_CHILD_SEGMENTS.memberClaims);
@@ -54,17 +50,6 @@ export function MemberCaseDocuments({
           <p className={styles.none}>{t('documents.none')}</p>
         )}
       </Card>
-      <MemberUploadLink
-        className={styles.add}
-        claimId={claimId}
-        requestId={requestId}
-        size="xl"
-        testId={`member-documents-upload-${claimId}`}
-        variant={requestId ? 'default' : 'secondary'}
-      >
-        {t('case.addDocument')}
-        <Upload aria-hidden="true" />
-      </MemberUploadLink>
     </section>
   );
 }
@@ -75,7 +60,7 @@ function DocumentRow({ document }: Readonly<{ document: MemberDocumentItem }>) {
   const nameId = `document-name-${document.id}`;
   return (
     <li className={styles.row} data-testid="member-document-row">
-      <span data-slot="tile" aria-hidden="true">
+      <span data-slot="tile" aria-hidden="true" className="size-8 shrink-0">
         <FileText />
       </span>
       <div className={styles.text}>
@@ -92,7 +77,7 @@ function DocumentRow({ document }: Readonly<{ document: MemberDocumentItem }>) {
       </div>
       {document.sentByMember ? <Status tone="done">{t('received')}</Status> : null}
       <div className={styles.rowActions}>
-        <Button asChild size="sm" variant="outline">
+        <Button asChild size="sm" variant="outline" className="min-h-11 min-w-11 px-2">
           <a
             aria-describedby={nameId}
             href={`/api/documents/${encodeURIComponent(document.id)}/download?disposition=inline`}

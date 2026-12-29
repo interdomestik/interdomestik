@@ -378,6 +378,7 @@
         "addAnother": "Weiteres Dokument hinzufügen"
       },
       "case": {
+        "whatConfirmed": "Was wurde bestätigt?",
         "yourDeadline": "Ihre Frist",
         "deadlinePassed": "Die vom Büro gesetzte Frist ist abgelaufen",
         "returned": "Ein Schritt zurück",
@@ -437,6 +438,7 @@
         "requestGone": "Diese Anfrage des Büros ist nicht mehr offen. Sie können das Dokument dem Fall hinzufügen."
       },
       "received": {
+        "pendingReview": "Prüfung durch die Geschäftsstelle steht aus",
         "title": "Das Dokument ist angekommen",
         "what": "Es prüft das Dokument. Jede Änderung sehen Sie im Fall.",
         "reference": "Fallnummer",

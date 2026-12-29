@@ -93,7 +93,7 @@ export function mapClaimsToDto(
     memberCounts?: MemberCaseCounts;
     memberBucket?: MemberCaseFilter;
   }
-): ClaimsListV2Dto {
+): ClaimsListV2Dto & { memberCounts?: MemberCaseCounts } {
   const canViewOperations = isStaffOrHigher(role);
   const mappedRows: ClaimsListV2Row[] = rows.map(row => {
     const { claim, claimant, branch, staff, unreadCount } = row;
