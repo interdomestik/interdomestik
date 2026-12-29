@@ -139,6 +139,11 @@ export async function expectUnreadNoticeOpensCases(
   memberCase: UploadCase
 ) {
   const id = randomUUID();
+  const ownerAndId = and(
+    eq(notifications.tenantId, memberCase.tenantId),
+    eq(notifications.userId, memberCase.memberId),
+    eq(notifications.id, id)
+  );
   const title = `Case update ${memberCase.claimNumber}`;
   const path = routes.memberClaims(info);
   await db.insert(notifications).values({
@@ -154,16 +159,23 @@ export async function expectUnreadNoticeOpensCases(
   try {
     await gotoApp(page, routes.member(info), info, { marker: 'member-dashboard-ready' });
     await visible(page, 'notification-center-trigger').click();
+    // Claim notices localize the stored title. The list href distinguishes this row from case links.
+    const destination = page
+      .locator(`a[href="${path}"]`)
+      .and(page.getByTestId('notification-action'));
     const notice = visible(page, 'notification-item-claim_status_changed').filter({
-      hasText: title,
+      has: destination,
     });
     await expect(notice.locator('button')).toBeVisible();
     await notice.getByTestId('notification-action').click();
-    await expect(page).toHaveURL(url => url.pathname === path);
+    await expect(page).toHaveURL(url => url.pathname === path && !url.search && !url.hash);
     await expect(visible(page, 'member-claims-table-region').getByRole('table')).toBeVisible();
+    const stored = await db.query.notifications.findFirst({
+      columns: { isRead: true },
+      where: ownerAndId,
+    });
+    expect(stored?.isRead).toBe(true);
   } finally {
-    await db
-      .delete(notifications)
-      .where(and(eq(notifications.tenantId, memberCase.tenantId), eq(notifications.id, id)));
+    await db.delete(notifications).where(ownerAndId);
   }
 }
