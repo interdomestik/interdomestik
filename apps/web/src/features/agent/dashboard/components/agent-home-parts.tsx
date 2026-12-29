@@ -146,7 +146,11 @@ export function AgentHomeMembersList({
   return (
     <>
       {members.length === 0 && <p>{emptyLabel}</p>}
-      <RowList className={styles.membersList} data-testid="agent-home-members-list">
+      <RowList
+        id="agent-preview-list"
+        className={styles.membersList}
+        data-testid="agent-home-members-list"
+      >
         {members.map(member => (
           <Row key={member.id} title={member.name ?? emptyLabel} href={member.href} linkAs={Link} />
         ))}

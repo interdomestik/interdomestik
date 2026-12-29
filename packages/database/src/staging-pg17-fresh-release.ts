@@ -18,13 +18,13 @@ import {
 
 export type Pg17FreshJournal = ReturnType<typeof readReleaseJournal>;
 type Status = 'migrated' | 'already-verified';
-const JOURNAL_SHA = 'c5d45dae9953fe50128fe325544b26a8960f053285dfc22f0650c068323d2b3e';
-const LEDGER_SHA = '260693935e97bc369efc2b45c40f84c617212bbc561b8d7a0f17b93d768e8717';
+const JOURNAL_SHA = '392514f68701142fb7f1f4554f09c2d7771614daa0c934763cb59498633ea849';
+const LEDGER_SHA = '44b4074cfbd30a06798f4a8635684f555bfe3283976214a6243f2f46669a6aec';
 const REGISTRY_SHA = 'f0138437180375365479dac9a7af701dc3b3281e72773eda2b6c93c768b8adca';
 // Derived from the committed journal (readReleaseJournal); recompute if any SQL changes.
-const HEAD = '0132_wp12_recipient_proof';
-// Four forced proof relations are added to the 77 relations through 0131.
-const expectedCounts = { journalCount: 133, forceFacts: 81 } as const;
+const HEAD = '0133_wp11_delivery_outcomes';
+// 0133 adds one forced outcome relation to the 81 through 0132.
+const expectedCounts = { journalCount: 134, forceFacts: 82 } as const;
 const PREFIX = 'STAGING_PG17_';
 const SAFE_CODES = new Set([
   'ABORTED',

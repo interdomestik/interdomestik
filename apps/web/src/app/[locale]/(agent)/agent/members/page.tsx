@@ -7,11 +7,20 @@ import { Button, PageHead } from '@interdomestik/ui';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { agentListLink } from '@/features/agent/list-link';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { getAgentMembersPageData } from './_core';
 import { AgentMembersSearch } from './components/agent-members-search';
+
+export async function generateMetadata({
+  params,
+}: Readonly<{ params: Promise<{ locale: string }> }>) {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: 'nav.office' });
+  return { title: t('members') };
+}
 
 export default async function AgentMembersPage({
   params,
@@ -22,7 +31,11 @@ export default async function AgentMembersPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations({ locale, namespace: 'agent-members' });
+  const [t, tOffice, tAgent] = await Promise.all([
+    getTranslations({ locale, namespace: 'agent-members' }),
+    getTranslations({ locale, namespace: 'nav.office' }),
+    getTranslations({ locale, namespace: 'agent' }),
+  ]);
   const authorized = await authorizeSessionTenant(await headers());
 
   if (!authorized) {
@@ -42,7 +55,9 @@ export default async function AgentMembersPage({
 
   const rows = members.map(member => {
     const memberSegment = toLinkPathSegment(member.memberId);
-    const href = memberSegment ? `/agent/members/${memberSegment}` : null;
+    const href = memberSegment
+      ? agentListLink(`/agent/members/${memberSegment}`, { q: search })
+      : null;
     return {
       key: member.memberId,
       cells: {
@@ -69,27 +84,16 @@ export default async function AgentMembersPage({
   return (
     <div {...AGENT_OFFICE_FORM} data-testid="agent-dashboard-page">
       <section className="space-y-3" data-testid="agent-members-ready">
-        <PageHead
-          title={t('members.cockpit.title')}
-          description={t('members.cockpit.description')}
-          className="max-[899.9px]:[&>p]:hidden"
-          action={
-            <div data-testid="agent-primary-actions">
-              <Button asChild>
-                <Link href="/agent/members" data-testid="agent-members-cta">
-                  {t('members.cockpit.my_members_cta')}
-                </Link>
-              </Button>
-            </div>
-          }
-        />
-        <Button asChild variant="ghost" className="min-h-11 whitespace-normal">
-          <Link href="/agent/crm" data-testid="agent-support-link">
-            {t('members.cockpit.support_link')}
-          </Link>
-        </Button>
+        <PageHead title={tOffice('members')} />
         <div data-slot="filter-bar" className={`${filters.bar} ${filters.joined}`}>
           <AgentMembersSearch initialQuery={search ?? ''} />
+          {search ? (
+            <Button asChild variant="ghost" className="h-auto min-h-11 whitespace-normal">
+              <Link href="/agent/members" data-testid="agent-members-cta">
+                {t('members.cockpit.my_members_cta')}
+              </Link>
+            </Button>
+          ) : null}
         </div>
         {rows.length ? (
           <div data-testid="agent-members-list">
@@ -110,6 +114,11 @@ export default async function AgentMembersPage({
             testId={search ? 'agent-members-no-results' : 'agent-members-empty'}
           />
         )}
+        <Button asChild variant="ghost" className="min-h-11 whitespace-normal">
+          <Link href="/agent/crm" data-testid="agent-support-link">
+            {tAgent('crm')}
+          </Link>
+        </Button>
       </section>
     </div>
   );

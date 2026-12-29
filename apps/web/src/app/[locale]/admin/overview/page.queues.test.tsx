@@ -50,10 +50,13 @@ describe('AdminOverviewPage queues', () => {
         primaryHref === '/admin/claims' ? 'Нема работа на чекање' : 'Неуспешни пораки'
       );
       expect(primary.getByRole('heading')).not.toHaveTextContent(' · ');
-      expect(Boolean(primary.queryByText('Неуспешните пораки не можеа да се вчитаат.'))).toBe(
+      expect(Boolean(primary.queryByText('Пораките не можеа да се вчитаат.'))).toBe(
         !('data' in read)
       );
-      expect(hoisted.listFailedMock).toHaveBeenCalledExactlyOnceWith({ limit: 50 });
+      expect(hoisted.listFailedMock).toHaveBeenCalledExactlyOnceWith({
+        status: 'failed',
+        limit: 50,
+      });
     }
   );
 
