@@ -144,4 +144,12 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
         'Admits assigned-staff proof reads and bounded inserts while triggers own the manifest and state.',
     },
   ],
+  [
+    'packages/database/drizzle/0133_wp11_delivery_outcomes.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: 'fbe320fd799f5b500beb07990dce71c402992a4b922eec499cd7c0c17bcd511b',
+      reason: 'Admits the tenant delivery outcome projection and writes the trigger validates.',
+    },
+  ],
 ]);

@@ -4,12 +4,12 @@
       "failedDeliveries": "Neuspele poruke"
     },
     "failedDeliveries": {
-      "title": "Neuspele poruke",
-      "subtitle": "Poruke koje nisu stigle do člana. Pošaljite ih ponovo kada se uzrok otkloni.",
+      "title": "Ishodi slanja",
+      "subtitle": "Proverite uzrok i da li poruka može ponovo da se pošalje.",
       "empty": "Nema neuspelih poruka.",
-      "load_error": "Neuspele poruke nisu učitane.",
+      "load_error": "Poruke nisu učitane.",
       "retry": "Pokušajte ponovo",
-      "end_of_list": "Nema više neuspelih poruka.",
+      "end_of_list": "Nema više poruka.",
       "first_page": "Nazad na prvu stranicu",
       "redrive_consequence": "Poruka se stavlja u red za ponovno slanje.",
       "send_again": "Pošalji ponovo",
@@ -21,8 +21,10 @@
       "columns": {
         "claim": "Slučaj",
         "channel": "Kanal",
-        "failed_at": "Neuspelo u",
-        "attempts": "Pokušaji"
+        "failed_at": "Vreme",
+        "attempts": "Pokušaji",
+        "kind": "Poruka",
+        "cause": "Uzrok"
       },
       "kinds": {
         "claim_submitted": "Zahtev podnet",
@@ -30,13 +32,49 @@
         "claim_recovery_decision": "Odluka o naplati",
         "claim_message_to_member": "Poruka članu",
         "staff_claim_submitted": "Osoblje: zahtev podnet",
-        "staff_member_message": "Osoblje: poruka člana"
+        "staff_member_message": "Osoblje: poruka člana",
+        "cash_needs_info": "Potrebni podaci o gotovinskom plaćanju",
+        "cash_rejected": "Gotovinsko plaćanje je odbijeno",
+        "password_reset": "Promena lozinke",
+        "sign_in_code": "Kod za prijavu",
+        "activation": "Aktivacija",
+        "recovery_current": "Oporavak trenutne adrese e-pošte",
+        "recovery_replacement": "Oporavak pomoću nove adrese e-pošte",
+        "inbox_write": "Obaveštenje u aplikaciji",
+        "sponsor_notice": "Obaveštenje kompanije",
+        "handover_pending": "Prenos na čekanju",
+        "handover_confirmed": "Potvrđen prenos",
+        "foreign_account": "Spoljni nalog",
+        "not_eligible": "Primalac ne ispunjava uslove",
+        "company_renewal": "Obnova preko kompanije",
+        "membership_end_offer": "Ponuda pred istek članstva",
+        "opt_out_confirmation": "Potvrda odjave",
+        "individual_renewal": "Individualna obnova"
       },
       "channels": {
         "email": "E-pošta",
-        "push": "Push obaveštenje"
+        "push": "Push obaveštenje",
+        "in_app": "U aplikaciji"
       },
-      "redrive_unconfirmed": "Nismo dobili odgovor. Poruka je možda stavljena u red. Proverite listu."
+      "redrive_unconfirmed": "Nismo dobili odgovor. Poruka je možda stavljena u red. Proverite listu.",
+      "empty_unconfirmed": "Nema nepotvrđenih poruka.",
+      "views": {
+        "failed": "Neuspešne",
+        "unconfirmed": "Nepotvrđene"
+      },
+      "causes": {
+        "schedule_failed": "Zakazivanje nije uspelo",
+        "schedule_expired": "Zakazivanje nije uspelo",
+        "preparation_failed": "Priprema nije uspela",
+        "recipient_ineligible": "Primalac nije dostupan",
+        "locale_unavailable": "Jezik nije utvrđen",
+        "provider_refused": "Usluga je odbila slanje",
+        "transport_unavailable": "Usluga za slanje nije dostupna",
+        "inbox_write_failed": "Obaveštenje nije sačuvano",
+        "inbox_restriction_failed": "Obaveštenje nije sačuvano",
+        "acceptance_unknown": "Ishod je nepoznat",
+        "finish_missing": "Ishod je nepoznat"
+      }
     }
   }
 }

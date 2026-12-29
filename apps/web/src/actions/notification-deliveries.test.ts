@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   audit: vi.fn(),
   list: vi.fn(),
+  outcomes: vi.fn(),
+  billing: vi.fn(),
   redrive: vi.fn(),
   transact: vi.fn(),
 }));
@@ -28,8 +30,12 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: mocks.transact,
 }));
 vi.mock('@interdomestik/domain-communications/notification-deliveries', () => ({
-  listFailedNotificationDeliveries: mocks.list,
+  projectClaimDeliveries: mocks.list,
+  projectDeliveryOutcomes: mocks.outcomes,
   redriveNotificationDelivery: mocks.redrive,
+}));
+vi.mock('@interdomestik/domain-membership-billing/renewal-notices', () => ({
+  projectBillingDeliveries: mocks.billing,
 }));
 vi.mock('@interdomestik/domain-communications/recipient-locale', async importOriginal => {
   const actual =
@@ -41,12 +47,17 @@ describe('notification and preferred-locale actions', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.audit.mockResolvedValue({ ok: true });
+    mocks.list.mockResolvedValue([]);
+    mocks.outcomes.mockResolvedValue([]);
+    mocks.billing.mockResolvedValue([]);
     mocks.transact.mockImplementation((_authority, work) => work({}));
   });
 
   it.each([MEMBER_A, STAFF_A])('denies both admin operations to $role', async user => {
     mocks.authorize.mockResolvedValue(authorizedSession(user));
-    await expect(listFailedNotificationDeliveries({ limit: 5 })).resolves.toMatchObject({
+    await expect(
+      listFailedNotificationDeliveries({ status: 'failed', limit: 5 })
+    ).resolves.toMatchObject({
       success: false,
       code: 'FORBIDDEN',
     });
@@ -79,7 +90,7 @@ describe('notification and preferred-locale actions', () => {
     mocks.authorize.mockImplementation(authorizeSessionTenant);
 
     await expect(
-      listFailedNotificationDeliveries({ limit: 5, ...requestFields })
+      listFailedNotificationDeliveries({ status: 'failed', limit: 5, ...requestFields })
     ).resolves.toMatchObject({
       success: false,
       code,
@@ -94,12 +105,13 @@ describe('notification and preferred-locale actions', () => {
 
   it('passes an admitted admin the page size and reports a lost redrive as a conflict', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession({ ...STAFF_A, role: 'tenant_admin' }));
-    mocks.list.mockResolvedValue({ items: [], cursor: null });
     mocks.redrive.mockResolvedValue(false);
-    await expect(listFailedNotificationDeliveries({ limit: 50 })).resolves.toMatchObject({
+    await expect(
+      listFailedNotificationDeliveries({ status: 'failed', limit: 50 })
+    ).resolves.toMatchObject({
       success: true,
     });
-    expect(mocks.list).toHaveBeenCalledExactlyOnceWith({}, { limit: 50 });
+    expect(mocks.list).toHaveBeenCalledExactlyOnceWith({}, { status: 'failed', limit: 50 });
     await expect(redriveNotificationDelivery({ id: 'delivery' })).resolves.toMatchObject({
       success: false,
       code: 'conflict',
@@ -112,12 +124,60 @@ describe('notification and preferred-locale actions', () => {
   ])('refuses malformed cursors in the existing action schema', async cursor => {
     mocks.authorize.mockResolvedValue(authorizedSession({ ...STAFF_A, role: 'tenant_admin' }));
 
-    await expect(listFailedNotificationDeliveries({ limit: 50, cursor })).resolves.toMatchObject({
+    await expect(
+      listFailedNotificationDeliveries({ status: 'failed', limit: 50, cursor })
+    ).resolves.toMatchObject({
       success: false,
       code: 'VALIDATION_ERROR',
     });
     expect(mocks.transact).not.toHaveBeenCalled();
     expect(mocks.list).not.toHaveBeenCalled();
+  });
+
+  it('passes the six-digit cursor through to all readers for the selected view', async () => {
+    const session = authorizedSession({ ...STAFF_A, role: 'tenant_admin' });
+    mocks.authorize.mockResolvedValue(session);
+    const input = {
+      status: 'unconfirmed',
+      limit: 25,
+      cursor: {
+        status: 'unconfirmed',
+        rank: 2,
+        id: 'delivery',
+        createdAt: '2026-12-01T08:00:00.123456Z',
+      },
+    };
+    await expect(listFailedNotificationDeliveries(input)).resolves.toMatchObject({ success: true });
+    expect(mocks.list).toHaveBeenCalledWith({}, input);
+    expect(mocks.outcomes).toHaveBeenCalledWith({}, input);
+    expect(mocks.billing).toHaveBeenCalledWith({}, session.authority, input);
+  });
+
+  it('rejects a cursor from a different view before opening a transaction', async () => {
+    mocks.authorize.mockResolvedValue(authorizedSession({ ...STAFF_A, role: 'tenant_admin' }));
+    await expect(
+      listFailedNotificationDeliveries({
+        status: 'unconfirmed',
+        limit: 25,
+        cursor: {
+          status: 'failed',
+          rank: 1,
+          id: 'delivery',
+          createdAt: '2026-12-01T08:00:00.123456Z',
+        },
+      })
+    ).resolves.toMatchObject({ success: false, code: 'VALIDATION_ERROR' });
+    expect(mocks.transact).not.toHaveBeenCalled();
+  });
+
+  it('returns a failed read when a single source rejects in the unconfirmed view', async () => {
+    mocks.authorize.mockResolvedValue(authorizedSession({ ...STAFF_A, role: 'tenant_admin' }));
+    mocks.billing.mockRejectedValueOnce(new Error('source unavailable'));
+    await expect(
+      listFailedNotificationDeliveries({ status: 'unconfirmed', limit: 25 })
+    ).resolves.toMatchObject({ success: false });
+    expect(mocks.list).toHaveBeenCalledWith({}, { status: 'unconfirmed', limit: 25 });
+    expect(mocks.outcomes).toHaveBeenCalledWith({}, { status: 'unconfirmed', limit: 25 });
   });
 
   it('rejects caller-provided identity and writes the permitted locale with self authority', async () => {

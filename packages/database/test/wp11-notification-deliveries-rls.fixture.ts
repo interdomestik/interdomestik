@@ -189,7 +189,7 @@ export async function withNotificationDeliveriesFixture(
 }
 
 // Use the same disposable, non-inheriting login for the serial and overlap suites.
-async function withNotificationRuntime(client: postgres.Sql, work: () => Promise<void>) {
+export async function withNotificationRuntime(client: postgres.Sql, work: () => Promise<void>) {
   const login = `wp11_${randomUUID().replaceAll('-', '')}`;
   const password = randomUUID();
   const quotedLogin = quoteIdentifier(login);

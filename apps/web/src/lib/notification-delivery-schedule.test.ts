@@ -21,6 +21,7 @@ const summary = {
   skipped: 0,
   queued: 0,
   failed: 0,
+  unconfirmed: 0,
   lease_lost: 0,
   lease_short: 0,
   budget_short: 0,
@@ -123,7 +124,11 @@ describe('notification delivery schedule', () => {
       .mockResolvedValueOnce({
         ...summary,
         queued: 1,
-        failures: [{ id: 'delivery-1', code: 'provider_failed' }],
+        unconfirmed: 1,
+        failures: [
+          { id: 'delivery-1', code: 'provider_failed' },
+          { id: 'delivery-2', code: 'finish_missing' },
+        ],
       })
       .mockResolvedValueOnce(summary);
     mocks.record
@@ -134,8 +139,15 @@ describe('notification delivery schedule', () => {
 
     expect(mocks.record).toHaveBeenNthCalledWith(1, work[0].authority, 'notification-deliveries', [
       'provider_failed',
+      'finish_missing',
     ]);
-    expect(result).toMatchObject({ tenants: 2, tenantFailures: 1, outcomesNotStored: 1 });
+    expect(result).toMatchObject({
+      tenants: 2,
+      tenantFailures: 1,
+      outcomesNotStored: 1,
+      failed: 0,
+      unconfirmed: 1,
+    });
   });
 
   it('stores a cause when the time ended between two deliveries', async () => {

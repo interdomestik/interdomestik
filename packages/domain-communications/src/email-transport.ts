@@ -1,8 +1,10 @@
 import { isAutomatedEmail as isAutomated, suppressedEmailResult } from './non-sending-email';
+import { z } from 'zod';
 import { selectMailRecipients } from './pilot-recipient-limit';
 import { automatedSmtpTarget, smtpTransport } from './sign-in-otp-email';
 import {
   DeliveryTimeout,
+  providerField,
   withDeliveryTimeout,
   type DeliveryFailure,
   type DeliveryOutcome,
@@ -39,6 +41,18 @@ export function configuredEmailTransports(): EmailTransport[] {
   return transports;
 }
 
+const mailbox = z.email();
+
+function acceptedSmtpRecipient(receipt: unknown, recipient: string): boolean {
+  const accepted = providerField(receipt, 'accepted');
+  const rejected = providerField(receipt, 'rejected');
+  if (!Array.isArray(accepted) || accepted.length !== 1) return false;
+  if (!Array.isArray(rejected) || rejected.length !== 0) return false;
+  const value: unknown = accepted[0];
+  const address = typeof value === 'string' ? value : providerField(value, 'address');
+  return address === recipient && mailbox.safeParse(address).success;
+}
+
 export async function sendEmailOutcome(
   transport: EmailTransport,
   recipient: string,
@@ -50,8 +64,6 @@ export async function sendEmailOutcome(
     return {
       ok: false,
       retryable: false,
-      ambiguous: false,
-      preAcceptance: false,
       code: suppressedEmailResult.error,
       detail: suppressedEmailResult.error,
     };
@@ -68,8 +80,6 @@ export async function sendEmailOutcome(
   const unavailable = {
     ok: false,
     retryable: true,
-    ambiguous: false,
-    preAcceptance: false,
     code: 'email_unconfigured',
     detail: 'email_unconfigured',
   } as const;
@@ -86,7 +96,9 @@ export async function sendEmailOutcome(
       const client = smtpTransport(target, signal);
       try {
         const receipt = await client.sendMail(mail);
-        if (!receipt?.accepted?.length) return smtpDeliveryFailure(undefined);
+        if (!acceptedSmtpRecipient(receipt, to)) {
+          return { ...smtpDeliveryFailure(undefined), retryable: false };
+        }
         return { ok: true, transport: 'smtp' };
       } catch (error) {
         signal.throwIfAborted();
@@ -102,8 +114,6 @@ export async function sendEmailOutcome(
         : {
             ok: false,
             retryable: true,
-            ambiguous: true,
-            preAcceptance: false,
             code: 'email_failed',
             detail: transport,
           };

@@ -1,5 +1,8 @@
 import { beforeEach, vi, type Mock } from 'vitest';
-import { deliveryFailure } from '@interdomestik/domain-communications/notification-deliveries/worker';
+import {
+  deliveryFailure,
+  type AttemptResult,
+} from '@interdomestik/domain-communications/notification-deliveries/worker';
 import { delivery, harness } from './run.test-support';
 
 const mocks: { withAuthority: Mock; prepare: Mock } = vi.hoisted(() => ({
@@ -13,9 +16,12 @@ vi.mock('./prepare-notification-delivery', () => ({ prepareNotificationDelivery:
 
 const setup = (...rows: ReturnType<typeof delivery>[]) =>
   harness(mocks.withAuthority, mocks.prepare, rows);
-const refused = { ...deliveryFailure('smtp_pre_acceptance', true), preAcceptance: true };
-const ambiguous = { ...deliveryFailure('timeout', true), ambiguous: true };
+type Failure = Extract<AttemptResult, { ok: false }>;
+const refused: Failure = deliveryFailure('smtp_pre_acceptance', true);
+const ambiguous: Failure = deliveryFailure('timeout', true);
 
 beforeEach(() => vi.resetAllMocks());
 
 export { ambiguous, mocks, refused, setup };
+
+export const resendRefused = { ...refused, code: 'resend_pre_acceptance' } as const;

@@ -1,4 +1,5 @@
 import type { TenantTransaction } from '@interdomestik/database';
+import { provesNotAccepted } from '@interdomestik/domain-communications/types';
 import { auditLog, notificationDeliveries } from '@interdomestik/database/schema';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
@@ -50,6 +51,7 @@ export function delivery(changes: Partial<Delivery> = {}): Delivery {
 
 function applyDeliveryFields(row: Delivery, fields: Record<string, unknown>, clock: number) {
   for (const [key, value] of Object.entries(fields)) {
+    if (value === undefined) continue;
     if (value instanceof SQL) {
       const statement = dialect.sqlToQuery(value);
       type TimestampKey = 'leaseUntil' | 'nextAttemptAt' | 'terminalAt' | 'sentAt';
@@ -98,21 +100,28 @@ export function harness(
   const audit: unknown[] = [];
   const deletedSubscriptions: Harness['deletedSubscriptions'] = [];
   const remainingLifetime = (row: Delivery) => Date.parse(row.createdAt) + 259_200_000 - clock;
-
   const matches = (where: SQL, row: Delivery) => {
     const query = dialect.sqlToQuery(where);
     if (!query.params.includes(row.id)) return false;
-    if (!query.sql.includes('"lease_until" ='))
-      return !query.params.includes('failed') || row.state === 'failed';
-    return row.state === 'claimed' && query.params.includes(row.leaseUntil);
+    const authorized = row.lastErrorCode === 'dispatch_authorized';
+    if (query.sql.includes('"last_error_code" is distinct from') && authorized) return false;
+    if (query.sql.includes('"last_error_code" =') && !authorized) return false;
+    const failed = query.params.includes('failed');
+    if (
+      failed &&
+      (row.lastErrorCode === 'subscription_gone' || !provesNotAccepted(row.lastErrorCode))
+    )
+      return false;
+    if (!query.sql.includes('"lease_until" =')) return !failed || row.state === 'failed';
+    const live = row.leaseUntil !== null && Date.parse(row.leaseUntil) > clock;
+    return row.state === 'claimed' && query.params.includes(row.leaseUntil) && live;
   };
-
   function lockDueDelivery(where: SQL) {
     const query = dialect.sqlToQuery(where);
     queries.push(query.sql);
-    const ids = query.sql.includes(' in (') ? query.params.slice(3) : null;
+    const ids = query.sql.includes(' in (') ? new Set(query.params.slice(3)) : null;
     const candidate = deliveries
-      .filter(row => !ids || ids.includes(row.id))
+      .filter(row => !ids || ids.has(row.id))
       .filter(
         row =>
           (row.state === 'queued' && Date.parse(row.nextAttemptAt) <= clock) ||
@@ -123,7 +132,6 @@ export function harness(
       )[0];
     return Promise.resolve(candidate ? [{ ...candidate }] : []);
   }
-
   function selectDeliveries(where: SQL, selection?: object) {
     return {
       orderBy: () => ({
@@ -141,7 +149,6 @@ export function harness(
         ),
     };
   }
-
   function insertUniqueDelivery(fields: Delivery) {
     if (
       deliveries.some(
@@ -172,7 +179,9 @@ export function harness(
             !matches(where, row) ||
             (isTransportWrite && Date.parse(row.leaseUntil!) - clock < 300_000) ||
             (query.sql.includes("interval '72 hours'") &&
-              (isTransportWrite ? remainingLifetime(row) <= 0 : remainingLifetime(row) > 0))
+              (isTransportWrite || query.params.includes('failed')
+                ? remainingLifetime(row) <= 0
+                : remainingLifetime(row) > 0))
           ) {
             return { returning: () => Promise.resolve([]) };
           }
