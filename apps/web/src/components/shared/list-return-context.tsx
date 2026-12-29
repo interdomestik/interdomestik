@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 
 import {
-  findOpenedFromListQuery,
+  findOpenedFromListUrl,
+  routeOf,
+  sanitizeListQuery,
   type HistoryLike,
   type ListReturnPolicy,
 } from '@/lib/list-return-context';
@@ -32,35 +34,56 @@ function tabNavigation(): NavigationLike | null {
 export function useOpenedFromListQuery(
   target: Readonly<{ listPath: string; detailPath: string | null; policy: ListReturnPolicy }>
 ): string | null {
-  const [query, setQuery] = useState<string | null>(null);
-  const { listPath, detailPath } = target;
-  const policyKey = JSON.stringify(target.policy);
+  const query = useOpenedFromListSearch(target);
+  return query === null ? null : sanitizeListQuery(query, target.policy) || null;
+}
+
+/** Empty search means a matching list with no filters. Null means there was no list match. */
+export function useOpenedFromListSearch({
+  listPath,
+  detailPath,
+  fromReferrer = false,
+}: Readonly<{ listPath: string; detailPath: string | null; fromReferrer?: boolean }>) {
+  const [search, setSearch] = useState<string | null>(null);
 
   useEffect(() => {
-    const navigation = tabNavigation();
-    if (!navigation) {
-      setQuery(null);
-      return;
-    }
-    // No addressable detail path (an unlinkable id): there is no list context to find.
     if (detailPath === null) {
-      setQuery(null);
+      setSearch(null);
       return;
     }
-    const policy = JSON.parse(policyKey) as ListReturnPolicy;
-    const read = () =>
-      setQuery(
-        findOpenedFromListQuery(navigation, {
-          listPath,
-          detailPath,
-          policy,
-          origin: window.location.origin,
-        })
+    const navigation = tabNavigation();
+    const origin = window.location.origin;
+    if (!navigation) {
+      setSearch(fromReferrer ? referrerSearch(origin, listPath, detailPath) : null);
+      return;
+    }
+
+    const target = { listPath, detailPath, origin };
+    const read = () => {
+      const url = findOpenedFromListUrl(navigation, target);
+      const newTabFromList = fromReferrer && navigation.currentEntry?.index === 0;
+      setSearch(
+        url?.search ?? (newTabFromList ? referrerSearch(origin, listPath, detailPath) : null)
       );
+    };
     read();
     navigation.addEventListener('currententrychange', read);
     return () => navigation.removeEventListener('currententrychange', read);
-  }, [listPath, detailPath, policyKey]);
+  }, [listPath, detailPath, fromReferrer]);
 
-  return query;
+  return search;
+}
+
+function referrerSearch(origin: string, listPath: string, detailPath: string) {
+  // Restrict the fallback to the case this document actually loaded. A client navigation
+  // to another case must not inherit an earlier full-page handoff referrer.
+  const loaded = performance.getEntriesByType('navigation')[0];
+  if (!loaded || !document.referrer) return null;
+  const arrival = new URL(loaded.name);
+  const from = new URL(document.referrer);
+  return routeOf(arrival.pathname) === detailPath &&
+    from.origin === origin &&
+    routeOf(from.pathname) === listPath
+    ? from.search
+    : null;
 }
