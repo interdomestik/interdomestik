@@ -46,7 +46,7 @@ function watchSectionArrival(scope: HTMLElement, hash: string) {
       return;
     }
     const section = findSection(scope, hash);
-    if (!section || section.hasAttribute('data-claim-row-placeholder')) return;
+    if (!section || section.dataset.claimRowPlaceholder !== undefined) return;
     stop();
     landOnSection(section);
   }
