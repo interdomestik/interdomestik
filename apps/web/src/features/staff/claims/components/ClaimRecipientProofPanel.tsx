@@ -42,7 +42,7 @@ type Target = Readonly<{
   standalone?: boolean;
 }>;
 
-type Editor = 'observation' | { correctsId: string } | null;
+type Editor = 'observation' | { correctsId: string; eventAt: string } | null;
 
 function reconciledEditor(editor: Editor, result: RecipientProofReadResult): Editor {
   if (!editor || !result.success || !result.data) return editor;
@@ -60,7 +60,7 @@ function ObservationHistory({
 }: Readonly<{
   observations: RecipientProof['observations'];
   names: ReadonlyMap<string, string>;
-  onCorrect?: (id: string) => void;
+  onCorrect?: (id: string, eventAt: string) => void;
 }>) {
   const t = useTranslations('staff-correspondence');
   const locale = useLocale();
@@ -108,7 +108,7 @@ function ObservationHistory({
                   type="button"
                   variant="outline"
                   className="min-h-11 w-fit"
-                  onClick={() => onCorrect(row.id)}
+                  onClick={() => onCorrect(row.id, row.eventAt)}
                 >
                   {t('proof.correct')}
                 </Button>
@@ -231,7 +231,9 @@ export function ClaimRecipientProofPanel({
           <ObservationHistory
             observations={dispatch.observations}
             names={documentNames}
-            onCorrect={editor ? undefined : correctsId => openEditor({ correctsId })}
+            onCorrect={
+              editor ? undefined : (correctsId, eventAt) => openEditor({ correctsId, eventAt })
+            }
           />
           {!editor && (
             <Button
@@ -251,6 +253,7 @@ export function ClaimRecipientProofPanel({
             claimId={claimId}
             correspondenceId={correspondenceId}
             correctsId={editor === 'observation' ? undefined : editor.correctsId}
+            correctsEventAt={editor === 'observation' ? null : editor.eventAt}
             inboundPilot={inboundPilot}
             onSaved={onSaved}
             onCancel={closeEditor}

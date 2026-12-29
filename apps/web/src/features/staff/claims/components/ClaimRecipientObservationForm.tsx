@@ -14,6 +14,7 @@ import {
   RegisterSubmit,
   formValue,
   formTimestamp,
+  utcInputValue,
   useRegisterCorrelation,
   useRegisterMutation,
   type RegisterDocument,
@@ -25,6 +26,7 @@ export function ClaimRecipientObservationForm({
   claimId,
   correspondenceId,
   correctsId,
+  correctsEventAt = null,
   inboundPilot,
   onSaved,
   onCancel,
@@ -34,6 +36,8 @@ export function ClaimRecipientObservationForm({
   claimId: string;
   correspondenceId: string;
   correctsId?: string;
+  /** The stored instant: a browser offers whole minutes only, and an earlier time is refused. */
+  correctsEventAt?: string | null;
   inboundPilot: boolean;
   onSaved: () => void;
   onCancel: () => void;
@@ -107,6 +111,7 @@ export function ClaimRecipientObservationForm({
           type="datetime-local"
           step="any"
           name="eventAt"
+          defaultValue={utcInputValue(correctsEventAt)}
           label={t('eventAt')}
           required
         />

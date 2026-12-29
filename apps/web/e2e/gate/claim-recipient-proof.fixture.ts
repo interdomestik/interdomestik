@@ -174,7 +174,8 @@ export async function prepareDispatch(page: Page, copy: Copy, sample: Sample) {
 export async function prepareCorrection(panel: Locator, copy: Copy, sample: Sample) {
   await panel.getByRole('button', { name: copy.proof.correct }).click();
   const form = panel.getByRole('form');
-  await form.getByLabel(copy.proof.eventAt).fill(currentUtc());
+  // The browser offers whole minutes only: the field starts with the stored instant and stays as it is.
+  await expect(form.getByLabel(copy.proof.eventAt)).toHaveValue(/^\d{4}-\d\d-\d\dT\d\d:\d\d/);
   await form.getByLabel(copy.proof.reason).fill(sample.correction);
   return form;
 }
