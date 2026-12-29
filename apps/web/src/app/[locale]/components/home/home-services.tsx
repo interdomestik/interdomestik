@@ -7,6 +7,15 @@ const GROUPS = [
   { group: 'further', items: ['expert', 'terms', 'court', 'lawyer'] },
 ] as const;
 
+const OUTSIDE_PILOT = {
+  injuryDocs: 's03',
+  disability: 's05',
+  expert: 's07',
+  terms: 's08',
+  court: 's09',
+  lawyer: 's10',
+} as const;
+
 function LegalBasis() {
   const t = useTranslations('hero.story.services.legal');
   return (
@@ -41,11 +50,12 @@ function LegalBasis() {
 }
 
 /**
- * The services after the free first look: the legal basis first, the others closed until asked.
+ * The legal basis comes first, with the other services behind disclosures.
  * No service names who pays for it; only the free guidance, which is decided, says so.
  */
 export function HomeServices() {
   const t = useTranslations('hero.story');
+  const benefits = useTranslations('nav.publicHome.benefits');
   return (
     <section aria-labelledby="home-services-title" data-testid="home-services" className="min-w-0">
       <div data-slot="public-section-head">
@@ -58,30 +68,37 @@ export function HomeServices() {
           <div key={group} className="min-w-0">
             <h3>{t(`services.${group}.title`)}</h3>
             <div className="mt-2 divide-y divide-border border-y border-border">
-              {items.map(item => (
-                <details key={item} className="group">
-                  {/* One height for every row, with or without a second line. */}
-                  <summary className="flex !min-h-[4rem] cursor-pointer list-none items-center gap-3 rounded-lg py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring forced-colors:focus-visible:outline [&::-webkit-details-marker]:hidden">
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-[640] leading-snug">
-                        {t(`services.${group}.items.${item}.name`)}
-                      </span>
-                      {item === 'now' ? (
-                        <span className="block text-sm text-muted-foreground">
-                          {t('free.title')}
+              {items.map(item => {
+                const outsidePilot = item !== 'guide' && item !== 'now';
+                const description = outsidePilot
+                  ? benefits(`services.${OUTSIDE_PILOT[item]}.description`)
+                  : t(`services.${group}.items.${item}.text`);
+                return (
+                  <details key={item} className="group">
+                    {/* One height for every row, with or without a second line. */}
+                    <summary className="flex !min-h-[4rem] cursor-pointer list-none items-center gap-3 rounded-lg py-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring forced-colors:focus-visible:outline [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-[640] leading-snug">
+                          {t(`services.${group}.items.${item}.name`)}
                         </span>
-                      ) : null}
-                    </span>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="h-5 w-5 shrink-0 text-primary transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                    />
-                  </summary>
-                  <p className="max-w-[70ch] pb-4 text-muted-foreground">
-                    {t(`services.${group}.items.${item}.text`)}
-                  </p>
-                </details>
-              ))}
+                        {item === 'now' ? (
+                          <span className="block text-sm text-muted-foreground">
+                            {t('free.title')}
+                          </span>
+                        ) : null}
+                      </span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="h-5 w-5 shrink-0 text-primary transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                      />
+                    </summary>
+                    <p className="max-w-[70ch] pb-4 text-muted-foreground">
+                      {description}
+                      {outsidePilot ? ` ${benefits('outsideLimit')}` : null}
+                    </p>
+                  </details>
+                );
+              })}
             </div>
           </div>
         ))}

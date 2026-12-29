@@ -9,7 +9,10 @@ const hoisted = vi.hoisted(() => ({
   admission: vi.fn(),
   footer: vi.fn(),
   session: vi.fn(),
-  messages: vi.fn(async () => ({})),
+  messages: vi.fn(
+    async ({ locale }: { locale: string }) =>
+      (await import(`@/messages/${locale}/nav.json`)).default
+  ),
   retired: vi.fn(),
   legacy: vi.fn(),
   runtime: vi.fn((_: unknown) => null),
@@ -89,6 +92,9 @@ vi.mock('./components/home/free-start-intake-shell', () => ({
   FreeStartIntakeShell: (props: unknown) => hoisted.freeStart(props),
 }));
 vi.mock('./components/home/header', () => ({ Header: () => keep('Header') }));
+vi.mock('./components/home/public-mobile-nav', () => ({
+  PublicMobileNav: () => keep('PublicMobileNav'),
+}));
 vi.mock('./components/home/hero-section', () => ({ HeroSection: hoisted.legacy }));
 vi.mock('./components/home/home-page-runtime', () => ({
   HomePageRuntime: (props: unknown) => {
@@ -148,7 +154,7 @@ describe('HomePage server shell', () => {
       view.getByTestId('landing-page-ready').querySelectorAll('[data-entry-door-section]')
     ).map(section => section.getAttribute('data-entry-door-section'));
 
-    expect(sections).toEqual(['Header', 'HomePageRuntime', 'Footer']);
+    expect(sections).toEqual(['Header', 'HomePageRuntime', 'Footer', 'PublicMobileNav']);
     expect(hoisted.retired).not.toHaveBeenCalled();
     expect(view.queryByTestId(/^retired/)).not.toBeInTheDocument();
   });
