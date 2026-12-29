@@ -8,7 +8,7 @@ import type {
   CorrespondenceReplyParent,
 } from '@interdomestik/domain-claims/claims/correspondence-read';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, type FormEvent } from 'react';
+import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react';
 import {
   RegisterFeedback,
   RegisterInput,
@@ -19,6 +19,7 @@ import {
   type RegisterDocument,
 } from './case-register-controls';
 import { RegisterPages, type AdminCorrespondenceQuery } from './claim-correspondence-pages';
+import { ClaimRecipientProofRow, useRecipientProofSelection } from './ClaimRecipientProofPanel';
 
 export type { AdminCorrespondenceQuery } from './claim-correspondence-pages';
 
@@ -66,6 +67,7 @@ function CorrespondenceRow({
   documentNames,
   parent,
   parentOnPage,
+  recipientProof,
 }: Readonly<{
   canWrite: boolean;
   claimId: string;
@@ -73,6 +75,7 @@ function CorrespondenceRow({
   documentNames: ReadonlyMap<string, string>;
   parent?: CorrespondenceReplyParent;
   parentOnPage: boolean;
+  recipientProof: ReactNode;
 }>) {
   const t = useTranslations('staff-correspondence');
   const locale = useLocale();
@@ -160,7 +163,10 @@ function CorrespondenceRow({
         </p>
       )}
       {canWrite && entry.direction === 'outbound' && (
-        <FollowUpForm claimId={claimId} entry={entry} />
+        <>
+          {recipientProof}
+          <FollowUpForm claimId={claimId} entry={entry} />
+        </>
       )}
     </li>
   );
@@ -177,6 +183,8 @@ export function ClaimCorrespondenceList({
   perPage = entries.length,
   total = entries.length,
   adminQuery,
+  inboundPilot = false,
+  proofDocuments = [],
 }: Readonly<{
   canWrite: boolean;
   claimId: string;
@@ -188,17 +196,32 @@ export function ClaimCorrespondenceList({
   perPage?: number;
   total?: number;
   adminQuery?: AdminCorrespondenceQuery;
+  inboundPilot?: boolean;
+  proofDocuments?: readonly RegisterDocument[];
 }>) {
   const t = useTranslations('staff-correspondence.list');
   const title = useId();
+  const proof = useRecipientProofSelection();
   const names = new Map(documents.map(document => [document.id, document.name]));
+  const proofNames = new Map([
+    ...names,
+    ...proofDocuments.map(({ id, name }) => [id, name] as const),
+  ]);
+  const proofRow = (id: string) => (
+    <ClaimRecipientProofRow
+      key={id}
+      claimId={claimId}
+      correspondenceId={id}
+      documentNames={proofNames}
+      inboundPilot={inboundPilot}
+    />
+  );
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const parentsById = new Map(replyParents.map(parent => [parent.id, parent]));
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   // The page a paging link was activated from; consumed once the next page renders.
   const activatedFrom = useRef<number | null>(null);
-
   // History navigation (Back/Forward) is never a paging activation: drop any pending one.
   useEffect(() => {
     const expire = () => {
@@ -207,7 +230,6 @@ export function ClaimCorrespondenceList({
     globalThis.addEventListener('popstate', expire);
     return () => globalThis.removeEventListener('popstate', expire);
   }, []);
-
   useEffect(() => {
     const from = activatedFrom.current;
     if (from === null || from === page) return;
@@ -230,6 +252,7 @@ export function ClaimCorrespondenceList({
       <h2 ref={heading} id={title} tabIndex={-1} className="text-lg font-semibold">
         {t('title')}
       </h2>
+      {canWrite && proof?.id && !byId.has(proof.id) && proofRow(proof.id)}
       {entries.length === 0 ? (
         <p>{t('empty')}</p>
       ) : (
@@ -239,6 +262,7 @@ export function ClaimCorrespondenceList({
               key={entry.id}
               canWrite={canWrite}
               claimId={claimId}
+              recipientProof={canWrite && entry.direction === 'outbound' && proofRow(entry.id)}
               entry={entry}
               documentNames={names}
               parent={byId.get(entry.inReplyToId ?? '') ?? parentsById.get(entry.inReplyToId ?? '')}

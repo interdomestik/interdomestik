@@ -27,7 +27,13 @@ const errorKeys: Readonly<Record<string, string>> = {
   authority_invalid: 'authorityInvalid',
   document_invalid: 'documentInvalid',
   conflict: 'conflict',
+  RELOAD_REQUIRED: 'conflict',
 };
+
+export function registerErrorKey(code: string) {
+  if (code.startsWith('FORBIDDEN')) return 'forbidden';
+  return errorKeys[code] ?? 'failed';
+}
 
 // A case can be restored from browser history after its form unmounts.
 const pathsNeedingRefresh = new Set<string>();
@@ -45,7 +51,7 @@ export function useRegisterMutation() {
     if (!pending && pathsNeedingRefresh.delete(pathname)) router.refresh();
   }, [pathname, pending, router]);
 
-  function run(write: () => ActionResult<unknown>, onSaved?: () => void) {
+  function run<T>(write: () => ActionResult<T>, onSaved?: (data: T | undefined) => void) {
     if (inFlight.current || pending) return;
     inFlight.current = true;
     setFeedback(null);
@@ -54,12 +60,12 @@ export function useRegisterMutation() {
         const result = await write();
         if (!result.success) {
           const code = result.code ?? '';
-          const key = code.startsWith('FORBIDDEN') ? 'forbidden' : errorKeys[code];
+          const key = registerErrorKey(code);
           if (code === 'conflict') pathsNeedingRefresh.add(pathname);
-          setFeedback({ failed: true, key: key ?? 'failed' });
+          setFeedback({ failed: true, key });
           return;
         }
-        onSaved?.();
+        onSaved?.(result.data);
         setFeedback({ failed: false, key: 'saved' });
         pathsNeedingRefresh.add(pathname);
       } catch {
@@ -76,8 +82,14 @@ export function useRegisterMutation() {
 export function RegisterFeedback({
   pending,
   feedback,
-}: Readonly<Pick<ReturnType<typeof useRegisterMutation>, 'feedback' | 'pending'>>) {
+  reloadRequired = false,
+}: Readonly<
+  Pick<ReturnType<typeof useRegisterMutation>, 'feedback' | 'pending'> & {
+    reloadRequired?: boolean;
+  }
+>) {
   const t = useTranslations('staff-correspondence.feedback');
+  const common = useTranslations('common');
   let status: string | null = null;
   if (pending) status = t('saving');
   else if (feedback && !feedback.failed) status = t(feedback.key);
@@ -86,7 +98,7 @@ export function RegisterFeedback({
       <output className="text-sm">{status}</output>
       {feedback?.failed && (
         <p role="alert" className="text-sm text-red-800">
-          {t(feedback.key)}
+          {reloadRequired ? common('claimStatusErrors.conflict') : t(feedback.key)}
         </p>
       )}
     </>
@@ -180,18 +192,59 @@ export function utcInputValue(iso: string | null): string {
   return iso?.slice(0, -1) ?? '';
 }
 
-export function useRegisterCorrelation() {
+export function useRegisterCorrelation<T extends object = object>() {
   const last = useRef<{ fingerprint: string; id: string } | null>(null);
+  const uncertain = useRef<{ fingerprint: string; payload: T & { correlationId: string } } | null>(
+    null
+  );
+  const [reloadRequired, setReloadRequired] = useState(false);
+
+  function forInput(input: object) {
+    const fingerprint = JSON.stringify(input);
+    if (last.current?.fingerprint !== fingerprint) {
+      last.current = { fingerprint, id: createClientUuidV4() };
+    }
+    return last.current.id;
+  }
+
+  function requireReload() {
+    setReloadRequired(true);
+    return { success: false, code: 'RELOAD_REQUIRED', error: '' } as const;
+  }
+
+  async function replay<R>(
+    input: T,
+    write: (payload: T & { correlationId: string }) => ActionResult<R>
+  ): ActionResult<R> {
+    const fingerprint = JSON.stringify(input);
+    const carried = uncertain.current;
+    if (reloadRequired || (carried && carried.fingerprint !== fingerprint)) return requireReload();
+    // Retain the actual submitted transport payload for an identical retry.
+    const payload = carried?.payload ?? { ...input, correlationId: forInput(input) };
+    uncertain.current = { fingerprint, payload };
+    const result = await write(payload);
+    if (result.success && !result.data) {
+      return { success: false, code: 'INTERNAL_SERVER_ERROR', error: '' };
+    }
+    if (
+      result.success ||
+      result.code === 'conflict' ||
+      (!carried && result.code !== 'INTERNAL_SERVER_ERROR')
+    ) {
+      uncertain.current = null;
+    }
+    return result;
+  }
+
   return {
-    forInput(input: object) {
-      const fingerprint = JSON.stringify(input);
-      if (last.current?.fingerprint !== fingerprint) {
-        last.current = { fingerprint, id: createClientUuidV4() };
-      }
-      return last.current.id;
-    },
+    forInput,
+    replay,
+    reloadRequired,
+    requireReload,
+    hasUnconfirmed: () => uncertain.current !== null || reloadRequired,
     clear() {
       last.current = null;
+      uncertain.current = null;
     },
   };
 }

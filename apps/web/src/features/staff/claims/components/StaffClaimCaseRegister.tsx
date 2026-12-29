@@ -16,6 +16,7 @@ import { ClaimAuthoritiesPanel } from './ClaimAuthoritiesPanel';
 import { ClaimCaseFieldsPanel } from './ClaimCaseFieldsPanel';
 import { ClaimCorrespondenceForm } from './ClaimCorrespondenceForm';
 import { ClaimCorrespondenceList, type AdminCorrespondenceQuery } from './ClaimCorrespondenceList';
+import { RecipientProofSelection } from './ClaimRecipientProofPanel';
 import { ClaimRegisterDocumentUpload } from './ClaimRegisterDocumentUpload';
 import { RegisterReadError, type RegisterDocument } from './case-register-controls';
 import {
@@ -135,7 +136,7 @@ async function StaffRegister({
     </>
   );
   const details = (
-    <>
+    <RecipientProofSelection key={`${claimId}:${session?.user.id ?? ''}`}>
       {correspondence.ok ? (
         <ClaimCorrespondenceList
           claimId={claimId}
@@ -148,6 +149,8 @@ async function StaffRegister({
           total={correspondence.total}
           canWrite={canWrite}
           documents={citedDocuments}
+          proofDocuments={canWrite ? documentOptions : undefined}
+          inboundPilot={inboundPilot}
         />
       ) : (
         <RegisterReadError code={correspondence.code} />
@@ -162,7 +165,7 @@ async function StaffRegister({
           inboundPilot={inboundPilot}
         />
       )}
-    </>
+    </RecipientProofSelection>
   );
   if (!presentation)
     return (
