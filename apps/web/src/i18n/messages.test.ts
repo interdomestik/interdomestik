@@ -214,13 +214,22 @@ describe('i18n shell namespace coverage', () => {
   });
 
   it.each([
-    ['sq', 'Kontrollo|Dorëzo|Mirato|Kthe|Konfirmo|Rinovo|Shqyrto|Hape|Anulo|Mbyll'],
-    ['mk', 'Провери|Поднеси|Одобри|Врати|Потврди|Обнови|Прегледај|Отвори|Откажи|Затвори|Продолжи'],
-    ['sr', 'Proveri|Podnesi|Odobri|Vrati|Potvrdi|Obnovi|Pregledaj|Otvori|Otkaži|Zatvori|Nastavi'],
+    [
+      'sq',
+      /"(?:Kontrollo|Dorëzo|Mirato|Kthe|Konfirmo|Rinovo|Shqyrto|Hape|Anulo|Mbyll)(?!\p{L})[^"]*"/gu,
+    ],
+    [
+      'mk',
+      /"(?:Провери|Поднеси|Одобри|Врати|Потврди|Обнови|Прегледај|Отвори|Откажи|Затвори|Продолжи)(?!\p{L})[^"]*"/gu,
+    ],
+    [
+      'sr',
+      /"(?:Proveri|Podnesi|Odobri|Vrati|Potvrdi|Obnovi|Pregledaj|Otvori|Otkaži|Zatvori|Nastavi)(?!\p{L})[^"]*"/gu,
+    ],
   ])('addresses the person formally on both import screens in %s', async (locale, informal) => {
     const { sponsors } = await loadMessagesForNamespaces(locale, ['sponsors']);
     const copy = JSON.stringify([sponsors.memberImportStaff, sponsors.memberImportReview]);
-    const found = copy.match(new RegExp(`"(?:${informal})(?!\\p{L})[^"]*"`, 'gu'));
+    const found = copy.match(informal);
     expect(found ?? []).toEqual([]);
   });
 });

@@ -121,12 +121,13 @@ export async function serverReady(url: string, signal: AbortSignal): Promise<voi
   if (signal.aborted) return;
   const address = readinessAddress(url);
   while (!signal.aborted) {
-    const answered = await fetch(address, { signal, redirect: 'manual' }).then(
-      ({ ok }) => ok,
-      () => false
-    );
+    const answered = await fetch(address, { signal, redirect: 'manual' })
+      .then(
+        ({ ok }) => ok,
+        () => false
+      )
+      .then(ok => ok || sleep(100, false));
     if (answered) return;
-    await sleep(100);
   }
 }
 
