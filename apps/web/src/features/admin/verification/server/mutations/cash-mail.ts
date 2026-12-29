@@ -41,7 +41,8 @@ export async function finishCashMail(
 async function deliverCashMail(prepared: ReadyCashMail): Promise<CashMailFinish> {
   const { delivery, transport, lease } = prepared;
   const timeoutMs = Math.min(20_000, Date.parse(lease.authorizedAt) + 120_000 - Date.now());
-  if (!(timeoutMs > 0)) return { state: 'unconfirmed', causeCode: 'finish_missing' };
+  if (Number.isNaN(timeoutMs) || timeoutMs <= 0)
+    return { state: 'unconfirmed', causeCode: 'finish_missing' };
   try {
     const result = await sendEmailOutcome(transport, delivery.email, delivery.template, {
       idempotencyKey: lease.id,

@@ -106,6 +106,28 @@ describe('verifyCashAttemptCore notice', () => {
     expect(hoisted.notify).not.toHaveBeenCalled();
   });
 
+  it('records an unparseable lease timestamp as unconfirmed without calling the provider', async () => {
+    hoisted.inbox.mockImplementationOnce((_tx, { id }) => Promise.resolve(id));
+    hoisted.authorize.mockImplementationOnce((_tx, { id }) =>
+      Promise.resolve({ id, leaseToken: 'lease', authorizedAt: 'invalid timestamp' })
+    );
+    await verifyCashAttemptCore(ctx, {
+      ...approve,
+      decision: 'needs_info',
+      key: crypto.randomUUID(),
+      note: 'proof',
+    });
+    const { id } = hoisted.reserve.mock.calls[0][1];
+    await hoisted.schedule.mock.calls[0][0]();
+    expect(hoisted.finish).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      id,
+      { state: 'unconfirmed', causeCode: 'finish_missing' },
+      undefined
+    );
+    expect(hoisted.send).not.toHaveBeenCalled();
+  });
+
   it('records only the error class and nested database code when the mailbox read fails', async () => {
     using log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const outcome = await verifyCashAttemptCore(ctx, {

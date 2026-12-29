@@ -150,6 +150,21 @@ function requireOperatorAccess(
   if (lead.agentId === actorId) throw new CashDecisionError('FORBIDDEN');
 }
 
+async function markLeadPaid(tx: TenantTransaction, tenantId: string, leadId: string) {
+  const paid = await tx
+    .update(leads)
+    .set({ status: 'paid', updatedAt: new Date() })
+    .where(
+      and(
+        eq(leads.tenantId, tenantId),
+        eq(leads.id, leadId),
+        inArray(leads.status, ['new', 'payment_pending'])
+      )
+    )
+    .returning({ id: leads.id });
+  if (paid.length !== 1) conflict();
+}
+
 export async function decideCash(
   authority: TenantAuthority,
   input: Decision,
@@ -252,20 +267,7 @@ export async function decideCash(
       const noticeId = intentId('inbox', tenantId, attemptId, key);
       await enqueuePaymentNotice(tx, { id: noticeId, tenantId, userId: lead.agentId }, copy);
     }
-    if (decision === 'approve') {
-      const paid = await tx
-        .update(leads)
-        .set({ status: 'paid', updatedAt: new Date() })
-        .where(
-          and(
-            eq(leads.tenantId, tenantId),
-            eq(leads.id, lead.id),
-            inArray(leads.status, ['new', 'payment_pending'])
-          )
-        )
-        .returning({ id: leads.id });
-      if (paid.length !== 1) conflict();
-    }
+    if (decision === 'approve') await markLeadPaid(tx, tenantId, lead.id);
     return {
       ...outcome,
       status,

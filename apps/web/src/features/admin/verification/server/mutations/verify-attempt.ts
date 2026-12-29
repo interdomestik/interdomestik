@@ -20,6 +20,8 @@ type PendingFulfillment = {
   message: string;
 };
 
+type CashDecisionResult = Awaited<ReturnType<typeof decideCash>>;
+
 /** An approved payment whose member setup did not complete; logged without the member's email. */
 function pendingFulfillment(leadId: string, err: unknown): PendingFulfillment {
   const conflict = isMemberEmailConflictError(err);
@@ -39,7 +41,7 @@ function pendingFulfillment(leadId: string, err: unknown): PendingFulfillment {
   };
 }
 
-function cashVerificationResponse(result: Awaited<ReturnType<typeof decideCash>>) {
+function cashVerificationResponse(result: CashDecisionResult) {
   const { success, decision, leadId, status, observedVersion, isResubmission } = result;
   return {
     success,
@@ -80,32 +82,8 @@ export async function verifyCashAttemptCore(
   );
   const { email, rejection } = result;
   const txResult = cashVerificationResponse(result);
-  if (rejection) {
-    try {
-      const sent = await notifyPaymentVerificationUpdate(
-        rejection.agentId,
-        '',
-        {
-          leadName: rejection.leadName,
-          amount: rejection.amount,
-          currency: rejection.currency,
-          status: 'rejected',
-          note: input.note,
-          link: '/agent/leads',
-        },
-        { authority, inboxOnly: true }
-      );
-      if (!sent.success)
-        throw new Error('Payment verification notifier returned a failure', { cause: sent });
-    } catch (err) {
-      console.error('Payment verification notice not sent', { attemptId, err });
-      if (email)
-        await finishCashMail(authority, email.id, {
-          state: 'failed',
-          causeCode: 'preparation_failed',
-        });
-      return { ...txResult, notice: 'pending' as const };
-    }
+  if (rejection && !(await sendRejectionNotice(authority, input, rejection, email))) {
+    return { ...txResult, notice: 'pending' as const };
   }
 
   if (email) {
@@ -131,6 +109,40 @@ export async function verifyCashAttemptCore(
   }
 
   return txResult;
+}
+
+async function sendRejectionNotice(
+  authority: ProtectedActionContext['authority'],
+  input: Pick<z.infer<typeof verifyCashSchema>, 'attemptId' | 'note'>,
+  rejection: NonNullable<CashDecisionResult['rejection']>,
+  email: CashDecisionResult['email']
+) {
+  try {
+    const sent = await notifyPaymentVerificationUpdate(
+      rejection.agentId,
+      '',
+      {
+        leadName: rejection.leadName,
+        amount: rejection.amount,
+        currency: rejection.currency,
+        status: 'rejected',
+        note: input.note,
+        link: '/agent/leads',
+      },
+      { authority, inboxOnly: true }
+    );
+    if (!sent.success)
+      throw new Error('Payment verification notifier returned a failure', { cause: sent });
+    return true;
+  } catch (err) {
+    console.error('Payment verification notice not sent', { attemptId: input.attemptId, err });
+    if (email)
+      await finishCashMail(authority, email.id, {
+        state: 'failed',
+        causeCode: 'preparation_failed',
+      });
+    return false;
+  }
 }
 
 type ConvertedLastDay = { lastCoveredDay?: string } | { lastCoveredDayRead: 'failed' };
