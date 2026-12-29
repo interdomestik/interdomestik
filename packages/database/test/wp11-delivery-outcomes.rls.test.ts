@@ -22,6 +22,7 @@ import {
 } from './wp11-delivery-outcomes-rls.fixture';
 import { proveClosedDeliveryCodes } from './wp11-delivery-proof-codes.proof';
 import { proveClaimDeliveryAudits } from './wp11-delivery-outcomes-claim.proof';
+import { proveLateOutcomeAuthorization } from './wp11-late-outcome-authorization.proof';
 import {
   restricted,
   runtimeRole,
@@ -123,6 +124,7 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
       await proveRights((tenant, work) => restricted(admin, tenant, work));
       await withNotificationRuntime(admin, async () => {
         await proveOutcomeCommands(admin);
+        await proveLateOutcomeAuthorization(admin);
         await proveClaimDeliveryAudits(admin);
         await proveClosedDeliveryCodes(admin);
       });

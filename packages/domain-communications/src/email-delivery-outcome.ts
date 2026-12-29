@@ -5,19 +5,12 @@ import { providerField, providerStatus } from './delivery-outcome';
 
 type Mail = EmailTemplate & { from: string; to: string | string[] };
 
-const SMTP_PRE_ACCEPTANCE_CODES = new Set([
-  'EAUTH',
-  'ENOAUTH',
-  'EOAUTH2',
-  'EDNS',
-  'ETLS',
-  'ECONNREFUSED',
-  'ENOTFOUND',
-  'EAI_AGAIN',
-]);
+const SMTP_AUTH_CODES = new Set(['EAUTH', 'ENOAUTH', 'EOAUTH2']);
+const SMTP_UNREACHABLE_CODES = new Set(['EDNS', 'ETLS', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
 const SMTP_NETWORK_CODES = new Set(['ECONNECTION', 'ESOCKET', 'ECONNRESET', 'EPIPE', 'EMESSAGE']);
 const SMTP_PRE_ACCEPTANCE_COMMANDS =
   /^(?:EHLO|HELO|LHLO|STARTTLS|AUTH|MAIL FROM|RCPT TO)(?:[ :]|$)/;
+const SMTP_ENVELOPE_COMMANDS = /^(?:MAIL FROM|RCPT TO)(?:[ :]|$)/;
 
 export function smtpDeliveryFailure(error: unknown): DeliveryFailure {
   const code = providerField(error, 'code');
@@ -27,31 +20,48 @@ export function smtpDeliveryFailure(error: unknown): DeliveryFailure {
   if (code === 'ETIMEDOUT' || providerField(error, 'errno') === 'ETIMEDOUT') {
     return emailTimeoutFailure('smtp');
   }
-  const reportedCode =
-    typeof code === 'string' &&
-    (code === 'EENVELOPE' || SMTP_PRE_ACCEPTANCE_CODES.has(code) || SMTP_NETWORK_CODES.has(code))
-      ? code
-      : undefined;
+  const smtpCode = typeof code === 'string' ? code : '';
+  const reportedCode = isKnownSmtpCode(smtpCode) ? smtpCode : undefined;
   const smtpCommand = typeof command === 'string' ? command : '';
-  // Nodemailer also reports CONN for a socket error or close after DATA.
-  const beforeAcceptance = isBeforeSmtpAcceptance(code, smtpCommand, syscall);
+  const failureCode = smtpFailureCode(smtpCode, smtpCommand, syscall, status);
 
   return {
     ok: false,
-    retryable: !beforeAcceptance || status === undefined || status < 500,
-    code: beforeAcceptance ? 'smtp_pre_acceptance' : 'smtp_ambiguous',
+    retryable: failureCode === 'smtp_ambiguous' || status === undefined || status < 500,
+    code: failureCode,
     detail: ['smtp', reportedCode, status].filter(value => value !== undefined).join(' '),
   };
 }
 
-function isBeforeSmtpAcceptance(code: unknown, command: string, syscall: unknown) {
-  if (code === 'EENVELOPE') return /^(?:MAIL FROM|RCPT TO)(?:[ :]|$)/.test(command);
-  if (/^DATA\b/.test(command)) return false;
+function isKnownSmtpCode(code: string) {
   return (
-    syscall === 'connect' ||
-    SMTP_PRE_ACCEPTANCE_COMMANDS.test(command) ||
-    (typeof code === 'string' && SMTP_PRE_ACCEPTANCE_CODES.has(code))
+    code === 'EENVELOPE' ||
+    SMTP_AUTH_CODES.has(code) ||
+    SMTP_UNREACHABLE_CODES.has(code) ||
+    SMTP_NETWORK_CODES.has(code)
   );
+}
+
+function smtpFailureCode(
+  code: string,
+  command: string,
+  syscall: unknown,
+  status: number | undefined
+) {
+  if (/^DATA\b/.test(command) || (code === 'EENVELOPE' && !SMTP_ENVELOPE_COMMANDS.test(command))) {
+    return 'smtp_ambiguous';
+  }
+  if (
+    status !== undefined &&
+    status >= 400 &&
+    (SMTP_PRE_ACCEPTANCE_COMMANDS.test(command) || SMTP_AUTH_CODES.has(code))
+  ) {
+    return 'smtp_pre_acceptance';
+  }
+  // Nodemailer also reports CONN for a socket error or close after DATA.
+  if (syscall === 'connect' || SMTP_UNREACHABLE_CODES.has(code)) return 'smtp_unreachable';
+  if (SMTP_AUTH_CODES.has(code)) return 'email_unconfigured';
+  return 'smtp_ambiguous';
 }
 
 export function emailTimeoutFailure(transport?: 'smtp' | 'resend'): DeliveryFailure {

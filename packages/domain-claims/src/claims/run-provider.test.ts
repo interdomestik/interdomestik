@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { sendEmailOutcome } from '@interdomestik/domain-communications/email';
+import {
+  provesNotAccepted,
+  safeFailureCause,
+} from '@interdomestik/domain-communications/notification-deliveries';
 import { delivery, harness } from './run.test-support';
 
 const mocks = vi.hoisted(() => ({
@@ -24,7 +28,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('uses Resend once after definite SMTP refusal and holds its lost acknowledgement', async () => {
+it('uses Resend once after an SMTP connection failure and holds its lost acknowledgement', async () => {
   vi.stubEnv('SMTP_HOST', 'localhost');
   vi.stubEnv('RESEND_API_KEY', 'test-key');
   vi.stubEnv('INTERDOMESTIK_AUTOMATED', '0');
@@ -63,6 +67,47 @@ it('uses Resend once after definite SMTP refusal and holds its lost acknowledgem
   expect(mocks.resendFetch.mock.calls.map(([, init]) => init.headers['Idempotency-Key'])).toEqual([
     row.id,
   ]);
+});
+
+it.each([
+  {
+    failure: 'ENOTFOUND',
+    respond: () => Promise.reject(new Error('DNS failure', { cause: { code: 'ENOTFOUND' } })),
+    code: 'resend_pre_acceptance',
+    cause: 'transport_unavailable',
+  },
+  {
+    failure: 'HTTP 422',
+    respond: () => Promise.resolve(new Response(null, { status: 422 })),
+    code: 'resend_rejected',
+    cause: 'provider_refused',
+  },
+] as const)('records $failure on the eighth Resend attempt', async ({ respond, code, cause }) => {
+  vi.stubEnv('SMTP_HOST', '');
+  vi.stubEnv('RESEND_API_KEY', 'test-key');
+  vi.stubEnv('INTERDOMESTIK_AUTOMATED', '0');
+  vi.stubEnv('PLAYWRIGHT', '0');
+  const fetch = vi.fn(respond);
+  vi.stubGlobal('fetch', fetch);
+  const row = delivery({ attempts: 7, lastErrorCode: 'lease_expired', transport: 'resend' });
+  const h = harness(mocks.withAuthority, mocks.prepare, [row]);
+  h.emailTransports.mockReturnValue(['resend']);
+  mocks.prepare.mockResolvedValue({
+    channel: 'email',
+    locale: 'mk',
+    to: 'member@example.test',
+    rendered: { subject: 'Test', text: 'Test', html: '<p>Test</p>' },
+  });
+  h.sendEmail.mockImplementation(sendEmailOutcome);
+  expect(await h.kick()).toMatchObject({
+    queued: 0,
+    unconfirmed: 0,
+    failures: [{ id: row.id, code }],
+  });
+  expect(row).toMatchObject({ state: 'failed', attempts: 8, lastErrorCode: code });
+  expect(fetch).toHaveBeenCalledOnce();
+  if (!provesNotAccepted(row.lastErrorCode)) throw new Error('Expected proof of non-acceptance');
+  expect(safeFailureCause(row.lastErrorCode)).toBe(cause);
 });
 
 it.each([1, 7])('audits an unconfirmed Resend HTTP 404 once at attempt %d', async attempts => {

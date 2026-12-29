@@ -3,6 +3,8 @@ import { membershipRenewalNotices, sponsorMailOutbox } from '@interdomestik/data
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { expect, it, vi } from 'vitest';
+import { saveDeliveryInTx } from '../expiry-deliveries/delivery-queries';
+import type { ExpiryDeliveryState } from '../expiry-deliveries/types';
 import { mailFinishValues } from '../sponsors/mail-outbox';
 import { projectBillingDeliveries } from './merged-deliveries';
 
@@ -58,7 +60,12 @@ it('partitions expired authorized notices by stored refusal and preserves known 
     purpose: 'session',
   });
   const failed = reader();
-  failed.limit.mockResolvedValueOnce([{ code: 'resend_rejected' }, { code: 'email_suppressed' }]);
+  failed.limit.mockResolvedValueOnce([
+    { code: 'resend_rejected' },
+    { code: 'email_suppressed' },
+    { code: 'smtp_pre_acceptance' },
+    { code: 'resend_pre_acceptance' },
+  ]);
   const failedRows = await projectBillingDeliveries(failed.tx, authority, {
     status: 'failed',
     limit: 25,
@@ -66,7 +73,13 @@ it('partitions expired authorized notices by stored refusal and preserves known 
   const [[, failedPredicate]] = failed.query.mock.calls;
   expect(failedPredicate.params).toEqual(expect.arrayContaining(['claimed', 'resend_rejected']));
   expect(failedPredicate.params).not.toContain('lease_expired');
-  expect(failedRows.map(row => row.cause)).toEqual(['provider_refused', 'recipient_ineligible']);
+  expect(failedPredicate.params).not.toContain('smtp_unreachable');
+  expect(failedRows.map(row => row.cause)).toEqual([
+    'provider_refused',
+    'recipient_ineligible',
+    'transport_unavailable',
+    'transport_unavailable',
+  ]);
 
   const held = reader();
   held.limit
@@ -86,6 +99,44 @@ it('partitions expired authorized notices by stored refusal and preserves known 
     'acceptance_unknown',
     'acceptance_unknown',
   ]);
+});
+
+it('stores a guard-compatible SMTP failure for individual renewal delivery', async () => {
+  const timestamp = '2026-12-01T00:00:00Z';
+  const now = Date.parse(timestamp);
+  const authorization = { leaseToken: 'lease', authorizedAt: now, transportDeadline: now + 500 };
+  const metadata: ExpiryDeliveryState = {
+    state: 'claimed',
+    attempts: 1,
+    nextAttemptAt: now,
+    terminalAt: null,
+    lease: { token: null, expiresAt: now + 10_000 },
+    authorization,
+    code: null,
+  };
+  const set = vi.fn(() => ({
+    where: () => ({
+      returning: () =>
+        Promise.resolve([
+          {
+            clock: now,
+            authorizedAt: timestamp,
+            transportDeadline: new Date(authorization.transportDeadline).toISOString(),
+          },
+        ]),
+    }),
+  }));
+  const tx = { update: () => ({ set }) } as unknown as TenantTransaction;
+  const saved = await saveDeliveryInTx(
+    tx,
+    { tenantId: 'home', periodId: 'notice', reference: 'opaque', clock: now, metadata },
+    { ...metadata, code: 'smtp_unreachable' },
+    { leaseToken: 'lease', timeoutMs: 500, finishReserveMs: 1000 }
+  );
+  expect(set).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ lastErrorCode: 'smtp_pre_acceptance', finishLease: 'lease' })
+  );
+  expect(saved?.state.code).toBe('smtp_pre_acceptance');
 });
 
 it.each([

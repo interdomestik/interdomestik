@@ -21,7 +21,6 @@ vi.mock('node:net', async importOriginal => ({
 const recipient = 'member@example.com';
 const rendered = { subject: 'Claim\r\n update', html: '<p>Update</p>', text: 'Update' };
 const options = { idempotencyKey: 'dlv-42', timeoutMs: 50 };
-
 describe('sendEmailOutcome', () => {
   beforeEach(() => {
     sendMail.mockReset();
@@ -147,10 +146,11 @@ describe('sendEmailOutcome', () => {
     expect(logger.mock.calls).toEqual([[{ code }]]);
   });
   it.each([
-    [{ code: 'ECONNREFUSED', command: 'CONN' }, 'smtp_pre_acceptance'],
-    [{ code: 'EDNS' }, 'smtp_pre_acceptance'],
-    [{ code: 'ETLS' }, 'smtp_pre_acceptance'],
-    [{ code: 'EAUTH' }, 'smtp_pre_acceptance'],
+    [{ code: 'ECONNREFUSED', command: 'CONN' }, 'smtp_unreachable'],
+    [{ code: 'EDNS' }, 'smtp_unreachable'],
+    [{ code: 'ETLS', command: 'STARTTLS' }, 'smtp_unreachable'],
+    [{ code: 'EAUTH', command: 'API' }, 'email_unconfigured'],
+    [{ code: 'EAUTH', command: 'AUTH LOGIN', responseCode: 535 }, 'smtp_pre_acceptance'],
     [{ code: 'EENVELOPE', command: 'RCPT TO', responseCode: 550 }, 'smtp_pre_acceptance'],
     [{ code: 'EENVELOPE' }, 'smtp_ambiguous'],
     [{ code: 'EENVELOPE', command: 'DATA', responseCode: 550 }, 'smtp_ambiguous'],
@@ -160,7 +160,7 @@ describe('sendEmailOutcome', () => {
     sendMail.mockRejectedValue(error);
     const outcome = await sendEmailOutcome('smtp', recipient, rendered, options);
     expect(outcome).toMatchObject({ ok: false, code });
-    expect(provesNotAccepted(code)).toBe(code === 'smtp_pre_acceptance');
+    expect(provesNotAccepted(code)).toBe(code !== 'smtp_ambiguous' && code !== 'timeout');
     expect(fetchEmail).not.toHaveBeenCalled();
   });
   it.each([400, 401, 403, 422, 429, 404, 409, 500])('classifies Resend HTTP %i', async status => {

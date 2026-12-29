@@ -143,8 +143,11 @@ function individualDeliveryStatus(status: DeliveryPage['status']) {
 }
 
 function individualDeliveryCause(status: DeliveryPage['status'], code: string | null) {
-  if (status === 'failed')
+  if (status === 'failed') {
+    // Guard 0124 stores SMTP connection failures and refusals under the same code.
+    if (code === 'smtp_pre_acceptance') return 'transport_unavailable';
     return provesNotAccepted(code) ? safeFailureCause(code) : 'acceptance_unknown';
+  }
   return code === null ? ('finish_missing' as const) : ('acceptance_unknown' as const);
 }
 

@@ -236,6 +236,8 @@ export async function saveDeliveryInTx(
         };
   // Every other write (a release, a failure, an outcome) is still recorded after that day.
   const startsOrAuthorizes = next.state === 'claimed' && before.authorization === null;
+  // The frozen 0124 guard accepts the legacy SMTP code for both pre-acceptance cases.
+  const storedCode = next.code === 'smtp_unreachable' ? 'smtp_pre_acceptance' : next.code;
   const [updated] = await tx
     .update(notices)
     .set({
@@ -246,7 +248,7 @@ export async function saveDeliveryInTx(
       attempts: next.attempts,
       ...(next.nextAttemptAt === null ? {} : { nextAttemptAt: iso(next.nextAttemptAt) as string }),
       terminalAt: iso(next.terminalAt),
-      lastErrorCode: next.code,
+      lastErrorCode: storedCode,
     })
     .where(
       and(
@@ -269,6 +271,7 @@ export async function saveDeliveryInTx(
     clock: Number(updated.clock),
     state: {
       ...next,
+      code: storedCode,
       authorization:
         authorizedAt !== null && transportDeadline !== null
           ? { leaseToken: context.leaseToken, authorizedAt, transportDeadline }

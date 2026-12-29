@@ -22,7 +22,7 @@ export async function proveFailedDeliveryList(
        'queued', 0, null, null, null),
       (${foreignFailedId}, ${foreign.tenant}, ${foreignFailedId}, 'claim_message_to_member', 'email',
        ${foreign.user}, ${foreign.claim}, ${foreign.message}, '{"previewRestricted":true}',
-       'failed', 1, clock_timestamp(), 'smtp_rejected', 'synthetic foreign failure')`;
+       'failed', 1, clock_timestamp(), 'smtp_pre_acceptance', 'synthetic foreign failure')`;
 
   const { items } = await listFailed();
   for (const id of [retiredId, replacedId]) {

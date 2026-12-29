@@ -19,7 +19,6 @@ export const accessTenant = sql<string>`(select current_setting('app.current_acc
 export function safeFailureCause(code: ProvenNotAccepted) {
   switch (code) {
     case 'smtp_pre_acceptance':
-    case 'resend_pre_acceptance':
     case 'resend_rejected':
     case 'push_rejected':
     case 'subscription_gone':
@@ -34,6 +33,8 @@ export function safeFailureCause(code: ProvenNotAccepted) {
     case 'missing_vapid':
     case 'email_unconfigured':
     case 'transport_unavailable':
+    case 'smtp_unreachable':
+    case 'resend_pre_acceptance':
       return 'transport_unavailable';
     case 'render_failed':
     case 'facts_unavailable':

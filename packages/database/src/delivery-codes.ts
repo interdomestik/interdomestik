@@ -13,6 +13,7 @@ export const PROVEN_NOT_ACCEPTED = Object.freeze([
   'transport_unavailable',
   'lease_expired',
   'smtp_pre_acceptance',
+  'smtp_unreachable',
   'resend_pre_acceptance',
   'resend_rejected',
   'push_rejected',
