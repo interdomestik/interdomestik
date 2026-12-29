@@ -594,6 +594,9 @@
         "persists submission, staff verification, and member-safe continuity"
       ]
     ],
+    "gate/member-upload-next-step-order.spec.ts": [
+      ["a card upload followed by Back still lets a stale next step redirect"]
+    ],
     "gate/member-upload-request-race.spec.ts": [
       ["a request arriving during a general upload still leads after storage"],
       ["a stale link to A keeps B open and the new receipt unlinked"],

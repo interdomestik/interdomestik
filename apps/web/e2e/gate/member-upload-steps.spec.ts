@@ -15,7 +15,9 @@ import type { Page, Route } from '@playwright/test';
 
 import { formatPilotDateTime } from '../../src/lib/utils/date';
 import mk from '../../src/messages/mk/claims.json';
+import mkDashboard from '../../src/messages/mk/dashboard.json';
 import sq from '../../src/messages/sq/claims.json';
+import sqDashboard from '../../src/messages/sq/dashboard.json';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import {
@@ -57,6 +59,8 @@ test.describe('Member sends a document', () => {
     test.setTimeout(120_000);
     const locale = routes.getLocale(info);
     const copy = (locale === 'mk' ? mk : sq).claims.memberCase;
+    const viewProgress = (locale === 'mk' ? mkDashboard : sqDashboard).dashboard.portal.home
+      .view_progress;
     await withUploadCase(countryOf(info), async fixture => {
       await page.setViewportSize({ width: 390, height: 844 });
       await gotoApp(page, routes.memberClaimDetail(fixture.claimId, info), info, {
@@ -131,6 +135,10 @@ test.describe('Member sends a document', () => {
       await expect(hero.locator('time')).toHaveCount(0);
       await expect(hero.getByText(copy.phase.noAction)).toBeVisible();
       await expect(hero.getByRole('link')).toHaveCount(1);
+      await expect(hero.getByRole('link', { name: viewProgress, exact: true })).toHaveAttribute(
+        'href',
+        '#member-claim-detail-progress'
+      );
       await openMemberCaseSection(page, '#member-claim-detail-progress');
       await expect(seen(page, 'member-case-turn-until')).toHaveText(copy.request.officeHours);
       const uploadLinks = detail.locator('a[href="' + uploadHref + '"]');
