@@ -49,11 +49,30 @@ export function formatPilotDate(value: DateValue, locale: string, fallback: stri
   return locale === 'en' ? `${month}/${day}/${year}` : `${day}.${month}.${year}`;
 }
 
+/** Numeric date in the locale's usual format and the shared pilot zone. */
+export function formatPilotLocalizedDate(
+  value: DateValue,
+  locale: string,
+  fallback: string
+): string {
+  const date = parseDate(value);
+  return date ? date.toLocaleDateString(locale, { timeZone: PILOT_TIME_ZONE }) : fallback;
+}
+
 export function formatPilotDateTime(value: DateValue, locale: string, fallback: string): string {
   const date = parseDate(value);
   if (!date) return fallback;
   const { hour, minute } = dateParts(date);
   return `${formatPilotDate(date, locale, fallback)} ${hour}:${minute}`;
+}
+
+/** Locale-specific medium date and short time for server-rendered displays with full ICU. */
+export function formatPilotLocalizedDateTime(value: Date, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: PILOT_TIME_ZONE,
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(value);
 }
 
 /** The ISO instant for a `<time dateTime>`, read by the same rule as the formatters; else undefined. */

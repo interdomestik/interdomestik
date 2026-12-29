@@ -150,9 +150,8 @@ test.describe('Tenant reader context (mounted caller continuity)', () => {
     await expectSingleActive(membersList);
 
     // Each row renders two href-identical anchors; scope to the member-name link.
-    const memberLink = ready.locator(
-      `a[data-testid="agent-member-link"][href$="/agent/members/${member.id}"]`
-    );
+    const memberPath = `/${locale}/agent/members/${member.id}`;
+    const memberLink = ready.locator(`a[data-testid="agent-member-link"][href^="${memberPath}?"]`);
     await expectSingleActive(memberLink);
 
     await page.reload();
@@ -162,6 +161,10 @@ test.describe('Tenant reader context (mounted caller continuity)', () => {
     await expect(membersInput).toBeEnabled();
     await expect(membersInput).toHaveValue(member.name);
     await expectSingleActive(memberLink);
+    await memberLink.click();
+    await expect(page).toHaveURL(
+      url => url.pathname === memberPath && url.searchParams.get('q') === member.name
+    );
 
     // /agent/clients: real search input, email query, settled busy state.
     await gotoApp(page, routes.agentClients(testInfo), testInfo, {
@@ -183,7 +186,8 @@ test.describe('Tenant reader context (mounted caller continuity)', () => {
     await expect(region).toHaveAttribute('aria-busy', 'false');
     await expect(input).toBeEnabled();
 
-    const clientLink = page.locator(`a[href$="/agent/clients/${member.id}"]`).filter({
+    const clientPath = `/${locale}/agent/clients/${member.id}`;
+    const clientLink = page.locator(`a[href^="${clientPath}?"]`).filter({
       visible: true,
     });
     await expectSingleActive(clientLink);
@@ -196,6 +200,10 @@ test.describe('Tenant reader context (mounted caller continuity)', () => {
     await expect(input).toBeEnabled();
     await expect(input).toHaveValue(member.email);
     await expectSingleActive(clientLink);
+    await clientLink.click();
+    await expect(page).toHaveURL(
+      url => url.pathname === clientPath && url.searchParams.get('search') === member.email
+    );
   });
 
   test('admin verification list opens the exact cash attempt drawer from the real read API', async ({

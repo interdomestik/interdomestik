@@ -26,7 +26,6 @@ test('A1 disposable transaction on PG17.12', async t => {
   await withA1Fixture(async fixture => {
     const { approval, connect, maintenance, request, snapshot } = fixture;
     const run = () => runDisposablePg17Reset(request(), approval);
-
     await t.test('refuses wrong ref and SHA at the reset entry point', async () => {
       for (const binding of [
         { ...approval.binding, ref: 'refs/heads/other' },
@@ -49,7 +48,6 @@ test('A1 disposable transaction on PG17.12', async t => {
       );
       assert.deepEqual(await snapshot(), approval.evidence);
     });
-
     await t.test('refuses changed catalog definitions with the same relation OIDs', async () => {
       await connect(
         client => client`ALTER TABLE public.claim_counters
@@ -61,7 +59,6 @@ test('A1 disposable transaction on PG17.12', async t => {
         await connect(client => client`ALTER TABLE public.claim_counters DROP CONSTRAINT a1_drift`);
       }
     });
-
     await t.test(
       'refuses a protected dependency even with the same application inventory',
       async () => {
@@ -75,7 +72,6 @@ test('A1 disposable transaction on PG17.12', async t => {
         }
       }
     );
-
     await t.test('refuses an extra Drizzle resident, including an attempt ledger', async () => {
       await connect(
         client => client`CREATE TABLE drizzle.__release_contract_attempts (id integer)`
@@ -86,14 +82,12 @@ test('A1 disposable transaction on PG17.12', async t => {
         await connect(client => client`DROP TABLE drizzle.__release_contract_attempts`);
       }
     });
-
     await t.test('refuses protected statistics before mutation', () =>
       assertProtectedStatisticsRefused(fixture, run)
     );
     await t.test('refuses an extra ledger-owned sequence before mutation', () =>
       assertExtraLedgerSequenceRefused(fixture, run)
     );
-
     const provenance = () =>
       connect(client =>
         inReadTransaction(
@@ -267,21 +261,21 @@ test('A1 disposable transaction on PG17.12', async t => {
     );
 
     await t.test(
-      'rebuilds the ordered journal through 0132 and restores owner posture',
+      'rebuilds the ordered journal through 0133 and restores owner posture',
       async () => {
         const originalAuthority = await connect(client =>
           inReadTransaction(client, readRoutineAuthority)
         );
         const result = await run();
         assert.equal(result.status, 'RESET_COMMITTED');
-        assert.equal(result.journalCount, 133);
+        assert.equal(result.journalCount, 134);
         assert.equal(result.schemaFingerprint, expectedFingerprint);
-        assert.equal(result.forceFacts, 81);
+        assert.equal(result.forceFacts, 82);
         await connect(async client => {
           await assertJournalDependencyPlan(client);
           assert.equal(
             (await readVerifiedLedger(client, request().journal.migrations)).length,
-            133
+            134
           );
           assert.equal(await inReadTransaction(client, readRoutineAuthority), originalAuthority);
           const [state] = await client<{ runtime: boolean; fixture_rows: number }[]>`

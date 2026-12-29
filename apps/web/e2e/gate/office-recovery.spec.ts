@@ -118,7 +118,8 @@ test('case 4: a double click sends a failed message again once', async ({
   });
   expect(claim, `a seeded ${tenant} case`).toBeTruthy();
   const claimId = claim!.id;
-  await db.insert(notificationDeliveries).values({
+  const heldId = `${id}_held`;
+  const delivery = {
     id,
     tenantId: admin.tenantId,
     idempotencyKey: id,
@@ -130,13 +131,20 @@ test('case 4: a double click sends a failed message again once', async ({
     state: 'failed',
     attempts: 8,
     terminalAt: new Date().toISOString(),
-    lastErrorCode: 'transport_failed',
-  });
+    lastErrorCode: 'smtp_pre_acceptance',
+  } as const;
+  await db
+    .insert(notificationDeliveries)
+    .values([
+      delivery,
+      { ...delivery, id: heldId, idempotencyKey: heldId, lastErrorCode: 'transport_failed' },
+    ]);
   try {
     const sent = countActions(page, id);
     await gotoApp(page, `/${tenant === 'mk' ? 'mk' : 'sq'}/admin/failed-deliveries`, info, {
       marker: 'failed-deliveries-page',
     });
+    await expect(page.getByTestId(`failed-delivery-claim-${heldId}`)).toHaveCount(0);
     const row = page
       .getByTestId('failed-delivery-row')
       .filter({ visible: true })
@@ -170,9 +178,23 @@ test('case 4: a double click sends a failed message again once', async ({
     expect(audits.filter(a => a.action === 'notification.delivery_redriven')).toHaveLength(1);
     const focus = await focusOnHeading(page, 'focus after the failed-message row is gone');
     note(`case4 failed-message ${tenant} extraClicks=${extra} focus=${focus}`);
+    await gotoApp(
+      page,
+      `/${tenant === 'mk' ? 'mk' : 'sq'}/admin/failed-deliveries?status=unconfirmed`,
+      info,
+      {
+        marker: 'failed-deliveries-page',
+      }
+    );
+    const held = page
+      .getByTestId('failed-delivery-row')
+      .filter({ visible: true })
+      .filter({ has: page.getByTestId(`failed-delivery-claim-${heldId}`) });
+    await expect(held).toBeVisible();
+    await expect(held.getByTestId(`failed-delivery-redrive-${heldId}`)).toHaveCount(0);
   } finally {
     await db.delete(auditLog).where(eq(auditLog.entityId, id));
-    await db.delete(notificationDeliveries).where(eq(notificationDeliveries.id, id));
+    await db.delete(notificationDeliveries).where(inArray(notificationDeliveries.id, [id, heldId]));
   }
 });
 

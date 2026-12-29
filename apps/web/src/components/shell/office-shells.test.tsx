@@ -60,8 +60,12 @@ async function readMenus(shell: ReactElement) {
   render(shell);
   const top = screen.getByRole('banner').querySelector('nav')!;
   const row = hrefs(top);
-  await action.click(within(top).getByRole('button', { name: 'more' }));
-  const list = hrefs(await screen.findByRole('menu'), 'menuitem');
+  const desktopMore = within(top).queryByRole('button', { name: 'more' });
+  let list: string[] = [];
+  if (desktopMore) {
+    await action.click(desktopMore);
+    list = hrefs(await screen.findByRole('menu'), 'menuitem');
+  }
   cleanup();
   return { main, more, row, list };
 }
@@ -103,8 +107,8 @@ describe('office menus against the source of each right', () => {
         canAccessUsers: rights.people,
         canReadAnalytics: rights.stats,
       }).map(item => pathOf(item.href));
-      expect(sorted(main, more)).toEqual(sorted([...new Set(admitted)]));
-      expect([row, list]).toEqual([main, more]);
+      expect(sorted([...new Set([...main, ...more])])).toEqual(sorted([...new Set(admitted)]));
+      expect([row, list]).toEqual([main, more.filter(href => !main.includes(href))]);
     }
   );
 
@@ -140,7 +144,7 @@ describe('the places of the standard', () => {
       '/admin/leads',
       '/admin/sponsors',
     ]);
-    expect(more).toEqual(['/admin/crm', '/admin/analytics', '/admin/overview']);
+    expect(more).toEqual(['/admin/crm', '/admin/analytics', `/admin/branches/${BRANCH}`]);
   });
 
   it('gives the tenant admin exactly this list', async () => {
@@ -275,4 +279,17 @@ describe('the bar and the account of the office', () => {
       cleanup();
     }
   });
+});
+
+it.each(['standard', 'pro', 'office'])('marks existing Contacts on the alias for %s', tier => {
+  state.pathname = '/agent/workspace/leads';
+  render(agent(tier));
+  const dock = within(screen.getByTestId('role-shell-bottom-nav'));
+  const contacts = dock.queryByRole('link', { name: 'contacts' });
+  if (tier === 'standard') {
+    expect(contacts).toBeNull();
+  } else {
+    expect(contacts).toHaveAttribute('aria-current', 'page');
+    expect(contacts).toHaveAttribute('href', '/agent/leads');
+  }
 });

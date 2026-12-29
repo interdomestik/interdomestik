@@ -15,7 +15,7 @@ export function refusal<Code extends string>(code: Code) {
 }
 
 export function beforeSendFailure(code: 'transport_deadline_elapsed' | 'render_failed') {
-  return { ...refusal(code), detail: code, retryable: true, ambiguous: false, preAcceptance: true };
+  return { ...refusal(code), detail: code, retryable: true };
 }
 
 export function deliveryKey(

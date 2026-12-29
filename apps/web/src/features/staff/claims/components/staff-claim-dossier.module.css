@@ -73,7 +73,8 @@
   background: hsl(var(--info-soft));
 }
 
-.destinations {
+.destinations,
+.shortcuts {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -84,7 +85,7 @@
   max-width: 100%;
 }
 
-.header .destinations a {
+.header :is(.destinations, .shortcuts) a {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -96,7 +97,7 @@
   font-weight: 600;
 }
 
-.destinations a:hover {
+:is(.destinations, .shortcuts) a:hover {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }

@@ -29,19 +29,18 @@ export default async function AgentUsersPage({
   const users = await getAgentUsers({ search: query.search });
   const session = await getCachedSession();
   const canOpenProfiles = canOpenAgentClientDetail(session?.user?.role);
-  const t = await getTranslations({ locale, namespace: 'agent-members.members.page' });
+  const t = await getTranslations({ locale, namespace: 'nav' });
 
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="min-w-0 space-y-6" data-testid="agent-clients-ready">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
-          <p className="text-muted-foreground">{t('description')}</p>
+          <h1 className="text-3xl font-bold tracking-tight">{t('clients')}</h1>
         </div>
       </div>
 
       <AgentUsersFilters />
-      <AgentUsersSections users={users} canOpenProfiles={canOpenProfiles} />
+      <AgentUsersSections users={users} canOpenProfiles={canOpenProfiles} search={query.search} />
     </div>
   );
 }

@@ -1,9 +1,26 @@
+import { provesNotAccepted, type ProvenNotAccepted } from './delivery-codes';
+
+const unknownAdapterCodes = [
+  'timeout',
+  'smtp_ambiguous',
+  'resend_ambiguous',
+  'resend_unknown',
+  'email_failed',
+  'push_unknown',
+  'provider_failed',
+] as const;
+type AdapterFailureCode = ProvenNotAccepted | (typeof unknownAdapterCodes)[number];
+
+const unknownCodes: ReadonlySet<string> = new Set(unknownAdapterCodes);
+
+export function isAdapterFailureCode(code: unknown): code is AdapterFailureCode {
+  return provesNotAccepted(code) || (typeof code === 'string' && unknownCodes.has(code));
+}
+
 export type DeliveryFailure = {
   ok: false;
   retryable: boolean;
-  ambiguous: boolean;
-  preAcceptance: boolean;
-  code: string;
+  code: AdapterFailureCode;
   detail: string;
 };
 

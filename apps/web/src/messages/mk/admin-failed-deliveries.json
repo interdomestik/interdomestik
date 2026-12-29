@@ -4,12 +4,12 @@
       "failedDeliveries": "Неуспешни пораки"
     },
     "failedDeliveries": {
-      "title": "Неуспешни пораки",
-      "subtitle": "Пораки што не стигнаа до членот. Испратете ги повторно откако ќе се отстрани причината.",
+      "title": "Исходи од испраќањето",
+      "subtitle": "Проверете ја причината и дали испраќањето може да се повтори.",
       "empty": "Нема неуспешни пораки.",
-      "load_error": "Неуспешните пораки не можеа да се вчитаат.",
+      "load_error": "Пораките не можеа да се вчитаат.",
       "retry": "Обидете се повторно",
-      "end_of_list": "Нема повеќе неуспешни пораки.",
+      "end_of_list": "Нема повеќе пораки.",
       "first_page": "Назад на првата страница",
       "redrive_consequence": "Пораката се става во редот за повторно испраќање.",
       "send_again": "Испрати повторно",
@@ -21,8 +21,10 @@
       "columns": {
         "claim": "Случај",
         "channel": "Канал",
-        "failed_at": "Неуспешно во",
-        "attempts": "Обиди"
+        "failed_at": "Време",
+        "attempts": "Обиди",
+        "kind": "Порака",
+        "cause": "Причина"
       },
       "kinds": {
         "claim_submitted": "Барањето е поднесено",
@@ -30,13 +32,49 @@
         "claim_recovery_decision": "Одлука за наплата",
         "claim_message_to_member": "Порака до членот",
         "staff_claim_submitted": "Персонал: барање поднесено",
-        "staff_member_message": "Персонал: порака од член"
+        "staff_member_message": "Персонал: порака од член",
+        "cash_needs_info": "Потребни се податоци за готовинското плаќање",
+        "cash_rejected": "Готовинското плаќање е одбиено",
+        "password_reset": "Ресетирање на лозинката",
+        "sign_in_code": "Код за најава",
+        "activation": "Активирање",
+        "recovery_current": "Обнова на тековната е-пошта",
+        "recovery_replacement": "Обнова со нова е-пошта",
+        "inbox_write": "Известување во апликацијата",
+        "sponsor_notice": "Известување од компанијата",
+        "handover_pending": "Пренос во тек",
+        "handover_confirmed": "Потврден пренос",
+        "foreign_account": "Надворешна сметка",
+        "not_eligible": "Примачот не ги исполнува условите",
+        "company_renewal": "Обнова преку компанијата",
+        "membership_end_offer": "Понуда при истек на членството",
+        "opt_out_confirmation": "Потврда за одјава",
+        "individual_renewal": "Индивидуална обнова"
       },
       "channels": {
         "email": "Е-пошта",
-        "push": "Push известување"
+        "push": "Push известување",
+        "in_app": "Во апликацијата"
       },
-      "redrive_unconfirmed": "Не добивме одговор. Пораката можеби е ставена во редот. Проверете го списокот."
+      "redrive_unconfirmed": "Не добивме одговор. Пораката можеби е ставена во редот. Проверете го списокот.",
+      "empty_unconfirmed": "Нема непотврдени пораки.",
+      "views": {
+        "failed": "Неуспешни",
+        "unconfirmed": "Непотврдени"
+      },
+      "causes": {
+        "schedule_failed": "Закажувањето не успеа",
+        "schedule_expired": "Закажувањето не успеа",
+        "preparation_failed": "Подготовката не успеа",
+        "recipient_ineligible": "Примачот е недостапен",
+        "locale_unavailable": "Јазикот не е утврден",
+        "provider_refused": "Услугата го одби испраќањето",
+        "transport_unavailable": "Услугата за испраќање е недостапна",
+        "inbox_write_failed": "Известувањето не е зачувано",
+        "inbox_restriction_failed": "Известувањето не е зачувано",
+        "acceptance_unknown": "Исходот е непознат",
+        "finish_missing": "Исходот е непознат"
+      }
     }
   }
 }

@@ -99,3 +99,18 @@ export function getFilterOptions<T extends string>(args: {
     value,
   }));
 }
+
+export function readSupportHandoffFilters(
+  params: Readonly<Record<string, SearchParamValue>>,
+  role: string | null | undefined
+): Parameters<typeof buildSupportHandoffsHref>[0] {
+  const attention = parseAttentionFilter(params.attention);
+  return {
+    assigned: parseAssignmentFilter(params.assigned, role),
+    attention,
+    claim: parseClaimLinkFilter(params.claim),
+    search: parseSearchTerm(params.search),
+    status: parseStatusFilter(params.status, attention),
+    urgency: parseUrgencyFilter(params.urgency),
+  };
+}

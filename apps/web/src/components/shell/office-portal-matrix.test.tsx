@@ -24,11 +24,11 @@ const ADMINS = new Set(['admin', 'tenant_admin', 'super_admin']);
 const WEBSITE = '/';
 
 const STAFF_QUEUES = ['/staff/claims', '/staff/support-handoffs', '/staff/settings'];
-const onStaffPages = (role: string, adminAccess: boolean) => [
+const onStaffPages = (role: string, extraPages: readonly string[]) => [
   ...STAFF_QUEUES,
   ...(role === 'staff' ? ['/staff/crm', '/staff/sponsors'] : []),
   ...ACCOUNT[role],
-  ...(adminAccess ? ['/admin/overview'] : []),
+  ...extraPages,
 ];
 
 const AGENT_TIERS: Readonly<Record<string, readonly string[]>> = {
@@ -48,7 +48,7 @@ const onAgentPages = (role: string, tier: string) => [
 ];
 
 const BRANCH = 'branch-a';
-const EVERY_ADMIN = ['/admin/overview', '/admin/claims', '/admin/leads'];
+const EVERY_ADMIN = ['/admin/claims', '/admin/leads'];
 const ADMIN_PAGES = [
   '/admin/branches',
   '/admin/sponsors',
@@ -62,10 +62,11 @@ function adminPagesOf(role: string) {
   return [...ADMIN_PAGES, role === 'super_admin' ? '/admin/settings' : '/admin/audit-log'];
 }
 // Main's admin pages offered the person's own page there, and no way to another portal.
-const onAdminPages = (role: string, rights: boolean) => [
+const onAdminPages = (role: string, extraPages: readonly string[]) => [
   ...EVERY_ADMIN,
+  ...(role === 'branch_manager' ? [] : ['/admin/overview']),
   ...adminPagesOf(role),
-  ...(rights ? ['/admin/users', '/admin/analytics'] : []),
+  ...extraPages,
   ACCOUNT[role][0],
 ];
 
@@ -75,7 +76,8 @@ const pathsIn = (scope: HTMLElement, role: 'link' | 'menuitem' = 'link') =>
     .flatMap(entry => entry.getAttribute('href')?.split('?')[0] ?? []);
 
 /** Every destination of the frame: the logo, the places, "more" and the account. */
-async function destinations(shell: ReactElement, mobile: boolean) {
+async function destinations(shell: ReactElement, layout: 'desktop' | 'mobile') {
+  const mobile = layout === 'mobile';
   state.mobile = mobile;
   const action = userEvent.setup();
   render(shell);
@@ -112,8 +114,8 @@ const pairs = <T,>(others: readonly T[]) =>
   ROLES.flatMap(role => others.map(other => [role, other] as const));
 
 async function expectDestinations(shell: ReactElement, expected: readonly string[]) {
-  for (const mobile of [false, true]) {
-    expect(await destinations(shell, mobile)).toEqual(new Set([...expected, WEBSITE]));
+  for (const layout of ['desktop', 'mobile'] as const) {
+    expect(await destinations(shell, layout)).toEqual(new Set([...expected, WEBSITE]));
   }
 }
 
@@ -133,7 +135,7 @@ describe('every role in every office portal keeps the destinations it had', () =
       <StaffRoleShell user={user(role)} adminAccess={adminAccess}>
         Page
       </StaffRoleShell>,
-      onStaffPages(role, adminAccess)
+      onStaffPages(role, adminAccess ? ['/admin/overview'] : [])
     );
   });
 
@@ -154,7 +156,7 @@ describe('every role in every office portal keeps the destinations it had', () =
       <AdminRoleShell user={{ ...user(role), branchId, capabilities }} tenantSelector={null}>
         Page
       </AdminRoleShell>,
-      onAdminPages(role, rights)
+      onAdminPages(role, rights ? ['/admin/users', '/admin/analytics'] : [])
     );
   });
 });

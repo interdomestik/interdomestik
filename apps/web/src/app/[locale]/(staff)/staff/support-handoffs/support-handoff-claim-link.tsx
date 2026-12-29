@@ -1,4 +1,4 @@
-import { Link } from '@/i18n/routing';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { Button } from '@interdomestik/ui';
 
 type HandoffClaim = {
@@ -16,24 +16,32 @@ export function SupportHandoffClaimLink({
   claim,
   fallbackLabel,
   noClaimLabel,
-}: Readonly<{ claim: HandoffClaim | null; fallbackLabel: string; noClaimLabel: string }>) {
+  locale,
+}: Readonly<{
+  claim: HandoffClaim | null;
+  fallbackLabel: string;
+  noClaimLabel: string;
+  locale: string;
+}>) {
   if (!claim) return <div className="mt-1 text-xs text-muted-foreground">{noClaimLabel}</div>;
   const label = claim.claimNumber || claim.title || fallbackLabel;
-  if (claim.status === 'draft') {
+  const segment = toLinkPathSegment(claim.id);
+  if (claim.status === 'draft' || segment === null) {
     return (
       <div
         className="mt-1 text-xs text-muted-foreground"
-        data-testid="staff-support-handoff-claim-draft"
+        data-testid={claim.status === 'draft' ? 'staff-support-handoff-claim-draft' : undefined}
       >
         {label}
       </div>
     );
   }
   return (
-    <Button asChild variant="link" size="sm" className="h-auto px-0 py-1 text-xs">
-      <Link href={`/staff/claims/${claim.id}`} data-testid="staff-support-handoff-claim-link">
+    <Button asChild variant="link" size="sm" className="min-h-11 px-0 py-1 text-xs">
+      {/* Full-page navigation provides a same-origin referrer in browsers without Navigation API. */}
+      <a href={`/${locale}/staff/claims/${segment}`} data-testid="staff-support-handoff-claim-link">
         {label}
-      </Link>
+      </a>
     </Button>
   );
 }

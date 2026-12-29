@@ -22,6 +22,11 @@ describe('AgentDashboardV2Page More layout', () => {
     expect(details?.children[2]).toHaveClass('min-w-0', 'col-span-full');
   });
 
+  it('keeps the CRM arrow beside its label in More', async () => {
+    const { container } = render(await AgentDashboardV2Page({ locale: 'sq', tier: 'pro' }));
+    expect(container.querySelector('a[href="/agent/crm"]')).toHaveClass(styles.crmRow);
+  });
+
   it('omits campaign and guides and keeps leaderboard, branch and verified card in a closed disclosure', async () => {
     const { container } = render(await AgentDashboardV2Page({ locale: 'mk', tier: 'pro' }));
     const more = screen.getByTestId('agent-home-more');
