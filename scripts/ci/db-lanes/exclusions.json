@@ -271,9 +271,9 @@
   },
   {
     "file": "apps/web/e2e/gate/member-upload-next-step-order.spec.ts",
-    "reason": "The Playwright gate runs it in KS and MK: a seeded member uploads to a synthetic request, goes Back, and a stale next step leads to the present one.",
+    "reason": "The Playwright gate runs it in KS and MK: a seeded member opens the upload of a synthetic request, goes Back twice, uploads in another tab, and the stale next step in the first tab redirects.",
     "owner": "Web E2E",
-    "removeWhen": "An inventoried lane drives the same upload, history and next-step proofs with restricted RLS."
+    "removeWhen": "An inventoried lane drives the same history, second-tab upload and next-step proofs with restricted RLS."
   },
   {
     "file": "apps/web/e2e/gate/member-upload-request-race.spec.ts",
