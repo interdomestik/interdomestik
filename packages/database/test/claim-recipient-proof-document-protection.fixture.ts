@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type postgres from 'postgres';
@@ -31,10 +32,18 @@ async function proveGrantDrift({ admin, runtime, role }: Connection) {
   await assert.rejects(
     admin.begin(async tx => {
       await tx`grant update (name) on public.claim_documents to ${tx(role)}`;
-      await assert.rejects(assertPrivileges(tx, role), {
-        code: 'ERR_ASSERTION',
-        message: versionRequired,
-      });
+      // Node adds the difference of the two values below the message.
+      await assert.rejects(
+        assertPrivileges(tx, role),
+        error =>
+          error instanceof assert.AssertionError &&
+          error.message.startsWith(versionRequired) &&
+          isDeepStrictEqual(error.actual, {
+            can_delete: false,
+            can_truncate: false,
+            updatable_columns: ['id', 'name'],
+          })
+      );
       throw rolledBack;
     }),
     error => error === rolledBack
