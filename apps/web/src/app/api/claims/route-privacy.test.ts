@@ -1,5 +1,5 @@
 import { refuseAcceptance } from '@/test/member-acceptance.test-support';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ session: vi.fn(), query: vi.fn() }));
 vi.mock('@/lib/auth', () => ({ auth: { api: { getSession: h.session } } }));
@@ -33,43 +33,23 @@ const facets = { active: 1, draft: 0, closed: 0, total: 1 };
 describe('claims API role projection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv('BETTER_AUTH_SECRET', 'fixture-member-viewer-key');
     h.query.mockResolvedValue({ rows: [ownClaimRow], facets });
   });
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
 
-  it('serializes the turn without the pending request text in the member list', async () => {
-    h.session.mockResolvedValue({
-      user: { id: 'member-1', tenantId: 'tenant-ks', role: 'member' },
-    });
-    h.query.mockResolvedValueOnce({
-      rows: [{ ...ownClaimRow, requestedInformation: 'Repair estimate' }],
-      facets,
-      memberCounts: { all: 1, 'your-turn': 1, office: 0, closed: 0 },
-    });
-
+  it.each([
+    'member',
+    'user',
+    'agent',
+    'staff',
+    'branch_manager',
+    'admin',
+    'tenant_admin',
+    'super_admin',
+  ])('refuses the retired member projection for %s before reading claims', async role => {
+    h.session.mockResolvedValue({ user: { id: 'actor-1', tenantId: 'tenant-ks', role } });
     const response = await GET(new Request('http://localhost/api/claims?memberView=1'));
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.viewer).toMatch(/^[0-9a-f]{24}$/);
-    expect(body.claims[0]).toMatchObject({ id: 'owned', waitingForMember: true });
-    expect(body.claims[0]).not.toHaveProperty('requestedInformation');
-    expect(JSON.stringify(body)).not.toContain('Repair estimate');
-  });
-
-  it('fails the member projection before reading rows when it cannot issue a viewer', async () => {
-    vi.stubEnv('BETTER_AUTH_SECRET', undefined);
-    h.session.mockResolvedValue({
-      user: { id: 'member-1', tenantId: 'tenant-ks', role: 'member' },
-    });
-    const response = await GET(new Request('http://localhost/api/claims?memberView=1'));
-    expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toEqual({
-      success: false,
-      error: 'Internal Server Error',
-    });
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ error: 'FORBIDDEN' });
     expect(h.query).not.toHaveBeenCalled();
   });
 

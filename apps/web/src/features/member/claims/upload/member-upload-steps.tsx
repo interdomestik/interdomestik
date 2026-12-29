@@ -17,7 +17,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { MemberUploadCheck } from './member-upload-check';
 import { MemberUploadChoose, type UploadChoice } from './member-upload-choose';
 import { memberUploadReceivedHref } from './member-upload-href';
-import { UploadNextStep } from './member-upload-next-step';
+import { UploadCheckRequest, UploadNextStep } from './member-upload-next-step';
 import styles from './member-upload.module.css';
 import { classifyUploadFailure, settleUploadFailure, type UploadFailure } from './upload-outcome';
 
@@ -179,8 +179,26 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
   // From the moment an attempt has begun, its file and answers belong together.
   const pinned = upload.uploading || upload.pending !== null;
 
+  function renderChooseRequest() {
+    if (reviewing) return null;
+    return (
+      <>
+        {request.kind === 'closed' ? (
+          <p className={styles.notice} data-testid="member-upload-request-gone">
+            {t('requestGone')}
+          </p>
+        ) : null}
+        <UploadNextStep pinned={pinned} request={request} />
+      </>
+    );
+  }
+
   return (
-    <div ref={page} className={styles.page} data-testid={`member-upload-${step}`}>
+    <div
+      ref={page}
+      className={`${styles.page} ${reviewing ? styles.checkPage : ''}`}
+      data-testid={`member-upload-${step}`}
+    >
       {reviewing && !pinned ? (
         <button type="button" data-slot="page-head-back" onClick={() => show('choose')}>
           <ArrowLeft aria-hidden="true" />
@@ -195,16 +213,12 @@ export function MemberUploadSteps({ caseHref, caseTitle, claimId, request }: Pro
         titleId="member-upload-title"
       />
       <p className="type-label">{t(reviewing ? 'step2' : 'step1')}</p>
-      {request.kind === 'closed' && !reviewing ? (
-        <p className={styles.notice} data-testid="member-upload-request-gone">
-          {t('requestGone')}
-        </p>
-      ) : null}
-      <UploadNextStep checking={reviewing} pinned={pinned} request={request} />
+      {renderChooseRequest()}
       {reviewing && choice.file ? (
         <MemberUploadCheck
           caseHref={caseHref}
           caseTitle={caseTitle}
+          requestSummary={<UploadCheckRequest pinned={pinned} request={request} />}
           choice={{ ...choice, file: choice.file }}
           failure={failure?.kind === 'badFile' ? null : failure}
           checking={checking}

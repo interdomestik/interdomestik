@@ -486,7 +486,10 @@
       ["Diaspora Feature", "retained member handoffs settle"]
     ],
     "gate/member-documents-upload-entry.spec.ts": [
-      ["Member Documents Upload Entry", "member documents page shows upload entry per claim card"]
+      [
+        "Member Documents Upload Entry",
+        "member documents leads to the owning case and its admitted upload"
+      ]
     ],
     "gate/member-home-cta.spec.ts": [
       [
@@ -590,6 +593,14 @@
         "S3 member-to-staff evidence journey bounded prefix",
         "persists submission, staff verification, and member-safe continuity"
       ]
+    ],
+    "gate/member-upload-next-step-order.spec.ts": [
+      ["a card upload followed by Back still lets a stale next step redirect"]
+    ],
+    "gate/member-upload-request-race.spec.ts": [
+      ["a request arriving during a general upload still leads after storage"],
+      ["a stale link to A keeps B open and the new receipt unlinked"],
+      ["the hero and each open request card link to the correct upload"]
     ],
     "gate/member-upload-steps.spec.ts": [
       [

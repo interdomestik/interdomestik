@@ -140,9 +140,8 @@ async function expectReflow(page: Page, label: string, action?: Locator): Promis
 }
 
 async function expectClaimsSettled(page: Page): Promise<void> {
-  await expect(
-    page.getByTestId('member-claims-table-region').or(page.getByTestId('member-claims-empty'))
-  ).toBeVisible();
+  const list = page.getByTestId('member-claims-table-region').filter({ visible: true });
+  await expect(list.getByRole('table').or(list.getByTestId('member-claims-empty'))).toBeVisible();
 }
 
 test.describe('Member pages reflow inside the role shell', () => {

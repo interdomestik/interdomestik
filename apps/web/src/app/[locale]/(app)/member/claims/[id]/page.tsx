@@ -15,11 +15,11 @@ import { notFound } from 'next/navigation';
 import { getMemberClaimDetail } from '@/features/claims/tracking/server/getMemberClaimDetail';
 import { serializeMemberVaultConsentDisplay } from '@/features/claims/tracking/server/member-vault-consent-serialization';
 import { MemberClaimDetailOpsPage } from '@/features/member/claims/components/MemberClaimDetailOpsPage';
-import { setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { withMemberActorRoleOnSession } from '../../actor-role-on-session';
 import { getInformationRequests } from '@interdomestik/domain-claims';
-import { ClaimInformationRequests } from '@/features/member/claims/components/ClaimInformationRequests';
-import { MemberInformationRequestUpload } from '@/features/member/claims/components/member-information-request-card';
+import { MemberClaimInformationRequests } from '@/features/member/claims/components/member-claim-information-requests';
+import { getClaimActions } from '@/components/ops/adapters/claims';
 
 interface PageProps {
   params: Promise<{
@@ -80,11 +80,11 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
   };
 
   const turn = resolveMemberCaseTurn(informationRequests);
-  const officeRequests =
-    turn.kind === 'office'
-      ? informationRequests?.filter(request => request.status === 'open')
-      : undefined;
   const turnStatus = memberCaseTurnStatus(turn, claim.caseCompanionNextStep);
+  const t = await getTranslations('claims');
+  const canUpload = getClaimActions(serializedClaim, t).secondary.some(
+    action => action.id === 'upload' && action.visible !== false
+  );
   const phase = casePhaseFromStatus(claim.status);
   let phaseTurn: CasePhaseTurn = null;
   if (turnStatus.label === 'you') phaseTurn = 'you';
@@ -103,22 +103,14 @@ export default async function ClaimDetailsPage({ params }: PageProps) {
       }
       hasPhaseLabel={phase !== null}
       informationRequests={
-        <ClaimInformationRequests
+        <MemberClaimInformationRequests
           audience="member"
           claimId={id}
           requests={informationRequests}
-          uploadInEvidence={turn.kind === 'office'}
+          confirmationLabel={t('memberCase.case.whatConfirmed')}
         />
       }
-      informationRequestUploads={officeRequests?.map(request => (
-        <div key={request.requestId}>
-          {officeRequests.length > 1 && <p>{request.requestedInformation}</p>}
-          <MemberInformationRequestUpload claimId={id} request={request} />
-        </div>
-      ))}
-      hasSeenRequestEvidence={informationRequests?.some(request =>
-        request.evidence.some(evidence => Boolean(evidence.acknowledgedAt))
-      )}
+      canUpload={canUpload}
       turn={turn}
       claim={serializedClaim}
       currentUser={{
