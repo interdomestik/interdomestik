@@ -231,7 +231,7 @@ export function ClaimCorrespondenceList({
         {t('title')}
       </h2>
       {rowIds.length > 0 && (
-        <ul className="grid gap-2">
+        <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
           {rowIds.map(id => {
             const entry = byId.get(id);
             const parentId = entry?.inReplyToId ?? '';
@@ -241,7 +241,9 @@ export function ClaimCorrespondenceList({
                 key={id}
                 id={entry ? `correspondence-${id}` : undefined}
                 className={
-                  entry ? 'grid min-w-0 gap-2 break-words rounded-md border p-3' : 'min-w-0'
+                  entry
+                    ? 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-md border p-3'
+                    : 'min-w-0'
                 }
                 data-testid={entry ? 'staff-correspondence-entry' : undefined}
               >
