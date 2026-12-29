@@ -1,8 +1,9 @@
 import { Link } from '@/i18n/routing';
+import { formatNumber } from '@/lib/utils/number';
 import {
   BadgePercent,
   Car,
-  ChevronDown,
+  ChevronRight,
   FileHeart,
   Files,
   Gavel,
@@ -12,7 +13,7 @@ import {
   ShieldPlus,
   Wrench,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import styles from './public-home-benefits.module.css';
 
 const GROUPS = [
@@ -38,25 +39,33 @@ const GROUPS = [
   },
 ] as const;
 
+const FILTERS = [
+  { id: 'all', count: GROUPS.reduce((total, group) => total + group.services.length, 0) },
+  ...GROUPS.map(group => ({ id: group.id, count: group.services.length })),
+] as const;
+
 export function PublicHomeBenefits() {
   const t = useTranslations('nav.publicHome.benefits');
   const free = useTranslations('hero.story.free');
+  const locale = useLocale();
 
   return (
     <section className={styles.benefits} aria-labelledby="home-benefits-title">
       <h2 id="home-benefits-title">{t('title')}</h2>
       <fieldset className={styles.filters}>
         <legend className="sr-only">{t('filterLabel')}</legend>
-        {(['all', ...GROUPS.map(group => group.id)] as const).map(filter => (
-          <label key={filter} className={styles.filter}>
+        {FILTERS.map(({ id, count }) => (
+          <label key={id} className={styles.filter}>
             <input
               className="sr-only"
               type="radio"
               name="benefits-filter"
-              value={filter}
-              defaultChecked={filter === 'all'}
+              value={id}
+              defaultChecked={id === 'all'}
             />
-            <span>{t(filter)}</span>
+            <span>
+              {t(id)} · {formatNumber(count, locale)}
+            </span>
           </label>
         ))}
       </fieldset>
@@ -73,17 +82,24 @@ export function PublicHomeBenefits() {
             {services.map(({ id: service, icon: Icon }) => (
               <details key={service} id={`benefit-${service}`} className={styles.benefit}>
                 <summary aria-describedby={`home-benefits-${id}-limit`}>
-                  <Icon className={styles.icon} size={22} aria-hidden="true" />
-                  <span>
-                    <small className="block text-xs text-muted-foreground">
-                      {service.toUpperCase()}
-                    </small>
-                    {t(`services.${service}.title`)}
+                  <span className={styles.media}>
+                    <Icon size={24} aria-hidden="true" />
                   </span>
-                  <ChevronDown className={styles.chevron} size={18} aria-hidden="true" />
+                  <span className={styles.summaryCopy}>
+                    <small className={styles.kind}>
+                      {service.toUpperCase()} · {t(id === 'pilot' ? 'free' : id)}
+                    </small>
+                    <strong>{t(`services.${service}.title`)}</strong>
+                    <span className={styles.description}>
+                      {service === 's04'
+                        ? t('services.s04.summary')
+                        : t(`services.${service}.description`)}
+                    </span>
+                  </span>
+                  <ChevronRight className={styles.chevron} size={16} aria-hidden="true" />
                 </summary>
                 <div className={styles.detail}>
-                  <p>{t(`services.${service}.description`)}</p>
+                  <p>{service === 's04' ? t('services.s04.description') : t(`${id}Limit`)}</p>
                   {service === 's06' ? <Link href="/help-now">{free('action')}</Link> : null}
                 </div>
               </details>

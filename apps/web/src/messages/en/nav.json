@@ -79,7 +79,7 @@
           "hint": "Information only"
         },
         "diaspora": {
-          "title": "Diaspora",
+          "title": "Living abroad",
           "hint": "Damage while travelling"
         },
         "greenCard": {
@@ -116,7 +116,8 @@
           },
           "s04": {
             "title": "Insurer’s damage assessment",
-            "description": "Full comparison requires membership active before the damage. The pilot offers guidance only."
+            "description": "Full comparison requires membership active before the damage. The pilot offers guidance only.",
+            "summary": "Ask the office about the insurer’s damage assessment."
           },
           "s05": {
             "title": "Disability review",
@@ -142,7 +143,14 @@
             "title": "File handover to a lawyer",
             "description": "Representation requires a separate agreement and mandate."
           }
-        }
+        },
+        "free": "Free"
+      },
+      "bottomNav": {
+        "label": "Public navigation",
+        "plans": "Plans",
+        "report": "Report",
+        "home": "Home"
       }
     }
   }

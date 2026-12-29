@@ -39,28 +39,43 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(section.locator('details')).toHaveCount(members.length);
         for (const code of members) await expect(section.locator(`#benefit-${code}`)).toBeVisible();
       }
-      await expect(benefits.getByText(copy.outsideLimit)).toBeVisible();
-      await expect(benefits.getByText(copy.informationLimit)).toBeVisible();
-      await expect(benefits.getByText(copy.pilotLimit)).toBeVisible();
+      const limits = benefits.locator('[data-benefit-group] > p');
+      await expect(limits.filter({ hasText: copy.outsideLimit })).toBeVisible();
+      await expect(limits.filter({ hasText: copy.informationLimit })).toBeVisible();
+      await expect(limits.filter({ hasText: copy.pilotLimit })).toBeVisible();
 
-      const all = benefits.getByRole('radio', { name: copy.all, exact: true });
+      const all = benefits.getByRole('radio', { name: `${copy.all} · 10`, exact: true });
       await expect(all).toBeChecked();
       await all.press('ArrowRight');
-      await expect(benefits.getByRole('radio', { name: copy.pilot, exact: true })).toBeChecked();
+      await expect(
+        benefits.getByRole('radio', { name: `${copy.pilot} · ${codes.pilot.length}`, exact: true })
+      ).toBeChecked();
       await expect(benefits.locator('details:visible')).toHaveCount(1);
 
       await benefits.locator('label').filter({ hasText: copy.information }).tap();
       await expect(
-        benefits.getByRole('radio', { name: copy.information, exact: true })
+        benefits.getByRole('radio', {
+          name: `${copy.information} · ${codes.information.length}`,
+          exact: true,
+        })
       ).toBeChecked();
       await expect(benefits.locator('details:visible')).toHaveCount(3);
+      await expect(benefits.locator('#benefit-s04 summary')).toContainText(
+        copy.services.s04.summary
+      );
       await benefits.locator('#benefit-s04 summary').press('Enter');
       await expect(benefits.getByText(copy.services.s04.description)).toBeVisible();
 
       await benefits.locator('label').filter({ hasText: copy.outside }).tap();
-      await expect(benefits.getByRole('radio', { name: copy.outside, exact: true })).toBeChecked();
+      await expect(
+        benefits.getByRole('radio', {
+          name: `${copy.outside} · ${codes.outside.length}`,
+          exact: true,
+        })
+      ).toBeChecked();
       for (const code of codes.outside) {
         const benefit = benefits.locator(`#benefit-${code}`);
+        await expect(benefit.getByText(copy.services[code].description)).toBeVisible();
         await benefit.locator('summary').tap();
         await expect(benefit.getByText(copy.services[code].description)).toBeVisible();
         await expect(benefit.locator('a, button, form, input, textarea, select')).toHaveCount(0);

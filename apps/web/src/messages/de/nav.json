@@ -116,7 +116,8 @@
           },
           "s04": {
             "title": "Schadensbewertung des Versicherers",
-            "description": "Ein vollständiger Vergleich setzt eine Mitgliedschaft vor Schadenseintritt voraus. Das Pilotprojekt bietet nur Orientierung."
+            "description": "Ein vollständiger Vergleich setzt eine Mitgliedschaft vor Schadenseintritt voraus. Das Pilotprojekt bietet nur Orientierung.",
+            "summary": "Fragen Sie die Geschäftsstelle nach der Schadensbewertung des Versicherers."
           },
           "s05": {
             "title": "Prüfung bei Invalidität",
@@ -142,7 +143,14 @@
             "title": "Akte beim Anwalt",
             "description": "Eine Vertretung erfordert eine gesonderte Vereinbarung und Vollmacht."
           }
-        }
+        },
+        "free": "Kostenlos"
+      },
+      "bottomNav": {
+        "label": "Öffentliche Navigation",
+        "plans": "Tarife",
+        "report": "Melden",
+        "home": "Startseite"
       }
     }
   }

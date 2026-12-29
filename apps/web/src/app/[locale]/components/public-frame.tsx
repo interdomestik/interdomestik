@@ -5,6 +5,7 @@ import { pickMessages } from '@/i18n/messages';
 import { readPublicContactCountry } from '@/lib/public-contact-country';
 import { Footer } from './home/footer';
 import { Header } from './home/header';
+import { PublicMobileNav } from './home/public-mobile-nav';
 
 /** The contacts of the country of the host, as on the home. */
 async function CountryFooter() {
@@ -36,6 +37,11 @@ export async function PublicFrame({
       <Suspense fallback={<Footer countryPending />}>
         <CountryFooter />
       </Suspense>
+      <NextIntlClientProvider messages={messages} locale={locale}>
+        <Suspense fallback={null}>
+          <PublicMobileNav />
+        </Suspense>
+      </NextIntlClientProvider>
     </div>
   );
 }

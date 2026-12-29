@@ -3,7 +3,7 @@
 import { Link } from '@/i18n/routing';
 import { PUBLIC_MEMBERSHIP_ENTRY_HREF } from '@/lib/public-membership-entry';
 import { formatPublicPlanPrice, PUBLIC_PLANS } from '@/lib/public-plans';
-import { ArrowRight, ChevronRight, Search, TriangleAlert } from 'lucide-react';
+import { ChevronRight, Search, TriangleAlert } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { HomeDisclosure } from './home-disclosure';
 import { PublicHomeBenefits } from './public-home-benefits';
@@ -18,35 +18,38 @@ export function PublicHomeView() {
 
   return (
     <div className={styles.frame} data-testid="public-home-view">
-      <div className={`${styles.panel} ${styles.intro}`}>
-        <div className={styles.introCopy}>
-          <h1 id="public-entry-title" className={styles.title}>
-            {t('title')}
-          </h1>
-          <p>{t('intro')}</p>
+      <div className={styles.panel} data-testid="public-home-intro">
+        <div className={styles.intro}>
+          <div className={styles.introCopy}>
+            <h1 id="public-entry-title" className={styles.title}>
+              {t('title')}
+            </h1>
+            <p>{t('intro')}</p>
+          </div>
+          <div className={styles.heroMedia}>
+            <PublicHomeDrawing />
+          </div>
         </div>
-        <PublicHomeDrawing />
-      </div>
-      <PublicHomeEntries />
-      <div className={`${styles.panel} ${styles.introBody}`}>
-        <div className={styles.offers}>
-          <span>{t('freeGuidance')}</span>
-          <strong data-testid="public-home-price">
-            {t('annualPlan', {
-              name: pricing(PUBLIC_PLANS.standard.nameKey),
-              price: formatPublicPlanPrice('standard', locale),
-            })}
-          </strong>
+        <div className={styles.introBody}>
+          <PublicHomeEntries />
+          <div className={styles.offers}>
+            <strong data-testid="public-home-price">
+              {t('annualPlan', {
+                name: pricing(PUBLIC_PLANS.standard.nameKey),
+                price: formatPublicPlanPrice('standard', locale),
+              })}
+            </strong>
+            <p>{t('assistance')}</p>
+          </div>
+          <Link
+            href={PUBLIC_MEMBERSHIP_ENTRY_HREF}
+            prefetch={false}
+            data-testid="public-home-plans"
+            className={styles.plans}
+          >
+            {t('plans')}
+          </Link>
         </div>
-        <Link
-          href={PUBLIC_MEMBERSHIP_ENTRY_HREF}
-          prefetch={false}
-          data-testid="public-home-plans"
-          className={styles.plans}
-        >
-          <span>{t('plans')}</span>
-          <ArrowRight size={22} aria-hidden="true" />
-        </Link>
       </div>
       <Link
         href="/help-now"

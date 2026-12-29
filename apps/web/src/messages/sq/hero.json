@@ -40,7 +40,7 @@
     "publicHome": {
       "title": "Kur ju ndodh një dëm, nuk jeni vetëm.",
       "intro": "Interdomestik ofron asistencë për dëmet.",
-      "freeGuidance": "Udhëzime falas",
+      "assistance": "Zyra shqyrton provat dhe vlerëson nëse plani mbulon rastin.",
       "annualPlan": "{name} {price} në vit",
       "plans": "Krahasoni planet",
       "report": "Raportoni aksidentin",

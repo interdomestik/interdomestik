@@ -104,7 +104,7 @@ describe('HeroSection', () => {
       ]);
       fireEvent.click(steps);
       expect(within(view).getByText(copy.intro)).toBeVisible();
-      expect(within(view).getByText(copy.freeGuidance)).toBeVisible();
+      expect(within(view).getByText(copy.assistance)).toBeVisible();
       expect(view.querySelector('svg[viewBox="0 0 336 116"]')).toHaveAttribute(
         'aria-hidden',
         'true'
@@ -136,7 +136,7 @@ describe('HeroSection', () => {
     render(<HeroSection publicIntakeOpen locale="sq" />);
     const benefits = screen.getByRole('region', { name: 'Çfarë përfitoni si anëtar i IDA-s?' });
     const outside = within(benefits).getByRole('region', { name: 'Jashtë pilotit' });
-    expect(within(benefits).getByRole('radio', { name: 'Të gjitha' })).toBeChecked();
+    expect(within(benefits).getByRole('radio', { name: 'Të gjitha · 10' })).toBeChecked();
     expect(benefits.querySelectorAll('details')).toHaveLength(10);
     expect(outside).toHaveTextContent('Këto shërbime nuk ofrohen në pilot.');
     expect(outside.querySelectorAll('details')).toHaveLength(6);

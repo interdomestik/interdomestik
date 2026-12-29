@@ -2,7 +2,13 @@ import styles from './public-home-drawing.module.css';
 
 export function PublicHomeDrawing() {
   return (
-    <svg className={styles.landscape} viewBox="0 0 336 116" fill="none" aria-hidden="true">
+    <svg
+      className={styles.landscape}
+      viewBox="0 0 336 116"
+      preserveAspectRatio="xMidYMid slice"
+      fill="none"
+      aria-hidden="true"
+    >
       <circle cx="251" cy="42" r="32" fill="var(--home-sun)" />
       <path d="M0 77Q57 32 111 59T201 77Q285 35 336 59V116H0" fill="var(--home-hill-far)" />
       <path d="M0 88q91-52 181 5Q271 53 336 76v40H0" fill="var(--home-hill-mid)" />

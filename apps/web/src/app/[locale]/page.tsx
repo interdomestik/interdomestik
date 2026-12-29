@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
+import { Suspense } from 'react';
 import { resolvePublicAdmission } from '@/lib/tenant/public-admission-tenant';
 import { readPublicOffer } from '@/lib/tenant/public-offer';
 import { resolveDefaultPublicTenantId } from '@/lib/tenant/tenant-hosts';
@@ -15,6 +16,7 @@ import { Header } from './components/home/header';
 import { HomePageRuntime } from './components/home/home-page-runtime';
 import { HomeStory } from './components/home/home-story';
 import { PublicHomeScope } from './components/home/public-home-sales';
+import { PublicMobileNav } from './components/home/public-mobile-nav';
 export { generateLocaleStaticParams as generateStaticParams } from '@/app/_locale-static-params';
 
 export const instant = false;
@@ -78,6 +80,9 @@ export default async function HomePage({ params }: Props) {
           />
         </PublicHomeScope>
         <Footer tenantId={countryTenantId} />
+        <Suspense fallback={null}>
+          <PublicMobileNav />
+        </Suspense>
       </main>
     </NextIntlClientProvider>
   );
