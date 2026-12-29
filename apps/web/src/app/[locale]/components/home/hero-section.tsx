@@ -105,7 +105,7 @@ export function HeroSection({
         />
       ) : (
         <>
-          <PublicHomeView publicIntakeOpen={publicIntakeOpen} />
+          <PublicHomeView />
           <div className="mx-auto mt-4 w-full max-w-[74rem] px-[20px] [overflow-wrap:anywhere] max-[355px]:px-[12px]">
             <HomeDisclosure label={t('after.title')} summaryTestId="public-entry-after-shortcut">
               <div className="grid min-w-0 gap-4">

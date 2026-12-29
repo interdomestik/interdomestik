@@ -265,8 +265,8 @@
   },
   "actions/audit-log.ts#listAuditLog": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/audit-log.ts:18",
-    "proof": "dfedf2c2d26b"
+    "evidence": "apps/web/src/actions/audit-log.ts:14",
+    "proof": "0fe2d7d3d7a7"
   },
   "actions/billing-test.ts#mockActivateSubscription": {
     "disposition": "exempt",
@@ -1800,7 +1800,7 @@
   "features/admin/verification/actions/verification.ts#verifyCashAttemptAction": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/admin/verification/server/queries/read-access.ts:31",
-    "proof": "198f84db4507"
+    "proof": "6d62afdb3724"
   },
   "features/agent/leads/actions.ts#convertLeadToClient": {
     "disposition": "not_member_reachable",

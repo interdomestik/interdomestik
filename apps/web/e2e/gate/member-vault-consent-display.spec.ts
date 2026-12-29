@@ -225,13 +225,26 @@ test.describe('Vault consent', () => {
         });
         const r = p.locator('[data-testid="member-documents-page-ready"]:visible').last(),
           card = r.getByTestId(`member-documents-claim-${u.claimId}`),
-          trigger = card.getByTestId(`member-documents-upload-${u.claimId}`),
+          caseLink = card.getByRole('link', { name: C[l].claims.memberCase.documents.openCase }),
           html = p.locator('html'),
           previous = await html.getAttribute('class');
         await E(card).toBeVisible();
         try {
           await html.evaluate(e => e.classList.add('dark'));
-          await trigger.press('Enter');
+          await E(caseLink).toHaveAttribute('href', routes.memberClaimDetail(u.claimId, l));
+          await caseLink.press('Enter');
+          const evidence = '#member-claim-detail-evidence';
+          const detail = p.getByTestId('member-claim-detail-page').filter({ visible: true });
+          const row = detail.locator('details').filter({ has: p.locator(evidence) });
+          const summary = row.locator(':scope > summary');
+          await E(row).not.toHaveAttribute('open');
+          await summary.press('Enter');
+          await E(summary).toBeFocused();
+          await E(row).toHaveAttribute('open', '');
+          const upload = p.locator(`${evidence}:visible a[href$="/upload"]`);
+          await p.keyboard.press('Tab');
+          await E(upload).toBeFocused();
+          await p.keyboard.press('Enter');
           const d = p.getByTestId('member-upload-choose').filter({ visible: true });
           await E(d.getByRole('heading', { level: 1 })).toHaveText(
             C[l].claims.memberCase.upload.title

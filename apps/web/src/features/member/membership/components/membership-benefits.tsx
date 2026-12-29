@@ -1,20 +1,28 @@
 'use client';
 
+import { Link } from '@/i18n/routing';
 import { ChartNoAxesColumnIncreasing, FileCheck, MessageSquare } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 const benefits = [
   {
     key: 'guidance',
+    href: '/member/help',
     Icon: MessageSquare,
     tone: 'text-[hsl(var(--warning-soft-foreground))] fill-[hsl(var(--warning-soft))]',
   },
   {
     key: 'documents',
+    href: '/member/documents',
     Icon: FileCheck,
     tone: 'text-[hsl(var(--success-soft-foreground))] fill-[hsl(var(--success-soft))]',
   },
-  { key: 'review', Icon: ChartNoAxesColumnIncreasing, tone: 'text-primary fill-primary/10' },
+  {
+    key: 'review',
+    href: '/member/claims',
+    Icon: ChartNoAxesColumnIncreasing,
+    tone: 'text-primary fill-primary/10',
+  },
 ] as const;
 
 export function MembershipBenefits() {
@@ -34,11 +42,16 @@ export function MembershipBenefits() {
         <BenefitsArt />
       </header>
       <ul className="divide-y divide-border px-[1.125rem]" data-testid="membership-benefits">
-        {benefits.map(({ key, Icon, tone }) => (
+        {benefits.map(({ key, href, Icon, tone }) => (
           <li key={key} className="flex min-w-0 items-center gap-3.5 py-3">
             <Icon aria-hidden="true" className={`size-7 shrink-0 ${tone}`} />
             <div className="min-w-0">
-              <p className="font-bold">{t(`benefits.${key}.title`)}</p>
+              <Link
+                href={href}
+                className="inline-flex min-h-11 min-w-11 items-center font-bold text-primary underline"
+              >
+                {t(`benefits.${key}.title`)}
+              </Link>
               <p className="text-sm text-muted-foreground">{t(`benefits.${key}.line`)}</p>
             </div>
           </li>

@@ -14,6 +14,13 @@ function isRendered(element: Element) {
   return true;
 }
 
+export function focusInformationRequestCard(target: HTMLElement) {
+  revealClaimSection(target);
+  target.focus({ preventScroll: true });
+  // Instant movement also respects reduced motion; the card's scroll margin clears the header.
+  target.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+}
+
 /**
  * Lands an `#information-request-…` fragment (the member dashboard's open-request link) on the
  * matching card of this list. Next's fragment handler only scrolls, and drops a fragment whose
@@ -48,9 +55,6 @@ export function useInformationRequestArrival(
       !container.contains(active) &&
       isRendered(active);
     if (userFocus) return;
-    revealClaimSection(target);
-    target.focus({ preventScroll: true });
-    // Instant movement also respects reduced motion; the card's scroll margin clears the header.
-    target.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    focusInformationRequestCard(target);
   }, [list, enabled]);
 }

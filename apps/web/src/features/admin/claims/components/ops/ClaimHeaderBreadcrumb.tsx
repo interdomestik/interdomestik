@@ -13,6 +13,7 @@ const COPY_TARGET = 'inline-flex size-11 items-center justify-center sm:inline-b
 interface ClaimHeaderBreadcrumbProps {
   claim: ClaimOpsDetail;
   backHref: string;
+  backLabel?: string;
   memberProfileHref: string;
   activeLocale: string;
 }
@@ -20,6 +21,7 @@ interface ClaimHeaderBreadcrumbProps {
 export function ClaimHeaderBreadcrumb({
   claim,
   backHref,
+  backLabel,
   memberProfileHref,
   activeLocale,
 }: Readonly<ClaimHeaderBreadcrumbProps>) {
@@ -58,9 +60,14 @@ export function ClaimHeaderBreadcrumb({
     <nav className="flex flex-wrap items-center gap-1.5 text-sm" aria-label={tHeader('breadcrumb')}>
       <Link
         href={backHref}
-        className="text-muted-foreground hover:text-foreground transition-colors"
+        className={
+          backLabel
+            ? 'inline-flex min-h-11 items-center underline underline-offset-4'
+            : 'text-muted-foreground hover:text-foreground transition-colors'
+        }
+        data-testid={backLabel ? 'branch-home-return' : undefined}
       >
-        {tPage('title')}
+        {backLabel ?? tPage('title')}
       </Link>
 
       <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50" />

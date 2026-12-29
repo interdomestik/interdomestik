@@ -229,7 +229,10 @@ describe('AdminRoleShell adapter', () => {
           <p>Existing claim</p>
         </AdminRoleShell>
       );
-      expect(screen.getByText('Admin Panel')).toBeInTheDocument();
+      // The translation mock returns the key for nav.office messages.
+      expect(
+        screen.getByText(role === 'branch_manager' ? 'myBranch' : 'Admin Panel')
+      ).toBeInTheDocument();
       expect(screen.queryByRole('heading')).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: /Operator/ })).toBeInTheDocument();
       expect(screen.getByText('Existing claim')).toBeInTheDocument();

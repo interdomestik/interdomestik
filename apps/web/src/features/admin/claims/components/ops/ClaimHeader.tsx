@@ -1,7 +1,10 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+import { useContext } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 
+import { BranchHomeReturnContext } from '@/components/admin/branch-home-return';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { useOpenedFromListQuery } from '@/components/shared/list-return-context';
 import { sanitizeListQuery } from '@/lib/list-return-context';
@@ -34,6 +37,8 @@ export function ClaimHeader({
   showAssignee = false,
   locale,
 }: Readonly<Omit<ClaimHeaderProps, 'nextActions'>>) {
+  const branchHome = useContext(BranchHomeReturnContext);
+  const tOffice = useTranslations('nav.office');
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const memberProfileHref = buildAdminUserProfileHref(claim.memberId, searchParams);
@@ -57,12 +62,15 @@ export function ClaimHeader({
     return query ? `/admin/claims?${query}` : '/admin/claims';
   };
 
+  const branchReturn = openedFromQuery === null ? branchHome : undefined;
+
   return (
     <div className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b pb-4 pt-2 -mx-4 px-4 sm:-mx-8 sm:px-8 mb-6 transition-all">
       <div className="flex flex-col gap-4">
         <ClaimHeaderBreadcrumb
           claim={claim}
-          backHref={createBackUrl()}
+          backHref={branchReturn ?? createBackUrl()}
+          backLabel={branchReturn ? tOffice('myBranch') : undefined}
           memberProfileHref={memberProfileHref}
           activeLocale={activeLocale}
         />

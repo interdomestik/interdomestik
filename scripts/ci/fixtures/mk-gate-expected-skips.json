@@ -156,6 +156,11 @@
         "admin Ops commits status and internal notes, preserves cooldown, and keeps branch manager read-only"
       ]
     ],
+    "gate/admin-payment-back.spec.ts": [
+      ["branch manager closes a payment without adding a stop to Back"],
+      ["admin retains the audit page and payment return across languages at 390px"],
+      ["admin retains the audit page and payment return across languages at 1440px"]
+    ],
     "gate/admin-unassigned-staff-target.spec.ts": [
       [
         "admin deliberately assigns an unassigned case to eligible staff and keeps the result after reload"
@@ -489,7 +494,10 @@
       ["Diaspora Feature", "retained member handoffs settle"]
     ],
     "gate/member-documents-upload-entry.spec.ts": [
-      ["Member Documents Upload Entry", "member documents page shows upload entry per claim card"]
+      [
+        "Member Documents Upload Entry",
+        "member documents leads to the owning case and its admitted upload"
+      ]
     ],
     "gate/member-home-cta.spec.ts": [
       [
@@ -593,6 +601,14 @@
         "S3 member-to-staff evidence journey bounded prefix",
         "persists submission, staff verification, and member-safe continuity"
       ]
+    ],
+    "gate/member-upload-next-step-order.spec.ts": [
+      ["a card upload followed by Back still lets a stale next step redirect"]
+    ],
+    "gate/member-upload-request-race.spec.ts": [
+      ["a request arriving during a general upload still leads after storage"],
+      ["a stale link to A keeps B open and the new receipt unlinked"],
+      ["the hero and each open request card link to the correct upload"]
     ],
     "gate/member-upload-steps.spec.ts": [
       [
@@ -1192,7 +1208,7 @@
       ],
       [
         "public locale shell without JavaScript",
-        "keeps the vehicle hero link on the ordinary fallback without JavaScript"
+        "keeps the vehicle guidance disclosure link on the ordinary fallback without JavaScript"
       ],
       [
         "public locale shell without JavaScript",

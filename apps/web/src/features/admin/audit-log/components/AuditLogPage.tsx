@@ -7,12 +7,23 @@ import { Button, Input, PageHead } from '@interdomestik/ui';
 import { canAccessAuditLog } from '@/features/admin/access/admin-capabilities';
 import { Link } from '@/i18n/routing';
 import { auth } from '@/lib/auth';
+import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
-import { parseAuditLogSearch, type AuditLogSearchInput } from './audit-log-query';
+import {
+  AuditCodeLabel,
+  auditCodeKey,
+  otherAuditActionKey,
+  type AuditCodeTranslator,
+} from './audit-code-labels';
+import {
+  buildAuditLogQuery,
+  parseAuditLogSearch,
+  type AuditLogSearchInput,
+} from './audit-log-query';
 
 const PAGE_SIZE = 50;
 
@@ -21,17 +32,42 @@ type AuditLogRow = NonNullable<
   Extract<Awaited<ReturnType<typeof listAuditLog>>, { success: true }>['data']
 >['items'][number];
 
-function buildNextQuery(
-  filters: { action?: string; from?: string; to?: string },
-  cursor: { createdAt: string; id: string }
-): URLSearchParams {
-  const query = new URLSearchParams();
-  if (filters.action) query.set('action', filters.action);
-  if (filters.from) query.set('from', filters.from);
-  if (filters.to) query.set('to', filters.to);
-  query.set('beforeCreatedAt', cursor.createdAt);
-  query.set('beforeId', cursor.id);
-  return query;
+function AuditLogRecord({
+  item,
+  t,
+  currentQuery,
+  translateCode,
+}: Readonly<{
+  item: AuditLogRow;
+  t: AuditLogT;
+  currentQuery: string;
+  translateCode: AuditCodeTranslator;
+}>) {
+  const { entityId, entityType } = item;
+  const isPayment =
+    entityType === 'payment_attempt' && entityId && toLinkPathSegment(entityId) === entityId;
+  const proofQuery = new URLSearchParams(currentQuery);
+  if (isPayment) {
+    proofQuery.set('selected', entityId);
+    proofQuery.set('audit', '1');
+  }
+
+  return (
+    <div>
+      <AuditCodeLabel field="entityType" code={entityType} translate={translateCode} />
+      {entityId && <div className="break-all text-sm text-muted-foreground">{entityId}</div>}
+      {isPayment && (
+        <Link
+          href={`/admin/leads?${proofQuery}`}
+          prefetch={false}
+          className="inline-flex min-h-11 min-w-11 items-center font-medium text-primary underline"
+          data-testid="audit-log-payment-proof"
+        >
+          {t('view_proof')}
+        </Link>
+      )}
+    </div>
+  );
 }
 
 function AuditLogContent({
@@ -39,7 +75,16 @@ function AuditLogContent({
   items,
   t,
   locale,
-}: Readonly<{ ok: boolean; items: AuditLogRow[]; t: AuditLogT; locale: string }>) {
+  currentQuery,
+  translateCode,
+}: Readonly<{
+  ok: boolean;
+  items: AuditLogRow[];
+  t: AuditLogT;
+  locale: string;
+  currentQuery: string;
+  translateCode: AuditCodeTranslator;
+}>) {
   if (!ok) {
     return (
       <CaseListState
@@ -77,18 +122,25 @@ function AuditLogContent({
                 {item.actorName ?? item.actorId ?? t('system_actor')}
               </span>
               {item.actorRole && (
-                <div className="text-sm text-muted-foreground">{item.actorRole}</div>
+                <div className="text-sm text-muted-foreground">
+                  <AuditCodeLabel
+                    field="actorRole"
+                    code={item.actorRole}
+                    translate={translateCode}
+                  />
+                </div>
               )}
             </div>,
             <span key="action" className="tabular-nums">
-              {item.action}
+              <AuditCodeLabel field="action" code={item.action} translate={translateCode} />
             </span>,
-            <div key="record">
-              {item.entityType}
-              {item.entityId && (
-                <div className="text-sm text-muted-foreground">{item.entityId}</div>
-              )}
-            </div>,
+            <AuditLogRecord
+              key="record"
+              item={item}
+              t={t}
+              currentQuery={currentQuery}
+              translateCode={translateCode}
+            />,
             item.branchName ?? t('no_branch'),
           ],
         }))}
@@ -97,6 +149,18 @@ function AuditLogContent({
       />
     </div>
   );
+}
+
+function readAuditLog(parsed: ReturnType<typeof parseAuditLogSearch>) {
+  if (!parsed.success) return Promise.resolve({ success: false as const });
+  const { action, from, to } = parsed.filters;
+  return listAuditLog({
+    limit: PAGE_SIZE,
+    ...(parsed.cursor ? { cursor: parsed.cursor } : {}),
+    ...(action ? { action } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+  });
 }
 
 /**
@@ -110,26 +174,28 @@ export async function AuditLogPage({
 }: Readonly<{ locale: string; search?: AuditLogSearchInput }>): Promise<React.JSX.Element> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session || !canAccessAuditLog(session.user.role)) notFound();
-  const t = await getTranslations({ locale, namespace: 'admin.auditLog' });
-  const tCommon = await getTranslations({ locale, namespace: 'common' });
+  const [t, translateCode] = await Promise.all([
+    getTranslations({ locale, namespace: 'admin.auditLog' }),
+    getTranslations({ locale }),
+  ]);
   const parsed = parseAuditLogSearch(search);
-  const result = parsed.success
-    ? await listAuditLog({
-        limit: PAGE_SIZE,
-        ...(parsed.cursor ? { cursor: parsed.cursor } : {}),
-        ...(parsed.filters.action ? { action: parsed.filters.action } : {}),
-        ...(parsed.filters.from ? { from: parsed.filters.from } : {}),
-        ...(parsed.filters.to ? { to: parsed.filters.to } : {}),
-      })
-    : { success: false as const };
+  const result = await readAuditLog(parsed);
   const items = result.success ? (result.data?.items ?? []) : [];
   const actions = result.success ? (result.data?.actions ?? []) : [];
   const nextCursor = result.success ? result.data?.cursor : null;
-  const filters: { action?: string; from?: string; to?: string } = parsed.success
-    ? parsed.filters
-    : {};
-  const nextQuery = nextCursor ? buildNextQuery(filters, nextCursor) : null;
-  const content = <AuditLogContent ok={result.success} items={items} t={t} locale={locale} />;
+  const { filters, cursor } = parsed.success ? parsed : { filters: {}, cursor: undefined };
+  const nextQuery = nextCursor ? buildAuditLogQuery(filters, nextCursor) : null;
+  const currentQuery = buildAuditLogQuery(filters, cursor).toString();
+  const content = (
+    <AuditLogContent
+      ok={result.success}
+      items={items}
+      t={t}
+      locale={locale}
+      currentQuery={currentQuery}
+      translateCode={translateCode}
+    />
+  );
 
   return (
     <div {...OFFICE_FORM} className="space-y-3" data-testid="audit-log-page">
@@ -141,7 +207,7 @@ export async function AuditLogPage({
           className="flex flex-wrap items-end gap-2"
           data-testid="audit-log-filters"
         >
-          <div className="grid min-w-0 gap-1">
+          <div className="grid min-w-0 max-w-full gap-1">
             <label htmlFor="audit-log-action" className="text-sm font-medium">
               {t('filters.action')}
             </label>
@@ -152,11 +218,16 @@ export async function AuditLogPage({
               className="min-h-11 w-full rounded-md border bg-background px-3"
             >
               <option value="">{t('filters.all_actions')}</option>
-              {actions.map(name => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
+              {actions.map(code => {
+                const key = auditCodeKey('action', code);
+                return (
+                  <option key={code} value={code}>
+                    {key
+                      ? translateCode(key)
+                      : [translateCode(otherAuditActionKey), code].join(' · ')}
+                  </option>
+                );
+              })}
             </select>
           </div>
           <div className="grid min-w-0 gap-1">
@@ -200,7 +271,7 @@ export async function AuditLogPage({
           data-testid="audit-log-next"
           className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline"
         >
-          {tCommon('next')}
+          {translateCode('common.next')}
         </Link>
       )}
     </div>

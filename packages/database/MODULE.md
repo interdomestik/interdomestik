@@ -267,7 +267,7 @@ select
 
 The renewal count includes `resend_pre_acceptance`, which older versions could write after an HTTP 200. Rule B covers every terminal end reached by the application at run time. Migration 0133 replaces the earlier code without an audit row because deliveries before the pilot are synthetic and the insert needs an additional temporary policy. If the hold SQL changes, include those audit rows.
 
-The outcome table has no producer in WP-11 pull request 2. Pull request 3 adds terminal audit rows before the first producer. Sponsor and company mail and the legacy communications email sender can still send again after an unknown result until pull request 5. The delivery page never shows those paths under Failed.
+WP-11 pull request 3 adds the first outcome producers for the cash needs-info and rejection emails. The shared finish command writes a system audit for each stored `failed`, `skipped` or `unconfirmed` end in the same transaction, with the outcome ID, kind, channel, state and cause code. A read or replay does not write an audit. The list projects abandoned reservations and expired dispatch leases as unconfirmed. If the application later stores `schedule_expired` or `finish_missing`, its first successful finish writes the audit in that transaction. Sponsor and company mail and the legacy communications email sender can still send again after an unknown result until pull request 5. The delivery page never shows those paths under Failed.
 
 Their foreign keys and the composite unique indexes they target, on `claim`, `claim_messages`, `notifications` and `support_handoffs`, are SQL-managed:
 

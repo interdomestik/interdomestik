@@ -14,6 +14,10 @@ import { FrameShell } from './frame-shell';
 
 const NEW_CASE = '/member/claims/new';
 const SETTINGS = '/member/settings';
+const CASES = '/member/claims';
+const DOCUMENTS = '/member/documents';
+const MEMBERSHIP = '/member/membership';
+const UPLOAD_PATH = /^\/member\/claims\/[^/]+\/upload(?:\/|$)/;
 const DIASPORA_LOCALE_QUERY_KEYS = ['country', 'origin', 'destination', 'transit'] as const;
 
 /** Dock label and icon per destination, as on the member home's tiles; the routes stay the model's. */
@@ -23,6 +27,15 @@ const DOCK: Readonly<Record<string, readonly [label: string, icon: LucideIcon]>>
   '/member/documents': ['documents', FileText],
   '/member/help': ['help', LifeBuoy],
 };
+
+function localeQueryKeys(pathname: string) {
+  if (pathname === '/member/diaspora') return DIASPORA_LOCALE_QUERY_KEYS;
+  if (pathname === CASES) return ['status', 'search', 'page'];
+  if (pathname === MEMBERSHIP) return ['selected'];
+  const uploadPrefix = UPLOAD_PATH.exec(pathname)?.[0];
+  if (!uploadPrefix) return undefined;
+  return uploadPrefix === pathname ? ['request', 'step'] : ['request'];
+}
 
 /** White until the membership is read, and when it could not be: nothing is promised meanwhile. */
 function useMembershipTone(task: Promise<MembershipTone> | undefined): MembershipTone {
@@ -61,7 +74,11 @@ export function MemberRoleShell({
   const at = (href: string): FrameEntry => {
     const item = model.memberItems.find(entry => entry.href === href)!;
     const dock = DOCK[href];
-    return dock ? { ...item, shortTitle: tBottom(dock[0]), icon: dock[1] } : item;
+    const active =
+      UPLOAD_PATH.test(pathname) && (href === CASES || href === DOCUMENTS)
+        ? { selected: href === DOCUMENTS }
+        : {};
+    return dock ? { ...item, ...active, shortTitle: tBottom(dock[0]), icon: dock[1] } : item;
   };
   const membership: FrameEntry = {
     ...at('/member/membership'),
@@ -89,8 +106,7 @@ export function MemberRoleShell({
     action: { ...at(NEW_CASE), title: tMenu('newCase'), hint: tMenu('newCaseHint') },
     more: [{ entries: [membership, { ...at(SETTINGS), hint: tMenu('settingsHint') }] }],
     settingsHref: SETTINGS,
-    retainedLocaleQueryKeys:
-      pathname === '/member/diaspora' ? DIASPORA_LOCALE_QUERY_KEYS : undefined,
+    retainedLocaleQueryKeys: localeQueryKeys(pathname),
   };
 
   return (

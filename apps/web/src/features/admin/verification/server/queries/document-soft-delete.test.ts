@@ -14,6 +14,21 @@ const hoisted = vi.hoisted(() => ({
   globalSelect: vi.fn(),
   withTenantContext: vi.fn(),
   sql: vi.fn(() => null),
+  // The domain reads it from the schema, the page from schema/leads.
+  leadPaymentAttempts: {
+    amount: 'attempt.amount',
+    createdAt: 'attempt.created_at',
+    currency: 'attempt.currency',
+    id: 'attempt.id',
+    isResubmission: 'attempt.is_resubmission',
+    leadId: 'attempt.lead_id',
+    method: 'attempt.method',
+    status: 'attempt.status',
+    tenantId: 'attempt.tenant_id',
+    updatedAt: 'attempt.updated_at',
+    verificationNote: 'attempt.note',
+    verifiedBy: 'attempt.verified_by',
+  },
 }));
 
 vi.mock('drizzle-orm', () => ({
@@ -56,24 +71,12 @@ vi.mock('@interdomestik/database/schema', () => ({
     tenantId: 'documents.tenant_id',
     uploadedAt: 'documents.uploaded_at',
   },
+  leadPaymentAttempts: hoisted.leadPaymentAttempts,
   user: { email: 'user.email', id: 'user.id', name: 'user.name' },
 }));
 
 vi.mock('@interdomestik/database/schema/leads', () => ({
-  leadPaymentAttempts: {
-    amount: 'attempt.amount',
-    createdAt: 'attempt.created_at',
-    currency: 'attempt.currency',
-    id: 'attempt.id',
-    isResubmission: 'attempt.is_resubmission',
-    leadId: 'attempt.lead_id',
-    method: 'attempt.method',
-    status: 'attempt.status',
-    tenantId: 'attempt.tenant_id',
-    updatedAt: 'attempt.updated_at',
-    verificationNote: 'attempt.note',
-    verifiedBy: 'attempt.verified_by',
-  },
+  leadPaymentAttempts: hoisted.leadPaymentAttempts,
   memberLeads: {
     agentId: 'lead.agent_id',
     branchId: 'lead.branch_id',
