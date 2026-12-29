@@ -1,5 +1,7 @@
 'use client';
 
+import { CaseListState } from '@/components/office/case-list-state';
+import { agentListLink } from '@/features/agent/list-link';
 import { OfficeTable } from '@/components/office/office-table';
 import { Link } from '@/i18n/routing';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
@@ -45,6 +47,7 @@ type User = {
 
 type UsersSectionsProps = {
   users: User[];
+  search?: string;
   /** Whether the client detail page admits this session; otherwise names are not linked. */
   canOpenProfiles: boolean;
 };
@@ -83,10 +86,12 @@ function Section({ title, count, defaultOpen = true, children }: Readonly<Sectio
 
 export function AgentUsersSections({
   users,
+  search,
   canOpenProfiles,
 }: Readonly<UsersSectionsProps>): React.JSX.Element {
   const locale = useLocale();
   const t = useTranslations('agent-members.members.table');
+  const tList = useTranslations('common.officeList');
   const ui = useTranslations('common.interface');
   const tStatus = useTranslations('common.membershipStatus');
   const [showAllNeedsAttention, setShowAllNeedsAttention] = useState(false);
@@ -94,9 +99,11 @@ export function AgentUsersSections({
 
   if (users.length === 0) {
     return (
-      <div className="rounded-md border bg-white py-16 text-center text-sm text-muted-foreground">
-        {t('no_users')}
-      </div>
+      <CaseListState
+        kind="empty"
+        title={tList(search ? 'filteredEmpty' : 'empty')}
+        testId="agent-clients-empty"
+      />
     );
   }
 
@@ -150,7 +157,7 @@ export function AgentUsersSections({
                     <AvatarFallback>{member.name?.[0]?.toUpperCase() || 'U'}</AvatarFallback>
                   </Avatar>
                   <div className="flex min-w-0 flex-[1_1_8rem] flex-col max-[899.9px]:gap-1">
-                    <span className="font-medium text-foreground max-[899.9px]:text-base max-[899.9px]:font-semibold">
+                    <span className="font-medium text-foreground [overflow-wrap:anywhere] max-[899.9px]:text-base max-[899.9px]:font-semibold">
                       {member.name}
                     </span>
                     <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
@@ -208,7 +215,9 @@ export function AgentUsersSections({
                     variant="outline"
                     className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal py-2 text-start shadow-sm [overflow-wrap:anywhere] max-[899.9px]:w-full min-[900px]:ml-auto"
                   >
-                    <Link href={`/agent/clients/${profileSegment}`}>{t('view_profile')}</Link>
+                    <Link href={agentListLink(`/agent/clients/${profileSegment}`, { search })}>
+                      {t('view_profile')}
+                    </Link>
                   </Button>
                 ),
             },

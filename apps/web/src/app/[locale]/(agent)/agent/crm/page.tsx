@@ -398,7 +398,7 @@ function TaskQueueWidget({
               </div>
               <div className="flex flex-col items-stretch gap-2 sm:items-end">
                 <Button variant="outline" size="sm" asChild>
-                  <Link href={item.href} data-testid="agent-crm-task-queue-open">
+                  <Link href={`${item.href}?from=crm`} data-testid="agent-crm-task-queue-open">
                     {t('crm.taskQueue.openLead')}
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
@@ -571,7 +571,7 @@ export default async function CRMPage({
                 </div>
                 <Button variant="outline" size="sm" asChild>
                   <Link
-                    href={`/agent/leads/${followUp.leadId}`}
+                    href={`/agent/leads/${followUp.leadId}?from=crm`}
                     data-testid="agent-crm-due-follow-up-open"
                   >
                     {t('followUps.openLead')}

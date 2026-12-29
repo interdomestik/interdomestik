@@ -6,13 +6,30 @@
 
 @media (max-width: 899.9px) {
   .content {
-    overflow: hidden;
-    border-end-start-radius: inherit;
-    border-end-end-radius: inherit;
+    padding: 0.75rem;
   }
 
   .members {
-    /* The mobile avatar and the gap before the name. */
     --office-table-mobile-indent: calc(2rem + 0.75rem);
+  }
+
+  .members [data-office-list] {
+    overflow: visible;
+    background: transparent;
+  }
+
+  .members table > tbody {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .members.members [data-office-list] tr[role='row'][data-testid] {
+    border: 1px solid hsl(var(--border));
+    border-radius: var(--radius-panel);
+    background-color: hsl(var(--card));
+  }
+
+  .members.members [data-office-list] tr[role='row'][data-testid]:has([data-client-attention]) {
+    background-color: hsl(var(--warning-soft));
   }
 }
