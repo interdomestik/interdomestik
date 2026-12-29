@@ -20,9 +20,9 @@ import {
   type Rows,
 } from './wp11-notification-deliveries-rls.fixture';
 import { proveFailedDeliveryList } from './wp11-notification-failure-list.proof';
+import { proveLostClaimFinish } from './wp11-notification-marker.proof';
 
 overlap('wp11-notification-consumer-rls', 2);
-
 async function provePushRetirement(
   client: postgres.Sql,
   a: Rows,
@@ -58,8 +58,6 @@ async function provePushRetirement(
         return {
           ok: false,
           retryable: false,
-          ambiguous: false,
-          preAcceptance: false,
           code: 'subscription_gone',
           detail: refreshed ? 'web-push 410' : 'web-push 404',
         };
@@ -75,7 +73,7 @@ async function provePushRetirement(
   const rows = await restricted(
     client,
     a.tenant,
-    async tx => tx`select id from push_subscriptions where id in (${retired}, ${replaced})`
+    tx => tx`select id from push_subscriptions where id in (${retired}, ${replaced})`
   );
   assert.deepEqual([...rows], [{ id: replaced }]);
   return ids;
@@ -176,7 +174,7 @@ async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
   const [sent] = await restricted(
     client,
     a.tenant,
-    async tx =>
+    tx =>
       tx`select state, attempts, lease_until from notification_deliveries where id=${a.delivery}`
   );
   assert.deepEqual(sent, { state: 'sent', attempts: 8, lease_until: null });
@@ -192,7 +190,7 @@ async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
   const [refunded] = await restricted(
     client,
     a.tenant,
-    async tx =>
+    tx =>
       tx`select state, attempts, lease_until, transport from notification_deliveries where id=${anotherId}`
   );
   assert.deepEqual(refunded, {
@@ -203,7 +201,7 @@ async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
   });
 
   await client`update notification_deliveries set state='failed', attempts=8,
-      terminal_at=clock_timestamp(), last_error_code='smtp_rejected' where id=${anotherId}`;
+      terminal_at=clock_timestamp(), last_error_code='smtp_pre_acceptance' where id=${anotherId}`;
   const admin = mintTenantAuthority({
     tenantId: a.tenant,
     purpose: 'session',
@@ -235,6 +233,7 @@ async function proveConsumer(client: postgres.Sql, a: Rows, b: Rows) {
   await proveStaleBoundary(client, a, authority);
   await proveStaffRouting(client, a, b, authority, dispatchNotificationDeliveries);
   await proveMalformedFacts(client, a, authority, dispatchNotificationDeliveries);
+  await proveLostClaimFinish(client, a, authority, admin);
 }
 
 test('WP-11 delivery consumer schedules, kicks, checks expiry and routing, retires push, refunds and re-drives under the restricted role', async t => {

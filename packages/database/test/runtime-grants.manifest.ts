@@ -3,9 +3,14 @@ import { readFileSync } from 'node:fs';
 import type postgres from 'postgres';
 import type { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
 import { runSequentially } from './in-order';
+import { relationGrants, tableRows } from './runtime-grants-parser.fixture';
 import { tables as dormantWp09Tables } from './wp09-import-records.fixture';
 
-const inventory = readFileSync(new URL('../runtime-grants.md', import.meta.url), 'utf8');
+export { privileges, type RuntimePrivilege } from './runtime-grants-parser.fixture';
+
+const inventory = ['runtime-grants.md', 'runtime-grants-continuation.md']
+  .map(file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'))
+  .join('\n');
 const [relations, sensitive, routines] = inventory.split(/^## .*$/mu);
 const [, contactRequestsAndLater] = inventory.split(/^## 0121 office-to-agent contact requests$/mu);
 const [contactRequests] = contactRequestsAndLater.split(/^## .*$/mu);
@@ -16,48 +21,9 @@ const [paymentFacts] = paymentFactsAndLater.split(/^## .*$/mu);
 
 const [, importsAndLater] = inventory.split(/^## 0127 prior-paid import decisions$/mu);
 const [imports] = importsAndLater.split(/^## .*$/mu);
-const [, recipientProof, recipientRoutines] = inventory.split(/^## 0132 recipient proof .*$/mu);
-export const privileges = ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const;
-export type RuntimePrivilege = (typeof privileges)[number];
-type Grant = '*' | string[];
-
-function tableRows(text: string) {
-  return text
-    .split('\n')
-    .filter(line => line.startsWith('| `'))
-    .map(line =>
-      line
-        .split('|')
-        .slice(1, -1)
-        .map(cell => cell.trim())
-    );
-}
-
-function relationGrants(section: string) {
-  return tableRows(section).map(
-    ([relation, ...cells]) =>
-      [
-        relation.slice(1, -1),
-        Object.fromEntries(
-          privileges.flatMap((privilege, i): [RuntimePrivilege, Grant][] => {
-            const scope = cells[i];
-            if (scope === '—') return [];
-            return [
-              [
-                privilege,
-                scope === '*'
-                  ? '*'
-                  : scope
-                      .slice(1, -1)
-                      .split(', ')
-                      .map(column => column.replaceAll('"', '')),
-              ],
-            ];
-          })
-        ),
-      ] as const
-  );
-}
+const [, recipientProof, recipientRoutines, deliveryOutcomes, outcomeRoutines] = inventory.split(
+  /^## (?:0132 recipient proof|0133 notification delivery outcomes) .*$/mu
+);
 
 const admittedImports = new Map(relationGrants(imports));
 
@@ -76,53 +42,10 @@ export const runtimeGrantRelationsAt0116 = new Map(runtimeGrantRelations);
 runtimeGrantRelationsAt0116.set('claim_transition_evidence', { SELECT: '*', UPDATE: ['id'] });
 
 export const fenceRelation = 'member_sign_in_fences';
-export const recipientProofRelations = new Map(relationGrants(recipientProof));
-export const currentRuntimeGrantRelations = new Map([
-  ...runtimeGrantRelations,
-  ...relationGrants(contactRequests),
-  ...relationGrants(renewalNotices),
-  ...relationGrants(paymentFacts),
-  ...admittedImports,
-  ...recipientProofRelations,
-  [fenceRelation, {}],
-  ['pilot_role_binding', {}],
-  ['pilot_role_delegations', {}],
-  ['pilot_role_receipts', {}],
-  ['pilot_role_roster_approvals', {}],
-  // 0129 private office registration relations: owner-only, no runtime grant.
-  ['office_identity_approvals', {}],
-  ['office_operator_role_versions', {}],
-  ['office_registration_receipts', {}],
-  ['office_registration_scopes', {}],
-  ['office_registrations', {}],
-  ['privacy_map', {}],
-  ['privacy_map_links', {}],
-  ['privacy_request_cases', {}],
-  ['privacy_requests', {}],
-  ['privacy_scope_rows', {}],
-]);
-
-export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =>
-  relation.slice(1, -1)
-);
-export const runtimeGrantRoutines = tableRows(routines).map(
-  ([signature]) => `public.${signature.slice(1, -1)}`
-);
-export const recipientProofRoutineAccess = new Map(
-  tableRows(recipientRoutines).map(([signature, execute]) => [
-    `public.${signature.slice(1, -1)}`,
-    execute,
-  ])
-);
-export const lockGuardRoutines = [
-  'public.exchange_rate_reject_mutation_fn()',
-  'public.sponsor_reject_update_fn()',
-];
 export const fenceRoutines = [
   'public.member_sign_in_closed(text)',
   'public.member_sign_in_guard()',
 ];
-export const vehicleGuardRoutines = ['public.vehicle_transition_evidence_runtime_guard_fn()'];
 
 export async function assertFenceOwner(owner: postgres.Sql) {
   const [posture] = await owner`
@@ -150,6 +73,54 @@ export async function assertFenceOwner(owner: postgres.Sql) {
     { code: '42501', message: 'Member sign-in fence visibility rejected' }
   );
 }
+export const recipientProofRelations = new Map(relationGrants(recipientProof));
+export const deliveryOutcomeRelations = new Map(relationGrants(deliveryOutcomes));
+export const currentRuntimeGrantRelations = new Map([
+  ...runtimeGrantRelations,
+  ...relationGrants(contactRequests),
+  ...relationGrants(renewalNotices),
+  ...relationGrants(paymentFacts),
+  ...admittedImports,
+  ...recipientProofRelations,
+  ...deliveryOutcomeRelations,
+  [fenceRelation, {}],
+  ['pilot_role_binding', {}],
+  ['pilot_role_delegations', {}],
+  ['pilot_role_receipts', {}],
+  ['pilot_role_roster_approvals', {}],
+  // 0129 private office registration relations: owner-only, no runtime grant.
+  ['office_identity_approvals', {}],
+  ['office_operator_role_versions', {}],
+  ['office_registration_receipts', {}],
+  ['office_registration_scopes', {}],
+  ['office_registrations', {}],
+  ['privacy_map', {}],
+  ['privacy_map_links', {}],
+  ['privacy_request_cases', {}],
+  ['privacy_requests', {}],
+  ['privacy_scope_rows', {}],
+]);
+
+export const sensitiveRuntimeRelations = tableRows(sensitive).map(([relation]) =>
+  relation.slice(1, -1)
+);
+export const runtimeGrantRoutines = tableRows(routines).map(
+  ([signature]) => `public.${signature.slice(1, -1)}`
+);
+function routineAccess(section: string) {
+  return new Map(
+    tableRows(section).map(
+      ([signature, execute]) => [`public.${signature.slice(1, -1)}`, execute] as const
+    )
+  );
+}
+export const recipientProofRoutineAccess = routineAccess(recipientRoutines);
+export const deliveryOutcomeRoutineAccess = routineAccess(outcomeRoutines);
+export const lockGuardRoutines = [
+  'public.exchange_rate_reject_mutation_fn()',
+  'public.sponsor_reject_update_fn()',
+];
+export const vehicleGuardRoutines = ['public.vehicle_transition_evidence_runtime_guard_fn()'];
 
 export function compareCodeUnits(a: string, b: string) {
   if (a === b) return 0;
@@ -193,10 +164,13 @@ export function assertCurrentRuntimeAcl(acl: RuntimeAcl, role: string, extraRela
     role,
     extraRelations,
     currentRuntimeGrantRelations,
-    recipientProofRoutineAccess
+    new Map([...recipientProofRoutineAccess, ...deliveryOutcomeRoutineAccess])
   );
   for (const relation of acl.relations) {
-    if (recipientProofRelations.has(relation.relation))
+    if (
+      recipientProofRelations.has(relation.relation) ||
+      deliveryOutcomeRelations.has(relation.relation)
+    )
       assert.equal(relation.forcedRls, true, relation.relation);
   }
 }
@@ -206,7 +180,7 @@ export function assertRuntimeAcl(
   role: string,
   extraRelations: string[] = [],
   expectedRelations = runtimeGrantRelations,
-  recipientRoutineAccess = new Map<string, string>()
+  additionalRoutineAccess = new Map<string, string>()
 ) {
   assert.deepEqual(
     acl.relations.map(row => row.relation).sort(compareCodeUnits),
@@ -243,17 +217,17 @@ export function assertRuntimeAcl(
     assert.equal(guard.owner, migrationOwner);
     assert.equal(guard.prosecdef, false);
   }
-  const recipientRoutines = acl.routines.filter(({ routine }) =>
-    recipientRoutineAccess.has(routine)
+  const additionalRoutines = acl.routines.filter(({ routine }) =>
+    additionalRoutineAccess.has(routine)
   );
   assert.deepEqual(
-    recipientRoutines.map(({ routine }) => routine).sort(compareCodeUnits),
-    [...recipientRoutineAccess.keys()].sort(compareCodeUnits)
+    additionalRoutines.map(({ routine }) => routine).sort(compareCodeUnits),
+    [...additionalRoutineAccess.keys()].sort(compareCodeUnits)
   );
   const grantedRoutines = [...runtimeGrantRoutines];
-  for (const routine of recipientRoutines) {
+  for (const routine of additionalRoutines) {
     assert.equal(routine.owner, migrationOwner, routine.routine);
-    const granted = recipientRoutineAccess.get(routine.routine) === 'Yes';
+    const granted = additionalRoutineAccess.get(routine.routine) === 'Yes';
     if (granted) {
       grantedRoutines.push(routine.routine);
       assert.equal(
@@ -283,7 +257,7 @@ export function assertRuntimeAcl(
   );
   assert.equal(
     executionRoutines.length,
-    runtimeGrantRoutines.length + recipientRoutines.length + 8
+    runtimeGrantRoutines.length + additionalRoutines.length + 8
   );
   for (const routine of acl.routines) {
     if (routine.effectiveExecute) assert.equal(routine.prosecdef, false, routine.routine);

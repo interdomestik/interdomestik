@@ -21,6 +21,7 @@ import {
   writeNotificationTransport,
   chooseTransport,
   deliveryFailure,
+  isAdapterFailureCode,
   type AttemptResult,
   type ClaimedDelivery,
   type DeliveryDependencies,
@@ -73,10 +74,17 @@ async function sendPreparedDelivery(
         }
       );
     }
-    return result ?? deliveryFailure('provider_failed', true);
+    if (result?.ok === true && result.transport === transport) return result;
+    if (
+      result?.ok === false &&
+      isAdapterFailureCode(result.code) &&
+      typeof result.retryable === 'boolean'
+    )
+      return result;
+    return deliveryFailure('provider_failed', true);
   } catch (error) {
     reportServerError('Notification delivery provider call failed', error);
-    return { ...deliveryFailure('provider_failed', true), ambiguous: true };
+    return deliveryFailure('provider_failed', true);
   }
 }
 
@@ -168,11 +176,14 @@ async function workClaim(ctx: WorkContext, row: ClaimedDelivery) {
 
   const beforeSend = now();
   if (beforeSend >= write.expiresAt) {
-    return finish({ skip: 'stale' }, prepared.locale);
+    return finish({ skip: 'stale' }, prepared.locale, transport);
   }
   const timeoutMs = callDeadline - beforeSend;
   if (timeoutMs < 1000) return refundBudget(true);
   const outcome = await sendPreparedDelivery(deps, prepared, transport, row.id, timeoutMs);
+  if ('ok' in outcome && !outcome.ok && outcome.code === 'email_suppressed') {
+    return finish({ skip: 'email_suppressed' }, prepared.locale, transport);
+  }
   const subscription = prepared.channel === 'push' ? prepared.subscription : undefined;
   await finish(outcome, prepared.locale, transport, subscription);
   return true;
@@ -192,6 +203,7 @@ async function run(
     skipped: 0,
     queued: 0,
     failed: 0,
+    unconfirmed: 0,
     lease_lost: 0,
     lease_short: 0,
     budget_short: 0,
@@ -206,9 +218,11 @@ async function run(
       summary.drained = true;
       break;
     }
-    if (claim.status === 'failed') {
-      summary.failed++;
-      summary.failures.push({ id: claim.id, code: 'lease_expired' });
+    const { status } = claim;
+    if (status !== 'claimed') {
+      const { id, code } = claim;
+      summary[status]++;
+      summary.failures.push({ id, code });
       continue;
     }
     if (!(await workClaim({ authority, deps, timing, end, now, summary }, claim.row))) break;
