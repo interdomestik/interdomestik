@@ -65,6 +65,7 @@ test.describe('Member Documents Upload Entry', () => {
     expect(href).toMatch(/\/member\/claims\/[^/]+\/upload(\?request=[0-9a-f-]+)?$/);
     expect(href).toContain(`${target}/upload`);
     if (requestHref) expect(href).toBe(requestHref);
+    await action.click({ trial: true });
     await action.press('Enter');
     await expect(uploadStep(page, 'choose')).toBeVisible();
     expect(page.url()).toContain(href!);

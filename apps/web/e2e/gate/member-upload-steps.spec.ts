@@ -92,6 +92,7 @@ test.describe('Member sends a document', () => {
       await page.keyboard.press('Tab');
       await expect(cardUpload).toBeFocused();
       await expect(cardUpload).toHaveAttribute('href', uploadHref);
+      await heroUpload.click({ trial: true });
       await heroUpload.press('Enter');
       await expect(page).toHaveURL(url => url.searchParams.get('request') === fixture.requestId);
       await chooseMemberFile(page, estimate);

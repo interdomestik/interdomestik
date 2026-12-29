@@ -57,8 +57,8 @@ function wireResponse(rows: Parameters<typeof claimsWireResponse>[0]) {
 }
 
 async function renderClaims() {
-  const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const page = await ClaimsPage({ params });
+  const query = new QueryClient();
+  let page = await ClaimsPage({ params });
   const tree = () => (
     <QueryClientProvider client={query}>
       <NextIntlClientProvider
@@ -71,10 +71,15 @@ async function renderClaims() {
     </QueryClientProvider>
   );
   const view = render(tree());
-  return (search: string) => {
+  function navigate(search: string) {
     navigation.query = search;
     view.rerender(tree());
+  }
+  navigate.refreshPage = async () => {
+    page = await ClaimsPage({ params });
+    view.rerender(tree());
   };
+  return navigate;
 }
 
 const rows = [
@@ -167,7 +172,7 @@ describe('member claims list phases', () => {
   it('fails the entire answer and retries without refreshing the page', async () => {
     mockFetch({ success: false, error: 'Request read failed' }, { ok: false });
     await renderClaims();
-    await screen.findByRole('alert');
+    await screen.findByRole('alert', {}, { timeout: 4500 });
     expect(screen.queryByTestId('information-request-read-recovery')).not.toBeInTheDocument();
     expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
     expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
@@ -181,6 +186,19 @@ describe('member claims list phases', () => {
     expect(pending).not.toHaveBeenCalled();
     expect(screen.getByTestId('member-case-filter-your-turn')).toHaveTextContent('0');
     expect(screen.queryByTestId('member-cases-next-request')).not.toBeInTheDocument();
+  });
+
+  it('asks again when the server renders the same address', async () => {
+    mockFetch(wireResponse(rows));
+    const navigate = await renderClaims();
+    expect(await screen.findByRole('link', { name: 'Member case' })).toBeVisible();
+    const finish = deferFetch();
+    await navigate.refreshPage();
+    expect(screen.queryByRole('link', { name: 'Member case' })).toBeNull();
+    expect(screen.getByText(common.common.loading)).toBeVisible();
+    finish(Response.json(wireResponse(rows.slice(1))));
+    expect(await screen.findByRole('link', { name: 'Office case' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Member case' })).toBeNull();
   });
 
   it('waits for the single read before naming turns', async () => {

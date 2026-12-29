@@ -103,7 +103,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     expect(screen.queryByTestId('member-claims-empty')).not.toBeInTheDocument();
     expect(within(region).queryByText(claims.claims.memberList.pageEmpty)).not.toBeInTheDocument();
     expect(within(region).getByText(claims.claims.memberList.updating)).toBeVisible();
-    expect(live).toHaveTextContent(claims.claims.memberList.pageEmpty);
+    expect(live).toBeEmptyDOMElement();
     expect(live).toHaveClass('sr-only');
     expect(fireEvent.click(previous, { ctrlKey: true })).toBe(false);
     const middleClick = new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true });
@@ -158,8 +158,8 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
       fireEvent.click(previous);
       expect(navigation.push).toHaveBeenCalledWith('/member/claims', { scroll: false });
       act(() => vi.advanceTimersByTime(PENDING_FEEDBACK_TIMEOUT_MS + 1));
-      expect(previous).not.toHaveAttribute('aria-disabled', 'true');
-      expect(previous).toHaveFocus();
+      expect(screen.queryByTestId('member-claims-empty')).toBeNull();
+      expect(region).toHaveFocus();
       commit('');
       expect(region).toHaveAttribute('aria-busy', 'true');
       expect(document.activeElement).not.toBe(document.body);

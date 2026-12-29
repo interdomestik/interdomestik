@@ -37,7 +37,7 @@ function expectNoMemberA() {
 }
 
 describe('member claims viewer isolation', () => {
-  it('keeps A and B separate through B filtering, Back, and a return to A with both accounts cached', async () => {
+  it('keeps A and B separate through B filtering, Back, and a return to A with fresh reads', async () => {
     mockFetch(aCases);
     const { commit } = renderTable('en', 'compact', 30_000);
     expect(await screen.findByText(aCompletion)).toBeVisible();
@@ -64,14 +64,16 @@ describe('member claims viewer isolation', () => {
     await screen.findByTestId('member-claims-empty');
     expectNoMemberA();
 
-    // Back commits the previous URL while the provider still holds both viewers' lists.
+    // Back commits the previous URL while the provider remains mounted.
     vi.mocked(fetch).mockImplementation(() => Promise.resolve(response(bCases)));
     commit('');
-    expect(screen.getByRole('link', { name: 'Member B case' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Member B case' })).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Member B case' })).toBeVisible();
     expectNoMemberA();
     vi.mocked(fetch).mockImplementation(() => Promise.resolve(response(aCases)));
     commit('', viewerA);
-    expect(screen.getByRole('link', { name: 'Member A first case' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Member A first case' })).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Member A first case' })).toBeVisible();
     expect(screen.getByText(aCompletion)).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Member B case' })).not.toBeInTheDocument();
     expect(screen.queryByText(bCompletion)).not.toBeInTheDocument();
@@ -110,37 +112,39 @@ describe('member claims viewer isolation', () => {
     ['B empty page', wireResponse([], viewerB)],
     ['rows without a viewer', { ...bCases, viewer: undefined }],
     ['empty page without a viewer', { ...wireResponse([]), viewer: undefined }],
-  ])('refuses %s under A, drops cached lists, and replaces the address', async (_label, body) => {
-    const replace = vi.fn();
-    vi.stubGlobal('location', { replace });
-    mockFetch(aCases);
-    const { commit, queryClient } = renderTable('en', false, 30_000);
-    await screen.findByText(aCompletion);
-    const otherViewerKey = ['claims', 'member', viewerB, { page: 1 }];
-    const otherScopeKey = ['claims', 'staff_queue'];
-    queryClient.setQueryData(otherViewerKey, bCases);
-    queryClient.setQueryData(otherScopeKey, []);
-    const finish = deferFetch();
-    const settled = vi.fn();
-    const unsubscribe = queryClient.getQueryCache().subscribe(event => {
-      if (event.type === 'updated' && event.action.type === 'success')
-        settled(event.query.queryKey);
-    });
+  ])(
+    'refuses %s under A, keeps foreign cached rows out of the document, and replaces the address',
+    async (_label, body) => {
+      const replace = vi.fn();
+      vi.stubGlobal('location', { replace });
+      mockFetch(aCases);
+      const { commit, queryClient } = renderTable('en', false, 30_000);
+      await screen.findByText(aCompletion);
+      const otherViewerKey = ['claims', 'member', viewerB, { page: 1 }];
+      const otherScopeKey = ['claims', 'staff_queue'];
+      // An old cache entry cannot participate in this screen's answer.
+      queryClient.setQueryData(otherViewerKey, bCases);
+      queryClient.setQueryData(otherScopeKey, []);
+      const finish = deferFetch();
+      const settled = vi.fn();
+      const unsubscribe = queryClient.getQueryCache().subscribe(event => {
+        if (event.type === 'updated' && event.action.type === 'success')
+          settled(event.query.queryKey);
+      });
 
-    commit('status=office&search=private+name');
-    expectNoMemberA();
-    await act(() => Promise.resolve(finish(response(body))));
+      commit('status=office&search=private+name');
+      expectNoMemberA();
+      await act(() => Promise.resolve(finish(response(body))));
 
-    expect(replace).toHaveBeenCalledExactlyOnceWith('/en/member');
-    expectNoMemberA();
-    expect(screen.queryByRole('link', { name: 'Member B case' })).not.toBeInTheDocument();
-    expect(screen.queryByTestId('member-claims-empty')).not.toBeInTheDocument();
-    expect(settled).not.toHaveBeenCalled();
-    for (const [, data] of queryClient.getQueriesData({ queryKey: ['claims', 'member'] })) {
-      expect(data).toBeUndefined();
+      expect(replace).toHaveBeenCalledExactlyOnceWith('/en/member');
+      expectNoMemberA();
+      expect(screen.queryByRole('link', { name: 'Member B case' })).not.toBeInTheDocument();
+      expect(screen.queryByTestId('member-claims-empty')).not.toBeInTheDocument();
+      expect(settled).not.toHaveBeenCalled();
+      expect(queryClient.getQueryData(otherViewerKey)).toBe(bCases);
+      expect(queryClient.getQueryData(otherScopeKey)).toEqual([]);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      unsubscribe();
     }
-    expect(queryClient.getQueryData(otherScopeKey)).toEqual([]);
-    expect(fetch).toHaveBeenCalledTimes(2);
-    unsubscribe();
-  });
+  );
 });

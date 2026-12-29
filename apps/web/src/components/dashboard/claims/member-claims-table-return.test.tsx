@@ -6,7 +6,6 @@ import {
   wireResponse,
   wireRow,
 } from '@/test/fixtures/claims-list-wire';
-import { useQueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -38,24 +37,11 @@ function mount(guard = false) {
   return render(tree(guard));
 }
 
-function RefreshList() {
-  const client = useQueryClient();
-  return (
-    <button
-      type="button"
-      onClick={() => void client.invalidateQueries({ queryKey: ['claims', 'member'] })}
-    >
-      Refresh list
-    </button>
-  );
-}
-
 function tree(guard = false) {
   const table = <MemberClaimsTable viewer={viewer} phases={{}} newCaseAction="New case" />;
   return (
     <QueryProvider>
       <NextIntlClientProvider locale="en" messages={catalogues.en} timeZone="UTC">
-        <RefreshList />
         {guard ? (
           <AccountTabGuard viewer={viewer} landing="/en">
             {table}
@@ -97,13 +83,13 @@ it('replaces the answered request on the same case after automatic retry', async
   expect(screen.queryByText('Document A')).not.toBeInTheDocument();
 });
 
-it('conceals the cached request after a background failure and shows the next request after retry', async () => {
+it('conceals the settled request after a focus failure and shows the next request after retry', async () => {
   fetcher.mockResolvedValueOnce(json(answer('A')));
   fetcher.mockResolvedValueOnce(new Response(null, { status: 503 }));
   fetcher.mockImplementation(() => Promise.resolve(json(answer('B'))));
   mount();
   await expectAnswer('A');
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh list' }));
+  fireEvent.focus(window);
   await waitFor(() => expect(next()).toBeNull());
   expect(button().querySelector('strong')).toBeNull();
   expect(screen.queryByText('Flight Delay')).not.toBeInTheDocument();
@@ -155,6 +141,7 @@ it.each([false, true])('aborts a running fetch on return (cached: %s)', async ca
   const count = cached ? 2 : 1;
   await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(count));
   await act(() => Promise.resolve());
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
   const signal = fetcher.mock.calls[count - 1][1]?.signal;
   act(() => {
     window.dispatchEvent(new Event('focus'));
@@ -166,7 +153,7 @@ it.each([false, true])('aborts a running fetch on return (cached: %s)', async ca
   await expectAnswer('B');
   await act(() => Promise.resolve(finish(json(answer('A')))));
   await expectAnswer('B');
-  expect(fetcher).toHaveBeenCalledTimes(count + 1);
+  expect(fetcher).toHaveBeenCalledTimes(count + 2);
 });
 
 it('conceals the list synchronously on a foreign marker and restores it only after a new answer', async () => {

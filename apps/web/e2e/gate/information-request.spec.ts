@@ -78,7 +78,6 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(turn.getByText('Radha juaj', { exact: true })).toBeVisible();
       await expect(turn.getByRole('heading', { name: 'S4 repair estimate' })).toBeVisible();
       await expect(turn).toContainText('S4 repair estimate');
-      // The approved WP-18 member home has a 60-word budget before opening disclosures.
       expect(await visibleMemberCaseWords(dashboard)).toBeLessThanOrEqual(60);
       await turn.locator('summary').click();
       await expect(turn.getByText('S4 member-visible assessment explanation')).toBeVisible();
@@ -108,7 +107,6 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       await expect(card).toHaveCount(1);
       await expect(card).toContainText('S4 repair estimate');
       await expect(card).toContainText('S4 member-visible assessment explanation');
-      // The member needs no id of the request.
       await expect(card).not.toContainText(rows[0].id);
       await expect(card.locator('time')).toHaveAttribute('datetime', dueAt);
       await expect(card.locator('time')).toHaveText(officeTime);
@@ -129,6 +127,7 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
       );
       await expect(member.page.locator(`a[href="${uploadHref}"]`)).toHaveCount(2);
       await expect(member.page.getByTestId('staff-information-request-form')).toHaveCount(0);
+      await upload.click({ trial: true });
       await member.page.keyboard.press('Enter');
       await uploadMemberFile(member.page, {
         name: 'request-evidence.pdf',
@@ -235,12 +234,11 @@ test('staff request, member evidence and assigned-staff acknowledgement round tr
         .locator('details')
         .filter({ has: member.page.locator(`#${requestAnchor}`) });
       await expect(confirmation).toHaveJSProperty('open', false);
-      await expect(
-        confirmation.locator(':scope > summary').getByText('Zyra e ka parë këtë dokument.')
-      ).toBeVisible();
+      const summary = confirmation.locator(':scope > summary');
+      const acknowledgement = 'Zyra e ka parë këtë dokument.';
+      await expect(summary.getByText(acknowledgement, { exact: true })).toBeVisible();
       await openMemberCaseSection(member.page, `#${requestAnchor}`);
-      await expect(card).toContainText('Zyra e ka parë këtë dokument.');
-
+      await expect(card).toContainText(acknowledgement);
       await gotoApp(staffPage, routes.staffClaimDetail(fixture.claimId, testInfo), testInfo, {
         marker: 'staff-claim-detail-ready',
       });

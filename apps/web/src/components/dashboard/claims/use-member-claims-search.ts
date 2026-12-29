@@ -9,6 +9,7 @@ import {
 import { usePathname, useRouter } from '@/i18n/routing';
 import { useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
+import { MEMBER_CLAIMS_NAVIGATION_START } from './member-claims-moments';
 
 // Re-exported so existing member callers and tests keep their contract: the
 // shared policy owns the values, this family owns its param rules.
@@ -53,7 +54,10 @@ export function useMemberClaimsSearch(): MemberClaimsSearch {
   const currentStatus = searchParams.get('status') || 'all';
 
   const navigate = useCallback(
-    (query: string) => router.push(pathname + (query ? `?${query}` : ''), { scroll: false }),
+    (query: string) => {
+      window.dispatchEvent(new Event(MEMBER_CLAIMS_NAVIGATION_START));
+      router.push(pathname + (query ? `?${query}` : ''), { scroll: false });
+    },
     [pathname, router]
   );
 

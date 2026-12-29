@@ -1,30 +1,33 @@
 import { FIXTURE_MEMBER_VIEWER } from '@/test/fixtures/claims-list-wire';
-import { useQuery } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fetchClaims, type ClaimsListResponse } from '@/lib/api/claims';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemberClaimsTable } from './member-claims-table';
 import { mockClaims, resetUnitNavigation } from './member-claims-table-test-support';
 
 const loadMocks = vi.hoisted(() => () => import('./member-claims-table-test-support'));
-vi.mock('@tanstack/react-query', async original => (await loadMocks()).reactQueryMock(original));
 vi.mock('next/navigation', async () => (await loadMocks()).unitNextNavigationMock());
 vi.mock('next-intl', async () => (await loadMocks()).intlMock());
 vi.mock('@/i18n/routing', async () => (await loadMocks()).routingMock());
 vi.mock('./claim-status-badge', async () => (await loadMocks()).claimStatusBadgeMock());
 vi.mock('@/lib/api/claims', async () => (await loadMocks()).claimsApiMock());
 
-const mockUseQuery = vi.mocked(useQuery);
+const read = vi.mocked(fetchClaims);
+const view = (claims: ClaimsListResponse['claims']): ClaimsListResponse => ({
+  success: true,
+  claims,
+  page: 1,
+  perPage: 10,
+  totalCount: claims.length,
+  totalPages: 1,
+});
 
 describe('MemberClaimsTable', () => {
   beforeEach(resetUnitNavigation);
+  afterEach(() => vi.useRealTimers());
 
   it('renders loading state', () => {
-    mockUseQuery.mockReturnValue({
-      data: null,
-      isLoading: true,
-      isError: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useQuery>);
+    read.mockImplementation(() => new Promise(() => {}));
 
     render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
     const status = screen.getByRole('status');
@@ -40,15 +43,11 @@ describe('MemberClaimsTable', () => {
   });
 
   it('renders error state', async () => {
-    const refetch = vi.fn().mockResolvedValue({ isSuccess: false });
-    mockUseQuery.mockReturnValue({
-      data: null,
-      isLoading: false,
-      isError: true,
-      refetch,
-    } as unknown as ReturnType<typeof useQuery>);
+    vi.useFakeTimers();
+    read.mockRejectedValue(new Error('Unavailable'));
 
     render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(screen.getByText('An error occurred')).toBeInTheDocument();
     expect(screen.getByText('Try Again')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('An error occurred');
@@ -56,20 +55,17 @@ describe('MemberClaimsTable', () => {
     const retry = screen.getByRole('button', { name: 'Try Again' });
     expect(retry).toHaveAttribute('type', 'button');
     fireEvent.click(retry);
-    await waitFor(() => expect(retry).toHaveTextContent('Try Again'));
-    expect(refetch).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(retry).toHaveTextContent('Try Again');
+    expect(read).toHaveBeenCalledTimes(6);
+    vi.useRealTimers();
   });
 
-  it('renders empty state', () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: [], totalPages: 0 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useQuery>);
+  it('renders empty state', async () => {
+    read.mockResolvedValue(view([]));
 
     const { unmount } = render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
-    expect(screen.getByText('No claims yet')).toBeInTheDocument();
+    expect(await screen.findByText('No claims yet')).toBeInTheDocument();
     expect(screen.getByText('Start by creating your first claim')).toBeInTheDocument();
     expect(screen.getByTestId('member-claims-empty')).toHaveClass('rounded-[var(--radius-panel)]');
     expect(screen.getByRole('link', { name: 'Create First Claim' })).toHaveAttribute(
@@ -94,12 +90,7 @@ describe('MemberClaimsTable', () => {
   });
 
   it('renders claims table with data', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: mockClaims, totalPages: 1 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useQuery>);
+    read.mockResolvedValue(view(mockClaims));
 
     render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
 
@@ -127,16 +118,11 @@ describe('MemberClaimsTable', () => {
   });
 
   it('renders table headers', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: mockClaims, totalPages: 1 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useQuery>);
+    read.mockResolvedValue(view(mockClaims));
 
     render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
 
-    const headers = screen.getAllByRole('columnheader');
+    const headers = await screen.findAllByRole('columnheader');
     expect(headers.map(header => header.textContent)).toEqual([
       'Case',
       'Status',
@@ -155,12 +141,7 @@ describe('MemberClaimsTable', () => {
   });
 
   it('displays claim data correctly', async () => {
-    mockUseQuery.mockReturnValue({
-      data: { claims: mockClaims, totalPages: 1 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useQuery>);
+    read.mockResolvedValue(view(mockClaims));
 
     render(<MemberClaimsTable viewer={FIXTURE_MEMBER_VIEWER} phases={{}} />);
 

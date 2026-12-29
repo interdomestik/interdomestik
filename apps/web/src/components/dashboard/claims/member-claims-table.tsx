@@ -17,6 +17,7 @@ type PhaseViews = Readonly<{ neutral: ReactNode; you: ReactNode; office: ReactNo
 
 type MemberClaimsTableProps = Readonly<{
   viewer: string;
+  renderId?: string;
   /** Server-resolved entry matching the intake admission; defaults to the plain intake. */
   newCaseHref?: string;
   /** Replaces the "first case" label when the entry leads to the membership instead. */
@@ -31,6 +32,7 @@ export function MemberClaimsTable(props: MemberClaimsTableProps) {
 
 function MemberClaimsViewerTable({
   viewer,
+  renderId = '',
   newCaseHref = '/member/claims/new',
   newCaseLabel,
   phases,
@@ -42,27 +44,24 @@ function MemberClaimsViewerTable({
   const tCommon = useTranslations('common');
   const headerId = useId();
   const {
-    controlPage,
     data,
-    hasPagination,
     effectivePage,
     getPageLinkProps,
     hasFilters,
     isPagePending,
     isPending,
-    isPlaceholderData,
     isRetrying,
     keepsEmptyPage,
     pageEmptyMessage,
     pageLabel,
+    pagination,
     resultStatus,
     retry,
     showsError,
     showsNextRequest,
-    totalPages,
     totalPagesLabel,
     viewerRejected,
-  } = useMemberClaimsListState(viewer, locale, t);
+  } = useMemberClaimsListState(viewer, locale, renderId, t);
 
   const regionRef = useRef<HTMLElement>(null);
   const removedFocusedControl = useRef<HTMLElement>(null);
@@ -89,9 +88,6 @@ function MemberClaimsViewerTable({
   const showsCapped = data?.memberCounts?.capped;
   const nextRequest = showsNextRequest ? data?.nextRequest : null;
   const hasRows = Boolean(data?.claims.length);
-  const controlPageLabel = isPlaceholderData
-    ? (formatNumber(controlPage, locale) ?? '')
-    : pageLabel;
   let announcementClassName = 'text-sm text-foreground/70';
   if (keepsEmptyPage) {
     // Keep the completion announcement mounted without showing the old empty-page copy.
@@ -144,7 +140,7 @@ function MemberClaimsViewerTable({
         aria-busy={Boolean(isPending || showsLoading)}
         aria-label={t('title')}
         className="min-w-0 space-y-4 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 forced-colors:focus-visible:outline"
-        data-testid={hasRows && !isPlaceholderData ? 'member-claims-table-region' : undefined}
+        data-testid={hasRows ? 'member-claims-table-region' : undefined}
         ref={regionRef}
         tabIndex={-1}
       >
@@ -241,13 +237,15 @@ function MemberClaimsViewerTable({
           </div>
         )}
 
-        {hasPagination && (
+        {pagination && (
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 [overflow-wrap:anywhere]">
-            {pageControl('previous', controlPage - 1, controlPage <= 1)}
-            <span className="min-w-0 text-sm text-foreground/70">
-              {tCommon('pagination.pageOf', { page: controlPageLabel, total: totalPagesLabel })}
-            </span>
-            {pageControl('next', controlPage + 1, controlPage >= totalPages)}
+            {pageControl('previous', pagination.page - 1, !pagination.hasPrevious)}
+            {data && (
+              <span className="min-w-0 text-sm text-foreground/70">
+                {tCommon('pagination.pageOf', { page: pageLabel, total: totalPagesLabel })}
+              </span>
+            )}
+            {pageControl('next', pagination.page + 1, !pagination.hasNext)}
           </div>
         )}
 

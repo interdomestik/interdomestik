@@ -52,6 +52,7 @@ export default async function ClaimsPage({ params }: { params: Promise<{ locale:
       <div className="min-w-0" data-testid="member-claims-body">
         <MemberClaimsTable
           viewer={memberListViewer(session.user)}
+          renderId={crypto.randomUUID()}
           phases={Object.fromEntries(
             (Object.keys(CASE_PHASES) as CasePhaseName[]).map(phase => [
               phase,

@@ -44,16 +44,8 @@ export function claimStatusBadgeMock() {
   return { ClaimStatusBadge: ({ status }: { status: string }) => <span>{status}</span> };
 }
 
-export async function reactQueryMock(
-  importOriginal: () => Promise<typeof import('@tanstack/react-query')>
-) {
-  const query = await importOriginal();
-  const client = new query.QueryClient();
-  return { ...query, useQuery: vi.fn(), useQueryClient: () => client };
-}
-
 export function claimsApiMock() {
-  return { fetchClaims: vi.fn() };
+  return { fetchClaims: vi.fn(), MemberClaimsViewerMismatch: class extends Error {} };
 }
 
 export function intlMock() {
@@ -194,6 +186,7 @@ export const mockClaims = [
     claimAmount: '5000',
     currency: 'EUR',
     createdAt: '2024-01-15T10:00:00Z',
+    updatedAt: null,
   },
   {
     id: 'claim-2',
@@ -204,5 +197,6 @@ export const mockClaims = [
     claimAmount: '600',
     currency: 'EUR',
     createdAt: '2024-01-14T10:00:00Z',
+    updatedAt: null,
   },
 ];

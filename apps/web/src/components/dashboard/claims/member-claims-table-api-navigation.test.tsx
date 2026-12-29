@@ -1,7 +1,7 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { FIXTURE_MEMBER_VIEWER, wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
+import { wireResponse, wireRow } from '@/test/fixtures/claims-list-wire';
 import claims from '@/messages/en/claims.json';
 import common from '@/messages/en/common.json';
 import {
@@ -19,6 +19,7 @@ vi.mock('@/i18n/routing', async () => (await loadMocks()).routingMock());
 vi.mock('./claim-status-badge', async () => (await loadMocks()).claimStatusBadgeMock());
 
 const renderTable = await setupApiTable();
+const waitForRequest = (count: number) => waitFor(() => expect(fetch).toHaveBeenCalledTimes(count));
 describe('MemberClaimsTable (wire-to-mounted regression)', () => {
   it('conceals the previous answer and keeps paging controls until the requested page returns', async () => {
     mockFetch({ ...wireResponse([wireRow()]), totalPages: 2 });
@@ -34,7 +35,8 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     expect(next).toHaveFocus();
     expect(next).toHaveAttribute('href', '/member/claims?page=2');
     const pending = screen.getByTestId('member-claims-pagination-pending');
-    expect(screen.getByRole('status')).toBe(pending);
+    expect(screen.getAllByRole('status')).toContain(pending);
+    expect(firstRow).not.toBeInTheDocument();
     expect(pending).toBeInstanceOf(HTMLOutputElement);
     expect(pending).not.toHaveAttribute('aria-live');
 
@@ -46,7 +48,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     expect(region).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByTestId('member-claims-table-region')).toBeNull();
     // Paging controls remain stable while the new page loads.
-    expect(within(region).getByText('Page 1 of 2')).toBeVisible();
+    expect(within(region).queryByText('Page 1 of 2')).toBeNull();
     expect(within(region).queryByText('Page 2 of 2')).toBeNull();
     expect(region).not.toContainElement(live);
     expect(live).toBeEmptyDOMElement();
@@ -82,9 +84,9 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     const draft = screen.getByTestId('member-claims-status-filter-draft');
     draft.focus();
     fireEvent.click(draft);
-    const region = screen.getByTestId('member-claims-table-region');
+    const region = screen.getByRole('region', { name: claims.claims.title });
     expect(region).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByTestId('member-claims-page-next')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('link', { name: 'Flight Delay' })).toBeNull();
 
     const finish = deferFetch();
     commit('status=draft');
@@ -105,6 +107,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     const { commit } = renderTable('en', true);
     const region = screen.getByRole('region', { name: claims.claims.title });
     expect(within(region).getByText(common.common.loading)).toBeVisible();
+    await waitForRequest(1);
     const finishSearch = deferFetch();
 
     vi.useFakeTimers();
@@ -121,13 +124,13 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
       vi.useRealTimers();
     }
 
-    finishFirstPage(new Response(JSON.stringify(firstPage)));
-    const firstRow = await screen.findByRole('link', { name: 'Flight Delay' });
+    await act(() => Promise.resolve(finishFirstPage(new Response(JSON.stringify(firstPage)))));
+    expect(screen.queryByRole('link', { name: 'Flight Delay' })).toBeNull();
     const live = region.parentElement?.querySelector('[aria-live="polite"]');
     expect(live).toBeEmptyDOMElement();
 
     commit('search=flight');
-    expect(firstRow).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Flight Delay' })).toBeNull();
     expect(within(region).getByText(common.common.loading)).toBeVisible();
     expect(live).toBeEmptyDOMElement();
 
@@ -136,26 +139,24 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     expect(live).toHaveTextContent('Page 1 of 1: 1 case');
   });
 
-  it('conceals a background refresh for the previous key at page commit', async () => {
+  it('discards a late answer for the previous address at page commit', async () => {
     mockFetch({ ...wireResponse([wireRow()]), totalPages: 2 });
-    const { commit, queryClient } = renderTable();
+    const { commit } = renderTable();
     const firstRow = await screen.findByRole('link', { name: 'Flight Delay' });
-    const pageOneKey = ['claims', 'member', FIXTURE_MEMBER_VIEWER, { page: 1 }];
-    const settled = queryClient.getQueryData<{ claims: Array<Record<string, unknown>> }>(
-      pageOneKey
-    );
-    expect(settled?.claims).toHaveLength(1);
+    const finishPrevious = deferFetch();
+    fireEvent.focus(window);
+    await waitForRequest(2);
     const finishPageTwo = deferFetch();
+    commit('page=2');
 
-    // A background refresh (changed status) reaches the cache in the same render as the URL
-    // commit, so the placeholder is a new page-1 object the table has not rendered yet.
-    act(() => {
-      queryClient.setQueryData(pageOneKey, {
-        ...settled,
-        claims: settled!.claims.map(claim => ({ ...claim, status: 'evaluation' })),
-      });
-      commit('page=2');
-    });
+    await act(() =>
+      Promise.resolve(
+        finishPrevious(
+          new Response(JSON.stringify(wireResponse([wireRow({ title: 'Late old case' })])))
+        )
+      )
+    );
+    expect(screen.queryByRole('link', { name: 'Late old case' })).toBeNull();
 
     const region = screen.getByRole('region', { name: claims.claims.title });
     expect(firstRow).not.toBeInTheDocument();
@@ -173,7 +174,7 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     expect(await screen.findByRole('link', { name: 'Case on page two' })).toBeVisible();
   });
 
-  it('releases pagination immediately on Back after a page commits with placeholder rows', async () => {
+  it('releases pagination immediately on Back after a page commits while loading', async () => {
     const firstPage = { ...wireResponse([wireRow()]), totalPages: 2 };
     mockFetch(firstPage);
     const { commit } = renderTable();
@@ -185,8 +186,10 @@ describe('MemberClaimsTable (wire-to-mounted regression)', () => {
     expect(screen.getByText(common.common.loading)).toBeVisible();
     expect(screen.getByTestId('member-claims-pagination-pending')).toBeVisible();
 
+    await waitForRequest(2);
     commit('');
-    expect(screen.getByRole('link', { name: 'Flight Delay' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Flight Delay' })).toBeNull();
+    expect(await screen.findByRole('link', { name: 'Flight Delay' })).toBeVisible();
     expect(screen.queryByTestId('member-claims-pagination-pending')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: claims.claims.title })).not.toHaveAttribute(
       'aria-busy',
