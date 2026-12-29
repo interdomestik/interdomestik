@@ -124,7 +124,10 @@ test('member owned cases remain accessible across dashboard, list and mobile acc
   await gotoApp(page, routes.memberClaims(testInfo), testInfo, {
     marker: 'member-claims-table-region',
   });
-  await expect(page.getByTestId('member-claims-table-region')).toBeVisible();
+  // The server streams the list in a hidden holder that goes once the page has its own.
+  const list = page.getByTestId('member-claims-table-region');
+  await expect(list).toHaveCount(1);
+  await expect(list).toBeVisible();
   await expect(page.locator(`a[href="${detailHref}"]`).first()).toBeVisible();
   // The phone's account menu is in the More sheet of the dock.
   await page.getByTestId('role-shell-bottom-nav').getByRole('button').click();
