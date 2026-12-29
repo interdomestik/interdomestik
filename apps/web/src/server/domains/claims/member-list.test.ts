@@ -5,8 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMemberCases } from './member-list';
 import { getMemberCasesQuery } from './member-list-query';
 
-const h = vi.hoisted(() => ({ transaction: vi.fn(), sql: vi.fn() }));
+const h = vi.hoisted(() => ({ admit: vi.fn(), transaction: vi.fn(), sql: vi.fn() }));
 
+vi.mock('@/lib/privacy/require-member-acceptance', () => ({ requireAdmittedMember: h.admit }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: h.transaction,
 }));
@@ -33,27 +34,32 @@ const params = { search: 'Glass', page: 2, perPage: 10, memberBucket: 'office' }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.admit.mockReset().mockResolvedValue({ ok: true, authorized });
   const db = drizzle(h.sql);
   h.transaction.mockImplementation((_authority, read) => Promise.resolve().then(() => read(db)));
 });
 
 describe('member cases reader', () => {
   it('refuses a missing admission before asking the query', async () => {
-    await expect(getMemberCases(null, params)).rejects.toBeInstanceOf(UnauthorizedError);
+    h.admit.mockResolvedValue({ ok: false });
+    await expect(getMemberCases(params)).rejects.toBeInstanceOf(UnauthorizedError);
     expect(getMemberCasesQuery).not.toHaveBeenCalled();
   });
 
   it.each(['agent', 'staff', 'admin', 'unknown'])('refuses a %s session', async role => {
     const user = { ...member, role };
-    const admission = { session: { user }, authority: authorityFor(user) };
-    await expect(getMemberCases(admission, params)).rejects.toBeInstanceOf(UnauthorizedError);
+    h.admit.mockResolvedValue({
+      ok: true,
+      authorized: { session: { user }, authority: authorityFor(user) },
+    });
+    await expect(getMemberCases(params)).rejects.toBeInstanceOf(UnauthorizedError);
     expect(getMemberCasesQuery).not.toHaveBeenCalled();
   });
 
   it.each([{ tenantId: 'tenant-2' }, { userId: 'member-2' }])(
     'refuses a caller-supplied scope %j',
     async scope => {
-      await expect(getMemberCases(authorized, { ...params, ...scope })).rejects.toBeInstanceOf(
+      await expect(getMemberCases({ ...params, ...scope })).rejects.toBeInstanceOf(
         UnauthorizedError
       );
       expect(getMemberCasesQuery).not.toHaveBeenCalled();
@@ -64,9 +70,8 @@ describe('member cases reader', () => {
     'refuses mismatched authority %j without executing SQL',
     async scope => {
       const authority = authorityFor({ ...member, ...scope });
-      await expect(getMemberCases({ session, authority }, params)).rejects.toBeInstanceOf(
-        UnauthorizedError
-      );
+      h.admit.mockResolvedValue({ ok: true, authorized: { session, authority } });
+      await expect(getMemberCases(params)).rejects.toBeInstanceOf(UnauthorizedError);
       expect(h.sql).not.toHaveBeenCalled();
     }
   );
@@ -93,9 +98,10 @@ describe('member cases reader', () => {
       nextRequest,
     });
 
-    const result = await getMemberCases({ session: { user }, authority }, params);
+    h.admit.mockResolvedValue({ ok: true, authorized: { session: { user }, authority } });
+    const result = await getMemberCases(params);
 
-    expect(getMemberCasesQuery).toHaveBeenCalledExactlyOnceWith(authority, {
+    expect(getMemberCasesQuery).toHaveBeenCalledExactlyOnceWith({
       ...params,
       tenantId: user.tenantId,
       role,

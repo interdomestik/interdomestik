@@ -10,14 +10,24 @@ import {
 import {
   readTenantAuthority,
   type TenantAuthority,
+  type TenantAuthorityDescriptor,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { notExists } from 'drizzle-orm';
 import { isMemberUploadRole } from './member-upload-role';
 
-function pendingRequestMember(authority: TenantAuthority) {
-  const { tenantId, accessTenantId, purpose, principal } = readTenantAuthority(authority);
+type PendingRequestScope = Pick<
+  TenantAuthorityDescriptor,
+  'tenantId' | 'accessTenantId' | 'purpose' | 'principal'
+>;
+
+function pendingRequestMember({
+  tenantId,
+  accessTenantId,
+  purpose,
+  principal,
+}: PendingRequestScope) {
   if (
     purpose !== 'session' ||
     tenantId !== accessTenantId ||
@@ -31,9 +41,9 @@ function pendingRequestMember(authority: TenantAuthority) {
 
 export function memberPendingInformationRequests(
   tx: TenantTransaction,
-  authority: TenantAuthority
+  scope: PendingRequestScope
 ) {
-  const member = pendingRequestMember(authority);
+  const member = pendingRequestMember(scope);
   if (!member) return null;
   const { tenantId, principal } = member;
 
@@ -80,10 +90,10 @@ export function memberPendingInformationRequests(
 }
 
 export async function getMemberPendingInformationRequest(authority: TenantAuthority) {
-  if (!pendingRequestMember(authority)) return null;
+  if (!pendingRequestMember(readTenantAuthority(authority))) return null;
   const requests = await withTenantAuthority(
     authority,
-    async tx => (await memberPendingInformationRequests(tx, authority)) ?? []
+    async tx => (await memberPendingInformationRequests(tx, readTenantAuthority(authority))) ?? []
   );
 
   const [request] = requests;

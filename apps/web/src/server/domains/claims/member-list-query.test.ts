@@ -1,12 +1,14 @@
 import type { TenantTransaction } from '@interdomestik/database';
 import { claims } from '@interdomestik/database/schema';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { UnauthorizedError } from '@interdomestik/shared-auth';
 import { getTableColumns } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import { describe, expect, it, vi } from 'vitest';
 import { getMemberCasesQuery } from './member-list-query';
 
-const run = vi.hoisted(() => vi.fn());
+const { admit, run } = vi.hoisted(() => ({ admit: vi.fn(), run: vi.fn() }));
+vi.mock('@/lib/privacy/require-member-acceptance', () => ({ requireAdmittedMember: admit }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({ withTenantAuthority: run }));
 
 const filters = { tenantId: 'tenant_ks', userId: 'member', branchId: null, role: 'member' };
@@ -20,6 +22,8 @@ const createdAt = '2026-12-26 00:00:00';
 const dueAt = '2026-12-29T00:00:00.000Z';
 
 function setup() {
+  admit.mockReset().mockResolvedValue({ ok: true, authorized: { authority } });
+  run.mockClear();
   const query = vi.fn((_sql: string, _params: unknown[]) =>
     Promise.resolve({ rows: [] as unknown[][] })
   );
@@ -83,7 +87,7 @@ describe('member case page and counts', () => {
         query.mockResolvedValueOnce({ rows });
       }
       const started = run.mock.calls.length;
-      const result = await getMemberCasesQuery(authority, {
+      const result = await getMemberCasesQuery({
         ...filters,
         search: title,
         memberBucket,
@@ -121,7 +125,7 @@ describe('member case page and counts', () => {
     for (const rows of [candidates, requests, [full('waiting')], candidates, requests]) {
       query.mockResolvedValueOnce({ rows });
     }
-    const result = await getMemberCasesQuery(authority, { ...filters, search: title, perPage: 1 });
+    const result = await getMemberCasesQuery({ ...filters, search: title, perPage: 1 });
     expect(query).toHaveBeenCalledTimes(5);
     const [statement, params] = query.mock.calls[2];
     expectOwnCase(statement, params);
@@ -171,7 +175,7 @@ describe('member case page and counts', () => {
         : requests;
       query.mockResolvedValueOnce({ rows: nextRequests });
       await expect(
-        getMemberCasesQuery(authority, { ...filters, perPage: 1, page, memberBucket: 'office' })
+        getMemberCasesQuery({ ...filters, perPage: 1, page, memberBucket: 'office' })
       ).rejects.toHaveProperty('name', 'MemberCaseSnapshotChanged');
     }
   );
@@ -180,19 +184,29 @@ describe('member case page and counts', () => {
     const query = setup();
     const failure = new Error('database read failed');
     query.mockRejectedValueOnce(failure);
-    await expect(getMemberCasesQuery(authority, filters)).rejects.toHaveProperty('cause', failure);
+    await expect(getMemberCasesQuery(filters)).rejects.toHaveProperty('cause', failure);
   });
 
-  it('does not execute the member request projection for an ineligible principal', async () => {
+  it('refuses a missing admission before opening the transaction', async () => {
     const query = setup();
-    const staff = mintTestTenantAuthority(filters.tenantId, {
-      userId: 'staff',
-      role: 'staff',
+    admit.mockResolvedValue({ ok: false });
+    await expect(getMemberCasesQuery(filters)).rejects.toBeInstanceOf(UnauthorizedError);
+    expect(admit).toHaveBeenCalledOnce();
+    expect(run).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it.each(['agent', 'staff'])('refuses a %s principal before executing SQL', async role => {
+    const query = setup();
+    const ineligible = mintTestTenantAuthority(filters.tenantId, {
+      userId: role,
+      role,
       purpose: 'session',
     });
-    await expect(
-      getMemberCasesQuery(staff, { ...filters, userId: 'staff', role: 'staff' })
-    ).rejects.toThrow();
+    admit.mockResolvedValue({ ok: true, authorized: { authority: ineligible } });
+    await expect(getMemberCasesQuery({ ...filters, userId: role, role })).rejects.toBeInstanceOf(
+      UnauthorizedError
+    );
     expect(query).not.toHaveBeenCalled();
   });
 
@@ -200,7 +214,9 @@ describe('member case page and counts', () => {
     'refuses an injected scope before executing SQL: %j',
     async scope => {
       const query = setup();
-      await expect(getMemberCasesQuery(authority, { ...filters, ...scope })).rejects.toThrow();
+      await expect(getMemberCasesQuery({ ...filters, ...scope })).rejects.toBeInstanceOf(
+        UnauthorizedError
+      );
       expect(query).not.toHaveBeenCalled();
     }
   );

@@ -108,7 +108,7 @@ afterEach(() => {
 describe('server-rendered member cases', () => {
   it('reads once for the address and renders counts, phase, and rows from that read', async () => {
     await show({ status: 'your-turn', search: 'Glass', page: '2' });
-    expect(mocks.list).toHaveBeenCalledExactlyOnceWith(authorized, {
+    expect(mocks.list).toHaveBeenCalledExactlyOnceWith({
       memberBucket: 'your-turn',
       statusFilter: undefined,
       search: 'Glass',
@@ -176,7 +176,6 @@ describe('server-rendered member cases', () => {
     async page => {
       await show({ page, status: 'unknown' });
       expect(mocks.list).toHaveBeenCalledExactlyOnceWith(
-        authorized,
         expect.objectContaining({
           page: 1,
           memberBucket: undefined,

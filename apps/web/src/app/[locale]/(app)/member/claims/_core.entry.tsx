@@ -34,8 +34,7 @@ export default async function ClaimsPage({ params, searchParams }: ClaimsPagePro
 
   const admission = await requireMemberAcceptancePage();
   if (!admission.ok) return <MemberAcceptanceStep locale={locale} refusal={admission} />;
-  const { session, authority } = admission.authorized;
-  if (!showsMemberList(session.user.role, locale)) return null;
+  if (!showsMemberList(admission.authorized.session.user.role, locale)) return null;
 
   const query = await searchParams;
   const address = parseClaimsListAddress({
@@ -48,17 +47,14 @@ export default async function ClaimsPage({ params, searchParams }: ClaimsPagePro
   let answer: Awaited<ReturnType<typeof getMemberCases>> | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      answer = await getMemberCases(
-        { session, authority },
-        {
-          page,
-          perPage: 10,
-          search,
-          statusFilter,
-          memberBucket,
-          ...(memberExactStatus && { memberExactStatus }),
-        }
-      );
+      answer = await getMemberCases({
+        page,
+        perPage: 10,
+        search,
+        statusFilter,
+        memberBucket,
+        ...(memberExactStatus && { memberExactStatus }),
+      });
       break;
     } catch (error) {
       if (error instanceof MemberCaseSnapshotChanged && attempt < 2) continue;

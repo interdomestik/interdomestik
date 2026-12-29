@@ -8,7 +8,6 @@ import {
   descendants,
   type Declaration,
   type loadInventory,
-  web,
 } from './member-acceptance-inventory.test-support';
 
 import {
@@ -86,20 +85,6 @@ function readerName(target: Declaration) {
   if (!ts.isFunctionDeclaration(decl) && !ts.isVariableDeclaration(decl)) return undefined;
   const { name } = decl;
   return name && ts.isIdentifier(name) ? name.text : name?.getText();
-}
-
-function isMemberCasesReader(ref: Declaration) {
-  return (
-    ref.file === `${web}server/domains/claims/member-list.ts` &&
-    readerName(ref) === 'getMemberCases'
-  );
-}
-
-function isMemberCasesQuery(ref: Declaration) {
-  return (
-    ref.file === `${web}server/domains/claims/member-list-query.ts` &&
-    readerName(ref) === 'getMemberCasesQuery'
-  );
 }
 
 function takesTransaction(
@@ -203,42 +188,9 @@ export function verifyReaderCalls(
   ref: Declaration,
   fail: (message: string) => never
 ) {
-  // The page admits the request. Its named reader forwards that authority into the query.
-  if (isMemberCasesReader(ref)) {
-    verifyMemberCasesForwarding(inventory, ref, fail);
-    return [];
-  }
-  if (isMemberCasesQuery(ref)) return [];
   const uses = inventory.readerCalls(ref, target => isPageReader(inventory, target));
   for (const use of uses) checkCall(inventory, use, fail);
   return uses;
-}
-
-function verifyMemberCasesForwarding(
-  inventory: Inventory,
-  ref: Declaration,
-  fail: (message: string) => never
-) {
-  const [use, ...otherReads] = inventory.readerCalls(ref, target =>
-    isPageReader(inventory, target)
-  );
-  const authority = use?.call.arguments[0];
-  const admission = callableDeclaration(ref.decl)?.parameters[0]?.name;
-  if (
-    !use ||
-    otherReads.length ||
-    !isMemberCasesQuery(use.target) ||
-    !authority ||
-    !ts.isPropertyAccessExpression(authority) ||
-    !ts.isIdentifier(authority.expression) ||
-    authority.name.text !== 'authority' ||
-    !admission ||
-    !ts.isIdentifier(admission) ||
-    inventory.symbolAt(authority.expression) !== inventory.symbolAt(admission)
-  ) {
-    fail('member cases reader must forward its admitted authority directly to the member query');
-  }
-  inventory.assertReaderContext(use.call, () => false);
 }
 
 function staffClaimAuthority(inventory: Inventory, call: ts.CallExpression) {

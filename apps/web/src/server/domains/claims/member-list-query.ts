@@ -1,8 +1,6 @@
+import { requireAdmittedMember } from '@/lib/privacy/require-member-acceptance';
 import { branches, claims, user } from '@interdomestik/database/schema';
-import {
-  readTenantAuthority,
-  type TenantAuthority,
-} from '@interdomestik/database/tenant-authority';
+import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { claimLifecycleStatusSql } from '@interdomestik/domain-claims/claims/lifecycle-read-sql';
 import { memberPendingInformationRequests } from '@interdomestik/domain-claims/claims/member-pending-information-request';
@@ -69,10 +67,14 @@ function sameRequest(a: RequestFacts, b: RequestFacts) {
   );
 }
 
-export function getMemberCasesQuery(authority: TenantAuthority, filters: MemberCasesFilters) {
+export async function getMemberCasesQuery(filters: MemberCasesFilters) {
+  const admission = await requireAdmittedMember();
+  if (!admission.ok) throw new UnauthorizedError();
+  const { authority } = admission.authorized;
   return withTenantAuthority(authority, async tx => {
-    const { tenantId, principal } = readTenantAuthority(authority);
-    const pending = memberPendingInformationRequests(tx, authority);
+    const scope = readTenantAuthority(authority);
+    const { tenantId, principal } = scope;
+    const pending = memberPendingInformationRequests(tx, scope);
     if (!pending || tenantId !== filters.tenantId || principal?.userId !== filters.userId) {
       throw new UnauthorizedError();
     }
