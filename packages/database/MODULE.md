@@ -35,6 +35,14 @@ The command does not read `user_roles`, so a member account with an explicit sta
 Migration 0130 installs the routines and private tables. Migration 0131 grants the two no-login owners the approved column-level product reads with row policies. Four policy dependency tables remain hidden by restrictive policies. The operator and approver use the routines, and role membership is unchanged by the migration.
 `privacy_map` lists every public table and its text-like columns. The command checks that list and the foreign keys of unread product tables against the catalogue. Unclassified entries stop the run with `MAP_INCOMPLETE`. Unread account references appear under `not_read` without querying the tables. Scope traversal repeats until no proof or action changes and raises `SCOPE_LIMIT` if it reaches the pass limit.
 
+### WP-13c slice 1 approval and copy
+
+`privacy_requests` stores the approval state, expiry, scope generation, approved digest and export receipt. `privacy_confirmations` records individually confirmed rows, files and policy values by tenant, request, generation, kind and item key. It uses forced RLS and remains private to the command owner.
+
+Approval and export require separate clearances. Each direct READ COMMITTED call locks the subject account before presenting a challenge to the independent custodian. A separate approver connection records the result against that request, scope generation and step. The command consumes the challenge binding once. An unbound legacy finding cannot clear either step.
+
+The opener cannot approve and the approver cannot export. An approval lasts at most seven days. A successful copy returns the fixed member projection, individually confirmed file information and notices to the data protection officer for redaction and signing. The export receipt and request transition commit together. The client releases the result after confirming that commit.
+
 ## Responsibility
 
 Declares the schema (46 schema files, 99 `pgTable` calls — MEASURED, `rg -c 'pgTable\(' packages/database/src/schema/*.ts` — for 97 table names, because `claim_messages` and `claim_counters` are declared twice, DATA-09), owns the two connection pools, and is the only place that opens a tenant transaction with the row-security settings. It also owns migrations, seeds, the seed-target guard and the pilot switch settings.

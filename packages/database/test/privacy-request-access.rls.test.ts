@@ -22,6 +22,13 @@ import {
   type Request,
 } from './privacy-request.fixture';
 import { neighbour, subject, tenant } from './privacy-rights.fixture';
+import {
+  matchesTheFixedExportPartNames,
+  ownerLocksStayScoped,
+  protectedGrantSourcesStayClosed,
+  rejectsTheSamePerson,
+  rejectsUnapprovedLogins,
+} from './privacy-request-approval.proofs';
 
 const refused = (work: Promise<unknown>, code: string, message?: string) =>
   assert.rejects(work, (error: postgres.PostgresError) => {
@@ -43,8 +50,11 @@ async function refusesOtherPeople({ admin, operator, approver }: Bench) {
       and not r.rolsuper and p.proowner <> r.oid and r.rolname !~ '^privacy_(operator|approver)_'
       and has_function_privilege(r.oid, p.oid, 'EXECUTE')`;
   assert.deepEqual(callable, [
+    'interdomestik_privacy_approver privacy_approve',
+    'interdomestik_privacy_approver privacy_record_role_check',
     'interdomestik_privacy_approver privacy_record_role_check',
     'interdomestik_privacy_approver privacy_review',
+    'interdomestik_privacy_operator privacy_export',
     'interdomestik_privacy_operator privacy_open',
     'interdomestik_privacy_operator privacy_review',
     'interdomestik_privacy_owner privacy_file_holders',
@@ -204,6 +214,26 @@ test('two people with a privacy role may ask, under conditions', async t => {
       await t.test(name, () => step(bench));
     });
   });
+});
+
+test('approval and export are callable only by the designated roles', async t => {
+  await withPrivacyBench(t, 'privacy_entry_grants', rejectsUnapprovedLogins);
+});
+
+test('the same personal login cannot approve its request or export its approval', async t => {
+  await withPrivacyBench(t, 'privacy_same_login', rejectsTheSamePerson);
+});
+
+test('the approval lock reaches its own account and admits no product mutation', async t => {
+  await withPrivacyBench(t, 'privacy_lock_rights', ownerLocksStayScoped);
+});
+
+test('the explicit grant key is enforced and protected sources stay closed', async t => {
+  await withPrivacyBench(t, 'privacy_grant_sources', protectedGrantSourcesStayClosed);
+});
+
+test('the copy names the fixed runbook parts, files and notices', async t => {
+  await withPrivacyBench(t, 'privacy_copy_parts', matchesTheFixedExportPartNames);
 });
 
 test('at migration 0130, the command reads no product table', async t => {

@@ -6,6 +6,7 @@ export type DisposableClientOptions = Readonly<{
   applicationName: string;
   max?: number;
   connectTimeout?: number;
+  onNotice?: (notice: postgres.Notice) => void;
 }>;
 
 export type DisposableClient = postgres.Sql;
@@ -45,7 +46,7 @@ export function openDisposableClient(
     max: options.max ?? 1,
     connect_timeout: options.connectTimeout ?? 10,
     debug: false,
-    onnotice: () => {},
+    onnotice: options.onNotice ?? (() => {}),
     connection: { application_name: options.applicationName },
   });
 }

@@ -23,6 +23,12 @@ export type Line = Readonly<{
   n: number | null;
   facts: Record<string, unknown> | null;
 }>;
+type PrivacyCapability = 'operator' | 'approver';
+type CommandConnection = (
+  onNotice: (notice: postgres.Notice) => void,
+  work: (client: postgres.Sql) => Promise<void>
+) => Promise<void>;
+
 export type Bench = Readonly<{
   url: URL;
   admin: postgres.Sql;
@@ -30,6 +36,7 @@ export type Bench = Readonly<{
   approver: postgres.Sql;
   /** A second superuser connection: it holds a lock while `admin` looks on. */
   second: postgres.Sql;
+  commandConnection: Record<PrivacyCapability, CommandConnection>;
 }>;
 
 export const digest = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -190,8 +197,8 @@ export async function assertMapRefusal(
 async function withLogin(
   admin: postgres.Sql,
   url: URL,
-  capability: 'operator' | 'approver',
-  work: (client: postgres.Sql) => Promise<void>
+  capability: PrivacyCapability,
+  work: (client: postgres.Sql, commandConnection: CommandConnection) => Promise<void>
 ) {
   const role = `privacy_${capability}_${randomBytes(6).toString('hex')}`;
   const password = randomUUID();
@@ -205,7 +212,15 @@ async function withLogin(
       await admin.unsafe(
         `grant interdomestik_privacy_${capability} to ${quoteIdentifier(role)} with inherit true, set false`
       );
-      await withDisposableClient(login.toString(), { applicationName: role }, work);
+      const commandConnection: CommandConnection = (onNotice, run) =>
+        withDisposableClient(
+          login.toString(),
+          { applicationName: `${role}_command`, onNotice },
+          run
+        );
+      await withDisposableClient(login.toString(), { applicationName: role }, client =>
+        work(client, commandConnection)
+      );
     },
     async () => {
       await admin.unsafe(`drop role ${quoteIdentifier(role)}`);
@@ -214,18 +229,18 @@ async function withLogin(
   );
 }
 
-/** A migrated scratch database with two tenants. `approvedRights` false stops at migration 0130. */
+/** A migrated scratch database with two tenants; false preserves the original 0130 fixture. */
 export async function withPrivacyBench(
   t: TestContext,
   prefix: string,
   work: (bench: Bench) => Promise<void>,
-  approvedRights = true
+  prefixAt: boolean | '0133_wp11_delivery_outcomes' = true
 ) {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
   await withScratchDatabase(prefix, async (admin, _, url) => {
-    if (approvedRights) await migrateJournal(admin, migrations);
-    else await migrateJournalThrough(admin, migrations, '0130_wp13c_privacy_requests');
+    if (prefixAt === true) await migrateJournal(admin, migrations);
+    else await migrateJournalThrough(admin, migrations, prefixAt || '0130_wp13c_privacy_requests');
     await seedPrivacyRights(admin);
     const now = new Date().toISOString();
     await add(admin, [
@@ -241,10 +256,17 @@ export async function withPrivacyBench(
         updatedAt: now,
       },
     ]);
-    await withLogin(admin, url, 'operator', operator =>
-      withLogin(admin, url, 'approver', approver =>
+    await withLogin(admin, url, 'operator', (operator, exportConnection) =>
+      withLogin(admin, url, 'approver', (approver, approvalConnection) =>
         withDisposableClient(url.toString(), { applicationName: 'privacy_second' }, second =>
-          work({ url, admin, operator, approver, second })
+          work({
+            url,
+            admin,
+            operator,
+            approver,
+            second,
+            commandConnection: { operator: exportConnection, approver: approvalConnection },
+          })
         )
       )
     );

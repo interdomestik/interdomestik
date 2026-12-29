@@ -18,6 +18,8 @@ import {
   type Line,
 } from './privacy-request.fixture';
 import { subject, tenant } from './privacy-rights.fixture';
+import { rejectsOpenTransactions } from './privacy-request-approval.proofs';
+import { proveBothSteps } from './privacy-request-order.proofs';
 
 const pointOf = (lines: readonly Line[]) =>
   lines.find(
@@ -235,29 +237,43 @@ async function loginOfActivity(admin: postgres.Sql, capability: string) {
   return login;
 }
 
-test('a member account with a staff grant leaves a named point open', async t => {
-  await withPrivacyBench(t, 'privacy_roles', async bench => {
-    await add(bench.admin, [
-      'user_roles',
-      { id: 'grant-of-subject', tenant_id: tenant, user_id: subject.user, role: 'staff' },
-    ]);
-    const steps: [string, (bench: Bench) => Promise<void>][] = [
-      ['71: the review says that the point is open and the table not read', theReviewSaysItIsOpen],
-      ['71: zero and then one is open; a finding is stored', theLatestResultCounts],
-      ['71: a check of an earlier scope or step does not count', oneCheckOpensOneStepOfOneScope],
-      ['71: the login that opened the request does not clear it', theOpenerDoesNotClear],
-      ['71: a finding that comes during a scope', aFindingDuringAScope],
-      [
-        'a finding survives the old lock timeout and a review rollback',
-        aFindingOutlastsARolledBackReview,
-      ],
-      [
-        'revoking the last staff grant leaves a catalogue-listed role version',
-        aRevokedLastGrantLeavesAnUnreadReference,
-      ],
-    ];
-    await runSequentially(steps, async ([name, step]) => {
-      await t.test(name, () => step(bench));
-    });
-  });
+test('through 0133 a member account with a staff grant leaves a named point open', async t => {
+  await withPrivacyBench(
+    t,
+    'privacy_roles',
+    async bench => {
+      await add(bench.admin, [
+        'user_roles',
+        { id: 'grant-of-subject', tenant_id: tenant, user_id: subject.user, role: 'staff' },
+      ]);
+      const steps: [string, (bench: Bench) => Promise<void>][] = [
+        [
+          '71: the review says that the point is open and the table not read',
+          theReviewSaysItIsOpen,
+        ],
+        ['71: zero and then one is open; a finding is stored', theLatestResultCounts],
+        ['71: a check of an earlier scope or step does not count', oneCheckOpensOneStepOfOneScope],
+        ['71: the login that opened the request does not clear it', theOpenerDoesNotClear],
+        ['71: a finding that comes during a scope', aFindingDuringAScope],
+        [
+          'a finding survives the old lock timeout and a review rollback',
+          aFindingOutlastsARolledBackReview,
+        ],
+        [
+          'revoking the last staff grant leaves a catalogue-listed role version',
+          aRevokedLastGrantLeavesAnUnreadReference,
+        ],
+      ];
+      await runSequentially(steps, async ([name, step]) => {
+        await t.test(name, () => step(bench));
+      });
+    },
+    '0133_wp11_delivery_outcomes'
+  );
 });
+
+test('approval and export refuse a session inside an existing transaction or savepoint', async t => {
+  await withPrivacyBench(t, 'privacy_open_transaction', rejectsOpenTransactions);
+});
+
+test('approval and export protect the account through a fresh role check', proveBothSteps);
