@@ -1,8 +1,4 @@
 import { ArrowRight, FileText } from 'lucide-react';
-import {
-  SECTION_DOCUMENTS,
-  SECTION_REQUESTS,
-} from '@/features/staff/claims/components/staff-claim-workspace-view';
 import styles from './staff-queue-workspace.module.css';
 import { useTranslations } from 'next-intl';
 import { CaseRow } from '@/components/office/case-table';
@@ -15,7 +11,7 @@ import type { AssignedClaimAttention, StaffClaimsListItem } from '@interdomestik
 import {
   getOverdueFollowUp,
   StaffCaseNextStep,
-  staffDeadlineSection,
+  staffQueueStepDestination,
 } from './staff-case-next-step';
 import { caseDetail, StaffPhase } from './staff-claims-row-facts';
 
@@ -133,6 +129,21 @@ function StaffAssignment({
   );
 }
 
+function staffRowLink(
+  caseHref: string | null,
+  picture: boolean | undefined,
+  closed: boolean,
+  attention: AssignedClaimAttention | null,
+  assigned: boolean
+) {
+  if (!caseHref || !picture || closed) return null;
+  const destination = assigned && attention ? staffQueueStepDestination(attention) : null;
+  return {
+    href: destination ? `${caseHref}#${destination.id}` : caseHref,
+    label: destination?.label ?? 'staff_queue.picture.open_follow_up',
+  };
+}
+
 export function StaffClaimsRow({
   attention,
   claim,
@@ -158,27 +169,13 @@ export function StaffClaimsRow({
   const assignment = getAssignmentStateLabel(claim, currentStaffId, tClaims);
   const closed = claim.status === 'resolved' || claim.status === 'rejected';
   const memberName = claim.memberName || unavailable;
-  const registerTask = attention?.task === 'register';
-  const taskSection = nextTaskSection();
-  const taskHref = picture && !closed && caseHref ? linkToTask(caseHref) : null;
-  const taskLabel = nextTaskLabel();
-
-  function nextTaskSection() {
-    if (registerTask) return staffDeadlineSection(attention?.deadline?.source ?? 'case_register');
-    if (memberTurn) return SECTION_REQUESTS;
-    return attention?.nextActor === 'staff' ? SECTION_DOCUMENTS : null;
-  }
-
-  function linkToTask(href: string) {
-    return taskSection ? `${href}#${taskSection}` : href;
-  }
-
-  function nextTaskLabel() {
-    if (taskSection === SECTION_REQUESTS) return 'staff_queue.picture.open_request';
-    return taskSection === SECTION_DOCUMENTS
-      ? 'staff_queue.picture.open_documents'
-      : 'staff_queue.picture.open_follow_up';
-  }
+  const taskLink = staffRowLink(
+    caseHref,
+    picture,
+    closed,
+    attention,
+    mine && claim.status !== 'draft'
+  );
 
   const assignmentDetail = () => {
     if (picture) {
@@ -223,18 +220,18 @@ export function StaffClaimsRow({
     <CaseRow
       testId="staff-claims-row"
       closed={closed}
-      cellTestIds={taskHref ? { action: 'staff-claims-task-link' } : undefined}
+      cellTestIds={taskLink ? { action: 'staff-claims-task-link' } : undefined}
       action={
-        taskHref ? (
+        taskLink ? (
           <Link
             className={styles.rowAction}
-            href={taskHref}
+            href={taskLink.href}
             prefetch={false}
             data-testid="staff-claims-view"
             aria-describedby={followUp?.id}
           >
             <FileText aria-hidden="true" />
-            <span>{tClaims(taskLabel)}</span>
+            <span>{tClaims(taskLink.label)}</span>
             <ArrowRight aria-hidden="true" />
           </Link>
         ) : undefined
@@ -245,7 +242,7 @@ export function StaffClaimsRow({
         <StaffCaseTitle
           claim={claim}
           heading={Heading}
-          href={taskHref ? null : caseHref}
+          href={taskLink ? null : caseHref}
           followUpId={followUp?.id}
           myAssignment={mine ? assignment : undefined}
         />

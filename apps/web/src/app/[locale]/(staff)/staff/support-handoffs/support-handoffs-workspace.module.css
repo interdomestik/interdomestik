@@ -46,6 +46,12 @@
   line-height: 1.5;
 }
 
+.queue :global([data-testid='staff-support-handoff-claim-link']) {
+  min-inline-size: 2.75rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .queue :global([data-testid='staff-support-handoff-detail-panel']) {
   background: hsl(var(--background));
   border-color: hsl(var(--border-strong));
@@ -129,5 +135,54 @@
   .queue,
   .queue :global([data-testid='staff-support-handoffs-row']) {
     border-color: CanvasText;
+  }
+}
+
+.filterToggle {
+  display: none;
+}
+
+@media (width < 44rem) {
+  .filterToggle {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    inline-size: 100%;
+    min-block-size: 2.75rem;
+    padding-inline: 1rem;
+    border: 1px solid hsl(var(--border-strong));
+    border-radius: 1rem;
+    background: hsl(var(--surface));
+    text-align: start;
+  }
+
+  .filterToggle svg {
+    margin-inline-start: auto;
+    flex: none;
+  }
+
+  .filterToggle[aria-expanded='true'] svg {
+    rotate: 180deg;
+  }
+
+  .filters[data-disclosed='false'] {
+    display: none;
+  }
+
+  .filters[data-disclosed='true'] {
+    margin-block-start: 0.5rem;
+  }
+
+  .filters :is(input, button, a) {
+    min-block-size: 2.75rem;
+    white-space: normal;
+  }
+
+  .heading {
+    padding-block: 0.75rem;
+  }
+
+  .heading h1 {
+    margin-block-end: 0;
   }
 }
