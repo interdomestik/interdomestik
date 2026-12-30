@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { dropWriteAnswer } from './held-answer.fixture';
 import {
   committedEffects,
   expect,
@@ -109,26 +110,21 @@ if (managedRun) {
     test('recovers a lost decision by checking the outcome, with no second decision', async ({
       openAs,
       tenant,
-    }) => {
+    }, info) => {
       await submit(openAs, syntheticSheet(tenant, 5));
       const page = await openAs('decider', SCREEN);
       const detail = await openList(page);
       await detail.getByTestId('import-review-approve').click();
       const dialog = page.getByTestId('import-review-dialog');
       const before = await committedEffects();
-      // Confirming asks for a proof first and then decides: the lost answer is the one that commits.
-      let dropped = false;
-      await page.route('**/*', async route => {
-        if (dropped || !isAction(route.request())) return route.fallback();
-        const response = await route.fetch();
-        const { receipts } = await committedEffects();
-        if (receipts === before.receipts) return route.fulfill({ response });
-        dropped = true;
-        return route.abort('connectionreset');
-      });
-      await dialog.getByTestId('import-review-confirm').click();
       const unknown = region(page).getByTestId('import-review-unknown');
-      await expect(unknown).toBeVisible();
+      // Confirming asks for a proof first and then decides: the lost answer is the one that commits.
+      await dropWriteAnswer(page, info, 'Record the decision and drop its answer', {
+        matches: route => isAction(route.request()),
+        committed: async () => (await committedEffects()).receipts !== before.receipts,
+        submit: () => dialog.getByTestId('import-review-confirm').click(),
+        expectMessage: () => expect(unknown).toBeVisible(),
+      });
       const committed = await committedEffects();
       expect(committed).toEqual({
         ...before,
