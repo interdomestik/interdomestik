@@ -10,9 +10,11 @@ export function ClaimReceivedDocumentPicker({
   claimId,
   selection,
   onSelectionChange,
+  single = false,
 }: Readonly<{
   claimId: string;
   selection: RegisterDocument[];
+  single?: boolean;
   onSelectionChange: (documents: RegisterDocument[]) => void;
 }>) {
   const t = useTranslations('staff-correspondence.inbound');
@@ -40,8 +42,9 @@ export function ClaimReceivedDocumentPicker({
     });
   }
 
+  const limit = single ? 1 : 20;
   function change(document: RegisterDocument, checked: boolean) {
-    if (checked && selection.length < 20) onSelectionChange([...selection, document]);
+    if (checked && selection.length < limit) onSelectionChange([...selection, document]);
     if (!checked) onSelectionChange(selection.filter(item => item.id !== document.id));
   }
 
@@ -52,7 +55,7 @@ export function ClaimReceivedDocumentPicker({
         <ul aria-label={t('selection')}>
           {selection.map(document => (
             <li key={document.id}>
-              <label>
+              <label className={single ? 'flex min-h-11 items-center gap-2 break-all' : undefined}>
                 <input type="checkbox" checked onChange={() => change(document, false)} />{' '}
                 {document.name}
               </label>
@@ -64,11 +67,14 @@ export function ClaimReceivedDocumentPicker({
       {page?.documents
         .filter(document => !selection.some(item => item.id === document.id))
         .map(document => (
-          <label key={document.id}>
+          <label
+            key={document.id}
+            className={single ? 'flex min-h-11 items-center gap-2 break-all' : undefined}
+          >
             <input
               type="checkbox"
               checked={false}
-              disabled={selection.length >= 20}
+              disabled={selection.length >= limit}
               onChange={event => change(document, event.currentTarget.checked)}
             />{' '}
             {document.name}
