@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   after: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('@interdomestik/domain-communications/auth-delivery', () => ({
 
 import { buildAuthProviders } from './providers';
 import { withSignInMailBinding } from './mail-delivery-binding';
+import { SIGN_IN_CODE_TTL_MS, withOtpIssuanceStart } from './otp-issuance-clock';
 
 type OtpPluginConfig = {
   allowedAttempts?: number;
@@ -49,9 +51,13 @@ describe('IDA-UI03a0b2 deferred OTP provider', () => {
     vi.stubEnv('OTP_CONTENT_FREE_LOGGING', '1');
     mocks.callbacks.length = 0;
     mocks.after.mockImplementation((callback: () => Promise<void> | void) => {
-      mocks.callbacks.push(callback);
+      mocks.callbacks.push(AsyncLocalStorage.bind(callback));
     });
     mocks.send.mockResolvedValue({ success: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it('C17 configures the frozen verifier and registers delivery without awaiting it', async () => {
@@ -73,6 +79,10 @@ describe('IDA-UI03a0b2 deferred OTP provider', () => {
     );
     expect(mocks.after).toHaveBeenCalledOnce();
     expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it('keeps the issuance clock duration equal to the configured OTP lifetime', () => {
+    expect(plugin().expiresIn).toBe(SIGN_IN_CODE_TTL_MS / 1_000);
   });
 
   it('C18 schedules one delivery for each sign-in callback passed by Better Auth', async () => {
@@ -144,10 +154,12 @@ describe('IDA-UI03a0b2 deferred OTP provider', () => {
     async subject => {
       const email = 'registered@example.com';
       const config = plugin();
-      await withSignInMailBinding({ tenantId: 'tenant_mk', subject, email }, async () => {
-        await config.sendVerificationOTP({ email, otp: '123456', type: 'sign-in' });
-        await config.sendVerificationOTP({ email, otp: '123456', type: 'sign-in' });
-      });
+      await withOtpIssuanceStart(Date.now(), () =>
+        withSignInMailBinding({ tenantId: 'tenant_mk', subject, email }, async () => {
+          await config.sendVerificationOTP({ email, otp: '123456', type: 'sign-in' });
+          await config.sendVerificationOTP({ email, otp: '123456', type: 'sign-in' });
+        })
+      );
       expect(mocks.deliver).not.toHaveBeenCalled();
       await mocks.callbacks[1]?.();
       await mocks.callbacks[0]?.();
@@ -164,6 +176,40 @@ describe('IDA-UI03a0b2 deferred OTP provider', () => {
       expect(mocks.send).not.toHaveBeenCalled();
     }
   );
+
+  it('keeps an earlier deadline received by the deferred callback', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000);
+    const email = 'registered@example.com';
+    await withOtpIssuanceStart(2_000, () =>
+      withSignInMailBinding({ tenantId: 'tenant_mk', subject: 'member-1', email }, () =>
+        plugin().sendVerificationOTP({ email, otp: '123456', type: 'sign-in' })
+      )
+    );
+    await mocks.callbacks[0]?.();
+    expect(mocks.deliver).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ expiresAt: 301_000 })
+    );
+  });
+
+  it('refuses a bound callback without an issuance start and logs one content-free incident', async () => {
+    const email = 'registered@example.com';
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await withSignInMailBinding({ tenantId: 'tenant_mk', subject: 'member-1', email }, () =>
+        plugin().sendVerificationOTP({ email, otp: '123456', type: 'sign-in' })
+      );
+      await mocks.callbacks[0]?.();
+      expect(mocks.deliver).not.toHaveBeenCalled();
+      expect(mocks.send).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledExactlyOnceWith('Auth mail delivery incident', {
+        kind: 'sign_in_code',
+        reason: 'issuance_start_missing',
+      });
+    } finally {
+      log.mockRestore();
+    }
+  });
 
   it('does not reserve or send if the callback mailbox differs from the admission', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});

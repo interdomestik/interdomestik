@@ -37,7 +37,7 @@ token together before enrolling credentials and opening access. A role change in
 
 ## Tenant boundary
 
-WP-11 binds mail delivery to the exact released reset account, the admitted sign-in dispatch, or the committed activation account and event. The registered delivery capability expires after five minutes and gives communications access to one saved language and one outcome. Public issuance keeps its existing waits. Unbound callbacks outside these admissions retain their existing mail path.
+WP-11 binds mail delivery to the exact released reset account, the admitted sign-in dispatch and its issuance start, or the committed activation account and event. The registered delivery capability expires after five minutes and gives communications access to one saved language and one outcome. Public issuance keeps its existing waits. Unbound callbacks outside these admissions retain their existing mail path.
 
 The tenant enters from the host (`lib/proxy-resolve.ts` into `proxy-logic.ts:9`) for pages, and from the session's authority for data (`lib/tenant-authority.server.ts:27-47`). R1 ruled the proxy out as a tenant source: it sets no trusted tenant header and does not see `/api` (`A/modules/tenancy.md:150`; `proxy.ts:8-10`). Header hardening therefore does not apply to `/api` either (**SEC-07**, `A/modules/security.md:147`). Identity lookups by e-mail use the privileged pool (`lib/auth/tenant-lookup.ts:7-16`, ruled out as a leak, `A/modules/tenancy.md:152`).
 

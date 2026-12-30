@@ -47,7 +47,6 @@ type AuthMail = Mail & {
 const unknownAcceptance = { state: 'unconfirmed', causeCode: 'acceptance_unknown' } as const;
 const expired = { state: 'skipped', causeCode: 'expired' } as const;
 const FINISH_AND_READBACK_RESERVE_MS = 5_000;
-const SIGN_IN_CODE_MIN_USABLE_LIFE_MS = 60_000;
 
 function disposition(
   outcome: Pick<NonNullable<Stored>, 'state' | 'causeCode'> | undefined
@@ -131,6 +130,7 @@ async function sendAuthorized(
     const result = await sendEmailOutcome(transport, mail.email, template, {
       idempotencyKey: mail.scope.id,
       timeoutMs,
+      deadlineMs: mail.expiresAt,
       automatedCatcher: true,
     });
     if (result?.ok === true && result.transport === transport)
@@ -143,6 +143,7 @@ async function sendAuthorized(
       return unknownAcceptance;
     }
     if (result.code === 'email_suppressed') return { state: 'skipped', causeCode: 'suppressed' };
+    if (result.code === 'transport_deadline_elapsed') return expired;
     const causeCode = safeFailureCause(result.code);
     return causeCode === 'transport_unavailable' || causeCode === 'provider_refused'
       ? { state: 'failed', causeCode }
@@ -226,12 +227,7 @@ async function dispatchMail(
 
 export async function deliverAuthMail(input: AuthMail): Promise<AuthMailResult> {
   const scope = Object.freeze({ ...input.scope });
-  // The OTP callback's expiresAt is an upper bound. Better Auth sets expiry before invoking it.
-  const expiresAt =
-    scope.kind === 'sign_in_code'
-      ? input.expiresAt - SIGN_IN_CODE_MIN_USABLE_LIFE_MS
-      : input.expiresAt;
-  const mail = { ...input, scope, expiresAt };
+  const mail = { ...input, scope };
   const delivery = openDelivery(scope);
   if (mail.reservation) {
     if (!hasBoundDeliveryReservation(mail.reservation, { ...scope, channel: 'email' })) {

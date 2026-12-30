@@ -20,7 +20,7 @@ The package handles messages, notifications, and email and Web Push delivery.
 
 The internal `src/claim-mail/catalogues` directory defines the copy keys and requires text in all five locales for each key. It provides the copy for localized claim emails rendered from supplied facts. Restricted member messages use generic copy. Staff messages use a claim number, a catalogue category and a link.
 
-`./email` exposes `sendEmailOutcome` and `./push` exposes `sendPushOutcome` for the delivery record. Each call uses one named provider and returns a typed outcome within the caller's timeout with a sanitized error code on failure. `./email` also exports `configuredEmailTransports`.
+`./email` exposes `sendEmailOutcome` and `./push` exposes `sendPushOutcome` for the delivery record. Each call targets one named provider and returns a typed outcome within the caller's timeout with a sanitized error code on failure. Email accepts an optional absolute deadline that prevents provider entry at or after that time. `./email` also exports `configuredEmailTransports`.
 
 `src/email-transport.ts` owns transport configuration and the single-transport email outcome path.
 

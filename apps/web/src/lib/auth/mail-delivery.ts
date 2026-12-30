@@ -13,6 +13,7 @@ import type {
   MailAccount,
   readSignInMailBinding,
 } from './mail-delivery-binding';
+import { readOtpIssuanceStart, SIGN_IN_CODE_TTL_MS } from './otp-issuance-clock';
 
 export function authMailId(
   tenantId: string,
@@ -115,6 +116,16 @@ export function boundOtpTask(
       });
       return 'failed';
     }
+    const startedAt = readOtpIssuanceStart();
+    if (startedAt === undefined) {
+      console.error('Auth mail delivery incident', {
+        kind: 'sign_in_code',
+        reason: 'issuance_start_missing',
+      });
+      return 'failed';
+    }
+    // Better Auth sets its expiry inside the handler, before it invokes the callback.
+    const deadline = Math.min(expiresAt, startedAt + SIGN_IN_CODE_TTL_MS);
     const id = otpIssuances.get(binding) ?? randomUUID();
     otpIssuances.set(binding, id);
     const localeHint =
@@ -124,7 +135,7 @@ export function boundOtpTask(
     return deliverAuthMail({
       scope: { tenantId: binding.tenantId, subject: binding.subject, id, kind: 'sign_in_code' },
       email,
-      expiresAt,
+      expiresAt: deadline,
       localeHint,
       render: saved => renderSignInOtpEmail(otp, saved),
     });

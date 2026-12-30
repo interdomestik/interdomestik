@@ -86,7 +86,7 @@ describe('WP-11 auth mail delivery', () => {
     expect(mock.locale).toHaveBeenCalledWith({}, scope.tenantId, scope.subject);
     expect(mail.render).toHaveBeenCalledWith('mk');
     expect(mock.authorize).toHaveBeenCalledBefore(mock.send);
-    expect(mock.authorize.mock.calls[0]?.[2]).toBe(new Date(240_000).toISOString());
+    expect(mock.authorize.mock.calls[0]?.[2]).toBe(new Date(mail.expiresAt).toISOString());
     expect(mock.send).toHaveBeenCalledExactlyOnceWith(
       'smtp',
       mail.email,
@@ -132,7 +132,7 @@ describe('WP-11 auth mail delivery', () => {
 
   it('skips a code delivered at second 301 after a two-second issuance-to-callback delay', async () => {
     vi.setSystemTime(2_000);
-    const mail = setup();
+    const mail = { ...setup(), expiresAt: 300_000 };
     vi.setSystemTime(301_000);
     await expect(deliverAuthMail(mail)).resolves.toBe('failed');
     expect(mock.authorize).not.toHaveBeenCalled();
