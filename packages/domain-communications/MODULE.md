@@ -2,6 +2,8 @@
 
 ## WP-11 outcome store
 
+`./auth-delivery` runs one credential email with a tenant, subject, operation and outcome binding. Only its outcome store runs the restricted transaction. It resolves the stored recipient locale, saves the dispatch authorization before calling one provider, and reads a lost finish back by ID. It records no additional audit row from this capability. An uncertain result holds the delivery for review.
+
 The notification delivery export owns reservation, authorization, completion and safe projection of outcome records. Migration 0133 enforces uniqueness on the pair of required tenant and delivery IDs. Only the winning reservation may authorize one provider call, after commit. Claim delivery records keep their original keys and may repeat only after proven non-send.
 
 Claim deliveries store `dispatch_authorized` in `last_error_code` in the same committed write as the transport. The failed list and redrive exclude uncertainty, and the unconfirmed list shows expired authorized leases and failed rows held for reconciliation.
@@ -10,13 +12,21 @@ Before 0133 and before any application rollback, close and drain dispatch, the f
 
 Cash decisions reserve their email outcomes in the decision transaction and render with the recipient's stored locale. Needs-info uses the restricted payment notice catalogue. Rejection mail requires its existing inbox write to succeed. A failed prerequisite is recorded as `preparation_failed` on the email outcome. The shared finish writes one system audit in the caller's transaction when it stores a failed, skipped or unconfirmed outcome. Clock projections are read-only. The first stored `schedule_expired` or `finish_missing` end uses the same audit path.
 
+Migration 0133 permits email rows for `password_reset`, `sign_in_code` and `activation`. Verification email needs its own kind in a later migration. Public reset and sign-in code mail use the store in their existing deferred tasks. The two recovery sends use the validated action locale and complete before their action replies. Abandoned reservations and expired dispatch leases both appear in the Unconfirmed view as `finish_missing`.
+
+If two requests for one mailbox generate the same sign-in code and the second starts and deletes between the first request's expiry calculation and insert, the second mail can show as sent after the stored code expires by less than the time between the two starts, and sign-in rejects the code.
+
+A deferred reset task that runs about an hour late can send a link after the stored token expires because its delivery window starts in the callback, so the delivery shows as sent and password reset rejects the link.
+
+A difference above five seconds between the database and application clocks, a stall after provider entry, or a stall that uses up the lease before provider entry can leave a row dispatching, which the administrator's Unconfirmed list shows after two minutes as `finish_missing`, with `finish_write_failed` logged on a refused finish and `finish_read_failed` only if readback throws.
+
 The package handles messages, notifications, and email and Web Push delivery.
 
 ## WP-11 preparation
 
 The internal `src/claim-mail/catalogues` directory defines the copy keys and requires text in all five locales for each key. It provides the copy for localized claim emails rendered from supplied facts. Restricted member messages use generic copy. Staff messages use a claim number, a catalogue category and a link.
 
-`./email` exposes `sendEmailOutcome` and `./push` exposes `sendPushOutcome` for the delivery record. Each call uses one named provider and returns a typed outcome within the caller's timeout with a sanitized error code on failure. `./email` also exports `configuredEmailTransports`.
+`./email` exposes `sendEmailOutcome` and `./push` exposes `sendPushOutcome` for the delivery record. Each call targets one named provider and returns a typed outcome within the caller's timeout with a sanitized error code on failure. Email accepts an optional absolute deadline that prevents provider entry at or after that time. `./email` also exports `configuredEmailTransports`.
 
 `src/email-transport.ts` owns transport configuration and the single-transport email outcome path.
 

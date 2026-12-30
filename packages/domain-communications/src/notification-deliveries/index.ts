@@ -24,6 +24,7 @@ export { enqueueOfficeAgentContactNotification } from './office-agent-contact';
 export {
   authorizeDeliveryOutcome,
   finishDeliveryOutcome,
+  hasHeldActivationResend,
   projectDeliveryOutcomes,
   readDeliveryOutcome,
   reserveDeliveryOutcome,

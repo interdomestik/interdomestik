@@ -94,7 +94,7 @@ describe('email module import boundary', () => {
     expect(error.mock.calls).toEqual([['[auth][email-otp] deferred_delivery_failure']]);
   });
 
-  it('waits for the reset sender after importing email and passes unchanged arguments', async () => {
+  it('waits for the reset sender and forwards the original address, link and issuance', async () => {
     let resolve!: () => void;
     mocks.reset.mockReturnValue(
       new Promise<void>(done => {
@@ -115,7 +115,10 @@ describe('email module import boundary', () => {
       });
     await vi.waitFor(() => expect(mocks.reset).toHaveBeenCalledOnce());
     expect(mocks.evaluated).toHaveBeenCalledOnce();
-    expect(mocks.reset).toHaveBeenCalledWith(message.email, 'https://ida.test/reset/synthetic');
+    expect(mocks.reset).toHaveBeenCalledWith(message.email, 'https://ida.test/reset/synthetic', {
+      account: null,
+      event: 'synthetic',
+    });
     expect(settled).toBe(false);
     resolve();
     await reset;

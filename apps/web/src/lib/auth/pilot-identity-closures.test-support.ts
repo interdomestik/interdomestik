@@ -23,7 +23,10 @@ const wiring = vi.hoisted(() => ({
   handler: vi.fn(),
   getSession: vi.fn(),
   revokeSession: vi.fn(),
-  sendSignInOtpEmail: vi.fn(() => Promise.resolve({ success: true })),
+  sendSignInOtpEmail: vi.fn<typeof import('@/lib/email').sendSignInOtpEmail>().mockResolvedValue({
+    success: true,
+    id: 'pilot-contract-mail',
+  }),
   sendPasswordResetEmail: vi.fn<(email: string, link: string) => Promise<void>>(),
   after: [] as Array<() => Promise<unknown> | void>,
 }));
@@ -45,6 +48,12 @@ vi.mock('@/lib/email', () => ({
   normalizeSignInOtpLocale: () => 'en',
   sendSignInOtpEmail: wiring.sendSignInOtpEmail,
   sendPasswordResetEmail: wiring.sendPasswordResetEmail,
+}));
+vi.mock('./mail-delivery', () => ({
+  boundOtpTask: (_binding: unknown, email: string, code: string) => async () => {
+    await wiring.sendSignInOtpEmail(email, code);
+    return 'sent';
+  },
 }));
 
 const session = {

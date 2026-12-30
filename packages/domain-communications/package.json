@@ -17,6 +17,7 @@
     "./messages/send": "./src/messages/send.ts",
     "./messages/schemas": "./src/messages/schemas.ts",
     "./notification-deliveries": "./src/notification-deliveries/index.ts",
+    "./auth-delivery": "./src/auth-delivery.ts",
     "./notification-deliveries/worker": "./src/notification-deliveries/worker.ts",
     "./server-error": "./src/server-error.ts",
     "./recipient-locale": "./src/recipient-locale.ts",

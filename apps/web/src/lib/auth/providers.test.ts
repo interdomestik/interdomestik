@@ -145,7 +145,8 @@ describe('authProviders email OTP plugin', () => {
     ).rejects.toBe(failure);
     expect(mocks.sendPasswordResetEmail).toHaveBeenCalledWith(
       'synthetic@example.com',
-      'https://ida.test/reset/synthetic'
+      'https://ida.test/reset/synthetic',
+      { account: null, event: 'synthetic' }
     );
   });
 

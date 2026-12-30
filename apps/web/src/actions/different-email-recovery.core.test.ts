@@ -188,6 +188,54 @@ describe('IDA-UI03b recovery action boundary', () => {
     ]);
   });
 
+  it.each([
+    {
+      stage: 'current',
+      run: startDifferentEmailRecoveryCore,
+      input: { locale: 'mk' },
+      email: context.email,
+    },
+    {
+      stage: 'replacement',
+      run: submitCurrentEmailProofCore,
+      input: { code: '123456', email: 'new@example.com', locale: 'mk' },
+      email: 'new@example.com',
+    },
+  ] as const)('holds the $stage reply and proof activation until mail returns', async fixture => {
+    let finish = (_accepted: boolean) => {};
+    const send = vi.fn(
+      () =>
+        new Promise<boolean>(resolve => {
+          finish = resolve;
+        })
+    );
+    const deps = dependencies({ send });
+    let answered = false;
+    const reply = fixture.run(requestHeaders, fixture.input, deps).then(result => {
+      answered = true;
+      return result;
+    });
+    try {
+      await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+      expect(send).toHaveBeenCalledWith({
+        code: '123456',
+        email: fixture.email,
+        locale: 'mk',
+        stage: fixture.stage,
+      });
+      expect(deps.activateCurrent).not.toHaveBeenCalled();
+      expect(deps.activateReplacement).not.toHaveBeenCalled();
+      expect(deps.discard).not.toHaveBeenCalled();
+      expect(answered).toBe(false);
+    } finally {
+      finish(true);
+      await reply;
+    }
+    expect(await reply).toEqual({ ok: true, stage: fixture.stage });
+    const activate = fixture.stage === 'current' ? deps.activateCurrent : deps.activateReplacement;
+    expect(activate).toHaveBeenCalledOnce();
+  });
+
   it('attempts exact proof cleanup when either activation throws', async () => {
     const current = dependencies({ activateCurrent: vi.fn().mockRejectedValue(new Error('lost')) });
     expect(

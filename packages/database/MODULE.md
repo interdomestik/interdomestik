@@ -51,6 +51,8 @@ Slice 1 withholds filenames, paths and policy values and reports separate counts
 
 ## Responsibility
 
+The auth-delivery registrar admits one communications caller through the private `auth-delivery-authority.ts` module. Its five-minute capability binds the tenant, subject, operation and outcome ID and cannot enter a general tenant transaction. The admitted store uses the existing runtime RLS connection for a saved-language read and the bound outcome only. The immutable token carries its registered deadline so the caller can reserve time for finishing after dispatch authorization commits.
+
 Declares the schema (46 schema files, 99 `pgTable` calls — MEASURED, `rg -c 'pgTable\(' packages/database/src/schema/*.ts` — for 97 table names, because `claim_messages` and `claim_counters` are declared twice, DATA-09), owns the two connection pools, and is the only place that opens a tenant transaction with the row-security settings. It also owns migrations, seeds, the seed-target guard and the pilot switch settings.
 
 ### WP-10 pilot role management, expand

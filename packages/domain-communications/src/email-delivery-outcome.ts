@@ -98,11 +98,19 @@ function resendUnknown(): DeliveryFailure {
   };
 }
 
+export const transportDeadlineElapsed = {
+  ok: false,
+  retryable: false,
+  code: 'transport_deadline_elapsed',
+  detail: 'transport_deadline_elapsed',
+} as const satisfies DeliveryFailure;
+
 export async function sendResendOutcome(
   apiKey: string,
   mail: Mail,
   idempotencyKey: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  deadlineMs?: number
 ): Promise<DeliveryOutcome<'resend'>> {
   // The SDK replaces connection failures with application_error, losing the cause.
   const request: RequestInit = {
@@ -118,6 +126,7 @@ export async function sendResendOutcome(
   };
   let response: Response;
   try {
+    if (deadlineMs !== undefined && Date.now() >= deadlineMs) return transportDeadlineElapsed;
     response = await fetch(RESEND_EMAILS_URL, request);
   } catch (error) {
     signal.throwIfAborted();
