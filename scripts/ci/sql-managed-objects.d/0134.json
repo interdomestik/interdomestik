@@ -2,7 +2,7 @@
   "objects": [
     {
       "key": "function [\"public\",\"privacy_approve(p_request text, p_proof text, p_review_digest text, p_confirmations text[])\"]",
-      "value": "97c1c5280ffedc3da2b62e542d00b42b",
+      "value": "9408cbda0a110c2e525d36ddef37d9b2",
       "migration": "0134_wp13c_privacy_copy"
     },
     {
@@ -12,7 +12,7 @@
     },
     {
       "key": "function [\"public\",\"privacy_export(p_request text)\"]",
-      "value": "0ffe9fd43c91acec59b9f3a5e9f9cc4f",
+      "value": "3d1f5117d2ea94a24f49fa62db98f37b",
       "migration": "0134_wp13c_privacy_copy"
     },
     {
@@ -32,12 +32,12 @@
     },
     {
       "key": "function [\"public\",\"privacy_review(p_request text)\"]",
-      "value": "b9c2e73793785ccb3cc91bbfa81b9bba",
+      "value": "4b94b3831b489631f573efea1c0602db",
       "migration": "0134_wp13c_privacy_copy"
     },
     {
       "key": "function [\"public\",\"privacy_scope(p_request text)\"]",
-      "value": "11abcaaead6a4c67812663b952752fc1",
+      "value": "36f7ff093ec34e855b5a2b6d896ce7c6",
       "migration": "0134_wp13c_privacy_copy"
     },
     {

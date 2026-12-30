@@ -19,7 +19,7 @@ import {
 export type Pg17FreshJournal = ReturnType<typeof readReleaseJournal>;
 type Status = 'migrated' | 'already-verified';
 const JOURNAL_SHA = '1ca83f456df20d33e8924c38c5a8ac776f350eaab98168cb6c8c9174c529243b';
-const LEDGER_SHA = '92b3252c1037acb49026d981a4c4828044d8c03541ff927def4097fce92ad5e7';
+const LEDGER_SHA = '2380fbe4f8a639f549793956fad980e0198ff3140d8131b49793e9f37a419eb9';
 const REGISTRY_SHA = 'f0138437180375365479dac9a7af701dc3b3281e72773eda2b6c93c768b8adca';
 // Derived from the committed journal (readReleaseJournal); recompute if any SQL changes.
 const HEAD = '0134_wp13c_privacy_copy';
