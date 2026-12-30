@@ -6,21 +6,21 @@ import { LOCK_PROJECTION_ID, lockProjection } from './db-access-lock-projection.
 // Protected executable-source data, separate from historical DB-debt ADOPTION.
 // No candidate, environment or CLI input can select a dependency snapshot.
 export const RESOLVER_SNAPSHOT = Object.freeze({
-  id: 'dependency-lock-projection-20261202-glob-14-0-6',
+  id: 'dependency-lock-projection-20261231-ws-8-23-2',
   adoptionCommit: '278e33ab0dd448547fa81d4b0ff122b4d69c901e',
   adoptionTree: '4f9330417466b4f7bee68349e7183db22a5260ff',
   baselineSha256: '438b856b913d2946088b9c0f925dd07818b81ea82bad8d3468c2470a2f1131e9',
   files: Object.freeze({
     'pnpm-workspace.yaml': Object.freeze({
       previousSha256: '920dd84d8a781289481b1d24d0eb0713b1f950318ad85a0cad5663db67fd701e',
-      sha256: '5bfb021a65bf0c388b8e2cb20cf77febb836cea2fcca9ed70c11faa687868c82',
+      sha256: '1a50ecee7974c79712eae551ef18b16af34182646e13a1b5ab0ffee5c8a1fe3e',
       bytes: 2137,
     }),
     // Pinned by its canonical projection: first-party workspace links are not part of it.
     'pnpm-lock.yaml': Object.freeze({
       projection: LOCK_PROJECTION_ID,
       previousSha256: '5afa99cf2e8b0a56f6d2bcc725cc8fae711407053e1b8af830d98248f5c3fc1c',
-      sha256: 'e3639af55aac4378a3a6bc6885de8938b0f5fdedf8bb75916fc213ed4df36c16',
+      sha256: '7e80a485dcb2aefac29918b5834a7fe2f8f60d0e9105b75da6bdf93afe2e18a4',
       maxBytes: 8 * 1024 * 1024,
     }),
   }),
