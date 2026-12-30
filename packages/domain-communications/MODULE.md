@@ -14,6 +14,12 @@ Cash decisions reserve their email outcomes in the decision transaction and rend
 
 Migration 0133 permits email rows for `password_reset`, `sign_in_code` and `activation`. Verification email needs its own kind in a later migration. Public reset and sign-in code mail use the store in their existing deferred tasks. The two recovery sends use the validated action locale and complete before their action replies. Abandoned reservations and expired dispatch leases both appear in the Unconfirmed view as `finish_missing`.
 
+If two requests for one mailbox generate the same sign-in code and the second starts and deletes between the first request's expiry calculation and insert, the second mail can show as sent after the stored code expires by less than the time between the two starts, and sign-in rejects the code.
+
+A deferred reset task that runs about an hour late can send a link after the stored token expires because its delivery window starts in the callback, so the delivery shows as sent and password reset rejects the link.
+
+A difference above five seconds between the database and application clocks, a stall after provider entry, or a stall that uses up the lease before provider entry can leave a row dispatching, which the administrator's Unconfirmed list shows after two minutes as `finish_missing`, with `finish_write_failed` logged on a refused finish and `finish_read_failed` only if readback throws.
+
 The package handles messages, notifications, and email and Web Push delivery.
 
 ## WP-11 preparation

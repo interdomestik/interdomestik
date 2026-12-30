@@ -124,13 +124,14 @@ async function sendAuthorized(
   mail: Mail,
   template: EmailTemplate,
   transport: EmailTransport,
-  timeoutMs: number
+  timeoutMs: number,
+  sendBy: number
 ): Promise<Finish> {
   try {
     const result = await sendEmailOutcome(transport, mail.email, template, {
       idempotencyKey: mail.scope.id,
       timeoutMs,
-      deadlineMs: mail.expiresAt,
+      deadlineMs: sendBy,
       automatedCatcher: true,
     });
     if (result?.ok === true && result.transport === transport)
@@ -186,20 +187,28 @@ async function dispatchAuthorized(
 ) {
   const { scope } = mail;
   const now = Date.now();
-  const authorityRemaining = delivery.expiresAtMs - now;
-  const leaseRemaining = Date.parse(lease.authorizedAt) + 120_000 - now;
-  const timeoutMs = Math.min(
-    20_000,
-    mail.expiresAt - now,
-    Math.min(authorityRemaining, leaseRemaining) - FINISH_AND_READBACK_RESERVE_MS
-  );
+  const authorityEnd =
+    Math.min(delivery.expiresAtMs, Date.parse(lease.authorizedAt) + 120_000) -
+    FINISH_AND_READBACK_RESERVE_MS;
+  const sendBy = Math.min(mail.expiresAt, authorityEnd);
+  const timeoutMs = Math.min(20_000, sendBy - now);
   if (timeoutMs >= 1) {
-    const finish = await sendAuthorized(mail, prepared.template, prepared.transport, timeoutMs);
+    const finish = await sendAuthorized(
+      mail,
+      prepared.template,
+      prepared.transport,
+      timeoutMs,
+      sendBy
+    );
+    if (finish === expired && delivery.expiresAtMs - Date.now() <= FINISH_AND_READBACK_RESERVE_MS) {
+      return delivery.closeUnsent(lease);
+    }
     return finishMail(scope.kind, delivery, finish, lease);
   }
 
   // No provider was called. A fresh grant can only close or read this original lease.
-  if (authorityRemaining <= FINISH_AND_READBACK_RESERVE_MS) return delivery.closeUnsent(lease);
+  if (delivery.expiresAtMs - now <= FINISH_AND_READBACK_RESERVE_MS)
+    return delivery.closeUnsent(lease);
   return finishMail(scope.kind, delivery, expired, lease);
 }
 
