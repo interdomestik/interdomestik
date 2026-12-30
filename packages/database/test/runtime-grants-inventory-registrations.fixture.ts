@@ -152,4 +152,13 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
       reason: 'Admits the tenant delivery outcome projection and writes the trigger validates.',
     },
   ],
+  [
+    'packages/database/drizzle/0134_wp13c_privacy_copy.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: 'bfb3849698ecfa6bfbe4982f960d8da668478f09b17af3e98b9f0873fc404d68',
+      reason:
+        'Applies the approved copy columns, lock-only columns and command ACLs to the privacy roles.',
+    },
+  ],
 ]);

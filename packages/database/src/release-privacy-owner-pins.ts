@@ -149,32 +149,52 @@ export const privacyCopyAnchor = {
   idx: 134,
   tag: '0134_wp13c_privacy_copy',
   when: 1798581600000,
-  hash: '3cb6af594d98920af3b8f87ebcb8edf19ad0ce0a0b9f0259e46f631684b68841',
-  gapClassifierDefinition: 'NEEDS_MEASURE_0134_CLASSIFIER',
+  hash: 'bfb3849698ecfa6bfbe4982f960d8da668478f09b17af3e98b9f0873fc404d68',
+  gapClassifierDefinition: '5a033cd61f6b66791aa425b151d4b229',
 } as const;
-export const privacyRightsAfter0134 = 'NEEDS_MEASURE_0134_PRIVACY_RIGHTS';
+export const privacyRightsAfter0134 = '1b1dca6b58dbf85fe6f715dc585c99f2';
 
 const privacyCopyReplacements = [
-  { signature: 'public.privacy_entry_failure(text)', executors: [] },
-  { signature: 'public.privacy_scope(text)', executors: [] },
+  {
+    signature: 'public.privacy_entry_failure(text)',
+    executors: [],
+    definition: '387ea8b89ae81dfd65445f7b98578df3',
+  },
+  {
+    signature: 'public.privacy_scope(text)',
+    executors: [],
+    definition: 'd23ff335a5b2f742381f334dd5e9b448',
+  },
   {
     signature: 'public.privacy_review(text)',
     executors: ['interdomestik_privacy_approver', 'interdomestik_privacy_operator'],
+    definition: 'a981bd312bb38afa65596ebeed55dcd6',
   },
   {
     signature: 'public.privacy_record_role_check(text, integer, integer)',
     executors: ['interdomestik_privacy_approver'],
+    definition: 'ef20001cddf0e3a2ce0812577163fffa',
   },
-  { signature: 'public.privacy_use_role_check(text, integer, text)', executors: [] },
+  {
+    signature: 'public.privacy_use_role_check(text, integer, text)',
+    executors: [],
+    definition: 'a9f8ee767360d54fa3aae60417e4c2bf',
+  },
   {
     signature: 'public.privacy_record_role_check(text, integer, integer, text, uuid)',
     executors: ['interdomestik_privacy_approver'],
+    definition: 'f8bdaa9b1c139f57e127f996f75c0c18',
   },
   {
     signature: 'public.privacy_approve(text, text, text, text[])',
     executors: ['interdomestik_privacy_approver'],
+    definition: 'fbe47f562f9d6db29c34d20ed90a7103',
   },
-  { signature: 'public.privacy_export(text)', executors: ['interdomestik_privacy_operator'] },
+  {
+    signature: 'public.privacy_export(text)',
+    executors: ['interdomestik_privacy_operator'],
+    definition: '0e11f6f5ceb06078cce3891221d6c1b6',
+  },
 ] as const;
 
 export const privacyOwnerRoutinesAfter0134 = [
@@ -186,6 +206,5 @@ export const privacyOwnerRoutinesAfter0134 = [
   ...privacyCopyReplacements.map(spec => ({
     ...spec,
     owner: privacyOwner,
-    definition: `NEEDS_MEASURE_0134:${spec.signature}`,
   })),
 ];

@@ -307,11 +307,11 @@ BEGIN
     GRANT interdomestik_privacy_owner TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
   END IF;
   GRANT CREATE ON SCHEMA public TO interdomestik_privacy_owner;
+  -- Inside the block: the release migrator refuses session commands between statements.
+  SET LOCAL ROLE interdomestik_privacy_owner;
+  SET LOCAL row_security = on;
 END;
 $owner_install$;
---> statement-breakpoint
-SET LOCAL ROLE interdomestik_privacy_owner;
-SET LOCAL row_security = on;
 --> statement-breakpoint
 DO $classifier$
 DECLARE
