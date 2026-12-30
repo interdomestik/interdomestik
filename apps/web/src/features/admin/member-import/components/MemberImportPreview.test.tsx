@@ -34,7 +34,8 @@ class BrowserLikeFormData extends RealFormData {
 
 describe('MemberImportPreview', () => {
   beforeEach(() => {
-    vi.resetAllMocks();
+    // Not every mock: the setup's window width is one of them, and the result reads it.
+    mocks.preview.mockReset();
     vi.stubGlobal('FormData', BrowserLikeFormData);
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -52,10 +53,16 @@ describe('MemberImportPreview', () => {
     const user = userEvent.setup();
     render(<MemberImportPreview />);
     await user.click(screen.getByRole('button', { name: `${NS}.page.submit` }));
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(`${NS}.page.noFile`);
-    expect(alert).toHaveFocus();
+    expect(await screen.findByTestId('member-import-no-file')).toBeVisible();
+    const input = screen.getByLabelText(`${NS}.page.fileLabel`);
+    expect(input).toHaveFocus();
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription(`${NS}.page.noFile ${NS}.page.fileHelp`);
     expect(mocks.preview).not.toHaveBeenCalled();
+
+    await user.upload(input, csv());
+    expect(screen.queryByTestId('member-import-no-file')).not.toBeInTheDocument();
+    expect(input).toBeValid();
   });
 
   it('shows pending until the action completes, then announces the valid result and focuses it', async () => {

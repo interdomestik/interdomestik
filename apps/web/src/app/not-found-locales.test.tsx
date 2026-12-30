@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createTranslator } from 'next-intl';
+import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
 import { LOCALES } from '@/i18n/locales';
+import LocaleError from './[locale]/error';
 import LocaleNotFound from './[locale]/not-found';
 
 vi.unmock('next-intl');
@@ -30,5 +31,15 @@ describe('localized not-found page', () => {
     expect(html).toContain(`href="/${locale}"`);
     expect(html).toContain('data-not-found-scope="locale-not-found"');
     expect(html).not.toMatch(/\(Locale\)|\(Root\)|Admin 404/);
+  });
+
+  it('is told apart from the error boundary by its scope, not by the shared marker', () => {
+    const html = renderToStaticMarkup(
+      <NextIntlClientProvider locale="sq" messages={{}}>
+        <LocaleError error={new Error('synthetic')} reset={() => undefined} />
+      </NextIntlClientProvider>
+    );
+    expect(html).toContain('data-testid="not-found-page"');
+    expect(html).not.toContain('data-not-found-scope');
   });
 });

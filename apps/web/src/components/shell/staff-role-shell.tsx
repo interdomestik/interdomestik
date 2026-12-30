@@ -4,12 +4,12 @@ import { buildStaffNavigation } from '@/components/staff/staff-navigation';
 import { FolderOpen, Settings } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef, type ReactNode } from 'react';
-import type { ClientShellUser } from './client-shell-user';
 import { useDashboardShellSlots } from './dashboard-shell-slots';
 import type { FrameMenu } from './frame-menu';
 import { FrameShell } from './frame-shell';
 import { arrangeOfficeMenu, officeAccount } from './office-menu';
 import styles from './role-workspace.module.css';
+import type { StaffShellUser } from './staff-shell-user.server';
 import { useChromeYieldHold } from './use-chrome-yield-hold';
 
 const HOME = '/staff/claims';
@@ -18,7 +18,7 @@ export function StaffRoleShell({
   children,
   user,
   adminAccess,
-}: Readonly<{ children: ReactNode; user: ClientShellUser; adminAccess: boolean }>): ReactNode {
+}: Readonly<{ children: ReactNode; user: StaffShellUser; adminAccess: boolean }>): ReactNode {
   const tNav = useTranslations('nav');
   const t = useTranslations('nav.office');
   const tDock = useTranslations('dashboard.member_assistance.bottomNav');
@@ -29,7 +29,12 @@ export function StaffRoleShell({
   const slots = useDashboardShellSlots(user, 'staff');
   const admitted = [
     // The one source of which destinations this role has.
-    ...buildStaffNavigation({ role: user.role, tNav, tClaims }),
+    ...buildStaffNavigation({
+      role: user.role,
+      memberImport: user.memberImportEntry,
+      tNav,
+      tClaims,
+    }),
     { title: tNav('settings'), href: '/staff/settings', icon: Settings },
   ];
   const entries = arrangeOfficeMenu(
@@ -40,7 +45,7 @@ export function StaffRoleShell({
       { path: '/staff/sponsors' },
       { path: '/staff/crm', title: t('reports') },
     ],
-    [{ places: [{ path: '/staff/settings' }] }]
+    [{ places: [{ path: '/staff/import' }, { path: '/staff/settings' }] }]
   );
   const menu: FrameMenu = {
     audience: 'staff',

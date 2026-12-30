@@ -122,4 +122,114 @@ describe('i18n shell namespace coverage', () => {
     });
     expect(messages).not.toHaveProperty('about');
   });
+
+  it.each(['sq', 'mk', 'sr', 'de'])(
+    'gives the staff import screen its own complete %s copy',
+    locale => {
+      const leaves = (value: unknown, path = ''): [string, string][] =>
+        typeof value === 'string'
+          ? [[path, value]]
+          : Object.entries(value as object).flatMap(([key, child]) =>
+              leaves(child, `${path}.${key}`)
+            );
+      // Read the files directly: the loader fills a missing key from English and would hide it.
+      const copyOf = (name: string) =>
+        leaves(
+          JSON.parse(
+            fs.readFileSync(path.resolve(__dirname, `../messages/${name}/sponsors.json`), 'utf8')
+          ).sponsors.memberImportStaff
+        );
+      const [english, translated] = [copyOf('en'), copyOf(locale)];
+      const variables = (text: string) => (text.match(/\{\w+\}/gu) ?? []).sort();
+      expect(translated.map(([key]) => key)).toEqual(english.map(([key]) => key));
+      for (const [index, [key, text]] of translated.entries()) {
+        expect(text, key).not.toBe(english[index][1]);
+        expect(variables(text), key).toEqual(variables(english[index][1]));
+      }
+    }
+  );
+
+  it.each([
+    ['en', /decision|await/iu],
+    ['sq', /vendim|miratim/iu],
+    ['mk', /одлук|чека/iu],
+    ['sr', /odluk|čeka/iu],
+    ['de', /Entscheidung|wartet/iu],
+  ])('keeps the recorded import text neutral about its decision in %s', async (locale, claim) => {
+    // A recovered list can already be approved, rejected or revoked; the status line says which.
+    const { sponsors } = await loadMessagesForNamespaces(locale, ['sponsors']);
+    const copy = sponsors.memberImportStaff;
+    expect(copy.result.recorded.text).not.toMatch(claim);
+    expect(copy.status.pending).toMatch(claim);
+  });
+
+  it.each([
+    ['en', 'The result could not be confirmed.', /connection|network/iu],
+    ['sq', 'Rezultati nuk mund të konfirmohej.', /lidhj|rrjet/iu],
+    ['mk', 'Исходот не можеше да се потврди.', /врска|мрежа/iu],
+    ['sr', 'Ishod nije mogao da se potvrdi.', /veza|mrež/iu],
+    ['de', 'Das Ergebnis konnte nicht bestätigt werden.', /Verbindung|Netz/iu],
+  ])(
+    'explains an unknown import answer without naming a cause in %s',
+    async (locale, said, cause) => {
+      // The server delivers this answer too, so nothing is known about the connection.
+      const { sponsors } = await loadMessagesForNamespaces(locale, ['sponsors']);
+      for (const text of [
+        sponsors.memberImportStaff.result.unknown.text,
+        sponsors.memberImportReview.open.unknown.text,
+      ]) {
+        expect(text.startsWith(said), text).toBe(true);
+        expect(text).not.toMatch(cause);
+      }
+    }
+  );
+
+  // The button forms decided for the prototype R5.3, which is the reference of both screens.
+  it.each([
+    [
+      'sq',
+      [
+        'Dorëzoni për miratim',
+        'Kontrolloni rezultatin',
+        'Kthejeni për korrigjim',
+        'Miratoni listën',
+      ],
+    ],
+    [
+      'mk',
+      [
+        'Поднесете за одобрување',
+        'Проверете го исходот',
+        'Вратете ја за исправка',
+        'Одобрете ја листата',
+      ],
+    ],
+  ])('names the import actions in %s as the prototype does', async (locale, forms) => {
+    const { sponsors } = await loadMessagesForNamespaces(locale, ['sponsors']);
+    const { memberImportStaff: staff, memberImportReview: review } = sponsors;
+    expect([staff.submit, staff.checkOutcome, review.return, review.approve]).toEqual(forms);
+    expect([review.open.checkOutcome, review.dialog.return, review.dialog.approve]).toEqual(
+      forms.slice(1)
+    );
+  });
+
+  it.each([
+    [
+      'sq',
+      /"(?:Kontrollo|Dorëzo|Mirato|Kthe|Konfirmo|Rinovo|Shqyrto|Hape|Anulo|Mbyll)(?!\p{L})[^"]*"/gu,
+    ],
+    [
+      'mk',
+      /"(?:Провери|Поднеси|Одобри|Врати|Потврди|Обнови|Прегледај|Отвори|Откажи|Затвори|Продолжи)(?!\p{L})[^"]*"/gu,
+    ],
+    [
+      'sr',
+      /"(?:Proveri|Podnesi|Odobri|Vrati|Potvrdi|Obnovi|Pregledaj|Otvori|Otkaži|Zatvori|Nastavi)(?!\p{L})[^"]*"/gu,
+    ],
+  ])('addresses the person formally on both import screens in %s', async (locale, informal) => {
+    const { sponsors } = await loadMessagesForNamespaces(locale, ['sponsors']);
+    const copy = JSON.stringify([sponsors.memberImportStaff, sponsors.memberImportReview]);
+    const found = copy.match(informal);
+    expect(found ?? []).toEqual([]);
+  });
 });

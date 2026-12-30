@@ -1,7 +1,7 @@
 import { requireTenantAdminSession } from '@interdomestik/domain-users/admin/access';
 import { AuthenticatedShell } from '@/components/shell/authenticated-shell';
 import { StaffRoleShell } from '@/components/shell/staff-role-shell';
-import { toClientShellUser } from '@/components/shell/client-shell-user';
+import { toStaffShellUser } from '@/components/shell/staff-shell-user.server';
 import { getSessionSafe, requireSessionOrRedirect, SignedInTab } from '@/components/shell/session';
 import { BASE_NAMESPACES, STAFF_NAMESPACES, pickMessages } from '@/i18n/messages';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
@@ -31,7 +31,7 @@ export default async function StaffLayout({
     ...pickMessages(allMessages, BASE_NAMESPACES),
     ...pickMessages(allMessages, STAFF_NAMESPACES),
   };
-  const shellUser = toClientShellUser(sessionNonNull.user);
+  const shellUser = await toStaffShellUser(sessionNonNull.user);
   // A tenant RBAC admin grant is read under the staff user's own session authority.
   const authorized = await authorizeSessionTenant().catch(() => null);
   const adminAccess = await requireTenantAdminSession(sessionNonNull, authorized?.authority)

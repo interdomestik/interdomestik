@@ -136,3 +136,25 @@ describe('branch dashboard navigation', () => {
     }
   );
 });
+
+describe('member import review navigation', () => {
+  const reviews = { ...NO_ACCESS, canReviewMemberImports: true };
+  const paths = (role: string, capabilities = NO_ACCESS) =>
+    adminSidebarItems(role, 'branch-1', capabilities).map(item => item.href);
+
+  it('links only a tenant_admin, and only where the server says that the screen exists', () => {
+    expect(paths(ROLES.tenant_admin, reviews)).toContain('/admin/import/review');
+    expect(paths(ROLES.tenant_admin)).not.toContain('/admin/import/review');
+    for (const role of [ROLES.admin, ROLES.super_admin, ROLES.branch_manager, ROLES.staff])
+      expect(paths(role, reviews)).not.toContain('/admin/import/review');
+  });
+
+  it('has its own icon', () => {
+    const icons = adminSidebarItems(ROLES.tenant_admin, null, {
+      ...reviews,
+      canAccessUsers: true,
+      canReadAnalytics: true,
+    }).map(item => item.icon);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+});
