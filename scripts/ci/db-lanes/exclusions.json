@@ -186,6 +186,12 @@
     "removeWhen": "A standalone PG suite provides equivalent case, document, and correspondence fixtures."
   },
   {
+    "file": "apps/web/e2e/gate/claim-recipient-proof.spec.ts",
+    "reason": "The Playwright gate runs it in KS and MK: seeded staff record a made-up dispatch, a delivery and a correction in the browser. The restricted-role rules stand in packages/database/test/claim-recipient-proof*.rls.test.ts.",
+    "owner": "Web E2E",
+    "removeWhen": "An inventoried lane drives the same dispatch, delivery and correction proofs with restricted RLS."
+  },
+  {
     "file": "apps/web/e2e/gate/claim-state-truth.spec.ts",
     "reason": "The gate/claim-state-truth browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",

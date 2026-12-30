@@ -39,6 +39,11 @@ import {
   proveReplayBeforeEvidence,
   proveSuppliedTimes,
 } from './claim-recipient-proof-evidence.fixture';
+import {
+  proveDispatchCommandFileLoss,
+  proveDispatchCommandRace,
+  proveDispatchCommandScope,
+} from './claim-recipient-proof-dispatch.fixture';
 import { proveFilteredOwner, proveHiddenDecision } from './claim-recipient-proof-hidden.fixture';
 import {
   proveBlankText,
@@ -216,6 +221,18 @@ test('WP-12 recipient proof under the provisioned restricted role', async t => {
           ['a decision hidden from the assigned staff still refuses', proveHiddenDecision],
           ['a trigger owner bound by row rules refuses instead', proveFilteredOwner],
           ['4 an exact replay keeps its first answer', proveReplayBeforeEvidence],
+          [
+            'concurrent dispatches and a lost answer keep one entry, manifest and audit',
+            proveDispatchCommandRace,
+          ],
+          [
+            'the dispatch command refuses a removed or replaced file without partial effects',
+            proveDispatchCommandFileLoss,
+          ],
+          [
+            'the proof commands refuse other tenant, other branch and unassigned staff',
+            proveDispatchCommandScope,
+          ],
         ] as const;
         for (const [name, prove] of proofs) await t.test(name, () => prove(connections));
         await t.test(
