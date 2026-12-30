@@ -4,11 +4,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type postgres from 'postgres';
 
 import {
-  approve,
+  approvalInputs,
   approvedRequestFixture,
   assertNoReceipt,
-  copy,
-  setCommandTimeout,
   type CopyPart,
 } from './privacy-request-approval.proofs';
 import {
@@ -19,6 +17,7 @@ import {
   type Bench,
   type Request,
 } from './privacy-request.fixture';
+import { privacyCall } from './privacy-request-call.fixture';
 import { subject, tenant } from './privacy-rights.fixture';
 
 export const steps = ['approve', 'export'] as const;
@@ -50,17 +49,20 @@ function acceptChallenge(
   request: ChallengeRequest,
   ready: PromiseWithResolvers<string>
 ) {
-  const nonce = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/u.exec(message)?.[0];
-  if (!nonce || severity !== 'INFO') return;
+  const nonce = /^PRIVACY_ROLE_CHALLENGE ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/u.exec(
+    message
+  )?.[1];
+  if (!nonce || severity !== 'INFO') return false;
   if (
     [request.number, request.email, request.user, request.tenant].some(value =>
       message.includes(value)
     )
   ) {
     ready.reject(new Error('Challenge disclosed a fixture identity'));
-    return;
+    return true;
   }
   ready.resolve(nonce);
+  return true;
 }
 
 export async function withCommand(
@@ -68,30 +70,31 @@ export async function withCommand(
   step: Step,
   request: ChallengeRequest,
   work: (command: Command) => Promise<void>,
-  timeout = '8s'
+  timeout = '8s',
+  observeNotice?: (notice: postgres.Notice) => void
 ) {
   const notice = Promise.withResolvers<string>();
-  const connection = bench.commandConnection[step === 'approve' ? 'approver' : 'operator'];
-  await connection(
-    report => acceptChallenge(report, request, notice),
-    async sql => {
-      await setCommandTimeout(sql, timeout);
-      const [{ pid }] = await sql<{ pid: number }[]>`select pg_backend_pid() as pid`;
-      const pending: Promise<CopyPart[]> =
-        step === 'approve'
-          ? approve(
-              sql,
-              request.number,
-              digest(`${request.number}:${request.email}`),
-              request.reviewDigest,
-              request.confirmations
-            ).then(() => [])
-          : copy(sql, request.number);
+  const login = step === 'approve' ? bench.approver : bench.operator;
+  const inputs =
+    step === 'approve'
+      ? approvalInputs(
+          request.number,
+          digest(`${request.number}:${request.email}`),
+          request.reviewDigest,
+          request.confirmations
+        )
+      : { request: request.number };
+  await privacyCall<CopyPart>(login, step, inputs, {
+    timeout,
+    onNotice: noticeReceived => {
+      if (!acceptChallenge(noticeReceived, request, notice)) observeNotice?.(noticeReceived);
+    },
+    whileRunning: async (pid, pending) => {
       let completed = false;
       const finished = pending.then<CommandResult, CommandResult>(
         rows => {
           completed = true;
-          return { ok: true, rows };
+          return { ok: true, rows: step === 'approve' ? [] : rows };
         },
         (error: postgres.PostgresError) => {
           completed = true;
@@ -114,8 +117,8 @@ export async function withCommand(
         if (!completed) await bench.admin`select pg_cancel_backend(${pid})`;
         await finished;
       }
-    }
-  );
+    },
+  });
 }
 
 export async function record(
@@ -126,8 +129,13 @@ export async function record(
   count: number | null,
   generation = 1
 ) {
-  const [{ status }] = await approver<{ status: string }[]>`
-    select public.privacy_record_role_check(${number}, ${generation}, ${count}, ${step}, ${nonce}::uuid) as status`;
+  const [{ status }] = await privacyCall<{ status: string }>(approver, 'recordChallenge', {
+    request: number,
+    generation: String(generation),
+    found: count === null ? '' : String(count),
+    step,
+    nonce,
+  });
   return status;
 }
 
@@ -158,7 +166,11 @@ export async function refusesStaleBindings(bench: Bench, step: Step) {
     await record(bench.approver, request.number, otherStep, nonce, 0);
     await record(bench.approver, distinct.number, step, nonce, 0);
     await record(bench.approver, request.number, step, nonce, 0, 2);
-    await bench.approver`select public.privacy_record_role_check(${request.number}, 1, 0)`;
+    await privacyCall(bench.approver, 'record', {
+      request: request.number,
+      generation: '1',
+      found: '0',
+    });
     const result = await Promise.race([finished, delay(150, 'still waiting' as const)]);
     assert.equal(result, 'still waiting');
     await bench.admin`select pg_cancel_backend(${pid})`;
@@ -231,17 +243,17 @@ export async function timeoutReleasesAccount(bench: Bench, step: Step) {
 
 export async function rejectsUnsafeLogging(bench: Bench, step: Step) {
   const request = await prepare(bench, step);
-  const sql = step === 'approve' ? bench.approver : bench.operator;
-  await setCommandTimeout(sql);
-  await sql`select set_config('auto_explain.log_nested_statements', 'on', false)`;
+  const client = step === 'approve' ? bench.approver : bench.operator;
+  const [{ login }] = await client<{ login: string }[]>`select session_user::text as login`;
+  const role = bench.admin(login);
+  await bench.admin`alter role ${role} set log_statement = 'all'`;
   try {
-    const pending =
-      step === 'approve'
-        ? approve(sql, request.number, digest(`${request.number}:${request.email}`))
-        : copy(sql, request.number);
-    await assert.rejects(pending, { message: 'LOGGING', code: 'P1305' });
+    await assert.rejects(privacyCall(client, step, { request: request.number }), {
+      message: 'LOGGING',
+      code: 'P1305',
+    });
   } finally {
-    await sql`reset auto_explain.log_nested_statements`;
+    await bench.admin`alter role ${role} set log_statement = 'none'`;
   }
   await assertNoReceipt(bench.admin, request.number);
 }

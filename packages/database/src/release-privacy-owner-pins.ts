@@ -149,7 +149,7 @@ export const privacyCopyAnchor = {
   idx: 134,
   tag: '0134_wp13c_privacy_copy',
   when: 1798581600000,
-  hash: '97a1f6f0fc0329968b80dd1040a84922bc137a64b2ccc8e9238f4886a9507a16',
+  hash: '3cb6af594d98920af3b8f87ebcb8edf19ad0ce0a0b9f0259e46f631684b68841',
   gapClassifierDefinition: 'NEEDS_MEASURE_0134_CLASSIFIER',
 } as const;
 export const privacyRightsAfter0134 = 'NEEDS_MEASURE_0134_PRIVACY_RIGHTS';
@@ -157,6 +157,10 @@ export const privacyRightsAfter0134 = 'NEEDS_MEASURE_0134_PRIVACY_RIGHTS';
 const privacyCopyReplacements = [
   { signature: 'public.privacy_entry_failure(text)', executors: [] },
   { signature: 'public.privacy_scope(text)', executors: [] },
+  {
+    signature: 'public.privacy_review(text)',
+    executors: ['interdomestik_privacy_approver', 'interdomestik_privacy_operator'],
+  },
   {
     signature: 'public.privacy_record_role_check(text, integer, integer)',
     executors: ['interdomestik_privacy_approver'],

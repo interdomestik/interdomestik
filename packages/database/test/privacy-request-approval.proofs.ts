@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
 
+import {
+  bindPrivacyInputs,
+  confirmationArray,
+  fixedPrivacyQuery,
+  privacyCall,
+} from './privacy-request-call.fixture';
 import { digest, openAndReview, other, type Bench } from './privacy-request.fixture';
 import { procedureBlock, subject, tenant } from './privacy-rights.fixture';
 
@@ -21,26 +27,35 @@ export async function approvedRequestFixture(
 }
 
 export async function rejectsOpenTransactions(bench: Bench) {
-  const { admin, operator, approver } = bench;
+  const { admin, approver } = bench;
   const { number } = await openAndReview(bench);
-  await approver`select public.privacy_record_role_check(${number}, 1, 0)`;
-  await assert.rejects(
-    approver.begin(async tx => {
-      await tx`select 1`;
-      await tx.savepoint(
-        inner => inner`select public.privacy_approve(${number},
-        ${digest(`${number}:${subject.email}`)}, ${invalidDigest}, '{}'::text[])`
-      );
-    }),
-    { code: 'P1304', message: 'OPEN_TRANSACTION' }
-  );
+  await privacyCall(approver, 'record', { request: number, generation: '1', found: '0' });
   await approvedRequestFixture(bench, number);
-  await assert.rejects(
-    operator.begin(async tx => {
-      await tx`select 1`;
-      await tx.savepoint(inner => inner`select * from public.privacy_export(${number})`);
-    }),
-    { code: 'P1304', message: 'OPEN_TRANSACTION' }
+  const refusal = { code: 'P1304', message: 'OPEN_TRANSACTION' };
+  await bench.commandConnection.approver(
+    () => {},
+    async sql => {
+      await bindPrivacyInputs(sql, approvalInputs(number, digest(`${number}:${subject.email}`)));
+      await assert.rejects(
+        sql.begin(async tx => {
+          await tx`select 1`;
+          await tx.unsafe(fixedPrivacyQuery('approve')).simple();
+        }),
+        refusal
+      );
+    }
+  );
+  await bench.commandConnection.operator(
+    () => {},
+    async sql => {
+      await bindPrivacyInputs(sql, { request: number });
+      await assert.rejects(
+        sql.begin(async tx => {
+          await tx.savepoint(inner => inner.unsafe(fixedPrivacyQuery('export')).simple());
+        }),
+        refusal
+      );
+    }
   );
   const [stored] =
     await admin`select roles_checked_binding, export_audit_id from public.privacy_requests
@@ -60,8 +75,6 @@ export async function rejectsTheSamePerson(bench: Bench) {
   const { number } = await openAndReview(bench);
   const proof = digest(`${number}:${subject.email}`);
   const approverLogin = await loginOf(approver);
-  await setCommandTimeout(approver);
-  await setCommandTimeout(operator);
   await admin`update public.privacy_requests set opened_by = ${approverLogin} where id = ${number}`;
   await assert.rejects(approve(approver, number, proof), { message: 'SAME_LOGIN' });
   await approvedRequestFixture(bench, number, await loginOf(operator));
@@ -69,35 +82,38 @@ export async function rejectsTheSamePerson(bench: Bench) {
   await assertNoReceipt(admin, number);
 }
 
-export const approve = (
-  sql: postgres.Sql,
+export const approvalInputs = (
   number: string,
   proof: string,
   reviewDigest = invalidDigest,
   confirmations: string[] = []
-) =>
-  sql`select public.privacy_approve(${number}, ${proof}, ${reviewDigest}, ${confirmations}::text[])`;
+) => ({
+  request: number,
+  proof,
+  digest: reviewDigest,
+  confirmations: confirmationArray(confirmations),
+});
 
 export type CopyPart = { n: number; part: string; records: unknown[] };
+export const approve = (sql: postgres.Sql, number: string, proof: string) =>
+  privacyCall(sql, 'approve', approvalInputs(number, proof));
 export const copy = (sql: postgres.Sql, number: string) =>
-  sql<CopyPart[]>`select * from public.privacy_export(${number})`;
-
-export const setCommandTimeout = (sql: postgres.Sql, timeout = '8s') =>
-  sql`select set_config('statement_timeout', ${timeout}, false)`;
+  privacyCall<CopyPart>(sql, 'export', { request: number });
 
 export async function rejectsUnapprovedLogins(bench: Bench) {
   const { admin, operator, approver } = bench;
   const { number } = await openAndReview(bench);
   const proof = digest(`${number}:${subject.email}`);
+  await assert.rejects(approve(operator, number, proof), { code: '42501' });
+  await assert.rejects(copy(approver, number), { code: '42501' });
   await assert.rejects(
-    operator`select public.privacy_approve(${number}, ${proof}, ${invalidDigest},
-    '{}'::text[])`,
-    { code: '42501' }
-  );
-  await assert.rejects(approver`select * from public.privacy_export(${number})`, { code: '42501' });
-  await assert.rejects(
-    operator`select public.privacy_record_role_check(${number}, 1, 0, 'export',
-    gen_random_uuid())`,
+    privacyCall(operator, 'recordChallenge', {
+      request: number,
+      generation: '1',
+      found: '0',
+      step: 'export',
+      nonce: '00000000-0000-0000-0000-000000000001',
+    }),
     { code: '42501' }
   );
   await assert.rejects(approver`select public.privacy_use_role_check(${number}, 1, 'approve')`, {

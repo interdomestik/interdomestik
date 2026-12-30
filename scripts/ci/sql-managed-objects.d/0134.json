@@ -31,6 +31,11 @@
       "migration": "0134_wp13c_privacy_copy"
     },
     {
+      "key": "function [\"public\",\"privacy_review(p_request text)\"]",
+      "value": "NEEDS_MEASURE_0134",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
       "key": "function [\"public\",\"privacy_scope(p_request text)\"]",
       "value": "NEEDS_MEASURE_0134",
       "migration": "0134_wp13c_privacy_copy"

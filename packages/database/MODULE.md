@@ -39,7 +39,11 @@ Migration 0130 installs the routines and private tables. Migration 0131 grants t
 
 `privacy_requests` stores the approval state, expiry, scope generation, approved digest and export receipt. `privacy_confirmations` records individual row confirmations by tenant, request, generation, kind and item key. It uses forced RLS and remains private to the command owner.
 
-Approval and export require separate clearances. Each direct READ COMMITTED call locks the subject account before presenting a challenge to the independent custodian. A separate approver connection records the result against that request, scope generation and step. The command consumes the challenge binding once. An unbound legacy finding cannot clear either step.
+Review publishes the candidate digest in the existing open point. Approval verifies that digest under locks and stores a separate digest of the approved rows and confirmations for export. A row confirmation binds its full key to the reviewed generation through the review digest.
+
+For review, approval, export and either recorder form, open a dedicated READ COMMITTED connection and verify its logging settings before sending values. Bind each input through `set_config` in the `privacy_input` namespace, then issue the one fixed simple-protocol autocommit SELECT using `current_setting`. Close the connection on success, refusal, cancellation or timeout. The settings carry inputs only.
+
+Approval and export require separate clearances. Each call locks the subject account before presenting a challenge to the independent custodian. A separate approver connection records the result against that request, scope generation and step. The command consumes the challenge binding once. An unbound legacy finding cannot clear either step.
 
 The opener cannot approve and the approver cannot export. An approval lasts at most seven days. A successful copy returns the fixed member projection and notices to the data protection officer for redaction and signing. The export receipt and request transition commit together. The client releases the result after confirming that commit.
 

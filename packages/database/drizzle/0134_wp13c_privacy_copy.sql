@@ -617,7 +617,7 @@ EXCEPTION WHEN OTHERS OR query_canceled OR assert_failure THEN
 END;
 $$;
 --> statement-breakpoint
--- Both entry points use the same canonical scope, fixed projection and review digest.
+-- Review, approval and export share the canonical candidate and approved projections.
 -- Expand the private SQL fragments at installation so there is no additional callable routine.
 DO $commands$
 DECLARE
@@ -693,387 +693,433 @@ DECLARE
 $locks$;
   projection constant text := $projection$
   WITH scoped AS MATERIALIZED (
-    SELECT s.table_name, s.row_key, s.own, s.action FROM public.privacy_scope_rows s
-    WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id)
+    SELECT s.table_name, s.row_key, s.own, s.action, s.key_column, s.parent_table FROM public.privacy_scope_rows s
+    WHERE (s.tenant_id, s.request_id) = (subject_request.tenant_id, subject_request.id)
   ),
   account_data AS (SELECT a.consent_at, a."emailVerified", a.marketing_opt_in, a.member_number, a.referral_code, a.residence_country, a."createdAt", a.email, a.id, a.name, a.role, a.tenant_id
     FROM public.user a JOIN scoped s ON s.table_name = 'user' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.id = subject_request.user_id),
   sign_in_data AS (SELECT a."createdAt", a."providerId", a.id, a."userId"
     FROM public.account a JOIN scoped s ON s.table_name = 'account' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a."userId" = request.user_id AND s.own),
+    WHERE a."userId" = subject_request.user_id AND s.own),
   session_data AS (SELECT a."createdAt", a."expiresAt", a."ipAddress", a."userAgent", a.id, a."userId"
     FROM public.session a JOIN scoped s ON s.table_name = 'session' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a."userId" = request.user_id AND s.own),
+    WHERE a."userId" = subject_request.user_id AND s.own),
   acceptance_data AS (SELECT a.accepted_at, a.document_kind, a.document_version, a.locale, a.id, a.subject_user_id, a.tenant_id
     FROM public.legal_acceptances a JOIN scoped s ON s.table_name = 'legal_acceptances' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.subject_user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.subject_user_id = subject_request.user_id),
   subscription_data AS (SELECT a.cancel_at_period_end, a.canceled_at, a.created_at, a.current_period_end, a.current_period_start, a.plan_key, a.status, a.id, a.tenant_id, a.user_id
     FROM public.subscriptions a JOIN scoped s ON s.table_name = 'subscriptions' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   period_data AS (SELECT a.ends_before, a.starts_on, a.id, a.member_user_id, a.tenant_id
     FROM public.membership_periods a JOIN scoped s ON s.table_name = 'membership_periods' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.member_user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.member_user_id = subject_request.user_id),
   card_data AS (SELECT a.card_number, a.expires_at, a.issued_at, a.revoked_at, a.status, a.id, a.tenant_id, a.user_id
     FROM public.membership_cards a JOIN scoped s ON s.table_name = 'membership_cards' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   sale_data AS (SELECT a.amount_mkd_minor, a.channel, a.due_on, a.kind, a.plan_members_included, a.plan_tier, a.price_currency, a.price_minor, a.sold_at, a.sold_on, a.voided_at, a.id, a.lead_id, a.member_user_id, a.tenant_id
     FROM public.membership_sales a JOIN scoped s ON s.table_name = 'membership_sales' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
   payment_data AS (SELECT a.amount_mkd_minor, a.channel, a.document_number, a.document_series, a.document_type, a.fiscal_number, a.fiscal_series, a.issued_at, a.id, a.sale_id, a.tenant_id
     FROM public.membership_payments a JOIN scoped s ON s.table_name = 'membership_payments' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own),
-  invoice_data AS (SELECT a.amount_total, a.created_at, a.currency_code, a.status, a.id, a.subscription_id, a.tenant_id
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
+  invoice_data AS (SELECT a.amount_total, a.created_at, a.currency_code, a.provider, a.status, a.id, a.subscription_id, a.tenant_id
     FROM public.billing_invoices a JOIN scoped s ON s.table_name = 'billing_invoices' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
   renewal_data AS (SELECT a.period_end, a.state, a.terminal_at, a.id, a.member_user_id, a.tenant_id
     FROM public.membership_renewal_notices a JOIN scoped s ON s.table_name = 'membership_renewal_notices' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.member_user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.member_user_id = subject_request.user_id),
   import_data AS (SELECT a.evidence_class, a.member_verified_at, a.origin, a.source_paid_through, a.id, a.member_user_id, a.tenant_id
     FROM public.membership_import_rows a JOIN scoped s ON s.table_name = 'membership_import_rows' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.member_user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.member_user_id = subject_request.user_id),
   registration_data AS (SELECT a.state, a.id, a.member_email, a.member_name, a.member_user_id, a.tenant_id, a.updated_at, s.own AS proven
     FROM public.office_registrations a JOIN scoped s ON s.table_name = 'office_registrations' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND (s.own OR s.action = 'confirm') AND (a.member_user_id IS NULL OR a.member_user_id = request.user_id)),
+    WHERE a.tenant_id = subject_request.tenant_id AND (s.own OR s.action = 'confirm') AND (a.member_user_id IS NULL OR a.member_user_id = subject_request.user_id)),
   roster_data AS (SELECT a.left_company_at, a.opted_out_at, a.added_at, a.email_normalized, a.first_name, a.id, a.last_name, a.tenant_id, a.user_id, s.own AS proven
     FROM public.sponsor_roster_entries a JOIN scoped s ON s.table_name = 'sponsor_roster_entries' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND (s.own OR s.action = 'confirm') AND (a.user_id IS NULL OR a.user_id = request.user_id)),
+    WHERE a.tenant_id = subject_request.tenant_id AND (s.own OR s.action = 'confirm') AND (a.user_id IS NULL OR a.user_id = subject_request.user_id)),
   first_contact_data AS (SELECT a.company_name, a.lead_kind, a.notes, a.status, a.updated_at, a.converted_user_id, a.created_at, a.email, a.first_name, a.id, a.last_name, a.phone, a.tenant_id, s.own AS proven
     FROM public.member_leads a JOIN scoped s ON s.table_name = 'member_leads' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND (s.own OR s.action = 'confirm') AND (a.converted_user_id IS NULL OR a.converted_user_id = request.user_id)),
+    WHERE a.tenant_id = subject_request.tenant_id AND (s.own OR s.action = 'confirm') AND (a.converted_user_id IS NULL OR a.converted_user_id = subject_request.user_id)),
   sales_contact_data AS (SELECT a.company_name, a.notes, a.stage, a.type, a.updated_at, a.created_at, a.email, a.full_name, a.id, a.phone, a.tenant_id, s.own AS proven
     FROM public.crm_leads a JOIN scoped s ON s.table_name = 'crm_leads' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND (s.own OR s.action = 'confirm')),
+    WHERE a.tenant_id = subject_request.tenant_id AND (s.own OR s.action = 'confirm')),
   download_data AS (SELECT a.marketing_opt_in, a.resource_code, a.downloaded_at, a.email, a.id, a.tenant_id, s.own AS proven
     FROM public.lead_downloads a JOIN scoped s ON s.table_name = 'lead_downloads' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND (s.own OR s.action = 'confirm')),
+    WHERE a.tenant_id = subject_request.tenant_id AND (s.own OR s.action = 'confirm')),
   family_data AS (SELECT a.relationship, a.id, a.name, a.subscription_id, a.tenant_id, a.user_id, s.own AS proven
     FROM public.membership_family_members a JOIN scoped s ON s.table_name = 'membership_family_members' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND (s.own OR s.action = 'confirm')),
+    WHERE a.tenant_id = subject_request.tenant_id AND (s.own OR s.action = 'confirm')),
   settings_data AS (SELECT a.email_claim_updates, a.email_marketing, a.email_newsletter, a.in_app_all, a.push_claim_updates, a.push_messages, a.id, a.tenant_id, a.user_id
     FROM public.user_notification_preferences a JOIN scoped s ON s.table_name = 'user_notification_preferences' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   locale_data AS (SELECT a.locale, a.tenant_id, a.user_id
     FROM public.user_locale_preferences a JOIN scoped s ON s.table_name = 'user_locale_preferences' AND s.row_key = ARRAY[a.tenant_id, a.user_id]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   push_data AS (SELECT a.created_at, a.user_agent, a.id, a.tenant_id, a.user_id
     FROM public.push_subscriptions a JOIN scoped s ON s.table_name = 'push_subscriptions' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   notification_data AS (SELECT a.content, a.created_at, a.is_read, a.title, a.type, a.id, a.tenant_id, a.user_id
     FROM public.notifications a JOIN scoped s ON s.table_name = 'notifications' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   survey_data AS (SELECT a.comment, a.created_at, a.score, a.id, a.tenant_id, a.user_id
     FROM public.nps_survey_responses a JOIN scoped s ON s.table_name = 'nps_survey_responses' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   service_email_data AS (SELECT a.sent_at, a.status, a.template_key, a.id, a.tenant_id, a.user_id
     FROM public.engagement_email_sends a JOIN scoped s ON s.table_name = 'engagement_email_sends' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   campaign_data AS (SELECT a.campaign_id, a.sent_at, a.id, a.tenant_id, a.user_id
     FROM public.email_campaign_logs a JOIN scoped s ON s.table_name = 'email_campaign_logs' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   delivery_data AS (SELECT a.channel, a.kind, a.sent_at, a.state, a.id, a.recipient_user_id, a.tenant_id
     FROM public.notification_deliveries a JOIN scoped s ON s.table_name = 'notification_deliveries' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.recipient_user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.recipient_user_id = subject_request.user_id),
   draft_data AS (SELECT a.category, a.counterparty, a.created_at, a.desired_outcome, a.incident_date, a.issue_type, a.summary, a.updated_at, a.id, a.owner_user_id, a.tenant_id
     FROM public.free_start_drafts a JOIN scoped s ON s.table_name = 'free_start_drafts' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.owner_user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.owner_user_id = subject_request.user_id),
   case_data AS (SELECT a.amount, a.category, a.claim_number, a."companyName", a."createdAt", a.currency, a.description, a.incident_country_code, a.title, a."updatedAt", a.case_lifecycle_state, a.id, a.recovery_lifecycle_state, a.tenant_id, a."userId"
     FROM public.claim a JOIN scoped s ON s.table_name = 'claim' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND EXISTS (SELECT FROM public.privacy_request_cases k
-      WHERE (k.tenant_id, k.request_id, k.claim_id) = (a.tenant_id, request.id, a.id))),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND EXISTS (SELECT FROM public.privacy_request_cases k
+      WHERE (k.tenant_id, k.request_id, k.claim_id) = (a.tenant_id, subject_request.id, a.id))),
   case_fact_data AS (SELECT a.case_follow_up_at, a.coverage_verification_status, a.insurance_proof_reference, a.other_vehicle_country_code, a.outside_handling_party, a.claim_id, a.tenant_id
     FROM public.claim_case_fields a JOIN scoped s ON s.table_name = 'claim_case_fields' AND s.row_key = ARRAY[a.tenant_id, a.claim_id]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
   message_data AS (SELECT a.content, a.created_at, a.is_internal, a.claim_id, a.id, a.sender_id, a.tenant_id
     FROM public.claim_messages a JOIN scoped s ON s.table_name = 'claim_messages' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.is_internal IS NOT TRUE),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.is_internal IS NOT TRUE),
   stage_data AS (SELECT a.created_at, a.from_status, a.is_public, a.to_status, a.claim_id, a.id, a.tenant_id
     FROM public.claim_stage_history a JOIN scoped s ON s.table_name = 'claim_stage_history' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.is_public IS TRUE),
-  claim_document_data AS (SELECT a.file_size, a.file_type, a.claim_id, a.tenant_id
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.is_public IS TRUE),
+  claim_document_data AS (SELECT a.file_size, a.file_type, a.claim_id, a.tenant_id, a.id
     FROM public.claim_documents a JOIN scoped s ON s.table_name = 'claim_documents' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
   information_data AS (SELECT a.due_at, a.explanation_for_member, a.requested_information, a.claim_id, a.id, a.tenant_id
     FROM public.claim_information_requests a JOIN scoped s ON s.table_name = 'claim_information_requests' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
   authority_data AS (SELECT a.expires_at, a.granted_at, a.kind, a.purpose, a.revoked_at, a.scope, a.claim_id, a.id, a.tenant_id
     FROM public.claim_authorities a JOIN scoped s ON s.table_name = 'claim_authorities' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
   correspondence_data AS (SELECT a.body, a.channel, a.direction, a.occurred_at, a.party_organisation, a.claim_id, a.id, a.tenant_id
     FROM public.claim_correspondence a JOIN scoped s ON s.table_name = 'claim_correspondence' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
   agreement_data AS (SELECT a.accepted_at, a.created_at, a.decision_type, a.decline_reason_code, a.signed_at, a.terms_version, a.claim_id, a.id, a.tenant_id
     FROM public.claim_escalation_agreements a JOIN scoped s ON s.table_name = 'claim_escalation_agreements' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
   ai_consent_data AS (SELECT a.consent_type, a.granted_at, a.locale, a.privacy_version, a.processing_purpose, a.recorded_at, a.status, a.withdrawn_at, a.claim_id, a.document_id, a.id, a.subject_id, a.tenant_id
     FROM public.claim_document_ai_extraction_consents a JOIN scoped s ON s.table_name = 'claim_document_ai_extraction_consents' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.subject_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.subject_id = subject_request.user_id),
   policy_data AS (SELECT a.id, a.tenant_id, a.user_id, a.created_at
     FROM public.policies a JOIN scoped s ON s.table_name = 'policies' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   help_data AS (SELECT a.close_reason, a.created_at, a.member_reply, a.message, a.public_response, a.reassign_reason, a.status, a.subject, a.id, a.member_id, a.tenant_id
     FROM public.support_handoffs a JOIN scoped s ON s.table_name = 'support_handoffs' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.member_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.member_id = subject_request.user_id),
   contact_request_data AS (SELECT a.created_at, a.outcome, a.id, a.member_id, a.tenant_id
     FROM public.office_agent_contact_requests a JOIN scoped s ON s.table_name = 'office_agent_contact_requests' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.member_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.member_id = subject_request.user_id),
   service_request_data AS (SELECT a.requested_at, a.service_code, a.status, a.id, a.tenant_id, a.user_id
     FROM public.service_requests a JOIN scoped s ON s.table_name = 'service_requests' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   service_use_data AS (SELECT a.service_code, a.used_at, a.id, a.tenant_id, a.user_id
     FROM public.service_usage a JOIN scoped s ON s.table_name = 'service_usage' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   discount_data AS (SELECT a.partner_name, a.used_at, a.id, a.tenant_id, a.user_id
     FROM public.partner_discount_usage a JOIN scoped s ON s.table_name = 'partner_discount_usage' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.user_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
   referral_data AS (SELECT a.created_at, a.status, a.id, a.referred_id, a.referrer_id, a.tenant_id
     FROM public.referrals a JOIN scoped s ON s.table_name = 'referrals' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND request.user_id IN (a.referrer_id, a.referred_id)),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND subject_request.user_id IN (a.referrer_id, a.referred_id)),
   reward_data AS (SELECT a.currency_code, a.reward_cents, a.status, a.id, a.referrer_member_id, a.tenant_id
     FROM public.member_referral_rewards a JOIN scoped s ON s.table_name = 'member_referral_rewards' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.referrer_member_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.referrer_member_id = subject_request.user_id),
   view_data AS (SELECT a.access_type, a.accessed_at, a.ip_address, a.accessed_by, a.id, a.tenant_id
     FROM public.document_access_log a JOIN scoped s ON s.table_name = 'document_access_log' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.accessed_by = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.accessed_by = subject_request.user_id),
   audit_data AS (SELECT a.action, a.created_at, a.metadata, a.actor_id, a.entity_id, a.entity_type, a.id, a.tenant_id
     FROM public.audit_log a JOIN scoped s ON s.table_name = 'audit_log' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.actor_id = request.user_id AND a.entity_id = request.user_id AND a.entity_type = 'user' AND a.action = 'privacy.data_deletion_requested'),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.actor_id = subject_request.user_id AND a.entity_id = subject_request.user_id AND a.entity_type = 'user' AND a.action = 'privacy.data_deletion_requested'),
   note_data AS (SELECT a.content, a.created_at, a.type, a.id, a.member_id, a.tenant_id
     FROM public.member_notes a JOIN scoped s ON s.table_name = 'member_notes' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.member_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.member_id = subject_request.user_id),
   activity_data AS (SELECT a.description, a.subject, a.type, a.id, a.member_id, a.tenant_id
     FROM public.member_activities a JOIN scoped s ON s.table_name = 'member_activities' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND a.member_id = request.user_id),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.member_id = subject_request.user_id),
   document_data AS (SELECT a.id, a.tenant_id, a.entity_type, a.entity_id, a.mime_type, a.file_size
     FROM public.documents a JOIN scoped s ON s.table_name = 'documents' AND s.row_key = ARRAY[a.id]
-    WHERE a.tenant_id = request.tenant_id AND s.own AND s.action <> 'keep' AND a.deleted_at IS NULL),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own AND s.action <> 'keep' AND a.deleted_at IS NULL),
   attempt_data AS (SELECT a.amount, a.currency, a.method, a.status, a.updated_at, a.verification_note, a.id, a.lead_id, a.tenant_id
     FROM public.lead_payment_attempts a JOIN scoped s ON s.table_name = 'lead_payment_attempts' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
   row_candidates AS (
     SELECT jsonb_build_array('office_registrations', jsonb_build_array(d.id::text))::text AS item_key,
-      jsonb_build_array('wp13c-row-v1', 'office_registrations', jsonb_build_object('state', d.state,'id', d.id,'member_email', d.member_email,'member_name', d.member_name,'member_user_id', d.member_user_id,'tenant_id', d.tenant_id,'updated_at', d.updated_at)) AS bytes
+      jsonb_build_array('office_registrations', jsonb_build_object('state', d.state,'id', d.id,'member_email', d.member_email,'member_name', d.member_name,'member_user_id', d.member_user_id,'tenant_id', d.tenant_id,'updated_at', d.updated_at)) AS bytes
       FROM registration_data d WHERE NOT d.proven AND d.member_user_id IS NULL
     UNION ALL
     SELECT jsonb_build_array('sponsor_roster_entries', jsonb_build_array(d.id::text))::text AS item_key,
-      jsonb_build_array('wp13c-row-v1', 'sponsor_roster_entries', jsonb_build_object('left_company_at', d.left_company_at,'opted_out_at', d.opted_out_at,'added_at', d.added_at,'email_normalized', d.email_normalized,'first_name', d.first_name,'id', d.id,'last_name', d.last_name,'tenant_id', d.tenant_id,'user_id', d.user_id)) AS bytes
+      jsonb_build_array('sponsor_roster_entries', jsonb_build_object('left_company_at', d.left_company_at,'opted_out_at', d.opted_out_at,'added_at', d.added_at,'email_normalized', d.email_normalized,'first_name', d.first_name,'id', d.id,'last_name', d.last_name,'tenant_id', d.tenant_id,'user_id', d.user_id)) AS bytes
       FROM roster_data d WHERE NOT d.proven AND d.user_id IS NULL
     UNION ALL
     SELECT jsonb_build_array('member_leads', jsonb_build_array(d.id::text))::text AS item_key,
-      jsonb_build_array('wp13c-row-v1', 'member_leads', jsonb_build_object('company_name', d.company_name,'lead_kind', d.lead_kind,'notes', d.notes,'status', d.status,'updated_at', d.updated_at,'converted_user_id', d.converted_user_id,'created_at', d.created_at,'email', d.email,'first_name', d.first_name,'id', d.id,'last_name', d.last_name,'phone', d.phone,'tenant_id', d.tenant_id)) AS bytes
+      jsonb_build_array('member_leads', jsonb_build_object('company_name', d.company_name,'lead_kind', d.lead_kind,'notes', d.notes,'status', d.status,'updated_at', d.updated_at,'converted_user_id', d.converted_user_id,'created_at', d.created_at,'email', d.email,'first_name', d.first_name,'id', d.id,'last_name', d.last_name,'phone', d.phone,'tenant_id', d.tenant_id)) AS bytes
       FROM first_contact_data d WHERE NOT d.proven AND d.converted_user_id IS NULL
     UNION ALL
     SELECT jsonb_build_array('crm_leads', jsonb_build_array(d.id::text))::text AS item_key,
-      jsonb_build_array('wp13c-row-v1', 'crm_leads', jsonb_build_object('company_name', d.company_name,'notes', d.notes,'stage', d.stage,'type', d.type,'updated_at', d.updated_at,'created_at', d.created_at,'email', d.email,'full_name', d.full_name,'id', d.id,'phone', d.phone,'tenant_id', d.tenant_id)) AS bytes
+      jsonb_build_array('crm_leads', jsonb_build_object('company_name', d.company_name,'notes', d.notes,'stage', d.stage,'type', d.type,'updated_at', d.updated_at,'created_at', d.created_at,'email', d.email,'full_name', d.full_name,'id', d.id,'phone', d.phone,'tenant_id', d.tenant_id)) AS bytes
       FROM sales_contact_data d WHERE NOT d.proven
     UNION ALL
     SELECT jsonb_build_array('lead_downloads', jsonb_build_array(d.id::text))::text AS item_key,
-      jsonb_build_array('wp13c-row-v1', 'lead_downloads', jsonb_build_object('marketing_opt_in', d.marketing_opt_in,'resource_code', d.resource_code,'downloaded_at', d.downloaded_at,'email', d.email,'id', d.id,'tenant_id', d.tenant_id)) AS bytes
+      jsonb_build_array('lead_downloads', jsonb_build_object('marketing_opt_in', d.marketing_opt_in,'resource_code', d.resource_code,'downloaded_at', d.downloaded_at,'email', d.email,'id', d.id,'tenant_id', d.tenant_id)) AS bytes
       FROM download_data d WHERE NOT d.proven
-  ), confirmed_rows AS (
+  ), holders AS MATERIALIZED (
+    SELECT * FROM public.privacy_file_holders(p_request)
+  ), policy_runs AS MATERIALIZED (
+    SELECT * FROM public.privacy_policy_runs(p_request)
+  ), unproven AS MATERIALIZED (
+    SELECT * FROM public.privacy_unproven(p_request)
+  ), binding AS (
+    SELECT jsonb_build_array(subject_request.tenant_id, subject_request.user_id,
+      subject_request.id, subject_request.kind, subject_request.proof, subject_request.scope_run,
+      (SELECT coalesce(jsonb_agg(k.claim_id ORDER BY k.claim_id COLLATE "C"), '[]')
+        FROM public.privacy_request_cases k
+        WHERE (k.tenant_id, k.request_id) = (subject_request.tenant_id, subject_request.id)),
+      (SELECT coalesce(jsonb_agg(jsonb_build_array(s.table_name, s.row_key, s.action,
+        s.own, s.key_column, s.parent_table) ORDER BY s.table_name COLLATE "C", s.row_key COLLATE "C"), '[]')
+        FROM scoped s),
+      (SELECT coalesce(jsonb_agg(h.fact ORDER BY h.fact::text COLLATE "C"), '[]')
+        FROM (SELECT jsonb_build_array(f.digest, f.family, f.folder_of, f.table_name,
+          f.row_key, f.same_tenant, f.in_scope) AS fact FROM holders f) h),
+      (SELECT coalesce(jsonb_agg(p.fact ORDER BY p.fact::text COLLATE "C"), '[]')
+        FROM (SELECT jsonb_build_array(r.policy_id, r.run_id, r.reads_policy_file) AS fact
+          FROM policy_runs r) p)
+    ) AS facts
+  ), supplied_rows AS (
     SELECT candidate.item_key FROM row_candidates candidate
-    JOIN jsonb_to_recordset(confirmations) AS confirmation(kind text, item_key text, digest text)
-      ON confirmation.kind = 'row' AND confirmation.item_key = candidate.item_key
-      AND confirmation.digest = encode(sha256(convert_to(candidate.bytes::text, 'UTF8')), 'hex')
-  ), member_contacts AS (
-    SELECT d.id FROM first_contact_data d
-      WHERE d.converted_user_id = request.user_id OR EXISTS (SELECT FROM confirmed_rows c
-        WHERE c.item_key = jsonb_build_array('member_leads', jsonb_build_array(d.id::text))::text)
-  ), sales_contacts AS (
-    SELECT d.id FROM sales_contact_data d WHERE EXISTS (SELECT FROM confirmed_rows c
-        WHERE c.item_key = jsonb_build_array('crm_leads', jsonb_build_array(d.id::text))::text)
-  ), member_sales AS (
-    SELECT d.id FROM sale_data d WHERE d.member_user_id = request.user_id
-      OR (d.member_user_id IS NULL AND d.lead_id IN (SELECT id FROM member_contacts))
-  ), part_rows(number, name, value) AS (
-    SELECT 1, 'account', jsonb_build_object('name', d.name, 'email', d.email, 'emailVerified', d."emailVerified", 'residenceCountry', d.residence_country, 'memberNumber', d.member_number, 'marketingOptIn', d.marketing_opt_in, 'consentAt', d.consent_at, 'referralCode', d.referral_code, 'createdAt', d."createdAt")
-     FROM account_data d
-    UNION ALL
-    SELECT 2, 'sign_in_methods', jsonb_build_object('provider', d."providerId", 'createdAt', d."createdAt")
-     FROM sign_in_data d
-    UNION ALL
-    SELECT 3, 'sessions', jsonb_build_object('ipAddress', d."ipAddress", 'userAgent', d."userAgent", 'createdAt', d."createdAt", 'expiresAt', d."expiresAt")
-     FROM session_data d
-    UNION ALL
-    SELECT 4, 'legal_acceptances', jsonb_build_object('document', d.document_kind, 'version', d.document_version, 'language', d.locale, 'acceptedAt', d.accepted_at)
-     FROM acceptance_data d
-    UNION ALL
-    SELECT 5, 'subscriptions', jsonb_build_object('cancel_at_period_end', d.cancel_at_period_end,'canceled_at', d.canceled_at,'created_at', d.created_at,'current_period_end', d.current_period_end,'current_period_start', d.current_period_start,'plan_key', d.plan_key,'status', d.status)
-     FROM subscription_data d
-    UNION ALL
-    SELECT 6, 'membership_periods', jsonb_build_object('ends_before', d.ends_before,'starts_on', d.starts_on)
-     FROM period_data d
-    UNION ALL
-    SELECT 7, 'membership_cards', jsonb_build_object('card_number', d.card_number,'expires_at', d.expires_at,'issued_at', d.issued_at,'revoked_at', d.revoked_at,'status', d.status)
-     FROM card_data d
-    UNION ALL
-    SELECT 8, 'membership_sales', jsonb_build_object('amount_mkd_minor', d.amount_mkd_minor,'channel', d.channel,'due_on', d.due_on,'kind', d.kind,'plan_members_included', d.plan_members_included,'plan_tier', d.plan_tier,'price_currency', d.price_currency,'price_minor', d.price_minor,'sold_at', d.sold_at,'sold_on', d.sold_on,'voided_at', d.voided_at)
-     FROM sale_data d WHERE d.id IN (SELECT id FROM member_sales)
-    UNION ALL
-    SELECT 9, 'membership_payments', jsonb_build_object('amount_mkd_minor', d.amount_mkd_minor,'channel', d.channel,'document_number', d.document_number,'document_series', d.document_series,'document_type', d.document_type,'fiscal_number', d.fiscal_number,'fiscal_series', d.fiscal_series,'issued_at', d.issued_at)
-     FROM payment_data d WHERE d.sale_id IN (SELECT id FROM member_sales)
-    UNION ALL
-    SELECT 10, 'invoices', jsonb_build_object('amount_total', d.amount_total,'created_at', d.created_at,'currency_code', d.currency_code,'status', d.status)
-     FROM invoice_data d WHERE d.subscription_id IN (SELECT id FROM subscription_data)
-    UNION ALL
-    SELECT 11, 'renewal_notices', jsonb_build_object('periodEnd', d.period_end, 'state', d.state, 'endedAt', d.terminal_at)
-     FROM renewal_data d
-    UNION ALL
-    SELECT 12, 'imported_membership', jsonb_build_object('origin', d.origin, 'evidence', d.evidence_class, 'paidThrough', d.source_paid_through, 'verifiedAt', d.member_verified_at)
-     FROM import_data d
-    UNION ALL
-    SELECT 13, 'office_registration', jsonb_build_object('name', d.member_name, 'email', d.member_email, 'state', d.state)
-     FROM registration_data d WHERE d.member_user_id = request.user_id OR EXISTS (SELECT FROM confirmed_rows c WHERE c.item_key = jsonb_build_array('office_registrations', jsonb_build_array(d.id::text))::text)
-    UNION ALL
-    SELECT 14, 'company_list', jsonb_build_object('firstName', d.first_name, 'lastName', d.last_name, 'email', d.email_normalized, 'addedAt', d.added_at, 'optedOutAt', d.opted_out_at, 'leftCompanyAt', d.left_company_at)
-     FROM roster_data d WHERE d.user_id = request.user_id OR EXISTS (SELECT FROM confirmed_rows c WHERE c.item_key = jsonb_build_array('sponsor_roster_entries', jsonb_build_array(d.id::text))::text)
-    UNION ALL
-    SELECT 15, 'first_contact', jsonb_build_object('company_name', d.company_name, 'lead_kind', d.lead_kind, 'status', d.status, 'updated_at', d.updated_at, 'created_at', d.created_at, 'email', d.email, 'first_name', d.first_name, 'last_name', d.last_name, 'phone', d.phone)
-     FROM first_contact_data d WHERE d.id IN (SELECT id FROM member_contacts)
-    UNION ALL
-    SELECT 16, 'sales_contact', jsonb_build_object('company_name', d.company_name, 'stage', d.stage, 'type', d.type, 'updated_at', d.updated_at, 'created_at', d.created_at, 'email', d.email, 'full_name', d.full_name, 'phone', d.phone)
-     FROM sales_contact_data d WHERE d.id IN (SELECT id FROM sales_contacts)
-    UNION ALL
-    SELECT 17, 'downloads', jsonb_build_object('marketing_opt_in', d.marketing_opt_in, 'resource_code', d.resource_code, 'downloaded_at', d.downloaded_at, 'email', d.email)
-     FROM download_data d WHERE EXISTS (SELECT FROM confirmed_rows c WHERE c.item_key = jsonb_build_array('lead_downloads', jsonb_build_array(d.id::text))::text)
-    UNION ALL
-    SELECT 18, 'family_members', jsonb_build_object('ownEntry', d.user_id IS NOT DISTINCT FROM request.user_id, 'name', CASE WHEN d.user_id = request.user_id THEN d.name END, 'relationship', d.relationship)
-     FROM family_data d WHERE d.user_id = request.user_id OR d.subscription_id IN (SELECT id FROM subscription_data)
-    UNION ALL
-    SELECT 19, 'notification_settings', jsonb_build_object('email_claim_updates', d.email_claim_updates,'email_marketing', d.email_marketing,'email_newsletter', d.email_newsletter,'in_app_all', d.in_app_all,'push_claim_updates', d.push_claim_updates,'push_messages', d.push_messages)
-     FROM settings_data d
-    UNION ALL
-    SELECT 20, 'language', jsonb_build_object('locale', d.locale)
-     FROM locale_data d
-    UNION ALL
-    SELECT 21, 'push_devices', jsonb_build_object('userAgent', d.user_agent, 'createdAt', d.created_at)
-     FROM push_data d
-    UNION ALL
-    SELECT 22, 'notifications', jsonb_build_object('content', d.content,'created_at', d.created_at,'is_read', d.is_read,'title', d.title,'type', d.type)
-     FROM notification_data d
-    UNION ALL
-    SELECT 23, 'survey_answers', jsonb_build_object('score', d.score, 'comment', d.comment, 'createdAt', d.created_at)
-     FROM survey_data d
-    UNION ALL
-    SELECT 24, 'service_emails', jsonb_build_object('kind', d.template_key, 'status', d.status, 'sentAt', d.sent_at)
-     FROM service_email_data d
-    UNION ALL
-    SELECT 25, 'campaign_emails', jsonb_build_object('campaign', d.campaign_id, 'sentAt', d.sent_at)
-     FROM campaign_data d
-    UNION ALL
-    SELECT 26, 'deliveries', jsonb_build_object('kind', d.kind, 'channel', d.channel, 'state', d.state, 'sentAt', d.sent_at)
-     FROM delivery_data d
-    UNION ALL
-    SELECT 27, 'saved_drafts', jsonb_build_object('category', d.category,'counterparty', d.counterparty,'created_at', d.created_at,'desired_outcome', d.desired_outcome,'incident_date', d.incident_date,'issue_type', d.issue_type,'summary', d.summary,'updated_at', d.updated_at)
-     FROM draft_data d
-    UNION ALL
-    SELECT 28, 'cases', jsonb_build_object('amount', d.amount, 'category', d.category, 'claim_number', d.claim_number, 'companyName', d."companyName", 'createdAt', d."createdAt", 'currency', d.currency, 'description', d.description, 'incident_country_code', d.incident_country_code, 'title', d.title, 'updatedAt', d."updatedAt", 'case_lifecycle_state', d.case_lifecycle_state, 'recovery_lifecycle_state', d.recovery_lifecycle_state)
-     FROM case_data d
-    UNION ALL
-    SELECT 29, 'case_facts', jsonb_build_object('case', c.claim_number, 'case_follow_up_at', d.case_follow_up_at, 'coverage_verification_status', d.coverage_verification_status, 'insurance_proof_reference', d.insurance_proof_reference, 'other_vehicle_country_code', d.other_vehicle_country_code, 'outside_handling_party', d.outside_handling_party)
-     FROM case_fact_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
-    UNION ALL
-    SELECT 30, 'case_messages', jsonb_build_object('case', c.claim_number, 'content', d.content, 'createdAt', d.created_at, 'from', CASE WHEN d.sender_id = request.user_id THEN 'member' ELSE 'office' END)
-     FROM message_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
-    UNION ALL
-    SELECT 31, 'case_history', jsonb_build_object('case', c.claim_number, 'from', d.from_status, 'to', d.to_status, 'at', d.created_at)
-     FROM stage_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
-    UNION ALL
-    SELECT 32, 'case_documents', jsonb_build_object('case', c.claim_number, 'type', d.file_type, 'size', d.file_size)
-     FROM claim_document_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
-    UNION ALL
-    SELECT 33, 'case_requests', jsonb_build_object('case', c.claim_number, 'requested', d.requested_information, 'explanation', d.explanation_for_member, 'dueAt', d.due_at)
-     FROM information_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
-    UNION ALL
-    SELECT 34, 'case_authorities', jsonb_build_object('case', c.claim_number, 'kind', d.kind, 'scope', d.scope, 'purpose', d.purpose, 'grantedAt', d.granted_at, 'expiresAt', d.expires_at, 'revokedAt', d.revoked_at)
-     FROM authority_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
-    UNION ALL
-    SELECT 35, 'case_correspondence', jsonb_build_object('case', c.claim_number, 'direction', d.direction, 'organisation', d.party_organisation, 'channel', d.channel, 'at', d.occurred_at, 'body', d.body)
-     FROM correspondence_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
-    UNION ALL
-    SELECT 36, 'case_agreements', jsonb_build_object('case', c.claim_number, 'accepted_at', d.accepted_at, 'created_at', d.created_at, 'decision_type', d.decision_type, 'decline_reason_code', d.decline_reason_code, 'signed_at', d.signed_at, 'terms_version', d.terms_version)
-     FROM agreement_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
-    UNION ALL
-    SELECT 37, 'document_reading_consents', jsonb_build_object('consent_type', d.consent_type,'granted_at', d.granted_at,'locale', d.locale,'privacy_version', d.privacy_version,'processing_purpose', d.processing_purpose,'recorded_at', d.recorded_at,'status', d.status,'withdrawn_at', d.withdrawn_at)
-     FROM ai_consent_data d
-    UNION ALL
-    SELECT 38, 'policies', jsonb_build_object('created_at', d.created_at)
-     FROM policy_data d
-    UNION ALL
-    SELECT 39, 'help_requests', jsonb_build_object('subject', d.subject, 'message', d.message, 'status', d.status, 'answer', d.public_response, 'reply', d.member_reply, 'createdAt', d.created_at)
-     FROM help_data d
-    UNION ALL
-    SELECT 40, 'contact_requests', jsonb_build_object('outcome', d.outcome, 'createdAt', d.created_at)
-     FROM contact_request_data d
-    UNION ALL
-    SELECT 41, 'service_requests', jsonb_build_object('service', d.service_code, 'status', d.status, 'requestedAt', d.requested_at)
-     FROM service_request_data d
-    UNION ALL
-    SELECT 42, 'services_used', jsonb_build_object('service', d.service_code, 'usedAt', d.used_at)
-     FROM service_use_data d
-    UNION ALL
-    SELECT 43, 'partner_discounts', jsonb_build_object('partner', d.partner_name, 'usedAt', d.used_at)
-     FROM discount_data d
-    UNION ALL
-    SELECT 44, 'referrals', jsonb_build_object('role', CASE WHEN d.referrer_id = request.user_id THEN 'referrer' ELSE 'referred' END, 'status', d.status, 'createdAt', d.created_at)
-     FROM referral_data d
-    UNION ALL
-    SELECT 45, 'referral_rewards', jsonb_build_object('status', d.status, 'cents', d.reward_cents, 'currency', d.currency_code)
-     FROM reward_data d
-    UNION ALL
-    SELECT 46, 'document_views', jsonb_build_object('access', d.access_type, 'at', d.accessed_at, 'ipAddress', d.ip_address)
-     FROM view_data d
-    UNION ALL
-    SELECT 47, 'own_actions', jsonb_build_object('action', d.action, 'at', d.created_at, 'reason', d.metadata ->> 'reason', 'ipAddress', coalesce(d.metadata ->> 'ipAddress', d.metadata ->> 'ip'), 'userAgent', d.metadata ->> 'userAgent')
-     FROM audit_data d
-    UNION ALL
-    SELECT 48, 'notes_for_review', jsonb_build_object('type', d.type, 'content', d.content, 'createdAt', d.created_at)
-     FROM note_data d
-    UNION ALL
-    SELECT 49, 'activities_for_review', jsonb_build_object('subject', d.subject, 'description', d.description)
-     FROM activity_data d
-    UNION ALL
-    SELECT 50, 'documents', jsonb_build_object('type', d.mime_type, 'size', d.file_size)
-      FROM document_data d WHERE (d.entity_type = 'member' AND d.entity_id = request.user_id)
-        OR (d.entity_type = 'claim' AND d.entity_id IN (SELECT c.id FROM case_data c))
-        OR (d.entity_type = 'policy' AND d.entity_id IN (SELECT p.id FROM policy_data p))
-        OR (d.entity_type = 'payment_attempt' AND d.entity_id IN (
-          SELECT a.id FROM attempt_data a WHERE a.lead_id IN (SELECT id FROM member_contacts)))
-    UNION ALL
-    SELECT 51, 'first_payments', jsonb_build_object('method', d.method, 'status', d.status, 'amount', d.amount, 'currency', d.currency)
-     FROM attempt_data d WHERE d.lead_id IN (SELECT id FROM member_contacts)
-    UNION ALL
-    SELECT 52, 'help_reasons_for_review', jsonb_build_object('closed', d.close_reason, 'reassigned', d.reassign_reason)
-     FROM help_data d WHERE coalesce(d.close_reason, d.reassign_reason) IS NOT NULL
-    UNION ALL
-    SELECT 53, 'contact_notes_for_review', to_jsonb(d.notes) FROM first_contact_data d
-      WHERE d.notes IS NOT NULL AND d.id IN (SELECT id FROM member_contacts)
-    UNION ALL
-    SELECT 53, 'contact_notes_for_review', to_jsonb(d.notes) FROM sales_contact_data d
-      WHERE d.notes IS NOT NULL AND d.id IN (SELECT id FROM sales_contacts)
-    UNION ALL
-    SELECT 53, 'contact_notes_for_review', to_jsonb(d.verification_note) FROM attempt_data d
-      WHERE d.verification_note IS NOT NULL AND d.lead_id IN (SELECT id FROM member_contacts)
-    UNION ALL
-    SELECT 55, 'notices', jsonb_build_object('kind', 'unconfirmed_rows', 'relation', u.table_name, 'count', count(*))
-      FROM public.privacy_unproven(p_request) u WHERE NOT u.other_account
-        AND NOT EXISTS (SELECT FROM confirmed_rows c
-          WHERE c.item_key = jsonb_build_array(u.table_name, to_jsonb(u.row_key))::text)
-      GROUP BY u.table_name
-    UNION ALL
-    SELECT 55, 'notices', jsonb_build_object('kind', 'other_account', 'relation', u.table_name, 'count', count(*))
-      FROM public.privacy_unproven(p_request) u WHERE u.other_account GROUP BY u.table_name
-    UNION ALL
-    SELECT 55, 'notices', jsonb_build_object('kind', 'files_withheld', 'count', count(DISTINCT h.digest))
-      FROM public.privacy_file_holders(p_request) h HAVING count(*) > 0
-    UNION ALL
-    SELECT 55, 'notices', jsonb_build_object('kind', 'policy_values_withheld', 'count', count(*))
-      FROM policy_data HAVING count(*) > 0
-    UNION ALL
-    SELECT 55, 'notices', jsonb_build_object('kind', 'pack_documents_kept', 'count', count(*))
-      FROM scoped s WHERE s.table_name = 'documents' AND s.parent_table = 'share_packs'
-        AND s.own AND s.action = 'keep' HAVING count(*) > 0
-  ), labels(number, name) AS (VALUES
+    JOIN jsonb_to_recordset(confirmations) AS supplied(kind text, item_key text)
+      ON supplied.kind = 'row' AND supplied.item_key = candidate.item_key
+  ), part_rows AS (
+    -- Both modes execute the same projection. Actual rows cannot be returned until all
+    -- of their supplied confirmations have been validated against the candidate digest.
+    SELECT mode.candidates, parts.*
+    FROM (VALUES (true), (false)) mode(candidates)
+    CROSS JOIN LATERAL (
+      WITH confirmed_rows AS (
+        SELECT candidate.item_key FROM row_candidates candidate WHERE mode.candidates
+        UNION ALL
+        SELECT supplied.item_key FROM supplied_rows supplied WHERE NOT mode.candidates
+      ), member_contacts AS (
+        SELECT d.id FROM first_contact_data d
+          WHERE d.converted_user_id = subject_request.user_id OR EXISTS (SELECT FROM confirmed_rows c
+            WHERE c.item_key = jsonb_build_array('member_leads', jsonb_build_array(d.id::text))::text)
+      ), sales_contacts AS (
+        SELECT d.id FROM sales_contact_data d WHERE EXISTS (SELECT FROM confirmed_rows c
+            WHERE c.item_key = jsonb_build_array('crm_leads', jsonb_build_array(d.id::text))::text)
+      ), member_sales AS (
+        SELECT d.id FROM sale_data d WHERE d.member_user_id = subject_request.user_id
+          OR (d.member_user_id IS NULL AND d.lead_id IN (SELECT id FROM member_contacts))
+      )
+        SELECT 1, 'account', ARRAY[d.id::text], jsonb_build_object('name', d.name, 'email', d.email, 'emailVerified', d."emailVerified", 'residenceCountry', d.residence_country, 'memberNumber', d.member_number, 'marketingOptIn', d.marketing_opt_in, 'consentAt', d.consent_at, 'referralCode', d.referral_code, 'createdAt', d."createdAt")
+         FROM account_data d
+        UNION ALL
+        SELECT 2, 'sign_in_methods', ARRAY[d.id::text], jsonb_build_object('provider', d."providerId", 'createdAt', d."createdAt")
+         FROM sign_in_data d
+        UNION ALL
+        SELECT 3, 'sessions', ARRAY[d.id::text], jsonb_build_object('ipAddress', d."ipAddress", 'userAgent', d."userAgent", 'createdAt', d."createdAt", 'expiresAt', d."expiresAt")
+         FROM session_data d
+        UNION ALL
+        SELECT 4, 'legal_acceptances', ARRAY[d.id::text], jsonb_build_object('document', d.document_kind, 'version', d.document_version, 'language', d.locale, 'acceptedAt', d.accepted_at)
+         FROM acceptance_data d
+        UNION ALL
+        SELECT 5, 'subscriptions', ARRAY[d.id::text], jsonb_build_object('cancel_at_period_end', d.cancel_at_period_end,'canceled_at', d.canceled_at,'created_at', d.created_at,'current_period_end', d.current_period_end,'current_period_start', d.current_period_start,'plan_key', d.plan_key,'status', d.status)
+         FROM subscription_data d
+        UNION ALL
+        SELECT 6, 'membership_periods', ARRAY[d.id::text], jsonb_build_object('ends_before', d.ends_before,'starts_on', d.starts_on)
+         FROM period_data d
+        UNION ALL
+        SELECT 7, 'membership_cards', ARRAY[d.id::text], jsonb_build_object('card_number', d.card_number,'expires_at', d.expires_at,'issued_at', d.issued_at,'revoked_at', d.revoked_at,'status', d.status)
+         FROM card_data d
+        UNION ALL
+        SELECT 8, 'membership_sales', ARRAY[d.id::text], jsonb_build_object('amount_mkd_minor', d.amount_mkd_minor,'channel', d.channel,'due_on', d.due_on,'kind', d.kind,'plan_members_included', d.plan_members_included,'plan_tier', d.plan_tier,'price_currency', d.price_currency,'price_minor', d.price_minor,'sold_at', d.sold_at,'sold_on', d.sold_on,'voided_at', d.voided_at)
+         FROM sale_data d WHERE d.id IN (SELECT id FROM member_sales)
+        UNION ALL
+        SELECT 9, 'membership_payments', ARRAY[d.id::text], jsonb_build_object('amount_mkd_minor', d.amount_mkd_minor,'channel', d.channel,'document_number', d.document_number,'document_series', d.document_series,'document_type', d.document_type,'fiscal_number', d.fiscal_number,'fiscal_series', d.fiscal_series,'issued_at', d.issued_at)
+         FROM payment_data d WHERE d.sale_id IN (SELECT id FROM member_sales)
+        UNION ALL
+        SELECT 10, 'invoices', ARRAY[d.id::text], jsonb_build_object('amount_total', d.amount_total,'created_at', d.created_at,'currency_code', d.currency_code,'provider', d.provider,'status', d.status)
+         FROM invoice_data d WHERE d.subscription_id IN (SELECT id FROM subscription_data)
+        UNION ALL
+        SELECT 11, 'renewal_notices', ARRAY[d.id::text], jsonb_build_object('periodEnd', d.period_end, 'state', d.state, 'endedAt', d.terminal_at)
+         FROM renewal_data d
+        UNION ALL
+        SELECT 12, 'imported_membership', ARRAY[d.id::text], jsonb_build_object('origin', d.origin, 'evidence', d.evidence_class, 'paidThrough', d.source_paid_through, 'verifiedAt', d.member_verified_at)
+         FROM import_data d
+        UNION ALL
+        SELECT 13, 'office_registration', ARRAY[d.id::text], jsonb_build_object('name', d.member_name, 'email', d.member_email, 'state', d.state)
+         FROM registration_data d WHERE d.member_user_id = subject_request.user_id OR EXISTS (SELECT FROM confirmed_rows c WHERE c.item_key = jsonb_build_array('office_registrations', jsonb_build_array(d.id::text))::text)
+        UNION ALL
+        SELECT 14, 'company_list', ARRAY[d.id::text], jsonb_build_object('firstName', d.first_name, 'lastName', d.last_name, 'email', d.email_normalized, 'addedAt', d.added_at, 'optedOutAt', d.opted_out_at, 'leftCompanyAt', d.left_company_at)
+         FROM roster_data d WHERE d.user_id = subject_request.user_id OR EXISTS (SELECT FROM confirmed_rows c WHERE c.item_key = jsonb_build_array('sponsor_roster_entries', jsonb_build_array(d.id::text))::text)
+        UNION ALL
+        SELECT 15, 'first_contact', ARRAY[d.id::text], jsonb_build_object('company_name', d.company_name, 'lead_kind', d.lead_kind, 'status', d.status, 'updated_at', d.updated_at, 'created_at', d.created_at, 'email', d.email, 'first_name', d.first_name, 'last_name', d.last_name, 'phone', d.phone)
+         FROM first_contact_data d WHERE d.id IN (SELECT id FROM member_contacts)
+        UNION ALL
+        SELECT 16, 'sales_contact', ARRAY[d.id::text], jsonb_build_object('company_name', d.company_name, 'stage', d.stage, 'type', d.type, 'updated_at', d.updated_at, 'created_at', d.created_at, 'email', d.email, 'full_name', d.full_name, 'phone', d.phone)
+         FROM sales_contact_data d WHERE d.id IN (SELECT id FROM sales_contacts)
+        UNION ALL
+        SELECT 17, 'downloads', ARRAY[d.id::text], jsonb_build_object('marketing_opt_in', d.marketing_opt_in, 'resource_code', d.resource_code, 'downloaded_at', d.downloaded_at, 'email', d.email)
+         FROM download_data d WHERE EXISTS (SELECT FROM confirmed_rows c WHERE c.item_key = jsonb_build_array('lead_downloads', jsonb_build_array(d.id::text))::text)
+        UNION ALL
+        SELECT 18, 'family_members', ARRAY[d.id::text], jsonb_build_object('ownEntry', d.user_id IS NOT DISTINCT FROM subject_request.user_id, 'name', CASE WHEN d.user_id = subject_request.user_id THEN d.name END, 'relationship', d.relationship)
+         FROM family_data d WHERE d.user_id = subject_request.user_id OR d.subscription_id IN (SELECT id FROM subscription_data)
+        UNION ALL
+        SELECT 19, 'notification_settings', ARRAY[d.id::text], jsonb_build_object('email_claim_updates', d.email_claim_updates,'email_marketing', d.email_marketing,'email_newsletter', d.email_newsletter,'in_app_all', d.in_app_all,'push_claim_updates', d.push_claim_updates,'push_messages', d.push_messages)
+         FROM settings_data d
+        UNION ALL
+        SELECT 20, 'language', ARRAY[d.tenant_id, d.user_id], jsonb_build_object('locale', d.locale)
+         FROM locale_data d
+        UNION ALL
+        SELECT 21, 'push_devices', ARRAY[d.id::text], jsonb_build_object('userAgent', d.user_agent, 'createdAt', d.created_at)
+         FROM push_data d
+        UNION ALL
+        SELECT 22, 'notifications', ARRAY[d.id::text], jsonb_build_object('content', d.content,'created_at', d.created_at,'is_read', d.is_read,'title', d.title,'type', d.type)
+         FROM notification_data d
+        UNION ALL
+        SELECT 23, 'survey_answers', ARRAY[d.id::text], jsonb_build_object('score', d.score, 'comment', d.comment, 'createdAt', d.created_at)
+         FROM survey_data d
+        UNION ALL
+        SELECT 24, 'service_emails', ARRAY[d.id::text], jsonb_build_object('kind', d.template_key, 'status', d.status, 'sentAt', d.sent_at)
+         FROM service_email_data d
+        UNION ALL
+        SELECT 25, 'campaign_emails', ARRAY[d.id::text], jsonb_build_object('campaign', d.campaign_id, 'sentAt', d.sent_at)
+         FROM campaign_data d
+        UNION ALL
+        SELECT 26, 'deliveries', ARRAY[d.id::text], jsonb_build_object('kind', d.kind, 'channel', d.channel, 'state', d.state, 'sentAt', d.sent_at)
+         FROM delivery_data d
+        UNION ALL
+        SELECT 27, 'saved_drafts', ARRAY[d.id::text], jsonb_build_object('category', d.category,'counterparty', d.counterparty,'created_at', d.created_at,'desired_outcome', d.desired_outcome,'incident_date', d.incident_date,'issue_type', d.issue_type,'summary', d.summary,'updated_at', d.updated_at)
+         FROM draft_data d
+        UNION ALL
+        SELECT 28, 'cases', ARRAY[d.id::text], jsonb_build_object('amount', d.amount, 'category', d.category, 'claim_number', d.claim_number, 'companyName', d."companyName", 'createdAt', d."createdAt", 'currency', d.currency, 'description', d.description, 'incident_country_code', d.incident_country_code, 'title', d.title, 'updatedAt', d."updatedAt", 'case_lifecycle_state', d.case_lifecycle_state, 'recovery_lifecycle_state', d.recovery_lifecycle_state)
+         FROM case_data d
+        UNION ALL
+        SELECT 29, 'case_facts', ARRAY[d.tenant_id, d.claim_id], jsonb_build_object('case', c.claim_number, 'case_follow_up_at', d.case_follow_up_at, 'coverage_verification_status', d.coverage_verification_status, 'insurance_proof_reference', d.insurance_proof_reference, 'other_vehicle_country_code', d.other_vehicle_country_code, 'outside_handling_party', d.outside_handling_party)
+         FROM case_fact_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
+        UNION ALL
+        SELECT 30, 'case_messages', ARRAY[d.id::text], jsonb_build_object('case', c.claim_number, 'content', d.content, 'createdAt', d.created_at, 'from', CASE WHEN d.sender_id = subject_request.user_id THEN 'member' ELSE 'office' END)
+         FROM message_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
+        UNION ALL
+        SELECT 31, 'case_history', ARRAY[d.id::text], jsonb_build_object('case', c.claim_number, 'from', d.from_status, 'to', d.to_status, 'at', d.created_at)
+         FROM stage_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
+        UNION ALL
+        SELECT 32, 'case_documents', ARRAY[d.id::text], jsonb_build_object('case', c.claim_number, 'type', d.file_type, 'size', d.file_size)
+         FROM claim_document_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
+        UNION ALL
+        SELECT 33, 'case_requests', ARRAY[d.id::text], jsonb_build_object('case', c.claim_number, 'requested', d.requested_information, 'explanation', d.explanation_for_member, 'dueAt', d.due_at)
+         FROM information_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
+        UNION ALL
+        SELECT 34, 'case_authorities', ARRAY[d.id::text], jsonb_build_object('case', c.claim_number, 'kind', d.kind, 'scope', d.scope, 'purpose', d.purpose, 'grantedAt', d.granted_at, 'expiresAt', d.expires_at, 'revokedAt', d.revoked_at)
+         FROM authority_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
+        UNION ALL
+        SELECT 35, 'case_correspondence', ARRAY[d.id::text], jsonb_build_object('case', c.claim_number, 'direction', d.direction, 'organisation', d.party_organisation, 'channel', d.channel, 'at', d.occurred_at, 'body', d.body)
+         FROM correspondence_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
+        UNION ALL
+        SELECT 36, 'case_agreements', ARRAY[d.id::text], jsonb_build_object('case', c.claim_number, 'accepted_at', d.accepted_at, 'created_at', d.created_at, 'decision_type', d.decision_type, 'decline_reason_code', d.decline_reason_code, 'signed_at', d.signed_at, 'terms_version', d.terms_version)
+         FROM agreement_data d JOIN case_data c ON (c.tenant_id, c.id) = (d.tenant_id, d.claim_id)
+        UNION ALL
+        SELECT 37, 'document_reading_consents', ARRAY[d.id::text], jsonb_build_object('consent_type', d.consent_type,'granted_at', d.granted_at,'locale', d.locale,'privacy_version', d.privacy_version,'processing_purpose', d.processing_purpose,'recorded_at', d.recorded_at,'status', d.status,'withdrawn_at', d.withdrawn_at)
+         FROM ai_consent_data d
+        UNION ALL
+        SELECT 38, 'policies', ARRAY[d.id::text], jsonb_build_object('created_at', d.created_at)
+         FROM policy_data d
+        UNION ALL
+        SELECT 39, 'help_requests', ARRAY[d.id::text], jsonb_build_object('subject', d.subject, 'message', d.message, 'status', d.status, 'answer', d.public_response, 'reply', d.member_reply, 'createdAt', d.created_at)
+         FROM help_data d
+        UNION ALL
+        SELECT 40, 'contact_requests', ARRAY[d.id::text], jsonb_build_object('outcome', d.outcome, 'createdAt', d.created_at)
+         FROM contact_request_data d
+        UNION ALL
+        SELECT 41, 'service_requests', ARRAY[d.id::text], jsonb_build_object('service', d.service_code, 'status', d.status, 'requestedAt', d.requested_at)
+         FROM service_request_data d
+        UNION ALL
+        SELECT 42, 'services_used', ARRAY[d.id::text], jsonb_build_object('service', d.service_code, 'usedAt', d.used_at)
+         FROM service_use_data d
+        UNION ALL
+        SELECT 43, 'partner_discounts', ARRAY[d.id::text], jsonb_build_object('partner', d.partner_name, 'usedAt', d.used_at)
+         FROM discount_data d
+        UNION ALL
+        SELECT 44, 'referrals', ARRAY[d.id::text], jsonb_build_object('role', CASE WHEN d.referrer_id = subject_request.user_id THEN 'referrer' ELSE 'referred' END, 'status', d.status, 'createdAt', d.created_at)
+         FROM referral_data d
+        UNION ALL
+        SELECT 45, 'referral_rewards', ARRAY[d.id::text], jsonb_build_object('status', d.status, 'cents', d.reward_cents, 'currency', d.currency_code)
+         FROM reward_data d
+        UNION ALL
+        SELECT 46, 'document_views', ARRAY[d.id::text], jsonb_build_object('access', d.access_type, 'at', d.accessed_at, 'ipAddress', d.ip_address)
+         FROM view_data d
+        UNION ALL
+        SELECT 47, 'own_actions', ARRAY[d.id::text], jsonb_build_object('action', d.action, 'at', d.created_at, 'reason', d.metadata ->> 'reason', 'ipAddress', coalesce(d.metadata ->> 'ipAddress', d.metadata ->> 'ip'), 'userAgent', d.metadata ->> 'userAgent')
+         FROM audit_data d
+        UNION ALL
+        SELECT 48, 'notes_for_review', ARRAY[d.id::text], jsonb_build_object('type', d.type, 'content', d.content, 'createdAt', d.created_at)
+         FROM note_data d
+        UNION ALL
+        SELECT 49, 'activities_for_review', ARRAY[d.id::text], jsonb_build_object('subject', d.subject, 'description', d.description)
+         FROM activity_data d
+        UNION ALL
+        SELECT 50, 'documents', ARRAY[d.id::text], jsonb_build_object('type', d.mime_type, 'size', d.file_size)
+          FROM document_data d WHERE (d.entity_type = 'member' AND d.entity_id = subject_request.user_id)
+            OR (d.entity_type = 'claim' AND d.entity_id IN (SELECT c.id FROM case_data c))
+            OR (d.entity_type = 'policy' AND d.entity_id IN (SELECT p.id FROM policy_data p))
+            OR (d.entity_type = 'payment_attempt' AND d.entity_id IN (
+              SELECT a.id FROM attempt_data a WHERE a.lead_id IN (SELECT id FROM member_contacts)))
+        UNION ALL
+        SELECT 51, 'first_payments', ARRAY[d.id::text], jsonb_build_object('method', d.method, 'status', d.status, 'amount', d.amount, 'currency', d.currency)
+         FROM attempt_data d WHERE d.lead_id IN (SELECT id FROM member_contacts)
+        UNION ALL
+        SELECT 52, 'help_reasons_for_review', ARRAY[d.id::text], jsonb_build_object('closed', d.close_reason, 'reassigned', d.reassign_reason)
+         FROM help_data d WHERE coalesce(d.close_reason, d.reassign_reason) IS NOT NULL
+        UNION ALL
+        SELECT 53, 'contact_notes_for_review', ARRAY['member_leads', d.id::text], to_jsonb(d.notes) FROM first_contact_data d
+          WHERE d.notes IS NOT NULL AND d.id IN (SELECT id FROM member_contacts)
+        UNION ALL
+        SELECT 53, 'contact_notes_for_review', ARRAY['crm_leads', d.id::text], to_jsonb(d.notes) FROM sales_contact_data d
+          WHERE d.notes IS NOT NULL AND d.id IN (SELECT id FROM sales_contacts)
+        UNION ALL
+        SELECT 53, 'contact_notes_for_review', ARRAY['lead_payment_attempts', d.id::text], to_jsonb(d.verification_note) FROM attempt_data d
+          WHERE d.verification_note IS NOT NULL AND d.lead_id IN (SELECT id FROM member_contacts)
+        UNION ALL
+        SELECT 55, 'notices', ARRAY['unconfirmed_rows', u.table_name], jsonb_build_object('kind', 'unconfirmed_rows', 'relation', u.table_name, 'count', count(*))
+          FROM unproven u WHERE NOT u.other_account
+            AND NOT EXISTS (SELECT FROM confirmed_rows c
+              WHERE c.item_key = jsonb_build_array(u.table_name, to_jsonb(u.row_key))::text)
+          GROUP BY u.table_name
+        UNION ALL
+        SELECT 55, 'notices', ARRAY['other_account', u.table_name], jsonb_build_object('kind', 'other_account', 'relation', u.table_name, 'count', count(*))
+          FROM unproven u WHERE u.other_account GROUP BY u.table_name
+        UNION ALL
+        SELECT 55, 'notices', ARRAY['files_withheld'], jsonb_build_object('kind', 'files_withheld', 'count', count(DISTINCT h.digest))
+          FROM holders h HAVING count(*) > 0
+        UNION ALL
+        SELECT 55, 'notices', ARRAY['policy_values_withheld'], jsonb_build_object('kind', 'policy_values_withheld', 'count', count(*))
+          FROM policy_data HAVING count(*) > 0
+        UNION ALL
+        SELECT 55, 'notices', ARRAY['pack_documents_kept'], jsonb_build_object('kind', 'pack_documents_kept', 'count', count(*))
+          FROM scoped s WHERE s.table_name = 'documents' AND s.parent_table = 'share_packs'
+            AND s.own AND s.action = 'keep' HAVING count(*) > 0
+    ) AS parts(number, name, item_key, value)
+  ), keyed_parts AS (
+    SELECT p.candidates, jsonb_agg(jsonb_build_array(p.number, p.item_key, p.value)
+      ORDER BY p.number, p.item_key COLLATE "C", p.value::text COLLATE "C") AS rows
+    FROM part_rows p GROUP BY p.candidates
+  ), review_digest AS (
+    SELECT encode(sha256(convert_to(jsonb_build_array('wp13c-review-v1', b.facts,
+      (SELECT coalesce(jsonb_agg(jsonb_build_array(r.item_key, r.bytes)
+        ORDER BY r.item_key COLLATE "C"), '[]') FROM row_candidates r),
+      (SELECT coalesce(jsonb_agg(jsonb_build_array(u.table_name, u.row_key, u.created_at,
+        u.name_is_account, u.phone_known, u.older_than_account, u.other_account)
+        ORDER BY u.table_name COLLATE "C", u.row_key COLLATE "C"), '[]') FROM unproven u),
+      coalesce((SELECT k.rows FROM keyed_parts k WHERE k.candidates), '[]')
+    )::text, 'UTF8')), 'hex') AS value FROM binding b
+  ),
+  labels(number, name) AS (VALUES
     (1, 'account'), (2, 'sign_in_methods'), (3, 'sessions'), (4, 'legal_acceptances'),
     (5, 'subscriptions'), (6, 'membership_periods'), (7, 'membership_cards'), (8, 'membership_sales'),
     (9, 'membership_payments'), (10, 'invoices'), (11, 'renewal_notices'), (12, 'imported_membership'),
@@ -1091,22 +1137,88 @@ $locks$;
   ), output AS (
     SELECT l.number AS n, l.name AS part, coalesce(
       jsonb_agg(p.value ORDER BY p.value::text COLLATE "C") FILTER (WHERE p.value IS NOT NULL), '[]') AS records
-    FROM labels l LEFT JOIN part_rows p USING (number, name)
+    FROM labels l LEFT JOIN part_rows p ON (l.number, l.name) = (p.number, p.name) AND NOT p.candidates
     GROUP BY l.number, l.name
   )
-  SELECT (SELECT jsonb_agg(jsonb_build_object('n', o.n, 'part', o.part, 'records', o.records) ORDER BY o.n) FROM output o),
-    (SELECT count(*) FROM confirmed_rows),
-    (SELECT coalesce(jsonb_agg(h.fact ORDER BY h.fact::text COLLATE "C"), '[]')
-      FROM (SELECT jsonb_build_array(f.digest, f.family, f.folder_of, f.table_name,
-        f.row_key, f.same_tenant, f.in_scope) AS fact FROM public.privacy_file_holders(p_request) f) h),
-    (SELECT coalesce(jsonb_agg(p.fact ORDER BY p.fact::text COLLATE "C"), '[]')
-      FROM (SELECT jsonb_build_array(r.policy_id, r.run_id, r.reads_policy_file) AS fact
-        FROM public.privacy_policy_runs(p_request) r) p)
-    INTO copy_parts, matched_confirmations, file_facts, policy_facts;
-  IF matched_confirmations <> jsonb_array_length(confirmations) THEN
-    RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318';
-  END IF;
+  SELECT r.value AS reviewed, encode(sha256(convert_to(jsonb_build_array('wp13c-approved-v1', b.facts,
+      confirmations, coalesce((SELECT k.rows FROM keyed_parts k WHERE NOT k.candidates), '[]')
+    )::text, 'UTF8')), 'hex') AS approved,
+    (SELECT jsonb_agg(jsonb_build_object('n', o.n, 'part', o.part, 'records', o.records) ORDER BY o.n)
+      FROM output o) AS parts,
+    (SELECT count(*) FROM supplied_rows s
+      JOIN jsonb_to_recordset(confirmations) c(kind text, item_key text, digest text)
+        ON (c.kind, c.item_key) = ('row', s.item_key)
+        AND c.digest = encode(sha256(convert_to(
+          jsonb_build_array('wp13c-row-v2', s.item_key, r.value)::text, 'UTF8')), 'hex')
+    ) AS matched
+  FROM binding b CROSS JOIN review_digest r
 $projection$;
+  review_command constant text := $review$
+CREATE OR REPLACE FUNCTION public.privacy_review(p_request text)
+RETURNS TABLE (item text, name text, n bigint, facts jsonb)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = on
+SET lock_timeout = '5s'
+AS $body$
+DECLARE
+  confirmations constant jsonb := '[]';
+  caller_timezone constant text := current_setting('TimeZone');
+BEGIN
+  PERFORM public.privacy_session(p_request);
+  PERFORM set_config('privacy.tenant',
+    (SELECT r.tenant_id FROM public.privacy_requests r WHERE r.id = p_request), true);
+  PERFORM public.privacy_stops(p_request);
+  PERFORM public.privacy_scope(p_request);
+  -- No row is locked: a change of the account or of a case while the scope was built stops here.
+  PERFORM public.privacy_stops(p_request);
+  -- Canonicalize temporal values as in approval/export without changing this routine's settings.
+  PERFORM set_config('TimeZone', 'UTC', true);
+  RETURN QUERY
+    SELECT s.action, s.table_name, count(*), NULL::jsonb FROM public.privacy_scope_rows s
+      WHERE s.request_id = p_request AND s.action <> 'confirm' GROUP BY 1, 2
+    UNION ALL
+    SELECT 'unproven', u.table_name, 1, jsonb_build_object('key', u.row_key, 'created', u.created_at,
+      'nameIsAccount', u.name_is_account, 'phoneKnown', u.phone_known, 'olderThanAccount', u.older_than_account)
+      FROM public.privacy_unproven(p_request) u WHERE NOT u.other_account
+    UNION ALL
+    SELECT 'other_account', u.table_name, count(*), NULL FROM public.privacy_unproven(p_request) u
+      WHERE u.other_account GROUP BY 2
+    UNION ALL
+    SELECT 'file', h.digest, count(*), jsonb_build_object('family', h.family, 'folderOf', h.folder_of,
+      'holders', jsonb_agg(jsonb_build_object('table', h.table_name, 'key', h.row_key,
+        'sameTenant', h.same_tenant, 'inScope', h.in_scope) ORDER BY h.table_name, h.row_key))
+      FROM public.privacy_file_holders(p_request) h GROUP BY h.digest, h.family, h.folder_of
+    UNION ALL
+    SELECT 'values', 'policies', count(r.run_id), jsonb_build_object('key', r.policy_id, 'runs',
+      coalesce(jsonb_agg(jsonb_build_object('key', r.run_id, 'readsPolicyFile', r.reads_policy_file)
+        ORDER BY r.run_id) FILTER (WHERE r.run_id IS NOT NULL), '[]'))
+      FROM public.privacy_policy_runs(p_request) r GROUP BY r.policy_id
+    UNION ALL
+    -- Always open here, because this call has just built a new scope.
+    SELECT 'open_point', 'explicit role grants checked by a person', 1, jsonb_build_object(
+      'scopeRun', subject_request.scope_run, 'open', subject_request.roles_checked_run IS DISTINCT FROM subject_request.scope_run,
+      'lastCheckedBy', subject_request.roles_checked_by, 'lastCheckedAt', subject_request.roles_checked_at, 'lastFound', subject_request.roles_found,
+      'reviewDigest', digest.reviewed)
+      FROM public.privacy_requests subject_request
+      CROSS JOIN LATERAL (@PROJECTION@) digest WHERE subject_request.id = p_request
+    UNION ALL
+    -- Named on every request: for these tables the command can show a row, never the absence of one.
+    SELECT 'no_key', m.table_name, (SELECT count(*) FROM public.privacy_scope_rows s
+        WHERE s.request_id = p_request AND s.table_name = m.table_name), NULL
+      FROM public.privacy_map m WHERE m.no_key AND m.readable
+    UNION ALL
+    SELECT 'not_read', m.table_name, NULL, NULL FROM public.privacy_map m
+      WHERE NOT m.readable AND (m.holds = 'member' OR m.table_name = 'user_roles'
+        OR left(m.table_name, 11) = 'pilot_role_' OR (m.holds <> 'command' AND EXISTS (
+          SELECT FROM pg_constraint k WHERE k.contype = 'f'
+            AND k.conrelid = to_regclass(format('public.%I', m.table_name))
+            AND k.confrelid = 'public."user"'::regclass)))
+    ORDER BY 1, 2, 4;
+  PERFORM set_config('TimeZone', caller_timezone, true);
+EXCEPTION WHEN OTHERS OR query_canceled OR assert_failure THEN
+  PERFORM public.privacy_entry_failure(SQLSTATE);
+END;
+$body$;
+$review$;
   approve_command constant text := $approve$
 CREATE FUNCTION public.privacy_approve(p_request text, p_proof text, p_review_digest text, p_confirmations text[]) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -1121,12 +1233,9 @@ DECLARE
   fresh_scope jsonb;
   generation integer;
   confirmations jsonb;
-  file_facts jsonb;
-  policy_facts jsonb;
-  copy_parts jsonb;
-  selected_cases jsonb;
   matched_confirmations bigint;
-  current_digest text;
+  review_digest_now text;
+  approved_digest_now text;
   supplied text;
   decoded jsonb;
   previous record;
@@ -1193,18 +1302,12 @@ BEGIN
     RAISE EXCEPTION 'REQUEST_STATE' USING ERRCODE = 'P1301';
   END IF;
 
-@PROJECTION@
-
-  SELECT coalesce(jsonb_agg(k.claim_id ORDER BY k.claim_id COLLATE "C"), '[]') INTO selected_cases
-    FROM public.privacy_request_cases k
-    WHERE (k.tenant_id, k.request_id) = (request.tenant_id, request.id);
-
-  current_digest := encode(sha256(convert_to(jsonb_build_array('wp13c-copy-v1',
-    request.tenant_id, request.user_id, request.id, request.kind, request.proof,
-    generation, selected_cases, published_scope, confirmations, file_facts, policy_facts, copy_parts
-  )::text, 'UTF8')), 'hex');
-
-  IF current_digest IS DISTINCT FROM p_review_digest THEN
+  SELECT candidate.reviewed, candidate.approved, candidate.matched
+    INTO review_digest_now, approved_digest_now, matched_confirmations
+    FROM public.privacy_requests subject_request CROSS JOIN LATERAL (@PROJECTION@) candidate
+    WHERE subject_request.id = p_request;
+  IF review_digest_now IS DISTINCT FROM p_review_digest
+    OR matched_confirmations IS DISTINCT FROM jsonb_array_length(confirmations)::bigint THEN
     RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318';
   END IF;
   -- The replacement deletes only exact keys visible in this published generation.
@@ -1218,7 +1321,7 @@ BEGIN
   approved_time := clock_timestamp();
   UPDATE public.privacy_requests r SET state = 'approved', approved_by = session_user,
     approved_at = approved_time, expires_at = approved_time + interval '7 days',
-    approved_scope_run = generation, approved_digest = current_digest
+    approved_scope_run = generation, approved_digest = approved_digest_now
     WHERE (r.tenant_id, r.id, r.scope_run) = (request.tenant_id, request.id, generation);
   IF NOT FOUND THEN RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318'; END IF;
   INSERT INTO public.privacy_confirmations (tenant_id, request_id, scope_run, kind, item_key, digest)
@@ -1244,12 +1347,9 @@ DECLARE
   fresh_scope jsonb;
   generation integer;
   confirmations jsonb;
-  file_facts jsonb;
-  policy_facts jsonb;
   copy_parts jsonb;
-  selected_cases jsonb;
   matched_confirmations bigint;
-  current_digest text;
+  approved_digest_now text;
   receipt text;
   counts jsonb;
 BEGIN
@@ -1289,18 +1389,12 @@ BEGIN
     RAISE EXCEPTION 'REQUEST_STATE' USING ERRCODE = 'P1301';
   END IF;
 
-@PROJECTION@
-
-  SELECT coalesce(jsonb_agg(k.claim_id ORDER BY k.claim_id COLLATE "C"), '[]') INTO selected_cases
-    FROM public.privacy_request_cases k
-    WHERE (k.tenant_id, k.request_id) = (request.tenant_id, request.id);
-
-  current_digest := encode(sha256(convert_to(jsonb_build_array('wp13c-copy-v1',
-    request.tenant_id, request.user_id, request.id, request.kind, request.proof,
-    generation, selected_cases, published_scope, confirmations, file_facts, policy_facts, copy_parts
-  )::text, 'UTF8')), 'hex');
-
-  IF current_digest IS DISTINCT FROM request.approved_digest THEN
+  SELECT candidate.approved, candidate.parts, candidate.matched
+    INTO approved_digest_now, copy_parts, matched_confirmations
+    FROM public.privacy_requests subject_request CROSS JOIN LATERAL (@PROJECTION@) candidate
+    WHERE subject_request.id = p_request;
+  IF approved_digest_now IS DISTINCT FROM request.approved_digest
+    OR matched_confirmations IS DISTINCT FROM jsonb_array_length(confirmations)::bigint THEN
     RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318';
   END IF;
   IF request.expires_at <= clock_timestamp() THEN
@@ -1324,6 +1418,7 @@ END;
 $body$;
 $export$;
 BEGIN
+  EXECUTE replace(review_command, '@PROJECTION@', projection);
   EXECUTE replace(replace(approve_command, '@LOCK_AND_SCOPE@', lock_and_scope), '@PROJECTION@', projection);
   EXECUTE replace(replace(export_command, '@LOCK_AND_SCOPE@', lock_and_scope), '@PROJECTION@', projection);
 END;

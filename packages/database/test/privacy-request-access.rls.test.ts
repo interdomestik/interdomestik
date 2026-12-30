@@ -6,6 +6,7 @@ import test from 'node:test';
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
+import { bindPrivacyInputs, fixedPrivacyQuery } from './privacy-request-call.fixture';
 import {
   add,
   changed,
@@ -15,7 +16,6 @@ import {
   other,
   requestOf,
   review,
-  reviewText,
   withPrivacyBench,
   type Bench,
   type Line,
@@ -89,7 +89,7 @@ async function refusesWrongRequests(bench: Bench) {
     refused(operator.unsafe(openText(requestOf(values))), code, message)
   );
   assert.equal(await requests(admin), before);
-  await refused(operator.unsafe(reviewText('no-such-request')), 'P1301', 'REQUEST_STATE');
+  await refused(review(operator, 'no-such-request'), 'P1301', 'REQUEST_STATE');
   const { number } = await openAndReview(bench);
   await refused(operator.unsafe(openText(requestOf({ number }))), 'P1301', 'REQUEST_STATE');
 }
@@ -109,7 +109,7 @@ async function openCaseIsForACopyOnly(bench: Bench) {
       const erasure = requestOf({ kind: 'erase', cases: [subject.case] });
       await refused(bench.operator.unsafe(openText(erasure)), 'P1309');
       // Opened while the case was closed, looked at after it was opened again.
-      await refused(bench.operator.unsafe(reviewText(named.number)), 'P1309');
+      await refused(review(bench.operator, named.number), 'P1309');
     }
   );
 }
@@ -134,19 +134,26 @@ async function refusesTheWrongSession({ operator }: Bench) {
 
 async function ignoresTheCallersSettings(bench: Bench) {
   const plain = await openAndReview(bench);
-  await bench.operator.unsafe(`
-    set privacy.tenant = '${other.tenant}'; set privacy.request = 'another';
-    set app.current_tenant_id = '${other.tenant}'; set app.current_access_tenant_id = '${other.tenant}';
-    set app.current_actor_role = 'tenant_admin';
-    create temp table privacy_requests (id text, tenant_id text);
-    create temp table "user" (id text, tenant_id text, email text, role text);
-    set search_path = pg_temp, public`);
-  // The open point carries the number of the scope, and this is the next one.
-  const rows = (lines: readonly Line[]) => lines.filter(({ item }) => item !== 'open_point');
-  assert.deepEqual(rows(await review(bench.operator, plain.number)), rows(plain.lines));
-  assert.deepEqual(
-    [...(await bench.operator`select current_setting('privacy.tenant') as value`)],
-    [{ value: other.tenant }]
+  await bench.commandConnection.operator(
+    () => {},
+    async client => {
+      await client.unsafe(`
+      set privacy.tenant = '${other.tenant}'; set privacy.request = 'another';
+      set app.current_tenant_id = '${other.tenant}'; set app.current_access_tenant_id = '${other.tenant}';
+      set app.current_actor_role = 'tenant_admin';
+      create temp table privacy_requests (id text, tenant_id text);
+      create temp table "user" (id text, tenant_id text, email text, role text);
+      set search_path = pg_temp, public`);
+      // The open point carries the number of the scope, and this is the next one.
+      const rows = (lines: readonly Line[]) => lines.filter(({ item }) => item !== 'open_point');
+      await bindPrivacyInputs(client, { request: plain.number });
+      const result = await client.unsafe<Line[]>(fixedPrivacyQuery('review')).simple();
+      assert.deepEqual(rows(result), rows(plain.lines));
+      assert.deepEqual(
+        [...(await client`select current_setting('privacy.tenant') as value`)],
+        [{ value: other.tenant }]
+      );
+    }
   );
 }
 

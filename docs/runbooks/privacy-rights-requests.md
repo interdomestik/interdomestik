@@ -73,6 +73,12 @@ The EU regulation asks for an answer within one month and allows two more months
 7. Hand the copy over at the office or through a link that ends after 7 days. Do not send it by open e-mail.
 8. Write down the time of the handover. Delete every working copy.
 
+### Calling the privacy commands
+
+1. Open a dedicated, disposable READ COMMITTED connection as the personal login for each review, approval, export or recorder call. Read its effective logging settings before sending inputs. Refuse unsafe parameter, error-statement, duration, sampling, auto-explain, debug or activity settings.
+2. Set a bounded statement timeout. Send each value as a bound parameter to `set_config('privacy_input.…', $1, false)`. Issue one fixed simple-protocol autocommit SELECT that reads the inputs with `current_setting`. Authorization comes from the login and the procedure.
+3. Handle the challenge in memory and record the finding on a separate dedicated connection. Close each connection after success, refusal, cancellation or timeout. Release the export after confirmed commit and reconcile an uncertain outcome against the request and its receipt.
+
 ## C. Erasure
 
 ### What is erased, changed and kept

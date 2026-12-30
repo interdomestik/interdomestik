@@ -4,16 +4,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { runSequentially } from './in-order';
-import { assertNoReceipt } from './privacy-request-approval.proofs';
-import { finishClearedCommand } from './privacy-request-challenge.proofs';
-import {
-  addWithheldCopyRows,
-  assertWithheldCopy,
-  attachment,
-  pack,
-  run,
-  withheldConfirmationCases,
-} from './privacy-request-rows.fixture';
+import { provesWithheldCopy, refusesUnavailableConfirmations } from './privacy-request-copy.proofs';
+import { provePrivacyDigests } from './privacy-request-digest.proofs';
+import { attachment, pack, run } from './privacy-request-rows.fixture';
 import {
   add,
   changed,
@@ -257,40 +250,9 @@ test('a review lists files and their holders and decides nothing', async t => {
   });
 });
 
-test('approval refuses unavailable file and policy value confirmations', async t => {
-  await withPrivacyBench(t, 'privacy_withheld_confirmations', async bench => {
-    await addWithheldCopyRows(bench);
-    await runSequentially(withheldConfirmationCases, ([name, confirmations]) =>
-      t.test(name, async () => {
-        const { number } = await openAndReview(bench, { cases: [subject.case] });
-        const request = { number, email: subject.email, user: subject.user, tenant, confirmations };
-        assert.deepEqual(await finishClearedCommand(bench, 'approve', request), {
-          ok: false,
-          code: 'P1314',
-          message: 'MAP_INCOMPLETE',
-        });
-        await assertNoReceipt(bench.admin, number);
-      })
-    );
-  });
-});
-
-test('the copy withholds files and policy values and counts them separately', async t => {
-  await withPrivacyBench(t, 'privacy_withheld_copy', async bench => {
-    await addWithheldCopyRows(bench);
-    const { number, lines } = await openAndReview(bench, { cases: [subject.case] });
-    const reviewDigest = lines.find(line => line.facts?.reviewDigest !== undefined)?.facts
-      ?.reviewDigest;
-    assert.ok(
-      typeof reviewDigest === 'string',
-      'Successful export requires the owner decision on the review digest'
-    );
-    assert.match(reviewDigest, /^[0-9a-f]{64}$/u);
-    const request = { number, email: subject.email, user: subject.user, tenant, reviewDigest };
-    const approval = await finishClearedCommand(bench, 'approve', request);
-    assert.ok(approval.ok, approval.ok ? undefined : approval.message);
-    const exported = await finishClearedCommand(bench, 'export', request);
-    assert.ok(exported.ok, exported.ok ? undefined : exported.message);
-    assertWithheldCopy(exported.rows, lines);
-  });
-});
+test(
+  'approval refuses unavailable file and policy value confirmations',
+  refusesUnavailableConfirmations
+);
+test('the copy withholds files and policy values and counts them separately', provesWithheldCopy);
+test('review, approval and export bind the keyed projection', provePrivacyDigests);
