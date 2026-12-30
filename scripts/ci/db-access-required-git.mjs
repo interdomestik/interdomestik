@@ -8,8 +8,8 @@ import { delegatedGitEnvironment } from './verification-evidence/worker-profile.
 export const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const ADOPTION_COMMIT = '278e33ab0dd448547fa81d4b0ff122b4d69c901e';
 export const ADOPTION_TREE = '4f9330417466b4f7bee68349e7183db22a5260ff';
-export const SOURCE_COMMIT = '527207979b8790f40b44c260c31bb05b607105be';
-export const SOURCE_TREE = '0b0103852481e5a27986c8fc814d02962985f5eb';
+export const SOURCE_COMMIT = '623e259ead87eeeac9cc071272edb8126079a235';
+export const SOURCE_TREE = 'c42d24e3ec79dc38a6bcd728d0306b54f0b0dbb8';
 export const TS = '5.9.3';
 
 const temporary = new Set();
