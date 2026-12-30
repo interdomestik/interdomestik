@@ -8,6 +8,10 @@ import { withDisposableClient } from '../src/disposable-client';
 import { signal, waitForLockWaiters } from './exchange-rates-lock.fixture';
 import { runSequentially } from './in-order';
 import { ids, roleCommand, seedK1, withK1Login } from './k1-role-writer.fixture';
+import {
+  answeredCommandLocksFirst,
+  reviewLocksFirst,
+} from './privacy-request-answered-review.proofs';
 import { assertNoReceipt } from './privacy-request-approval.proofs';
 import {
   lostConnectionInvalidatesChallenge,
@@ -167,6 +171,8 @@ export const proveBothSteps = (t: TestContext) => {
     ['K1 lock order', k1LockOrder],
     ['stale and cross-bound responses stay unusable', refusesStaleBindings],
     ['concurrent scope and null finding', scopeSupersedesTheChallenge],
+    ['review locks the request before the answered command', reviewLocksFirst],
+    ['answered command locks the request before review', answeredCommandLocksFirst],
     ['disconnect and old challenge', lostConnectionInvalidatesChallenge],
     ['custodian disconnect before and after recording', provesCustodianDisconnect],
     ['receipt reconciliation after a disconnected command', reconcilesDisconnectedCommand],

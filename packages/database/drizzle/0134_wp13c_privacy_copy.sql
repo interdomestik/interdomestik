@@ -706,25 +706,23 @@ $$;
 -- Expand the private SQL fragments at installation so there is no additional callable routine.
 DO $commands$
 DECLARE
-  compare_scope constant text := $compare$  SELECT coalesce(jsonb_agg(jsonb_build_array(s.table_name, s.row_key, s.action, s.own,
-      s.key_column, s.parent_table) ORDER BY s.table_name COLLATE "C", s.row_key COLLATE "C"), '[]')
-    INTO published_scope FROM public.privacy_scope_rows s
-    WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id);
-  -- Rebuild on a fresh snapshot and roll back only that rebuild. Approval binds the published
+  read_scope constant text := $scope$@INDENT@  SELECT coalesce(jsonb_agg(jsonb_build_array(s.table_name, s.row_key, s.action, s.own,
+@INDENT@      s.key_column, s.parent_table) ORDER BY s.table_name COLLATE "C", s.row_key COLLATE "C"), '[]')
+@INDENT@    INTO @SCOPE@ FROM public.privacy_scope_rows s
+@INDENT@    WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id);
+$scope$;
+  compare_scope constant text := replace(replace($compare$@PUBLISHED@  -- Rebuild on a fresh snapshot and roll back only that rebuild. Approval binds the published
   -- scope generation. The already-held product and request locks are outside this subtransaction.
   BEGIN
     PERFORM public.privacy_scope(p_request);
-    SELECT coalesce(jsonb_agg(jsonb_build_array(s.table_name, s.row_key, s.action, s.own,
-        s.key_column, s.parent_table) ORDER BY s.table_name COLLATE "C", s.row_key COLLATE "C"), '[]')
-      INTO fresh_scope FROM public.privacy_scope_rows s
-      WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id);
-    RAISE SQLSTATE 'P1398';
+@FRESH@    RAISE SQLSTATE 'P1398';
   EXCEPTION WHEN SQLSTATE 'P1398' THEN NULL;
   END;
   IF fresh_scope IS DISTINCT FROM published_scope THEN
     RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318';
   END IF;
-$compare$;
+$compare$, '@PUBLISHED@', replace(replace(read_scope, '@INDENT@', ''), '@SCOPE@', 'published_scope')),
+  '@FRESH@', replace(replace(read_scope, '@INDENT@', '  '), '@SCOPE@', 'fresh_scope'));
   lock_and_scope constant text := replace($locks$
   -- The locks authorize no writes. Keep the published keys and lock in writer order.
   FOR locked IN
@@ -1283,7 +1281,7 @@ $locks$, '@COMPARE_SCOPE@', compare_scope);
     ) AS matched
   FROM binding b CROSS JOIN review_digest r
 $projection$;
-  review_command constant text := $review$
+  review_command constant text := replace(replace($review$
 CREATE OR REPLACE FUNCTION public.privacy_review(p_request text)
 RETURNS TABLE (item text, name text, n bigint, facts jsonb)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET row_security = on
@@ -1295,110 +1293,128 @@ DECLARE
   request public.privacy_requests;
   published_scope jsonb;
   fresh_scope jsonb;
+  published_run integer;
+  fresh_run integer;
 BEGIN
   PERFORM public.privacy_session(p_request);
   PERFORM set_config('privacy.tenant',
     (SELECT r.tenant_id FROM public.privacy_requests r WHERE r.id = p_request), true);
   PERFORM public.privacy_stops(p_request);
-  PERFORM public.privacy_scope(p_request);
-  -- No row is locked: a change of the account or of a case while the scope was built stops here.
-  PERFORM public.privacy_stops(p_request);
-  SELECT * INTO STRICT request FROM public.privacy_requests r WHERE r.id = p_request;
+  SELECT * INTO request FROM public.privacy_requests r WHERE r.id = p_request FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'REQUEST_STATE' USING ERRCODE = 'P1301'; END IF;
   -- Canonicalize temporal values as in approval/export without changing this routine's settings.
   PERFORM set_config('TimeZone', 'UTC', true);
-  RETURN QUERY
-  WITH contacts AS MATERIALIZED (
-    SELECT * FROM public.privacy_unproven(p_request)
-  ), eligible_leads AS (
-    SELECT u.row_key[1] AS id FROM contacts u WHERE u.table_name = 'member_leads' AND NOT u.other_account
-  ), attempts AS (
-    SELECT a.id, a.lead_id FROM public.lead_payment_attempts a JOIN eligible_leads l ON l.id = a.lead_id
-    WHERE a.tenant_id = request.tenant_id
-  ), sales AS (
-    SELECT a.id, a.lead_id FROM public.membership_sales a JOIN eligible_leads l ON l.id = a.lead_id
-    WHERE a.tenant_id = request.tenant_id AND a.member_user_id IS NULL
-  ), candidates AS MATERIALIZED (
-    SELECT 'lead_payment_attempts' AS table_name, ARRAY[a.id] AS row_key, a.lead_id FROM attempts a
-    UNION ALL
-    SELECT 'membership_sales', ARRAY[a.id], a.lead_id FROM sales a
-    UNION ALL
-    SELECT 'membership_payments', ARRAY[p.id::text], a.lead_id FROM public.membership_payments p
-      JOIN sales a ON a.id = p.sale_id WHERE p.tenant_id = request.tenant_id
-    UNION ALL
-    SELECT 'documents', ARRAY[d.id], a.lead_id FROM public.documents d
-      JOIN attempts a ON a.id = d.entity_id
-      WHERE d.tenant_id = request.tenant_id AND d.entity_type = 'payment_attempt' AND d.deleted_at IS NULL
-  ), stored AS (
-    SELECT s.table_name, s.row_key, s.action, s.own FROM public.privacy_scope_rows s
-      WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id)
-  ), no_key_rows AS (
-    SELECT s.table_name, s.row_key FROM stored s
-      WHERE s.action <> 'confirm'
-        OR s.table_name NOT IN ('lead_payment_attempts', 'membership_sales', 'membership_payments', 'documents')
-    UNION
-    SELECT c.table_name, c.row_key FROM candidates c
-  )
-  SELECT lines.item, lines.name, lines.n, lines.facts FROM (
-    SELECT s.action, s.table_name, count(*), NULL::jsonb FROM stored s
-      WHERE s.action <> 'confirm' GROUP BY 1, 2
-    UNION ALL
-    SELECT 'confirm', c.table_name, count(*), jsonb_build_object('key', ARRAY[c.lead_id])
-      FROM candidates c WHERE c.table_name <> 'documents' GROUP BY c.table_name, c.lead_id
-    UNION ALL
-    SELECT 'unproven', u.table_name, 1, jsonb_build_object('key', u.row_key, 'created', u.created_at,
-      'nameIsAccount', u.name_is_account, 'phoneKnown', u.phone_known, 'olderThanAccount', u.older_than_account)
-      FROM contacts u WHERE NOT u.other_account
-    UNION ALL
-    SELECT 'other_account', u.table_name, count(*), NULL FROM contacts u
-      WHERE u.other_account GROUP BY 2
-    UNION ALL
-    SELECT 'file', h.digest, count(*), jsonb_build_object('family', h.family, 'folderOf', h.folder_of,
-      'holders', jsonb_agg(jsonb_build_object('table', h.table_name, 'key', h.row_key,
-        'sameTenant', h.same_tenant, 'inScope', h.in_scope) ORDER BY h.table_name, h.row_key))
-      FROM (
-        SELECT f.*, bool_or(f.in_scope OR (f.table_name = 'ai_runs' AND f.folder_of = 'account'))
-          OVER (PARTITION BY f.digest) AS public_digest
-        FROM public.privacy_file_holders(p_request) f
-      ) h WHERE h.public_digest GROUP BY h.digest, h.family, h.folder_of
-    UNION ALL
-    SELECT 'values', 'policies', count(r.run_id), jsonb_build_object('key', r.policy_id, 'runs',
-      coalesce(jsonb_agg(jsonb_build_object('key', r.run_id, 'readsPolicyFile', r.reads_policy_file)
-        ORDER BY r.run_id) FILTER (WHERE r.run_id IS NOT NULL), '[]'))
-      FROM public.privacy_policy_runs(p_request) r JOIN public.policies p
-        ON (p.tenant_id, p.id, p.user_id) = (request.tenant_id, r.policy_id, request.user_id)
-      GROUP BY r.policy_id
-    UNION ALL
-    -- Always open here, because this call has just built a new scope.
-    SELECT 'open_point', 'explicit role grants checked by a person', 1, jsonb_build_object(
-      'scopeRun', subject_request.scope_run, 'open', subject_request.roles_checked_run IS DISTINCT FROM subject_request.scope_run,
-      'lastCheckedBy', subject_request.roles_checked_by, 'lastCheckedAt', subject_request.roles_checked_at, 'lastFound', subject_request.roles_found,
-      'reviewDigest', digest.reviewed)
-      FROM public.privacy_requests subject_request
-      CROSS JOIN LATERAL (@PROJECTION@) digest WHERE subject_request.id = p_request
-    UNION ALL
-    -- Named on every request: for these tables the command can show a row, never the absence of one.
-    SELECT 'no_key', m.table_name, (SELECT count(*) FROM no_key_rows s
-        WHERE s.table_name = m.table_name), NULL
-      FROM public.privacy_map m WHERE m.no_key AND m.readable
-    UNION ALL
-    SELECT 'not_read', m.table_name, NULL, NULL FROM public.privacy_map m
-      WHERE NOT m.readable AND (m.holds = 'member' OR m.table_name = 'user_roles'
-        OR left(m.table_name, 11) = 'pilot_role_' OR (m.holds <> 'command' AND EXISTS (
-          SELECT FROM pg_constraint k WHERE k.contype = 'f'
-            AND k.conrelid = to_regclass(format('public.%I', m.table_name))
-            AND k.confrelid = 'public."user"'::regclass)))
-  ) AS lines(item, name, n, facts)
-  WHERE NOT EXISTS (
-    SELECT FROM candidates c JOIN stored s USING (table_name, row_key) WHERE s.own
-  )
-  ORDER BY 1, 2, 4;
-  IF NOT FOUND THEN RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318'; END IF;
-@COMPARE_SCOPE@  PERFORM set_config('TimeZone', caller_timezone, true);
+  -- The request lock and result tuples survive the rollback of the first build.
+  BEGIN
+    PERFORM public.privacy_scope(p_request);
+    PERFORM public.privacy_stops(p_request);
+    SELECT * INTO STRICT request FROM public.privacy_requests r WHERE r.id = p_request;
+    RETURN QUERY
+    WITH contacts AS MATERIALIZED (
+      SELECT * FROM public.privacy_unproven(p_request)
+    ), eligible_leads AS (
+      SELECT u.row_key[1] AS id FROM contacts u WHERE u.table_name = 'member_leads' AND NOT u.other_account
+    ), attempts AS (
+      SELECT a.id, a.lead_id FROM public.lead_payment_attempts a JOIN eligible_leads l ON l.id = a.lead_id
+      WHERE a.tenant_id = request.tenant_id
+    ), sales AS (
+      SELECT a.id, a.lead_id FROM public.membership_sales a JOIN eligible_leads l ON l.id = a.lead_id
+      WHERE a.tenant_id = request.tenant_id AND a.member_user_id IS NULL
+    ), candidates AS MATERIALIZED (
+      SELECT 'lead_payment_attempts' AS table_name, ARRAY[a.id] AS row_key, a.lead_id FROM attempts a
+      UNION ALL
+      SELECT 'membership_sales', ARRAY[a.id], a.lead_id FROM sales a
+      UNION ALL
+      SELECT 'membership_payments', ARRAY[p.id::text], a.lead_id FROM public.membership_payments p
+        JOIN sales a ON a.id = p.sale_id WHERE p.tenant_id = request.tenant_id
+      UNION ALL
+      SELECT 'documents', ARRAY[d.id], a.lead_id FROM public.documents d
+        JOIN attempts a ON a.id = d.entity_id
+        WHERE d.tenant_id = request.tenant_id AND d.entity_type = 'payment_attempt' AND d.deleted_at IS NULL
+    ), stored AS (
+      SELECT s.table_name, s.row_key, s.action, s.own FROM public.privacy_scope_rows s
+        WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id)
+    ), no_key_rows AS (
+      SELECT s.table_name, s.row_key FROM stored s
+        WHERE s.action <> 'confirm'
+          OR s.table_name NOT IN ('lead_payment_attempts', 'membership_sales', 'membership_payments', 'documents')
+      UNION
+      SELECT c.table_name, c.row_key FROM candidates c
+    )
+    SELECT lines.item, lines.name, lines.n, lines.facts FROM (
+      SELECT s.action, s.table_name, count(*), NULL::jsonb FROM stored s
+        WHERE s.action <> 'confirm' GROUP BY 1, 2
+      UNION ALL
+      SELECT 'confirm', c.table_name, count(*), jsonb_build_object('key', ARRAY[c.lead_id])
+        FROM candidates c WHERE c.table_name <> 'documents' GROUP BY c.table_name, c.lead_id
+      UNION ALL
+      SELECT 'unproven', u.table_name, 1, jsonb_build_object('key', u.row_key, 'created', u.created_at,
+        'nameIsAccount', u.name_is_account, 'phoneKnown', u.phone_known, 'olderThanAccount', u.older_than_account)
+        FROM contacts u WHERE NOT u.other_account
+      UNION ALL
+      SELECT 'other_account', u.table_name, count(*), NULL FROM contacts u
+        WHERE u.other_account GROUP BY 2
+      UNION ALL
+      SELECT 'file', h.digest, count(*), jsonb_build_object('family', h.family, 'folderOf', h.folder_of,
+        'holders', jsonb_agg(jsonb_build_object('table', h.table_name, 'key', h.row_key,
+          'sameTenant', h.same_tenant, 'inScope', h.in_scope) ORDER BY h.table_name, h.row_key))
+        FROM (
+          SELECT f.*, bool_or(f.in_scope OR (f.table_name = 'ai_runs' AND f.folder_of = 'account'))
+            OVER (PARTITION BY f.digest) AS public_digest
+          FROM public.privacy_file_holders(p_request) f
+        ) h WHERE h.public_digest GROUP BY h.digest, h.family, h.folder_of
+      UNION ALL
+      SELECT 'values', 'policies', count(r.run_id), jsonb_build_object('key', r.policy_id, 'runs',
+        coalesce(jsonb_agg(jsonb_build_object('key', r.run_id, 'readsPolicyFile', r.reads_policy_file)
+          ORDER BY r.run_id) FILTER (WHERE r.run_id IS NOT NULL), '[]'))
+        FROM public.privacy_policy_runs(p_request) r JOIN public.policies p
+          ON (p.tenant_id, p.id, p.user_id) = (request.tenant_id, r.policy_id, request.user_id)
+        GROUP BY r.policy_id
+      UNION ALL
+      -- Always open here, because this call has just built a new scope.
+      SELECT 'open_point', 'explicit role grants checked by a person', 1, jsonb_build_object(
+        'scopeRun', subject_request.scope_run, 'open', subject_request.roles_checked_run IS DISTINCT FROM subject_request.scope_run,
+        'lastCheckedBy', subject_request.roles_checked_by, 'lastCheckedAt', subject_request.roles_checked_at, 'lastFound', subject_request.roles_found,
+        'reviewDigest', digest.reviewed)
+        FROM public.privacy_requests subject_request
+        CROSS JOIN LATERAL (@PROJECTION@) digest WHERE subject_request.id = p_request
+      UNION ALL
+      -- Named on every request: for these tables the command can show a row, never the absence of one.
+      SELECT 'no_key', m.table_name, (SELECT count(*) FROM no_key_rows s
+          WHERE s.table_name = m.table_name), NULL
+        FROM public.privacy_map m WHERE m.no_key AND m.readable
+      UNION ALL
+      SELECT 'not_read', m.table_name, NULL, NULL FROM public.privacy_map m
+        WHERE NOT m.readable AND (m.holds = 'member' OR m.table_name = 'user_roles'
+          OR left(m.table_name, 11) = 'pilot_role_' OR (m.holds <> 'command' AND EXISTS (
+            SELECT FROM pg_constraint k WHERE k.contype = 'f'
+              AND k.conrelid = to_regclass(format('public.%I', m.table_name))
+              AND k.confrelid = 'public."user"'::regclass)))
+    ) AS lines(item, name, n, facts)
+    WHERE NOT EXISTS (
+      SELECT FROM candidates c JOIN stored s USING (table_name, row_key) WHERE s.own
+    )
+    ORDER BY 1, 2, 4;
+    IF NOT FOUND THEN RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318'; END IF;
+@PUBLISHED@    published_run := request.scope_run;
+    RAISE SQLSTATE 'P1398';
+  EXCEPTION WHEN SQLSTATE 'P1398' THEN NULL;
+  END;
+
+  -- Only this build lasts, so the review advances the scope generation once.
+  PERFORM public.privacy_scope(p_request);
+  PERFORM public.privacy_stops(p_request);
+@FRESH@  SELECT r.scope_run INTO STRICT fresh_run FROM public.privacy_requests r WHERE r.id = p_request;
+  IF fresh_scope IS DISTINCT FROM published_scope OR fresh_run IS DISTINCT FROM published_run THEN
+    RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318';
+  END IF;
+  PERFORM set_config('TimeZone', caller_timezone, true);
 EXCEPTION WHEN OTHERS OR query_canceled OR assert_failure THEN
   PERFORM public.privacy_entry_failure(SQLSTATE);
 END;
 $body$;
-$review$;
+$review$, '@PUBLISHED@', replace(replace(read_scope, '@INDENT@', '  '), '@SCOPE@', 'published_scope')),
+  '@FRESH@', replace(replace(read_scope, '@INDENT@', ''), '@SCOPE@', 'fresh_scope'));
   approve_command constant text := $approve$
 CREATE FUNCTION public.privacy_approve(p_request text, p_proof text, p_review_digest text, p_confirmations text[]) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -1598,7 +1614,7 @@ END;
 $body$;
 $export$;
 BEGIN
-  EXECUTE replace(replace(review_command, '@COMPARE_SCOPE@', compare_scope), '@PROJECTION@', projection);
+  EXECUTE replace(review_command, '@PROJECTION@', projection);
   EXECUTE replace(replace(approve_command, '@LOCK_AND_SCOPE@', lock_and_scope), '@PROJECTION@', projection);
   EXECUTE replace(replace(export_command, '@LOCK_AND_SCOPE@', lock_and_scope), '@PROJECTION@', projection);
 END;

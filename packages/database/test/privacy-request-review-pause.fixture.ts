@@ -7,7 +7,7 @@ import { privacyCall } from './privacy-request-call.fixture';
 import { changed, withoutText, type Bench, type Line } from './privacy-request.fixture';
 import { quoteSqlLiteral } from './rls-test-connection';
 
-type Change = (writer: postgres.Sql) => Promise<unknown>;
+type Change = (writer: postgres.Sql, reviewPid: number) => Promise<unknown>;
 type Pause = { table: string; key?: string; change: Change };
 const beforeLock = 447310;
 const afterLock = 447311;
@@ -33,9 +33,10 @@ export async function reviewAcrossChanges(
   const marker = before.key ? `and new.row_key = array[${quoteSqlLiteral(before.key)}]` : '';
   const install = `create function test_pause_privacy_review() returns trigger language plpgsql as $$
     begin
-      if current_setting('privacy.test_review_paused', true) is distinct from 'yes' then
-        perform set_config('privacy.test_review_paused', 'yes', true);
-        perform pg_advisory_xact_lock(${beforeLock});
+      -- The disposable review connection retains this marker after the first build rolls back.
+      if not exists (select from pg_locks where pid = pg_backend_pid() and locktype = 'advisory'
+        and classid = 0 and objid = ${beforeLock}::oid and objsubid = 1 and granted) then
+        perform pg_advisory_lock(${beforeLock}::bigint);
       end if;
       return null;
     end $$;
@@ -66,7 +67,7 @@ export async function reviewAcrossChanges(
                 waitForPause(admin, pid, lock),
                 pending.then(() => assert.fail(`Review finished before pause ${lock}`)),
               ]);
-              await change(writer);
+              await change(writer, pid);
               await writer`select pg_advisory_unlock(${lock}::bigint)`;
             });
             lines = await pending;
@@ -82,13 +83,13 @@ export async function reviewAcrossChanges(
   try {
     await changed(admin, install, remove, () => {
       if (!after) return run();
-      const anchor = 'ORDER BY 1, 2, 4;';
-      // IF evaluates the advisory lock without changing the RETURN QUERY's FOUND.
+      const anchor =
+        "IF NOT FOUND THEN RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318'; END IF;";
       return withoutText(
         admin,
         'public.privacy_review(text)',
         anchor,
-        `${anchor}\n  IF pg_advisory_xact_lock(${afterLock}) IS NULL THEN NULL; END IF;`,
+        `${anchor}\n    PERFORM pg_advisory_xact_lock(${afterLock});`,
         run
       );
     });

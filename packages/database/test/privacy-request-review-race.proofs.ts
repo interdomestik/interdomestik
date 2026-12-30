@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 import type postgres from 'postgres';
 
+import { waitForLockWaiters } from './exchange-rates-lock.fixture';
 import { runSequentially } from './in-order';
+import { reviewDigestOf } from './privacy-request-digest.proofs';
 import {
   candidateDocument,
   competingAttempt,
@@ -191,19 +193,41 @@ async function conversionReversed(bench: Bench) {
 }
 
 async function oneGenerationPerReview(bench: Bench) {
+  const { admin, operator } = bench;
   const request = requestOf();
-  await bench.operator.unsafe(openText(request));
-  const [left, right] = await Promise.all([
-    review(bench.operator, request.number),
-    review(bench.operator, request.number),
-  ]);
+  const { number } = request;
+  await operator.unsafe(openText(request));
+  let second: Promise<Line[]> | undefined;
   const generation = (lines: Line[]) =>
     lines.find(({ item }) => item === 'open_point')?.facts?.scopeRun;
-  assert.deepEqual(new Set([generation(left), generation(right)]), new Set([1, 2]));
-  assert.deepEqual(omitOpen(left), omitOpen(right));
-  const [row] =
-    await bench.admin`select scope_run from privacy_requests where id = ${request.number}`;
-  assert.equal(row.scope_run, 2);
+  try {
+    const first = await reviewAcrossChanges(bench, number, {
+      table: 'user',
+      change: async (_writer, reviewPid) => {
+        const pending = review(operator, number);
+        second = pending;
+        await Promise.race([
+          waitForLockWaiters(admin, reviewPid, 1),
+          pending.then(() => assert.fail('The second review did not wait for the first')),
+        ]);
+      },
+    });
+    assert.ok(second);
+    const next = await second;
+    assert.deepEqual([generation(first), generation(next)], [1, 2]);
+    assert.notEqual(reviewDigestOf(first), reviewDigestOf(next));
+    assert.ok(omitOpen(first).length > 0);
+    assert.deepEqual(omitOpen(first), omitOpen(next));
+    const [row] = await admin`select scope_run from privacy_requests where id = ${number}`;
+    assert.equal(row.scope_run, 2);
+
+    // Replay the same generations without contention to compare every line, including each digest.
+    await admin`update privacy_requests set scope_run = 0 where id = ${number}`;
+    assert.deepEqual(await review(operator, number), first);
+    assert.deepEqual(await review(operator, number), next);
+  } finally {
+    await Promise.allSettled([second]);
+  }
 }
 
 export async function provesReviewRaces(t: TestContext) {
@@ -228,8 +252,9 @@ export async function provesReviewRaces(t: TestContext) {
       'a conversion reversed after publication never exposes its candidate children',
       () => conversionReversed(bench)
     );
-    await t.test('concurrent unchanged reviews each advance one generation', () =>
-      oneGenerationPerReview(bench)
+    await t.test(
+      'concurrent reviews return consecutive generations and the same lines as serial reviews',
+      () => oneGenerationPerReview(bench)
     );
   });
 }
