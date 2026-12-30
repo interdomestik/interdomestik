@@ -125,8 +125,8 @@ export function proveCopyShape() {
   );
   const differences = objects.flatMap(([n, part, value]) => {
     const [name, ...keys] = expected[Number(n) - 1].split(' ');
-    const actual = objectKeys(value).toSorted(compareKeys).join(' ');
-    const wanted = keys.toSorted(compareKeys).join(' ');
+    const actual = [...objectKeys(value)].sort(compareKeys).join(' ');
+    const wanted = [...keys].sort(compareKeys).join(' ');
     return part === name && actual === wanted ? [] : [{ n, part, actual, name, wanted }];
   });
   assert.deepEqual(differences, []);

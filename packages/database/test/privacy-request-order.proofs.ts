@@ -26,6 +26,7 @@ import {
   type ChallengeRequest,
   type Step,
 } from './privacy-request-challenge.proofs';
+import { deferred } from './privacy-request-deferred.fixture';
 import { changed, other, withPrivacyBench, type Bench } from './privacy-request.fixture';
 import {
   provesCustodianDisconnect,
@@ -52,7 +53,7 @@ async function holdsFirst(
   write: (tx: postgres.TransactionSql) => Promise<unknown>,
   commit: boolean
 ) {
-  const locked = Promise.withResolvers<number>();
+  const locked = deferred<number>();
   const release = signal();
   const rollback = new Error('Roll back the synthetic writer');
   const first = writer

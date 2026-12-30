@@ -18,6 +18,7 @@ import {
   type Request,
 } from './privacy-request.fixture';
 import { privacyCall } from './privacy-request-call.fixture';
+import { deferred } from './privacy-request-deferred.fixture';
 import { subject, tenant } from './privacy-rights.fixture';
 
 export const steps = ['approve', 'export'] as const;
@@ -47,7 +48,7 @@ export async function prepare(bench: Bench, step: Step, values: Partial<Request>
 function acceptChallenge(
   { message, severity }: postgres.Notice,
   request: ChallengeRequest,
-  ready: PromiseWithResolvers<string>
+  ready: ReturnType<typeof deferred<string>>
 ) {
   const nonce = /^PRIVACY_ROLE_CHALLENGE ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/u.exec(
     message
@@ -73,7 +74,7 @@ export async function withCommand(
   timeout = '8s',
   observeNotice?: (notice: postgres.Notice) => void
 ) {
-  const notice = Promise.withResolvers<string>();
+  const notice = deferred<string>();
   const login = step === 'approve' ? bench.approver : bench.operator;
   const inputs =
     step === 'approve'
@@ -89,7 +90,7 @@ export async function withCommand(
     onNotice: noticeReceived => {
       if (!acceptChallenge(noticeReceived, request, notice)) observeNotice?.(noticeReceived);
     },
-    whileRunning: async (pid, pending) => {
+    whileRunning: async (pid: number, pending: Promise<CopyPart[]>) => {
       let completed = false;
       const finished = pending.then<CommandResult, CommandResult>(
         rows => {
@@ -140,7 +141,7 @@ export async function record(
 }
 
 export async function finishClearedCommand(bench: Bench, step: Step, request: ChallengeRequest) {
-  const result = Promise.withResolvers<CommandResult>();
+  const result = deferred<CommandResult>();
   await withCommand(bench, step, request, async ({ challenge, finished }) => {
     assert.equal(
       await record(bench.approver, request.number, step, await challenge, 0),

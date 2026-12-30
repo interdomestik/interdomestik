@@ -16,6 +16,7 @@ import {
   pauseAtConsumption,
   removeConsumptionPause,
 } from './privacy-request-consumption.fixture';
+import { deferred } from './privacy-request-deferred.fixture';
 import {
   changed,
   digest,
@@ -128,7 +129,7 @@ async function proveDeadlock(bench: Bench, step: Step) {
   await changed(bench.admin, pauseAtConsumption, removeConsumptionPause, () =>
     withCommand(bench, step, request, async ({ pid, challenge, finished }) => {
       const nonce = await challenge;
-      const lockHeld = Promise.withResolvers<void>();
+      const lockHeld = deferred<void>();
       const writer = bench.second.begin(async tx => {
         await tx`set local deadlock_timeout = '10s'`;
         await tx`select pg_advisory_xact_lock(${consumptionLock})`;

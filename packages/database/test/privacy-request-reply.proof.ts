@@ -20,6 +20,7 @@ import {
   type ChallengeRequest,
   type Step,
 } from './privacy-request-challenge.proofs';
+import { deferred } from './privacy-request-deferred.fixture';
 import { reviewDigestOf } from './privacy-request-digest.proofs';
 import { openAndReview, withPrivacyBench, type Bench } from './privacy-request.fixture';
 import { branch, staff, subject, tenant } from './privacy-rights-persons.fixture';
@@ -87,8 +88,8 @@ async function commandFirst(bench: Bench, step: Step, request: ChallengeRequest,
 }
 
 async function writerFirst(bench: Bench, step: Step, request: ChallengeRequest, send: Send) {
-  const barrier = Promise.withResolvers<number>();
-  const release = Promise.withResolvers<void>();
+  const barrier = deferred<number>();
+  const release = deferred<void>();
   const held = bench.second.begin(async tx => {
     await tx`lock table public.claim_messages in share mode`;
     const [{ pid }] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
@@ -150,7 +151,7 @@ async function holdsRowBeforeAccount(bench: Bench, step: Step, table: string, id
   const request = await readyRequest(bench, step);
   await withCommand(bench, step, request, async ({ pid, challenge, finished }) => {
     const nonce = await challenge;
-    const locked = Promise.withResolvers<number>();
+    const locked = deferred<number>();
     const writer = bench.second.begin(async tx => {
       const [row] = await tx<{ writer_pid: number }[]>`
         select pg_backend_pid() as writer_pid from ${tx(table)}
