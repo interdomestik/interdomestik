@@ -32,6 +32,8 @@ import { proveAuthenticatedRuntimeEntries } from './runtime-grants-auth.proof';
 import { proveRuntimeIndividualSale } from './runtime-grants-sale.proof';
 import { proveServiceLevelReport } from './runtime-grants-service-level-report.proof';
 
+const extraRelations = [...dormantMembershipRelations, 'privacy_confirmations'];
+
 const effectiveOnly = ({ relations, routines }: RuntimeAcl) => ({
   relations: relations.map(({ relation, effectiveTable, columns }) => ({
     relation,
@@ -135,7 +137,7 @@ test('direct provisioning refuses drift before granting to a late role', async t
           to ${tx(runtime)}`;
         await provision(tx);
       });
-      assertCurrentRuntimeAcl(await readRuntimeAcl(sql), runtime, dormantMembershipRelations);
+      assertCurrentRuntimeAcl(await readRuntimeAcl(sql), runtime, extraRelations);
       await withDisposableClient(
         credential(url, runtime, password),
         { applicationName: 'runtime_grants_attestation_reader' },
@@ -157,12 +159,12 @@ test('the integrated role-present and role-after journal converge with stock pub
   const present = await withMigrationOwner('present', async sql => {
     await t.test('0128 restricts fence reads to its owner', () => assertFenceOwner(sql));
     const acl = await readRuntimeAcl(sql);
-    assertCurrentRuntimeAcl(acl, runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(acl, runtime, extraRelations);
     return effectiveOnly(acl);
   });
   await withMigrationOwner('late', async (sql, admin, url, password) => {
     const acl = await readRuntimeAcl(sql);
-    assertCurrentRuntimeAcl(acl, runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(acl, runtime, extraRelations);
     assert.deepEqual(effectiveOnly(acl), present);
     await sql.unsafe(`
       alter role ${runtime} set statement_timeout = '15s';
@@ -170,7 +172,7 @@ test('the integrated role-present and role-after journal converge with stock pub
       alter role ${runtime} set idle_in_transaction_session_timeout = '15s';
     `);
     await provision(sql);
-    assertCurrentRuntimeAcl(await readRuntimeAcl(sql), runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(await readRuntimeAcl(sql), runtime, extraRelations);
     await withDisposableClient(
       credential(url, runtime, password),
       { applicationName: 'runtime_grants_fresh_login' },
@@ -213,7 +215,7 @@ test('post-0105 legacy grants converge and a replacement provides forward recove
   if (missing) return t.skip(missing);
   await withMigrationOwner('legacy', async (sql, admin, url, password) => {
     const acl = await readRuntimeAcl(sql);
-    assertCurrentRuntimeAcl(acl, runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(acl, runtime, extraRelations);
     const before = effectiveOnly(acl);
     await withDisposableClient(
       credential(url, runtime, password),
