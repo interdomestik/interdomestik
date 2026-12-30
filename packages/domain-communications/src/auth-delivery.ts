@@ -141,7 +141,10 @@ async function sendAuthorized(
   }
 }
 
-async function prepareMail(mail: AuthMail, delivery: ReturnType<typeof openDelivery>) {
+async function prepareMail(
+  mail: AuthMail,
+  delivery: ReturnType<typeof openDelivery>
+): Promise<Finish | { template: EmailTemplate; transport: EmailTransport }> {
   if (Date.now() >= mail.expiresAt) return { state: 'skipped', causeCode: 'expired' } as const;
   if (isEmailSuppressed(mail.email, true))
     return { state: 'skipped', causeCode: 'suppressed' } as const;

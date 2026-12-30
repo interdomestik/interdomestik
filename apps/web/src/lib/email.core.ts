@@ -29,7 +29,7 @@ export async function sendPasswordResetEmail(
   after(async () => {
     try {
       if (issuance) {
-        if (!issuance.account || issuance.account.email !== to) {
+        if (issuance.account?.email !== to) {
           console.error('Auth mail delivery incident', {
             kind: 'password_reset',
             reason: 'binding_missing',

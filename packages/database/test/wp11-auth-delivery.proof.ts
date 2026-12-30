@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import type { TenantAuthority } from '../src/tenant-authority';
+import { runSequentially } from './in-order';
 import { foreign, home } from './wp11-delivery-outcomes-hold.proof';
 import { withOutcomeRuntime } from './wp11-outcome-runtime.proof';
 
@@ -18,15 +19,16 @@ export async function proveRestrictedAuthDelivery(t: TestContext) {
     id: randomUUID(),
   } as const;
   const authority = mintAuthDeliveryAuthority(scope);
-  const mustNotRun = () => assert.fail('Invalid binding reached the database');
-  for (const binding of [
+  const mustNotRun = () => assert.fail('Restricted delivery unexpectedly reached the database');
+  const mismatches = [
     { ...scope, tenantId: foreign },
     { ...scope, subject: 'other-member' },
     { ...scope, kind: 'activation' } as const,
     { ...scope, id: randomUUID() },
-  ]) {
-    await assert.rejects(runAuthDeliveryTransaction(authority, binding, mustNotRun), /binding/u);
-  }
+  ];
+  await runSequentially(mismatches, binding =>
+    assert.rejects(runAuthDeliveryTransaction(authority, binding, mustNotRun), /binding/u)
+  );
   await assert.rejects(
     runAuthDeliveryTransaction({ ...authority }, scope, mustNotRun),
     /authority/u

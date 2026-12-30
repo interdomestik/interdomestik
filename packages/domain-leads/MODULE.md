@@ -8,6 +8,12 @@ The member-lead lifecycle: capture (`create`), payment attempts (`payment`), con
 
 ## Public API
 
+`./activation-invite-outcome` owns the converted-lead and successful-payment locks for the initial
+activation invite, and reserves the outcome in that transaction. It also exposes reservation and
+hold checks for the operator resend transaction. Callers supply the canonical outcome ID and retain
+their existing role and branch admission. The commands keep the conversion and resend checks in the
+caller's tenant transaction or in the transaction opened with the supplied tenant authority.
+
 `package.json` exports `.`, `./create`, `./payment`, `./list`, `./convert`, `./member-email-conflict`, `./agent-status` and `./sales-admission`. From `./list`:
 
 - `listVisibleMemberLeads(actor, authority, input)`: the member leads the actor may see, newest first, at most 100, with their payment attempts. It returns `{ ok: true, leads }` or `{ ok: false, code }`, where `code` is `FORBIDDEN`, `FORBIDDEN_NO_BRANCH` or `VALIDATION_ERROR`.
