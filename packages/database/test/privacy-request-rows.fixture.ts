@@ -120,7 +120,7 @@ export function assertWithheldCopy(rows: CopyPart[], review: readonly Line[]) {
   assert.deepEqual(rows.find(row => row.n === 54)?.records, []);
   const fileKeys = new Set(review.filter(line => line.item === 'file').map(line => line.name));
   const values = review.filter(line => line.item === 'values');
-  assert.ok(fileKeys.has(digest(casePath)) && fileKeys.has(digest(policyPath)));
+  assert.ok(fileKeys.has(digest(withheldCasePath)) && fileKeys.has(digest(policyPath)));
   assert.ok(values.some(line => line.facts?.key === policyId));
   const withheld = part(55).filter(
     notice =>
