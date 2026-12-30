@@ -1,6 +1,8 @@
 import type postgres from 'postgres';
 import { runSequentially } from './in-order';
 
+export type PrivacyNotice = postgres.Notice;
+
 const input = {
   request: "nullif(current_setting('privacy_input.request', true), '')",
   proof: "nullif(current_setting('privacy_input.proof', true), '')",

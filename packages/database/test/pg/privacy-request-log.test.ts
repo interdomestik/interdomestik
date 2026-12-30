@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type postgres from 'postgres';
 
 import { runSequentially } from '../in-order';
 import { readPhaseLog, startPhaseLog } from '../pg17/staging-runtime-recovery-log.fixture';
 import { assertNoReceipt } from '../privacy-request-approval.proofs';
-import { privacyCall } from '../privacy-request-call.fixture';
+import { privacyCall, type PrivacyNotice } from '../privacy-request-call.fixture';
 import {
   prepare,
   steps,
@@ -23,13 +22,14 @@ import {
   type Line,
 } from '../privacy-request.fixture';
 import { subject, tenant } from '../privacy-rights.fixture';
+import { scratchServerMissing } from './scratch-database';
 
 async function observeCall(
   bench: Bench,
   request: ChallengeRequest,
   step: Step,
   success: boolean,
-  onNotice: (notice: postgres.Notice) => void
+  onNotice: (notice: PrivacyNotice) => void
 ) {
   let nonce: string | undefined;
   await withCommand(
@@ -64,7 +64,7 @@ async function observeCall(
 
 function assertQuiet(
   log: string,
-  notices: readonly postgres.Notice[],
+  notices: readonly PrivacyNotice[],
   request: ChallengeRequest,
   nonces: string[]
 ) {
@@ -89,8 +89,8 @@ async function quietSuccess(bench: Bench) {
   const entry = requestOf();
   const { number } = entry;
   await bench.operator.unsafe(openText(entry));
-  const notices: postgres.Notice[] = [];
-  const onNotice = (notice: postgres.Notice) => {
+  const notices: PrivacyNotice[] = [];
+  const onNotice = (notice: PrivacyNotice) => {
     notices.push(notice);
   };
   const phase = await startPhaseLog(bench.admin);
@@ -130,7 +130,7 @@ async function quietRefusal(bench: Bench, step: Step) {
     ...(await prepare(bench, step)),
     reviewDigest: digest('wrong review digest for log proof'),
   };
-  const notices: postgres.Notice[] = [];
+  const notices: PrivacyNotice[] = [];
   const phase = await startPhaseLog(bench.admin);
   const nonce = await observeCall(bench, request, step, false, notice => {
     notices.push(notice);
@@ -169,7 +169,7 @@ async function unsafeLoggingStopsBeforeBinding(bench: Bench) {
 
 test('the privacy challenge and bound values stay out of the server log', async t => {
   assert.ok(
-    process.env.DATABASE_URL,
+    !scratchServerMissing('REQUIRE_PRIVACY_SERVER_LOG'),
     'The privacy server-log proof requires a disposable database'
   );
   await withPrivacyBench(t, 'privacy_server_log', async bench => {
