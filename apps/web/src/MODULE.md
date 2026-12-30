@@ -12,6 +12,8 @@ The HTTP and RSC surface of the product: route handlers under `app/api/`, export
 
 The Free Start draft lifecycle delegates write admission to its internal `actions/free-start-drafts/write-admission.core.ts` module.
 
+`createClaimFromSavedDraft` accepts an optional `pageLocale` for the generated claim title and description. It uses the app default for an absent or unsupported locale. Draft ownership, claim identity and replay use the existing server context.
+
 The admin claim detail `ClaimHeader` composes private breadcrumb and summary components. They render the claim data and links supplied to the header inside the existing client component tree.
 
 The private `components/office` presentation parts compose the case table, filters, pagination,

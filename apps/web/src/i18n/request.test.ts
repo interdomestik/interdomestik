@@ -46,6 +46,12 @@ describe('request locale', () => {
     await expect(resolve({ requestLocale: Promise.resolve('sr') })).resolves.toBe('sr');
   });
 
+  it('requires an explicit locale to override the default in an action without locale metadata', async () => {
+    hoisted.routeLocale.mockRejectedValue(new Error('used inside a Server Action'));
+    await expect(resolve()).resolves.toBe('sq');
+    await expect(resolve({ locale: 'mk' })).resolves.toBe('mk');
+  });
+
   it('falls back to the default for an unknown or absent locale', async () => {
     hoisted.routeLocale.mockResolvedValue('xx');
     await expect(resolve()).resolves.toBe('sq');
