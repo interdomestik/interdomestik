@@ -91,46 +91,63 @@ async function liveInsertions(bench: Bench) {
   const extra = 'review-late-attempt';
   const doc = 'review-late-attempt-document';
   const { number, lines: baseline } = await openAndReview(bench);
-  const lines = await reviewAcrossChanges(
-    bench,
-    number,
-    onCandidateDocument(async sql => {
-      await addAttempt(sql, extra, pendingLead);
-      await add(sql, attachment(doc, 'payment_attempt', eligibleAttempt, 'pii/synthetic/late.pdf'));
-    }),
-    async sql => {
-      await moveAttempt(sql, extra, sharedPrefix + 'lead');
-      await sql`update documents set deleted_at = now() where id = ${doc}`;
-    }
-  );
-  assert.equal(countOf(lines, 'confirm', attempts), 2);
-  assert.equal(countOf(lines, 'no_key', attempts), countOf(baseline, 'no_key', attempts) + 1);
-  assert.equal(countOf(lines, 'no_key', 'documents'), countOf(baseline, 'no_key', 'documents') + 1);
+  try {
+    const lines = await reviewAcrossChanges(
+      bench,
+      number,
+      onCandidateDocument(async sql => {
+        await addAttempt(sql, extra, pendingLead);
+        await add(
+          sql,
+          attachment(doc, 'payment_attempt', eligibleAttempt, 'pii/synthetic/late.pdf')
+        );
+      }),
+      async sql => {
+        await moveAttempt(sql, extra, sharedPrefix + 'lead');
+        await sql`update documents set deleted_at = now() where id = ${doc}`;
+      }
+    );
+    assert.equal(countOf(lines, 'confirm', attempts), 2);
+    assert.equal(countOf(lines, 'no_key', attempts), countOf(baseline, 'no_key', attempts) + 1);
+    assert.equal(
+      countOf(lines, 'no_key', 'documents'),
+      countOf(baseline, 'no_key', 'documents') + 1
+    );
+  } finally {
+    await bench.admin`delete from documents where id = ${doc}`;
+    await bench.admin`delete from lead_payment_attempts where id = ${extra}`;
+  }
 }
 
 async function ownedAttemptOverlap(bench: Bench) {
   const { number } = await openAndReview(bench);
-  await assert.rejects(
-    reviewAcrossChanges(
-      bench,
-      number,
-      onCandidateDocument(sql => moveAttempt(sql, ownedAttempt, pendingLead)),
-      sql => moveAttempt(sql, ownedAttempt, ownedLead)
-    ),
-    refusal
-  );
-  assert.ok((await scopeRows(bench.admin, number, attempts)).includes(`${ownedAttempt} erase`));
+  try {
+    await assert.rejects(
+      reviewAcrossChanges(
+        bench,
+        number,
+        onCandidateDocument(sql => moveAttempt(sql, ownedAttempt, pendingLead))
+      ),
+      refusal
+    );
+    assert.ok((await scopeRows(bench.admin, number, attempts)).includes(`${ownedAttempt} erase`));
+  } finally {
+    await moveAttempt(bench.admin, ownedAttempt, ownedLead);
+  }
 }
 
 async function namedAttemptStays(bench: Bench) {
+  const named = 'review-named-attempt';
   const { lines: baseline } = await openAndReview(bench);
-  await addAttempt(bench.admin, 'review-named-attempt', neighbour.user + '-lead', subject.user);
-  const { number, lines } = await openAndReview(bench);
-  assert.ok(
-    (await scopeRows(bench.admin, number, attempts)).includes('review-named-attempt keep named')
-  );
-  assert.equal(countOf(lines, 'confirm', attempts), 1);
-  assert.equal(countOf(lines, 'no_key', attempts), countOf(baseline, 'no_key', attempts) + 1);
+  await addAttempt(bench.admin, named, neighbour.user + '-lead', subject.user);
+  try {
+    const { number, lines } = await openAndReview(bench);
+    assert.ok((await scopeRows(bench.admin, number, attempts)).includes(`${named} keep named`));
+    assert.equal(countOf(lines, 'confirm', attempts), 1);
+    assert.equal(countOf(lines, 'no_key', attempts), countOf(baseline, 'no_key', attempts) + 1);
+  } finally {
+    await bench.admin`delete from lead_payment_attempts where id = ${named}`;
+  }
 }
 
 async function movedDocumentAndProvenLead(bench: Bench) {
@@ -162,9 +179,9 @@ async function eligibleReparenting(bench: Bench) {
     select ${secondLead}, tenant_id, branch_id, agent_id, first_name, last_name,
       'Subject.person@example.invalid', phone, status, consent_notice_version, consent_captured_at,
       capture_channel, updated_at from member_leads where id = ${pendingLead}`;
-  const { number } = await openAndReview(bench);
   const move = (sql: postgres.Sql) => moveAttempt(sql, eligibleAttempt, secondLead);
   try {
+    const { number } = await openAndReview(bench);
     const lines = await reviewAcrossChanges(bench, number, onCandidateDocument(move));
     assert.deepEqual(
       lines.filter(line => line.item === 'confirm' && line.name === attempts),
@@ -172,24 +189,33 @@ async function eligibleReparenting(bench: Bench) {
     );
   } finally {
     await moveAttempt(bench.admin, eligibleAttempt, pendingLead);
+    await bench.admin`delete from member_leads where id = ${secondLead}`;
   }
 }
 
 async function conversionReversed(bench: Bench) {
   const { number, lines: baseline } = await openAndReview(bench);
-  const lines = await reviewAcrossChanges(
-    bench,
-    number,
-    onCandidateDocument(sql => convertContact(sql, pendingLead, neighbour.user)),
-    sql => convertContact(sql, pendingLead, null)
-  );
-  assert.equal(countOf(lines, 'confirm', attempts), 0);
-  assert.equal(
-    countOf(lines, 'other_account', 'member_leads'),
-    countOf(baseline, 'other_account', 'member_leads') + 1
-  );
-  assert.equal(countOf(lines, 'no_key', attempts), countOf(baseline, 'no_key', attempts) - 1);
-  assert.equal(countOf(lines, 'no_key', 'documents'), countOf(baseline, 'no_key', 'documents') - 1);
+  const restore = (sql: postgres.Sql) => convertContact(sql, pendingLead, null);
+  try {
+    const lines = await reviewAcrossChanges(
+      bench,
+      number,
+      onCandidateDocument(sql => convertContact(sql, pendingLead, neighbour.user)),
+      restore
+    );
+    assert.equal(countOf(lines, 'confirm', attempts), 0);
+    assert.equal(
+      countOf(lines, 'other_account', 'member_leads'),
+      countOf(baseline, 'other_account', 'member_leads') + 1
+    );
+    assert.equal(countOf(lines, 'no_key', attempts), countOf(baseline, 'no_key', attempts) - 1);
+    assert.equal(
+      countOf(lines, 'no_key', 'documents'),
+      countOf(baseline, 'no_key', 'documents') - 1
+    );
+  } finally {
+    await restore(bench.admin);
+  }
 }
 
 async function oneGenerationPerReview(bench: Bench) {

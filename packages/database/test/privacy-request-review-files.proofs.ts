@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
+import type postgres from 'postgres';
 
 import { checkChangedCandidateHolder } from './privacy-request-copy.proofs';
 import {
@@ -52,11 +53,15 @@ async function requestIsolationAndSharedPath(bench: Bench) {
       analysis_json: {},
     },
   ]);
-  const { lines } = await openAndReview(bench);
-  assert.deepEqual(holdersOf(lines, candidatePath), [
-    `documents ${candidateDocument}`,
-    `policies ${shared} scope`,
-  ]);
+  try {
+    const { lines } = await openAndReview(bench);
+    assert.deepEqual(holdersOf(lines, candidatePath), [
+      `documents ${candidateDocument}`,
+      `policies ${shared} scope`,
+    ]);
+  } finally {
+    await bench.admin`delete from policies where id = ${shared}`;
+  }
 }
 
 async function pathAndOwnershipChanges(bench: Bench, t: TestContext) {
@@ -82,48 +87,67 @@ async function pathAndOwnershipChanges(bench: Bench, t: TestContext) {
   assert.deepEqual(holdersOf(lines, path), [`ai_runs ${packRun} scope`, `documents ${doc} scope`]);
   await t.test('a reassigned policy never publishes its previous run keys', async () => {
     assert.ok(lines.some(line => line.item === 'values' && line.facts?.key === policy));
-    const updated = await reviewAcrossChanges(
-      bench,
-      number,
-      {
-        ...reviewPause,
-        change: sql => sql`update policies set user_id = ${neighbour.user} where id = ${policy}`,
-      },
-      sql => sql`update policies set user_id = ${subject.user} where id = ${policy}`
-    );
-    assert.ok(!updated.some(line => line.item === 'values' && line.facts?.key === policy));
+    const restore = (sql: postgres.Sql) =>
+      sql`update policies set user_id = ${subject.user} where id = ${policy}`;
+    try {
+      const updated = await reviewAcrossChanges(
+        bench,
+        number,
+        {
+          ...reviewPause,
+          change: sql => sql`update policies set user_id = ${neighbour.user} where id = ${policy}`,
+        },
+        restore
+      );
+      assert.ok(!updated.some(line => line.item === 'values' && line.facts?.key === policy));
+    } finally {
+      await restore(bench.admin);
+    }
   });
   await t.test('lost run ownership refuses a buffered review', async () => {
-    await assert.rejects(
-      reviewAcrossChanges(bench, number, {
-        ...reviewPause,
-        change: sql => sql`update ai_runs set requested_by = ${neighbour.user} where id = ${runId}`,
-      }),
-      refusal
-    );
+    try {
+      await assert.rejects(
+        reviewAcrossChanges(bench, number, {
+          ...reviewPause,
+          change: sql =>
+            sql`update ai_runs set requested_by = ${neighbour.user} where id = ${runId}`,
+        }),
+        refusal
+      );
+    } finally {
+      await bench.admin`update ai_runs set requested_by = ${subject.user} where id = ${runId}`;
+    }
   });
   await t.test('a moved path is read live, including its run', async () => {
-    const moved = await reviewAcrossChanges(bench, number, {
-      ...reviewPause,
-      change: sql => sql`update documents set storage_path = ${newPath} where id = ${doc}`,
-    });
-    assert.deepEqual(holdersOf(moved, path), []);
-    assert.deepEqual(holdersOf(moved, newPath), [
-      `ai_runs ${packRun} scope`,
-      `documents ${doc} scope`,
-    ]);
+    try {
+      const moved = await reviewAcrossChanges(bench, number, {
+        ...reviewPause,
+        change: sql => sql`update documents set storage_path = ${newPath} where id = ${doc}`,
+      });
+      assert.deepEqual(holdersOf(moved, path), []);
+      assert.deepEqual(holdersOf(moved, newPath), [
+        `ai_runs ${packRun} scope`,
+        `documents ${doc} scope`,
+      ]);
+    } finally {
+      await bench.admin`update documents set storage_path = ${path} where id = ${doc}`;
+    }
   });
   await t.test(
     'losing the share-pack ancestor invalidates document and run ownership',
     async () => {
-      await assert.rejects(
-        reviewAcrossChanges(bench, number, {
-          ...reviewPause,
-          change: sql => sql`update share_packs set created_by_user_id = ${neighbour.user}
-        where id = ${packId}`,
-        }),
-        refusal
-      );
+      try {
+        await assert.rejects(
+          reviewAcrossChanges(bench, number, {
+            ...reviewPause,
+            change: sql => sql`update share_packs set created_by_user_id = ${neighbour.user}
+          where id = ${packId}`,
+          }),
+          refusal
+        );
+      } finally {
+        await bench.admin`update share_packs set created_by_user_id = ${subject.user} where id = ${packId}`;
+      }
     }
   );
 }
