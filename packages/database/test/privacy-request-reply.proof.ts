@@ -10,6 +10,7 @@ import {
   withDomainPools,
 } from './claim-correspondence-domain.fixture';
 import { withRuntime } from './claim-correspondence-runtime.fixture';
+import { runSequentially } from './in-order';
 import { assertNoReceipt } from './privacy-request-approval.proofs';
 import {
   finishClearedCommand,
@@ -42,9 +43,8 @@ const waitForReply = (bench: Bench, pid: number) =>
   waitUntilBlocked(bench.admin, () => runtimePid(bench.admin, pid), pid);
 
 function replyFinishedEarly(result: Reply, before: string): never {
-  assert.fail(
-    `Staff reply ${result.success ? 'committed' : `failed (${result.error})`} before ${before}`
-  );
+  const outcome = result.success ? 'committed' : `failed (${result.error})`;
+  assert.fail(`Staff reply ${outcome} before ${before}`);
 }
 
 async function assertCommittedReply({ admin }: Bench, result: Reply) {
@@ -184,17 +184,18 @@ export async function provesOtherWriterLocks(t: TestContext) {
         (tenant_id, member_user_id, subscription_id, period_end)
       values (${tenant}, ${subject.user}, ${subscription}, current_date + 30)
       returning id`;
-    for (const [table, id] of [
+    const rows = [
       ['subscriptions', subscription],
       ['support_handoffs', subject.user + '-help'],
       ['membership_renewal_notices', notice],
-    ]) {
-      for (const step of steps) {
-        await t.test(`${step}: refuses a held ${table} row`, () =>
+    ] as const;
+    await runSequentially(rows, ([table, id]) =>
+      runSequentially(steps, step =>
+        t.test(`${step}: refuses a held ${table} row`, () =>
           holdsRowBeforeAccount(bench, step, table, id)
-        );
-      }
-    }
+        )
+      )
+    );
   });
 }
 
@@ -208,14 +209,14 @@ async function proveReplyOrders(t: TestContext, bench: Bench) {
   const { sendMessageDbCore } = await importDomain<{ sendMessageDbCore: Send }>(
     '/claims/send-message'
   );
-  for (const step of steps) {
+  await runSequentially(steps, async step => {
     await t.test(`${step}: command reaches account first; reply keeps claim`, () =>
       proveReply(bench, step, sendMessageDbCore, commandFirst)
     );
     await t.test(`${step}: reply reaches account first and commits`, () =>
       proveReply(bench, step, sendMessageDbCore, writerFirst)
     );
-  }
+  });
 }
 
 export async function provesPublicReplyOrder(t: TestContext) {
