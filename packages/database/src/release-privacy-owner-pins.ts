@@ -149,7 +149,7 @@ export const privacyCopyAnchor = {
   idx: 134,
   tag: '0134_wp13c_privacy_copy',
   when: 1798581600000,
-  hash: 'bfb3849698ecfa6bfbe4982f960d8da668478f09b17af3e98b9f0873fc404d68',
+  hash: 'ffb7d007bdd024b50c26ffb5bb33fa7af2b2517aa15c6a2ae910f10447d4c711',
   gapClassifierDefinition: '5a033cd61f6b66791aa425b151d4b229',
 } as const;
 export const privacyRightsAfter0134 = '1b1dca6b58dbf85fe6f715dc585c99f2';
@@ -163,12 +163,12 @@ const privacyCopyReplacements = [
   {
     signature: 'public.privacy_scope(text)',
     executors: [],
-    definition: 'd23ff335a5b2f742381f334dd5e9b448',
+    definition: '11abcaaead6a4c67812663b952752fc1',
   },
   {
     signature: 'public.privacy_review(text)',
     executors: ['interdomestik_privacy_approver', 'interdomestik_privacy_operator'],
-    definition: 'a981bd312bb38afa65596ebeed55dcd6',
+    definition: 'b9c2e73793785ccb3cc91bbfa81b9bba',
   },
   {
     signature: 'public.privacy_record_role_check(text, integer, integer)',
@@ -188,12 +188,12 @@ const privacyCopyReplacements = [
   {
     signature: 'public.privacy_approve(text, text, text, text[])',
     executors: ['interdomestik_privacy_approver'],
-    definition: 'fbe47f562f9d6db29c34d20ed90a7103',
+    definition: '97c1c5280ffedc3da2b62e542d00b42b',
   },
   {
     signature: 'public.privacy_export(text)',
     executors: ['interdomestik_privacy_operator'],
-    definition: '0e11f6f5ceb06078cce3891221d6c1b6',
+    definition: '0ffe9fd43c91acec59b9f3a5e9f9cc4f',
   },
 ] as const;
 

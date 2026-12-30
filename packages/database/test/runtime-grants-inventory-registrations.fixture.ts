@@ -156,7 +156,7 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     'packages/database/drizzle/0134_wp13c_privacy_copy.sql',
     {
       kind: 'acl-replacement',
-      sha256: 'bfb3849698ecfa6bfbe4982f960d8da668478f09b17af3e98b9f0873fc404d68',
+      sha256: 'ffb7d007bdd024b50c26ffb5bb33fa7af2b2517aa15c6a2ae910f10447d4c711',
       reason:
         'Applies the approved copy columns, lock-only columns and command ACLs to the privacy roles.',
     },
