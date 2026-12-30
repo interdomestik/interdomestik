@@ -37,6 +37,8 @@
     "agentPortal": "Портал за агенти",
     "staffPortal": "Портал за персонал",
     "staffCrm": "CRM известување",
+    "intake": "Прием",
+    "memberImportReview": "Преглед",
     "memberPortal": "Портал за членови",
     "memberRole": "Член",
     "myAccount": "Моја сметка",
@@ -167,6 +169,7 @@
         "report": "Пријави",
         "home": "Почетна"
       }
-    }
+    },
+    "memberImport": "Увоз на членови"
   }
 }

@@ -19,6 +19,7 @@ import {
   type RegisterDocument,
 } from './case-register-controls';
 import { RegisterPages, type AdminCorrespondenceQuery } from './claim-correspondence-pages';
+import { ClaimRecipientProofRow, useRecipientProofSelection } from './ClaimRecipientProofPanel';
 
 export type { AdminCorrespondenceQuery } from './claim-correspondence-pages';
 
@@ -59,16 +60,12 @@ function FollowUpForm({
   );
 }
 
-function CorrespondenceRow({
-  canWrite,
-  claimId,
+function CorrespondenceDetails({
   entry,
   documentNames,
   parent,
   parentOnPage,
 }: Readonly<{
-  canWrite: boolean;
-  claimId: string;
   entry: ClaimCorrespondenceEntry;
   documentNames: ReadonlyMap<string, string>;
   parent?: CorrespondenceReplyParent;
@@ -85,11 +82,7 @@ function CorrespondenceRow({
     });
 
   return (
-    <li
-      id={`correspondence-${entry.id}`}
-      className="grid gap-2 break-words rounded-md border p-3"
-      data-testid="staff-correspondence-entry"
-    >
+    <>
       <h3 className="font-semibold">{entry.partyOrganisation}</h3>
       <p className="flex flex-wrap gap-x-2 text-sm">
         <span>{t(`direction.${entry.direction}`)}</span>
@@ -159,10 +152,7 @@ function CorrespondenceRow({
           {t('list.overdue')}
         </p>
       )}
-      {canWrite && entry.direction === 'outbound' && (
-        <FollowUpForm claimId={claimId} entry={entry} />
-      )}
-    </li>
+    </>
   );
 }
 
@@ -177,6 +167,8 @@ export function ClaimCorrespondenceList({
   perPage = entries.length,
   total = entries.length,
   adminQuery,
+  inboundPilot = false,
+  proofDocuments = [],
 }: Readonly<{
   canWrite: boolean;
   claimId: string;
@@ -188,17 +180,26 @@ export function ClaimCorrespondenceList({
   perPage?: number;
   total?: number;
   adminQuery?: AdminCorrespondenceQuery;
+  inboundPilot?: boolean;
+  proofDocuments?: readonly RegisterDocument[];
 }>) {
   const t = useTranslations('staff-correspondence.list');
   const title = useId();
+  const proof = useRecipientProofSelection();
   const names = new Map(documents.map(document => [document.id, document.name]));
+  const proofNames = new Map([
+    ...names,
+    ...proofDocuments.map(({ id, name }) => [id, name] as const),
+  ]);
   const byId = new Map(entries.map(entry => [entry.id, entry]));
+  const rowIds = Array.from(byId.keys());
+  // Keep the same list item when the selected entry arrives or leaves the current page.
+  if (canWrite && proof?.id && !byId.has(proof.id)) rowIds.unshift(proof.id);
   const parentsById = new Map(replyParents.map(parent => [parent.id, parent]));
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   // The page a paging link was activated from; consumed once the next page renders.
   const activatedFrom = useRef<number | null>(null);
-
   // History navigation (Back/Forward) is never a paging activation: drop any pending one.
   useEffect(() => {
     const expire = () => {
@@ -207,7 +208,6 @@ export function ClaimCorrespondenceList({
     globalThis.addEventListener('popstate', expire);
     return () => globalThis.removeEventListener('popstate', expire);
   }, []);
-
   useEffect(() => {
     const from = activatedFrom.current;
     if (from === null || from === page) return;
@@ -224,29 +224,53 @@ export function ClaimCorrespondenceList({
     <section
       ref={section}
       aria-labelledby={title}
-      className="grid gap-3 rounded-lg border bg-card p-4"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border bg-card p-4 [overflow-wrap:anywhere]"
       data-testid="staff-correspondence-list"
     >
       <h2 ref={heading} id={title} tabIndex={-1} className="text-lg font-semibold">
         {t('title')}
       </h2>
-      {entries.length === 0 ? (
-        <p>{t('empty')}</p>
-      ) : (
-        <ul className="grid gap-2">
-          {entries.map(entry => (
-            <CorrespondenceRow
-              key={entry.id}
-              canWrite={canWrite}
-              claimId={claimId}
-              entry={entry}
-              documentNames={names}
-              parent={byId.get(entry.inReplyToId ?? '') ?? parentsById.get(entry.inReplyToId ?? '')}
-              parentOnPage={byId.has(entry.inReplyToId ?? '')}
-            />
-          ))}
+      {rowIds.length > 0 && (
+        <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+          {rowIds.map(id => {
+            const entry = byId.get(id);
+            const parentId = entry?.inReplyToId ?? '';
+            const showProof = canWrite && (!entry || entry.direction === 'outbound');
+            return (
+              <li
+                key={id}
+                id={entry ? `correspondence-${id}` : undefined}
+                className={
+                  entry
+                    ? 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-md border p-3'
+                    : 'min-w-0'
+                }
+                data-testid={entry ? 'staff-correspondence-entry' : undefined}
+              >
+                {entry && (
+                  <CorrespondenceDetails
+                    entry={entry}
+                    documentNames={names}
+                    parent={byId.get(parentId) ?? parentsById.get(parentId)}
+                    parentOnPage={byId.has(parentId)}
+                  />
+                )}
+                {showProof && (
+                  <ClaimRecipientProofRow
+                    claimId={claimId}
+                    correspondenceId={id}
+                    documentNames={proofNames}
+                    inboundPilot={inboundPilot}
+                    standalone={!entry}
+                  />
+                )}
+                {showProof && entry && <FollowUpForm claimId={claimId} entry={entry} />}
+              </li>
+            );
+          })}
         </ul>
       )}
+      {entries.length === 0 && <p>{t('empty')}</p>}
       {(total > perPage || (total > 0 && page > 1)) && (
         <RegisterPages
           claimId={claimId}

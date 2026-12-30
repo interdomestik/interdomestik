@@ -73,10 +73,278 @@
         "guard": "Samo provera formata. Ne odobrava uvoz, aktivaciju ili plaćanje.",
         "fileLabel": "Lista članova (CSV)",
         "fileHelp": "CSV, do 2 MB. Datoteka se proverava u memoriji i ne čuva se.",
-        "submit": "Proveri datoteku",
+        "submit": "Proverite datoteku",
         "pending": "Datoteka se proverava…",
         "noFile": "Prvo izaberite datoteku.",
         "error": "Datoteku nije moguće proveriti. Pokušajte ponovo."
+      },
+      "picker": {
+        "none": "Još nema datoteke",
+        "choose": "Izaberite datoteku",
+        "chosen": "Izabrana datoteka: {name}"
+      }
+    },
+    "memberImportStaff": {
+      "title": "Uvoz članova",
+      "backToPortal": "Radna lista",
+      "intro": "Proverite listu članova za izvor ili kompaniju koja vam je dodeljena, lično je potvrdite i podnesite na posebnu odluku.",
+      "synthetic": "Samo sintetički podaci za testiranje. Podnošenje ne aktivira članstvo, ne šalje poštu i ne naplaćuje.",
+      "loading": "Učitavaju se vaša zaduženja…",
+      "refreshing": "Potvrđuju se vaša trenutna zaduženja…",
+      "loadError": "Vaša zaduženja nije moguće učitati.",
+      "retry": "Pokušajte ponovo",
+      "noAssignment": "Nemate važeće zaduženje za uvoz.",
+      "noAssignmentHelp": "Obratite se odgovornom licu u filijali za svoje zaduženje.",
+      "choose": {
+        "title": "Lista članova"
+      },
+      "entity": "Pravno lice",
+      "entityFirst": "Prvo izaberite pravno lice, pa datoteku.",
+      "file": "Izaberite CSV datoteku",
+      "fileHelp": "CSV, nešto manje od 2 MB. Datoteka ostaje u memoriji i ne čuva se.",
+      "fileName": "Datoteka",
+      "chooseOther": "Izaberite drugu datoteku",
+      "noFile": "Prvo izaberite datoteku.",
+      "templateFields": "Polja šablona",
+      "correction": "Zamenjuje vraćenu listu",
+      "correctionOption": "{target}, podneto {submitted}",
+      "correctionElsewhere": "Vraćena lista koja nije na ovoj stranici",
+      "cancelCorrection": "Podnesite je kao novu listu",
+      "correct": "Podnesite ispravljenu listu",
+      "check": "Proverite",
+      "checking": "Lista se proverava…",
+      "target": {
+        "direct": "Direktni članovi",
+        "broker": "Članovi preko brokera",
+        "company": "Kompanija: {name}"
+      },
+      "blocked": {
+        "title": "Provera: {file}",
+        "file": "Proverite datoteku pre nego što nastavite."
+      },
+      "eligible": {
+        "title": "Spremno za vašu potvrdu",
+        "summary": "Redova: {rows}. Grupa: {groups}.",
+        "caption": "Grupe u ovom podnošenju",
+        "position": "Redosled",
+        "group": "Cilj",
+        "rows": "Redovi",
+        "expires": "Potvrdite pre {time}.",
+        "nothing": "Još ništa nije podneto."
+      },
+      "verify": "Uporedio/la sam ovu listu sa izvornim podacima i odgovaram za nju.",
+      "submit": "Podnesite na odobrenje",
+      "submitting": "Podnosi se…",
+      "reconfirm": {
+        "title": "Ponovo potvrdite isti zahtev",
+        "text": "Prethodno podnošenje nije potvrđeno. Možda je zabeleženo. Ponovo potvrdite isti zahtev; beleži se samo jednom.",
+        "submit": "Podnesite ponovo"
+      },
+      "result": {
+        "recorded": {
+          "title": "Podnošenje je zabeleženo",
+          "text": "Lista je zabeležena. Njen trenutni status je prikazan ispod."
+        },
+        "existing": {
+          "title": "Ova lista je već podneta",
+          "text": "Isti sadržaj ste podneli ranije. Za ovaj pokušaj nije zabeleženo ništa novo."
+        },
+        "unknown": {
+          "title": "Ishod nije potvrđen",
+          "text": "Ishod nije mogao da se potvrdi. Podnošenje je možda zabeleženo. Proverite ishod pre novog pokušaja."
+        },
+        "stillUnknown": {
+          "title": "Ishod još nije potvrđen",
+          "text": "Potvrda zapisa nije pronađena, ali to ne dokazuje da ništa nije zabeleženo. Možete ponovo proveriti ili obnoviti prvobitni zahtev i ponovo ga potvrditi."
+        },
+        "stale": {
+          "title": "Provera je istekla",
+          "text": "Ništa nije podneto. Proverite datoteku ponovo pre nego što je podnesete."
+        },
+        "conflict": {
+          "title": "Lista ne može da se podnese",
+          "text": "U sukobu je sa trenutnim zapisima ili sa prvobitnim zahtevom. Ispravite listu i ponovo je proverite."
+        },
+        "refused": {
+          "title": "Ova lista je izvan vašeg važećeg zaduženja",
+          "text": "Proverite zaduženje i izabrano pravno lice, pa počnite ponovo."
+        },
+        "unavailable": {
+          "title": "Provera nije dostupna",
+          "text": "Zapisi potrebni za potpunu proveru trenutno vam nisu dostupni. Ništa nije podneto."
+        },
+        "invalid": {
+          "title": "Zahtev nije prihvaćen",
+          "text": "Proverite izabranu datoteku i pravno lice, pa počnite ponovo."
+        },
+        "failed": {
+          "title": "Provera nije završena",
+          "text": "Pokušajte ponovo. Ništa nije podneto."
+        }
+      },
+      "checkOutcome": "Proverite ishod",
+      "checkingOutcome": "Ishod se proverava…",
+      "renew": "Obnovite proveru",
+      "abandon": {
+        "text": "Podnošenje je možda zabeleženo. Ako jeste, pojaviće se u istoriji.",
+        "leave": "Nastavite sa drugom datotekom"
+      },
+      "checkAnother": "Proverite drugu listu",
+      "noActivation": "Članstvo se ne aktivira.",
+      "rejectedHelp": "Vraćena lista ostaje zatvorena. Podnosi se nova lista.",
+      "note": {
+        "answerRefused": "Poslednji pokušaj nije prihvaćen. Prethodno podnošenje još nije potvrđeno.",
+        "checkCleared": "Provera je obrisana kada ste se vratili ili kada se nešto promenilo. Njome ništa nije podneto. Proverite datoteku ponovo.",
+        "correctionUsed": "Ova vraćena lista je već zamenjena.",
+        "correctionUnconfirmed": "Vraćena lista nije mogla da se potvrdi za ovu ispravku. Izaberite je ponovo u istoriji ispod.",
+        "entityGone": "Vaše zaduženje za izabrano pravno lice je završeno. Obrazac je ispražnjen.",
+        "fileNotTaken": "Ova datoteka je izabrana za drugi izbor i nije preuzeta. Izaberite datoteku ponovo.",
+        "openDropped": "Vaše zaduženje je završeno. Poslednje podnošenje je možda zabeleženo.",
+        "renewalEnded": "Obnovljena provera je istekla ili nije mogla ponovo da se potvrdi. Obnovite je pre potvrde.",
+        "renewalInvalid": "Lista više ne prolazi proveru formata, pa ne može da se obnovi. Ishod i dalje možete proveriti.",
+        "resultCleared": "Raniji ishod nije potvrđen za vaše trenutno zaduženje. Proverite istoriju ispod.",
+        "sessionChanged": "Sesija je promenjena. Obrazac je ispražnjen. Proverite istoriju ispod."
+      },
+      "history": {
+        "title": "Istorija lista",
+        "empty": "Nemate podnošenja u okviru važećih zaduženja.",
+        "caption": "Vaša lična podnošenja",
+        "target": "Cilj",
+        "rows": "Redovi",
+        "submitted": "Podneto",
+        "verified": "Potvrđeno",
+        "status": "Trenutni status",
+        "page": "Strana {page}",
+        "previous": "Prethodna strana",
+        "next": "Sledeća strana"
+      },
+      "status": {
+        "pending": "Čeka odobrenje",
+        "approved": "Odobreno",
+        "rejected": "Vraćeno na ispravku",
+        "revoked": "Odobrenje je opozvano"
+      },
+      "steps": {
+        "choose": "Izaberite",
+        "check": "Proverite",
+        "send": "Pošaljite"
+      },
+      "receipt": "Pogledajte potvrdu"
+    },
+    "memberImportReview": {
+      "title": "Pregledajte listu",
+      "backToPortal": "Kontrolna tabla",
+      "intro": "Proverite podnetu listu članova i odobrite je ili je vratite na ispravku. Odluka je konačna.",
+      "synthetic": "Samo sintetički podaci za testiranje. Odluka ne aktivira članstvo, ne šalje pozivnicu i ne naplaćuje.",
+      "formatCheck": "Proverite CSV · samo za čitanje",
+      "loading": "Učitavaju se liste koje možete da pregledate…",
+      "refreshing": "Potvrđuju se vaša trenutna zaduženja…",
+      "loadError": "Liste nije moguće učitati.",
+      "refused": "Sa trenutnim pristupom ne možete da pregledate liste članova.",
+      "noDelegation": "Nemate važeće zaduženje za odluke o listama članova.",
+      "noDelegationHelp": "Obratite se odgovornom licu u organizaciji za svoje zaduženje.",
+      "queue": {
+        "title": "Liste koje čekaju odluku",
+        "empty": "Nema lista za pregled.",
+        "open": "Pregledajte",
+        "opening": "Lista se otvara…",
+        "waiting": "Na čekanju",
+        "waitingOnPage": "Na čekanju na ovoj strani",
+        "oldest": "Otvorite najstariji spisak"
+      },
+      "version": "Verzija šablona",
+      "capacity": "Mesta prema ugovoru sa kompanijom",
+      "evidence": {
+        "title": "Podaci o redovima",
+        "caption": "Dokaz za svaki red",
+        "row": "Red",
+        "kind": "Dokaz",
+        "receipt": "Potvrda o uplati",
+        "invoice": "Faktura",
+        "other": "Nije navedeno",
+        "paidThrough": "Plaćeno do"
+      },
+      "approval": {
+        "changed": "Podaci su promenjeni posle podnošenja. Lista sada ne može da se odobri. Možete je vratiti na ispravku.",
+        "unavailable": "Podaci potrebni za odobrenje trenutno vam nisu dostupni. Listu možete vratiti na ispravku ili je kasnije ponovo otvoriti."
+      },
+      "expires": "Odlučite pre {time}.",
+      "approve": "Odobrite listu",
+      "return": "Vratite je na ispravku",
+      "back": "Nazad na liste",
+      "backOpen": "Ostavite ovu odluku",
+      "expired": {
+        "title": "Pregled je istekao",
+        "text": "Ništa nije zabeleženo. Ponovo otvorite listu pre odluke.",
+        "reload": "Ponovo otvorite listu"
+      },
+      "dialog": {
+        "approve": "Odobrite listu",
+        "approveText": "Odobrenje ne aktivira članstvo i ne šalje pozivnicu.",
+        "confirmApprove": "Potvrdite odobrenje",
+        "return": "Vratite je na ispravku",
+        "reason": "Razlog vraćanja",
+        "chooseReason": "Izaberite razlog",
+        "confirmReturn": "Potvrdite vraćanje",
+        "cancel": "Otkažite",
+        "close": "Zatvorite",
+        "sending": "Odluka se beleži…"
+      },
+      "reasons": {
+        "proof_invalid": "Proverite dokaz o uplati.",
+        "agreement_ended": "Ugovor sa kompanijom je završen.",
+        "duplicate": "Proverite postojeće članstvo."
+      },
+      "choice": "Vaša odluka",
+      "reason": "Razlog",
+      "ownReason": "Vaš razlog (vidite ga samo vi)",
+      "open": {
+        "unknown": {
+          "title": "Ishod nije potvrđen",
+          "text": "Ishod nije mogao da se potvrdi. Odluka je možda zabeležena. Proverite ishod pre novog pokušaja."
+        },
+        "stillUnknown": {
+          "title": "Ishod još nije potvrđen",
+          "text": "Potvrda zapisa nije pronađena, ali to ne dokazuje da ništa nije zabeleženo. Možete ponovo proveriti ili obnoviti prvobitni zahtev i ponovo ga potvrditi."
+        },
+        "checkOutcome": "Proverite ishod",
+        "checking": "Ishod se proverava…",
+        "renew": "Obnovite zahtev",
+        "renewing": "Zahtev se obnavlja…",
+        "leaveText": "Odluka je možda zabeležena. Ako jeste, lista će se pojaviti u istoriji.",
+        "leave": "Nastavite bez provere"
+      },
+      "reconfirm": {
+        "title": "Ponovo potvrdite istu odluku",
+        "text": "Prethodna odluka nije potvrđena. Možda je zabeležena. Ponovo potvrdite istu odluku; beleži se samo jednom.",
+        "submit": "Potvrdite ponovo",
+        "sending": "Odluka se beleži…"
+      },
+      "result": {
+        "recorded": "Odluka je zabeležena",
+        "decided": "O ovoj listi je već odlučeno",
+        "recordedAs": "Vaša zabeležena odluka",
+        "noActivation": "Članstvo se ne aktivira i pozivnica se ne šalje.",
+        "next": "Na sledeću listu"
+      },
+      "note": {
+        "refusedStale": "Pregled je istekao ili su podaci promenjeni. Ništa nije zabeleženo. Proverite listu ispod i odlučite ponovo.",
+        "refusedConflict": "Podaci su promenjeni dok ste odlučivali. Ništa nije zabeleženo. Proverite listu ispod i odlučite ponovo.",
+        "refusedUnavailable": "Podaci potrebni za odluku nisu bili dostupni. Ništa nije zabeleženo.",
+        "notSent": "Odluka nije prihvaćena. Ništa nije zabeleženo. Pokušajte ponovo.",
+        "loadFailed": "Lista nije mogla da se otvori. Ništa nije zabeleženo. Pokušajte ponovo.",
+        "listGone": "Lista nije dostupna.",
+        "answerRefused": "Poslednji pokušaj nije prihvaćen. Prethodna odluka još nije potvrđena.",
+        "openDropped": "Lista vam više nije dostupna. Vaša poslednja odluka je možda zabeležena.",
+        "renewalEnded": "Obnovljeni zahtev je istekao ili nije mogao ponovo da se potvrdi. Obnovite ga pre potvrde.",
+        "resultCleared": "Raniji ishod nije potvrđen za vaše trenutno zaduženje. Proverite istoriju ispod.",
+        "sessionChanged": "Sesija je promenjena. Otvorena lista je zatvorena. Proverite istoriju ispod."
+      },
+      "history": {
+        "title": "Istorija lista",
+        "empty": "Nema odlučenih lista u okviru vaših važećih zaduženja.",
+        "caption": "Odlučene liste",
+        "decided": "Odlučeno"
       }
     },
     "csvHelp": "CSV kolone: firstName, lastName, email. Najviše {max} redova; bez drugih ličnih podataka.",

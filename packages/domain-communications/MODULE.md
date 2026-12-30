@@ -8,7 +8,7 @@ Claim deliveries store `dispatch_authorized` in `last_error_code` in the same co
 
 Before 0133 and before any application rollback, close and drain dispatch, the failed-delivery list and count, and redrive. Reopen only after every active reader and writer uses the marker-aware code. After rollback, keep redrive closed until rows carrying `dispatch_authorized`, `acceptance_unknown`, or `finish_missing` have also been reconciled. See the [0133 runtime runbook](../database/runtime-grants-continuation.md).
 
-Inbox outcomes stay closed after failure until the writer can prove that the inbox notice and its required restriction committed for that outcome ID.
+Cash decisions reserve their email outcomes in the decision transaction and render with the recipient's stored locale. Needs-info uses the restricted payment notice catalogue. Rejection mail requires its existing inbox write to succeed. A failed prerequisite is recorded as `preparation_failed` on the email outcome. The shared finish writes one system audit in the caller's transaction when it stores a failed, skipped or unconfirmed outcome. Clock projections are read-only. The first stored `schedule_expired` or `finish_missing` end uses the same audit path.
 
 The package handles messages, notifications, and email and Web Push delivery.
 
@@ -76,3 +76,8 @@ Both `enqueuePaymentNotice` and `paymentMail` take a `PaymentCopy` catalogue
 as their last argument and select the recipient's stored locale in the supplied
 transaction. The web application supplies the fixed `notifications.paymentNeedsInfo`
 title and content for every supported locale.
+
+`./server-error` exports `safeErrorClass` for the upload and document diagnostics.
+It returns a fixed error name and, when recognized, a SQLSTATE, a Node network
+code or a numeric HTTP error status. It reads data properties without invoking
+getters and never includes error content or nested causes.

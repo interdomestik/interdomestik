@@ -19,6 +19,8 @@ import {
 } from './claim-correspondence.fixture';
 import { runSequentially } from './in-order';
 
+export { claimDocuments as docs } from '../src/schema';
+
 type Tx = postgres.TransactionSql;
 type Entry = ReturnType<typeof outboundInput>;
 export const refusal = { code: 'P1206' };

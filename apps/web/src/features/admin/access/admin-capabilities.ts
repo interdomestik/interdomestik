@@ -10,6 +10,8 @@ export const ADMIN_USER_ROLES: readonly string[] = [
 export type AdminNavigationCapabilities = Readonly<{
   canAccessUsers: boolean;
   canReadAnalytics: boolean;
+  /** Set only where the member import review exists for this role. */
+  canReviewMemberImports?: boolean;
 }>;
 
 export function canAccessAdminUsers(role: string | null | undefined): boolean {

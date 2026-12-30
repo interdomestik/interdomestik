@@ -1,12 +1,6 @@
-import { after } from 'next/server';
-import { sendEmail } from '@interdomestik/domain-communications/email';
-import { describePublicReplyFailure } from '@interdomestik/domain-communications/messages/send';
+import { isAutomatedEmail } from '@interdomestik/domain-communications/email';
 import { reportServerError } from '@interdomestik/domain-communications/server-error';
-import {
-  CashDecisionError,
-  decideCash,
-  readPaymentMailbox,
-} from '@interdomestik/domain-leads/cash-decision';
+import { CashDecisionError, decideCash } from '@interdomestik/domain-leads/cash-decision';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import type { z } from 'zod';
 import type { verifyCashSchema } from '../schemas';
@@ -18,12 +12,15 @@ import type { ConvertLeadResult } from '@interdomestik/domain-leads/convert';
 import { isMemberEmailConflictError } from '@interdomestik/domain-leads/member-email-conflict';
 import { ProtectedActionContext } from '@/lib/safe-action';
 import { actionFailure } from '@/lib/safe-action.failure';
+import { finishCashMail, scheduleCashMail } from './cash-mail';
 
 type PendingFulfillment = {
   fulfillment: 'pending';
   reason?: 'member_email_conflict';
   message: string;
 };
+
+type CashDecisionResult = Awaited<ReturnType<typeof decideCash>>;
 
 /** An approved payment whose member setup did not complete; logged without the member's email. */
 function pendingFulfillment(leadId: string, err: unknown): PendingFulfillment {
@@ -44,35 +41,19 @@ function pendingFulfillment(leadId: string, err: unknown): PendingFulfillment {
   };
 }
 
-function scheduleMail(
-  authority: ProtectedActionContext['authority'],
-  target: Parameters<typeof readPaymentMailbox>[1]
-) {
-  try {
-    after(async () => {
-      try {
-        const delivery = await readPaymentMailbox(authority, target, paymentCopy);
-        if (!delivery) {
-          console.warn('Payment email skipped', { reason: 'recipient_changed_or_unverified' });
-          return;
-        }
-        const result = await sendEmail(delivery.email, delivery.template, {
-          telemetryPolicy: 'content-free',
-        });
-        if (!result.success) console.error('Payment email failed', { reason: 'delivery_refused' });
-      } catch (error) {
-        console.error('Payment email failed', {
-          reason: 'delivery_error',
-          cause: describePublicReplyFailure(error),
-        });
-      }
-    });
-  } catch (error) {
-    console.error('Payment email failed', {
-      reason: 'schedule_error',
-      cause: describePublicReplyFailure(error),
-    });
-  }
+function cashVerificationResponse(result: CashDecisionResult) {
+  const { success, decision, leadId, status, observedVersion, isResubmission } = result;
+  return {
+    success,
+    decision,
+    leadId,
+    status,
+    observedVersion,
+    isResubmission,
+    ...('replay' in result && { replay: result.replay }),
+    ...('recordedStatus' in result && { recordedStatus: result.recordedStatus }),
+    ...('message' in result && { message: result.message }),
+  };
 }
 
 export async function verifyCashAttemptCore(
@@ -91,35 +72,22 @@ export async function verifyCashAttemptCore(
     (scope.kind === 'branch' && grant.principal.branchId !== scope.branchId)
   )
     throw actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-  const result = await decideCash(authority, input, paymentCopy).catch(error => {
-    if (!(error instanceof CashDecisionError)) throw error;
-    if (error.code === 'NOT_FOUND')
-      throw actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-    throw actionFailure(error.code);
-  });
-  const { email, rejection, ...txResult } = result;
-  if (email) scheduleMail(authority, email);
-  if (rejection) {
-    try {
-      const sent = await notifyPaymentVerificationUpdate(
-        rejection.agentId,
-        '',
-        {
-          leadName: rejection.leadName,
-          amount: rejection.amount,
-          currency: rejection.currency,
-          status: 'rejected',
-          note: input.note,
-          link: '/agent/leads',
-        },
-        { authority }
-      );
-      if (!sent.success)
-        throw new Error('Payment verification notifier returned a failure', { cause: sent });
-    } catch (err) {
-      console.error('Payment verification notice not sent', { attemptId, err });
-      return { ...txResult, notice: 'pending' as const };
+  const result = await decideCash(authority, input, paymentCopy, !isAutomatedEmail()).catch(
+    error => {
+      if (!(error instanceof CashDecisionError)) throw error;
+      if (error.code === 'NOT_FOUND')
+        throw actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
+      throw actionFailure(error.code);
     }
+  );
+  const { email, rejection } = result;
+  const txResult = cashVerificationResponse(result);
+  if (rejection && !(await sendRejectionNotice(authority, input.note, rejection, email))) {
+    return { ...txResult, notice: 'pending' as const };
+  }
+
+  if (email) {
+    await scheduleCashMail(authority, email, rejection && { ...rejection, note: input.note });
   }
 
   // I. Create Member User (outside tx for better retry semantics)
@@ -133,14 +101,48 @@ export async function verifyCashAttemptCore(
       if (conversionResult) {
         return await inviteConvertedMember(conversionResult, tenantId);
       }
-    } catch (err) {
-      return { ...txResult, ...pendingFulfillment(txResult.leadId, err) };
+    } catch (error) {
+      return { ...txResult, ...pendingFulfillment(txResult.leadId, error) };
     }
     // Already converted: the clerk may be repeating an approval whose answer was lost.
     return { ...txResult, ...(await convertedLastDay(authority, txResult.leadId)) };
   }
 
   return txResult;
+}
+
+async function sendRejectionNotice(
+  authority: ProtectedActionContext['authority'],
+  note: z.infer<typeof verifyCashSchema>['note'],
+  rejection: NonNullable<CashDecisionResult['rejection']>,
+  email: CashDecisionResult['email']
+) {
+  try {
+    const sent = await notifyPaymentVerificationUpdate(
+      rejection.agentId,
+      '',
+      {
+        leadName: rejection.leadName,
+        amount: rejection.amount,
+        currency: rejection.currency,
+        status: 'rejected',
+        note,
+        link: '/agent/leads',
+      },
+      { authority, inboxOnly: true }
+    );
+    if (!sent.success)
+      throw new Error('Payment verification notifier returned a failure', { cause: sent });
+    return true;
+  } catch (error) {
+    reportServerError('Payment verification notice not sent', error);
+    if (email)
+      await finishCashMail(authority, email.id, {
+        state: 'failed',
+        causeCode: 'preparation_failed',
+      });
+    return false;
+  }
 }
 
 type ConvertedLastDay = { lastCoveredDay?: string } | { lastCoveredDayRead: 'failed' };

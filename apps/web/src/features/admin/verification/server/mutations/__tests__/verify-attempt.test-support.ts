@@ -19,13 +19,41 @@ const hoisted = vi.hoisted(() => ({
   schedule: vi.fn(),
   inbox: vi.fn(),
   inTransaction: false,
+  automated: vi.fn(() => false),
+  reserve: vi.fn(),
+  readOutcome: vi.fn(),
+  authorize: vi.fn(),
+  finish: vi.fn(),
+  transports: vi.fn(),
+  readLocale: vi.fn(),
+  findReceipt: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock('@interdomestik/domain-communications/email', () => ({ sendEmail: hoisted.send }));
+vi.mock('@interdomestik/domain-communications/email', () => ({
+  sendEmail: hoisted.send,
+  sendEmailOutcome: hoisted.send,
+  configuredEmailTransports: hoisted.transports,
+  isAutomatedEmail: hoisted.automated,
+}));
+vi.mock('@interdomestik/domain-communications/notification-deliveries', async original => ({
+  ...(await original<
+    typeof import('@interdomestik/domain-communications/notification-deliveries')
+  >()),
+  reserveDeliveryOutcome: hoisted.reserve.mockImplementation((_tx, reservation) =>
+    Promise.resolve({ inserted: true, reservation })
+  ),
+  authorizeDeliveryOutcome: hoisted.authorize,
+  finishDeliveryOutcome: hoisted.finish.mockResolvedValue({}),
+  readDeliveryOutcome: hoisted.readOutcome,
+}));
 vi.mock('next/server', () => ({ after: hoisted.schedule }));
-vi.mock('@interdomestik/domain-communications/payment-notice', () => ({
+vi.mock('@interdomestik/domain-communications/payment-notice', async original => ({
+  ...(await original<typeof import('@interdomestik/domain-communications/payment-notice')>()),
   enqueuePaymentNotice: hoisted.inbox,
-  paymentMail: () => Promise.resolve({ subject: 'localized', html: 'safe', text: 'safe' }),
+}));
+vi.mock('@interdomestik/domain-communications/recipient-locale', async original => ({
+  ...(await original<typeof import('@interdomestik/domain-communications/recipient-locale')>()),
+  resolveRecipientLocale: hoisted.readLocale.mockResolvedValue('sq'),
 }));
 vi.mock('@/lib/notifications', () => ({ notifyPaymentVerificationUpdate: hoisted.notify }));
 vi.mock('@/lib/member-activation-invite', () => ({
@@ -53,12 +81,13 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   },
 }));
 
+import { auditLog } from '@interdomestik/database/schema';
 import { memberLeads } from '@interdomestik/database/schema/leads';
 import type { ProtectedActionContext } from '@/lib/safe-action';
 
 function createTx() {
   const selectChain = Object.assign(Promise.resolve([]), {
-    from: () => selectChain,
+    from: (table: unknown) => (table === auditLog ? { where: hoisted.findReceipt } : selectChain),
     innerJoin: () => selectChain,
     where: hoisted.selectWhere.mockImplementation(() => selectChain),
     limit: () => hoisted.selectRows(),

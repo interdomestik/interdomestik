@@ -121,13 +121,10 @@ describe('document upload helpers', () => {
       accessedBy: 'user-1',
     });
     expect(mocks.captureAudit).toHaveBeenCalledWith('upload', {
-      tenantId: 'tenant-1',
       documentId: 'doc-123',
       entityType: 'claim',
-      entityId: 'claim-1',
-      fileName: 'invoice.pdf',
+      fileType: 'unknown',
       fileSize: 512,
-      uploadedBy: 'user-1',
     });
   });
 
@@ -193,6 +190,25 @@ describe('document upload helpers', () => {
     expect(mocks.insertValues).toHaveBeenCalledWith(
       expect.objectContaining({ storagePath, fileName: uploadMetadata.fileName })
     );
+  });
+
+  it('keeps names, the entity id and the client type out of the breadcrumb', async () => {
+    const personal = {
+      ...uploadMetadata,
+      entityId: 'Arta_Demi_070123456',
+      fileName: 'Arta Demi 070 123 456.pdf',
+      mimeType: 'application/pdf; name=Arta Demi 070 123 456.pdf',
+      uploadedBy: 'Arta_Demi_070123456',
+    };
+    await recordUpload({
+      ...personal,
+      authority: mintTestTenantAuthority('tenant-1'),
+      allocation: allocateStoragePath({ ...personal, tenantId: 'tenant-1' }),
+    });
+
+    const captured = JSON.stringify(mocks.captureAudit.mock.calls);
+    expect(captured).toContain('doc-123');
+    expect(captured).not.toMatch(/arta|demi|070|tenant-1/i);
   });
 
   it.each([

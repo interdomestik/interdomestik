@@ -13,7 +13,7 @@ vi.mock('next-intl/server', () => ({
 }));
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
-vi.mock('@/components/admin/admin-page-header', () => ({ AdminPageHeader: () => null }));
+vi.mock('@/components/membership/member-import-head', () => ({ MemberImportHead: () => null }));
 vi.mock('@/features/admin/member-import/components/MemberImportPreview', () => ({
   MemberImportPreview: () => null,
 }));
