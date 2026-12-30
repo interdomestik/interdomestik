@@ -31,8 +31,7 @@ async function actionPageLocale(): Promise<string | undefined> {
 
   const page = URL.parse(referer);
   if (
-    !page ||
-    page.href !== referer ||
+    page?.href !== referer ||
     page.username ||
     page.password ||
     page.origin !== requestHeaders.get('origin') ||
