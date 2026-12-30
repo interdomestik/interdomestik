@@ -55,9 +55,9 @@ async function submitKsDraft(arta: Arta, path: string) {
   const { member, intake, receipt } = await reopenReceipt(arta, path);
   const preview = intake.locator('dl');
   // The preview shows the stored incident date as it was entered (ISO), not a localized date.
-  for (const value of [arta.summary, insurer, incidentDate]) {
-    await expect(preview).toContainText(value);
-  }
+  await expect(preview).toContainText(arta.summary);
+  await expect(preview).toContainText(insurer);
+  await expect(preview).toContainText(incidentDate);
   expect(await arta.readCases()).toEqual([]);
   const submit = intake.getByTestId('claim-draft-submit');
   await expect(submit).toBeEnabled();
