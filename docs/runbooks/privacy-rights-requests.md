@@ -81,6 +81,8 @@ The EU regulation asks for an answer within one month and allows two more months
 
 If a busy row causes `RESULT_CHANGED`, wait a moment, start a new call and complete a fresh role check.
 
+If a change comes and goes during one review, an own-action count, a `no_key` count (including a contact count) or an `inScope` flag can be inexact, so approval and export each rebuild the scope and compare the digests.
+
 ## C. Erasure
 
 ### What is erased, changed and kept

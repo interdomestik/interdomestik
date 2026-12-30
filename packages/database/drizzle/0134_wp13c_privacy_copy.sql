@@ -292,6 +292,57 @@ BEGIN
 END;
 $inventory_cleanup$;
 --> statement-breakpoint
+-- Expand the lookup's private path binding before installing the owner routines.
+DO $file_holders$
+DECLARE
+  routine constant regprocedure := 'public.privacy_file_holders(text)';
+  definition constant text := pg_get_functiondef(routine);
+  migration_owner constant name := current_user;
+  lookup constant name := 'interdomestik_privacy_lookup';
+  temporary_member constant boolean := NOT pg_has_role(migration_owner, lookup, 'SET');
+  temporary_create constant boolean := NOT has_schema_privilege(lookup, 'public', 'CREATE');
+  prior_acl constant aclitem[] := (SELECT proacl FROM pg_proc WHERE oid = routine);
+  anchor constant text := $anchor$    SELECT path FROM classified WHERE in_scope OR (source = 'ai_runs' AND folder = 'account')$anchor$;
+  replacement constant text := $path$    SELECT c.path FROM classified c
+    WHERE c.in_scope
+       OR (c.source = 'ai_runs' AND c.folder = 'account')
+       OR (c.source = 'documents' AND c.tenant_id = c.home
+           AND EXISTS (
+             SELECT FROM public.privacy_scope_rows w
+             WHERE (w.tenant_id,w.request_id,w.table_name,w.row_key)
+                 = (c.home,c.request_id,'documents',c.key)
+               AND NOT w.own AND w.action = 'confirm'
+               AND w.parent_table = 'lead_payment_attempts'))$path$;
+BEGIN
+  IF md5(definition) IS DISTINCT FROM 'd811f60c4a683593d71f9939717d4da8'
+    OR length(definition) - length(replace(definition, anchor, '')) <> length(anchor)
+    OR NOT EXISTS (SELECT FROM pg_proc WHERE oid = routine AND proowner = lookup::regrole
+      AND prosecdef AND provolatile = 's' AND proconfig = ARRAY['search_path=pg_catalog, pg_temp', 'row_security=on'])
+  THEN RAISE EXCEPTION 'Privacy file holders preimage rejected'; END IF;
+  IF temporary_member THEN
+    IF EXISTS (SELECT FROM pg_auth_members WHERE roleid = lookup::regrole
+      AND member = migration_owner::regrole AND grantor = migration_owner::regrole)
+    THEN RAISE EXCEPTION 'Privacy file holders membership preimage rejected'; END IF;
+    GRANT interdomestik_privacy_lookup TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;
+  END IF;
+  IF temporary_create THEN GRANT CREATE ON SCHEMA public TO interdomestik_privacy_lookup; END IF;
+  SET LOCAL ROLE interdomestik_privacy_lookup;
+  EXECUTE replace(definition, anchor, replacement);
+  EXECUTE format('SET LOCAL ROLE %I', migration_owner);
+  IF temporary_create THEN REVOKE CREATE ON SCHEMA public FROM interdomestik_privacy_lookup; END IF;
+  IF temporary_member THEN
+    REVOKE interdomestik_privacy_lookup FROM CURRENT_USER GRANTED BY CURRENT_USER;
+  END IF;
+  IF (NOT temporary_create) IS DISTINCT FROM has_schema_privilege(lookup, 'public', 'CREATE')
+    OR (NOT temporary_member) IS DISTINCT FROM pg_has_role(migration_owner, lookup, 'SET')
+    OR NOT EXISTS (SELECT FROM pg_proc WHERE oid = routine AND proowner = lookup::regrole
+      AND proacl IS NOT DISTINCT FROM prior_acl AND prosecdef AND provolatile = 's'
+      AND proconfig = ARRAY['search_path=pg_catalog, pg_temp', 'row_security=on'])
+    OR pg_get_functiondef(routine) IS DISTINCT FROM replace(definition, anchor, replacement)
+  THEN RAISE EXCEPTION 'Privacy file holders posture changed'; END IF;
+END;
+$file_holders$;
+--> statement-breakpoint
 -- Limit routine installation to the privacy owner and restore the migration principal's posture.
 DO $owner_install$
 DECLARE
@@ -655,7 +706,26 @@ $$;
 -- Expand the private SQL fragments at installation so there is no additional callable routine.
 DO $commands$
 DECLARE
-  lock_and_scope constant text := $locks$
+  compare_scope constant text := $compare$  SELECT coalesce(jsonb_agg(jsonb_build_array(s.table_name, s.row_key, s.action, s.own,
+      s.key_column, s.parent_table) ORDER BY s.table_name COLLATE "C", s.row_key COLLATE "C"), '[]')
+    INTO published_scope FROM public.privacy_scope_rows s
+    WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id);
+  -- Rebuild on a fresh snapshot and roll back only that rebuild. Approval binds the published
+  -- scope generation. The already-held product and request locks are outside this subtransaction.
+  BEGIN
+    PERFORM public.privacy_scope(p_request);
+    SELECT coalesce(jsonb_agg(jsonb_build_array(s.table_name, s.row_key, s.action, s.own,
+        s.key_column, s.parent_table) ORDER BY s.table_name COLLATE "C", s.row_key COLLATE "C"), '[]')
+      INTO fresh_scope FROM public.privacy_scope_rows s
+      WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id);
+    RAISE SQLSTATE 'P1398';
+  EXCEPTION WHEN SQLSTATE 'P1398' THEN NULL;
+  END;
+  IF fresh_scope IS DISTINCT FROM published_scope THEN
+    RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318';
+  END IF;
+$compare$;
+  lock_and_scope constant text := replace($locks$
   -- The locks authorize no writes. Keep the published keys and lock in writer order.
   FOR locked IN
     SELECT s.table_name, s.row_key, m.key_columns,
@@ -712,26 +782,8 @@ DECLARE
   END LOOP;
 
   PERFORM public.privacy_stops(p_request);
-  SELECT coalesce(jsonb_agg(jsonb_build_array(s.table_name, s.row_key, s.action, s.own,
-      s.key_column, s.parent_table) ORDER BY s.table_name COLLATE "C", s.row_key COLLATE "C"), '[]')
-    INTO published_scope FROM public.privacy_scope_rows s
-    WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id);
-  -- Rebuild on a fresh snapshot and roll back only that rebuild. Approval binds the published
-  -- scope generation. The already-held product and request locks are outside this subtransaction.
-  BEGIN
-    PERFORM public.privacy_scope(p_request);
-    SELECT coalesce(jsonb_agg(jsonb_build_array(s.table_name, s.row_key, s.action, s.own,
-        s.key_column, s.parent_table) ORDER BY s.table_name COLLATE "C", s.row_key COLLATE "C"), '[]')
-      INTO fresh_scope FROM public.privacy_scope_rows s
-      WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id);
-    RAISE SQLSTATE 'P1398';
-  EXCEPTION WHEN SQLSTATE 'P1398' THEN NULL;
-  END;
-  IF fresh_scope IS DISTINCT FROM published_scope THEN
-    RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318';
-  END IF;
-  PERFORM public.privacy_stops(p_request);
-$locks$;
+@COMPARE_SCOPE@  PERFORM public.privacy_stops(p_request);
+$locks$, '@COMPARE_SCOPE@', compare_scope);
   projection constant text := $projection$
   WITH scoped AS MATERIALIZED (
     SELECT s.table_name, s.row_key, s.own, s.action, s.key_column, s.parent_table FROM public.privacy_scope_rows s
@@ -1240,6 +1292,9 @@ AS $body$
 DECLARE
   confirmations constant jsonb := '[]';
   caller_timezone constant text := current_setting('TimeZone');
+  request public.privacy_requests;
+  published_scope jsonb;
+  fresh_scope jsonb;
 BEGIN
   PERFORM public.privacy_session(p_request);
   PERFORM set_config('privacy.tenant',
@@ -1248,49 +1303,70 @@ BEGIN
   PERFORM public.privacy_scope(p_request);
   -- No row is locked: a change of the account or of a case while the scope was built stops here.
   PERFORM public.privacy_stops(p_request);
+  SELECT * INTO STRICT request FROM public.privacy_requests r WHERE r.id = p_request;
   -- Canonicalize temporal values as in approval/export without changing this routine's settings.
   PERFORM set_config('TimeZone', 'UTC', true);
   RETURN QUERY
-    SELECT s.action, s.table_name, count(*), NULL::jsonb FROM public.privacy_scope_rows s
-      WHERE s.request_id = p_request AND s.action <> 'confirm' GROUP BY 1, 2
+  WITH contacts AS MATERIALIZED (
+    SELECT * FROM public.privacy_unproven(p_request)
+  ), eligible_leads AS (
+    SELECT u.row_key[1] AS id FROM contacts u WHERE u.table_name = 'member_leads' AND NOT u.other_account
+  ), attempts AS (
+    SELECT a.id, a.lead_id FROM public.lead_payment_attempts a JOIN eligible_leads l ON l.id = a.lead_id
+    WHERE a.tenant_id = request.tenant_id
+  ), sales AS (
+    SELECT a.id, a.lead_id FROM public.membership_sales a JOIN eligible_leads l ON l.id = a.lead_id
+    WHERE a.tenant_id = request.tenant_id AND a.member_user_id IS NULL
+  ), candidates AS MATERIALIZED (
+    SELECT 'lead_payment_attempts' AS table_name, ARRAY[a.id] AS row_key, a.lead_id FROM attempts a
     UNION ALL
-    SELECT 'confirm', 'lead_payment_attempts', count(*), jsonb_build_object('key', ARRAY[a.lead_id])
-      FROM public.privacy_scope_rows s JOIN public.lead_payment_attempts a
-        ON a.tenant_id = s.tenant_id AND ARRAY[a.id] = s.row_key
-      WHERE s.request_id = p_request AND s.table_name = 'lead_payment_attempts' AND s.action = 'confirm'
-      GROUP BY a.lead_id
+    SELECT 'membership_sales', ARRAY[a.id], a.lead_id FROM sales a
     UNION ALL
-    SELECT 'confirm', 'membership_sales', count(*), jsonb_build_object('key', ARRAY[a.lead_id])
-      FROM public.privacy_scope_rows s JOIN public.membership_sales a
-        ON a.tenant_id = s.tenant_id AND ARRAY[a.id] = s.row_key
-      WHERE s.request_id = p_request AND s.table_name = 'membership_sales'
-        AND s.action = 'confirm' AND a.member_user_id IS NULL
-      GROUP BY a.lead_id
+    SELECT 'membership_payments', ARRAY[p.id::text], a.lead_id FROM public.membership_payments p
+      JOIN sales a ON a.id = p.sale_id WHERE p.tenant_id = request.tenant_id
     UNION ALL
-    SELECT 'confirm', 'membership_payments', count(*), jsonb_build_object('key', ARRAY[a.lead_id])
-      FROM public.privacy_scope_rows s JOIN public.membership_payments b
-        ON b.tenant_id = s.tenant_id AND ARRAY[b.id::text] = s.row_key
-      JOIN public.membership_sales a ON (a.tenant_id, a.id) = (b.tenant_id, b.sale_id)
-      WHERE s.request_id = p_request AND s.table_name = 'membership_payments'
-        AND s.action = 'confirm' AND a.member_user_id IS NULL
-      GROUP BY a.lead_id
+    SELECT 'documents', ARRAY[d.id], a.lead_id FROM public.documents d
+      JOIN attempts a ON a.id = d.entity_id
+      WHERE d.tenant_id = request.tenant_id AND d.entity_type = 'payment_attempt' AND d.deleted_at IS NULL
+  ), stored AS (
+    SELECT s.table_name, s.row_key, s.action, s.own FROM public.privacy_scope_rows s
+      WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id)
+  ), no_key_rows AS (
+    SELECT s.table_name, s.row_key FROM stored s
+      WHERE s.action <> 'confirm'
+        OR s.table_name NOT IN ('lead_payment_attempts', 'membership_sales', 'membership_payments', 'documents')
+    UNION
+    SELECT c.table_name, c.row_key FROM candidates c
+  )
+  SELECT lines.item, lines.name, lines.n, lines.facts FROM (
+    SELECT s.action, s.table_name, count(*), NULL::jsonb FROM stored s
+      WHERE s.action <> 'confirm' GROUP BY 1, 2
+    UNION ALL
+    SELECT 'confirm', c.table_name, count(*), jsonb_build_object('key', ARRAY[c.lead_id])
+      FROM candidates c WHERE c.table_name <> 'documents' GROUP BY c.table_name, c.lead_id
     UNION ALL
     SELECT 'unproven', u.table_name, 1, jsonb_build_object('key', u.row_key, 'created', u.created_at,
       'nameIsAccount', u.name_is_account, 'phoneKnown', u.phone_known, 'olderThanAccount', u.older_than_account)
-      FROM public.privacy_unproven(p_request) u WHERE NOT u.other_account
+      FROM contacts u WHERE NOT u.other_account
     UNION ALL
-    SELECT 'other_account', u.table_name, count(*), NULL FROM public.privacy_unproven(p_request) u
+    SELECT 'other_account', u.table_name, count(*), NULL FROM contacts u
       WHERE u.other_account GROUP BY 2
     UNION ALL
     SELECT 'file', h.digest, count(*), jsonb_build_object('family', h.family, 'folderOf', h.folder_of,
       'holders', jsonb_agg(jsonb_build_object('table', h.table_name, 'key', h.row_key,
         'sameTenant', h.same_tenant, 'inScope', h.in_scope) ORDER BY h.table_name, h.row_key))
-      FROM public.privacy_file_holders(p_request) h GROUP BY h.digest, h.family, h.folder_of
+      FROM (
+        SELECT f.*, bool_or(f.in_scope OR (f.table_name = 'ai_runs' AND f.folder_of = 'account'))
+          OVER (PARTITION BY f.digest) AS public_digest
+        FROM public.privacy_file_holders(p_request) f
+      ) h WHERE h.public_digest GROUP BY h.digest, h.family, h.folder_of
     UNION ALL
     SELECT 'values', 'policies', count(r.run_id), jsonb_build_object('key', r.policy_id, 'runs',
       coalesce(jsonb_agg(jsonb_build_object('key', r.run_id, 'readsPolicyFile', r.reads_policy_file)
         ORDER BY r.run_id) FILTER (WHERE r.run_id IS NOT NULL), '[]'))
-      FROM public.privacy_policy_runs(p_request) r GROUP BY r.policy_id
+      FROM public.privacy_policy_runs(p_request) r JOIN public.policies p
+        ON (p.tenant_id, p.id, p.user_id) = (request.tenant_id, r.policy_id, request.user_id)
+      GROUP BY r.policy_id
     UNION ALL
     -- Always open here, because this call has just built a new scope.
     SELECT 'open_point', 'explicit role grants checked by a person', 1, jsonb_build_object(
@@ -1301,8 +1377,8 @@ BEGIN
       CROSS JOIN LATERAL (@PROJECTION@) digest WHERE subject_request.id = p_request
     UNION ALL
     -- Named on every request: for these tables the command can show a row, never the absence of one.
-    SELECT 'no_key', m.table_name, (SELECT count(*) FROM public.privacy_scope_rows s
-        WHERE s.request_id = p_request AND s.table_name = m.table_name), NULL
+    SELECT 'no_key', m.table_name, (SELECT count(*) FROM no_key_rows s
+        WHERE s.table_name = m.table_name), NULL
       FROM public.privacy_map m WHERE m.no_key AND m.readable
     UNION ALL
     SELECT 'not_read', m.table_name, NULL, NULL FROM public.privacy_map m
@@ -1311,8 +1387,13 @@ BEGIN
           SELECT FROM pg_constraint k WHERE k.contype = 'f'
             AND k.conrelid = to_regclass(format('public.%I', m.table_name))
             AND k.confrelid = 'public."user"'::regclass)))
-    ORDER BY 1, 2, 4;
-  PERFORM set_config('TimeZone', caller_timezone, true);
+  ) AS lines(item, name, n, facts)
+  WHERE NOT EXISTS (
+    SELECT FROM candidates c JOIN stored s USING (table_name, row_key) WHERE s.own
+  )
+  ORDER BY 1, 2, 4;
+  IF NOT FOUND THEN RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318'; END IF;
+@COMPARE_SCOPE@  PERFORM set_config('TimeZone', caller_timezone, true);
 EXCEPTION WHEN OTHERS OR query_canceled OR assert_failure THEN
   PERFORM public.privacy_entry_failure(SQLSTATE);
 END;
@@ -1517,7 +1598,7 @@ END;
 $body$;
 $export$;
 BEGIN
-  EXECUTE replace(review_command, '@PROJECTION@', projection);
+  EXECUTE replace(replace(review_command, '@COMPARE_SCOPE@', compare_scope), '@PROJECTION@', projection);
   EXECUTE replace(replace(approve_command, '@LOCK_AND_SCOPE@', lock_and_scope), '@PROJECTION@', projection);
   EXECUTE replace(replace(export_command, '@LOCK_AND_SCOPE@', lock_and_scope), '@PROJECTION@', projection);
 END;

@@ -6,20 +6,26 @@ import { assertNoReceipt } from './privacy-request-approval.proofs';
 import { finishClearedCommand } from './privacy-request-challenge.proofs';
 import { assertReceipt, reviewDigestOf, rowConfirmation } from './privacy-request-digest.proofs';
 import {
+  candidateDocument,
+  candidatePath,
+  pendingLead,
+  seedLeadPayments,
+  verification,
+} from './privacy-request-payment.fixture';
+import { provesConvertedContact } from './privacy-request-review-race.proofs';
+import {
   addWithheldCopyRows,
-  attachment,
   assertWithheldCopy,
   withheldConfirmationCases,
 } from './privacy-request-rows.fixture';
 import {
   add,
   countOf,
+  digest,
   openAndReview,
-  other,
   withPrivacyBench,
   type Bench,
 } from './privacy-request.fixture';
-import { sharedPrefix } from './privacy-rights-shared.fixture';
 import { neighbour, subject, tenant } from './privacy-rights.fixture';
 
 export async function refusesUnavailableConfirmations(t: TestContext) {
@@ -102,34 +108,6 @@ export async function provesWithheldCopy(t: TestContext) {
   });
 }
 
-const pendingLead = 'privacy-payment-unconverted-lead';
-const verification = 'Synthetic verification for the confirmed lead';
-
-async function seedLeadPayments({ admin }: Bench) {
-  await admin`insert into member_leads
-    (id, tenant_id, branch_id, agent_id, first_name, last_name, email, phone, status,
-      consent_notice_version, consent_captured_at, capture_channel, updated_at)
-    select ${pendingLead}, tenant_id, branch_id, agent_id, first_name, last_name,
-      upper(${subject.email}), phone, 'paid', consent_notice_version, consent_captured_at, capture_channel, updated_at
-    from member_leads where id = ${subject.user + '-lead'}`;
-  await admin`insert into lead_payment_attempts
-    (id, tenant_id, lead_id, method, status, amount, verification_note, updated_at)
-    values ('privacy-payment-eligible', ${tenant}, ${pendingLead},
-              'cash', 'succeeded', 101, ${verification}, now()),
-           ('privacy-payment-other-tenant', ${other.tenant}, ${pendingLead},
-              'cash', 'succeeded', 102, 'Other tenant verification', now()),
-           ('privacy-payment-competing-link', ${tenant}, ${sharedPrefix + 'lead'},
-              'cash', 'succeeded', 103, 'Other account verification', now())`;
-  const doc = attachment(
-    'privacy-attempt-document',
-    'payment_attempt',
-    'privacy-payment-eligible',
-    'pii/synthetic/attempt-document.pdf'
-  );
-  doc[1].mime_type = 'application/x-synthetic-privacy';
-  await add(admin, doc);
-}
-
 async function copyLeadPayments(bench: Bench, confirm: boolean) {
   const { number, lines } = await openAndReview(bench);
   assert.equal(countOf(lines, 'other_account', 'member_leads'), 1);
@@ -169,6 +147,7 @@ async function copyLeadPayments(bench: Bench, confirm: boolean) {
   const notices = result.rows.find(({ n }) => n === 55)?.records;
   assert.ok(notices);
   const knownFiles = new Set(lines.filter(row => row.item === 'file').map(row => row.name));
+  assert.ok(!knownFiles.has(digest(candidatePath)));
   assert.ok(
     notices.some(
       notice =>
@@ -199,6 +178,53 @@ async function copyLeadPayments(bench: Bench, confirm: boolean) {
   );
 }
 
+export async function checkChangedCandidateHolder(
+  bench: Bench,
+  step: 'approve' | 'export',
+  shouldRefuse = true
+) {
+  const { number, lines } = await openAndReview(bench);
+  assert.ok(!lines.some(({ item, name }) => item === 'file' && name === digest(candidatePath)));
+  const request = {
+    number,
+    email: subject.email,
+    user: subject.user,
+    tenant,
+    reviewDigest: reviewDigestOf(lines),
+  };
+  if (step === 'export') {
+    assert.deepEqual(await finishClearedCommand(bench, 'approve', request), { ok: true, rows: [] });
+  }
+  const id = 'privacy-neighbour-holds-candidate-file';
+  await add(bench.admin, [
+    'policies',
+    {
+      id,
+      tenant_id: tenant,
+      user_id: neighbour.user,
+      file_url: candidatePath,
+      provider: 'Synthetic insurer',
+      policy_number: id,
+      analysis_json: {},
+    },
+  ]);
+  try {
+    const fresh = await openAndReview(bench);
+    assert.ok(
+      !fresh.lines.some(({ item, name }) => item === 'file' && name === digest(candidatePath))
+    );
+    const decision = await finishClearedCommand(bench, step, request);
+    if (shouldRefuse) {
+      assert.deepEqual(decision, { ok: false, code: 'P1318', message: 'RESULT_CHANGED' });
+      await assertNoReceipt(bench.admin, number);
+    } else {
+      assert.deepEqual(decision, { ok: true, rows: [] });
+    }
+  } finally {
+    await bench.admin`delete from policies where id = ${id}`;
+  }
+}
+
 export async function provesConfirmedLeadPayments(t: TestContext) {
   await withPrivacyBench(t, 'privacy_confirmed_payments', async bench => {
     await seedLeadPayments(bench);
@@ -209,6 +235,15 @@ export async function provesConfirmedLeadPayments(t: TestContext) {
         [{ item: 'confirm', name: 'lead_payment_attempts', n: 1, facts: { key: [pendingLead] } }]
       );
     });
+    await t.test('approval binds a new holder of a withheld candidate file', () =>
+      checkChangedCandidateHolder(bench, 'approve')
+    );
+    await t.test('export binds a new holder of a withheld candidate file', () =>
+      checkChangedCandidateHolder(bench, 'export')
+    );
+    await t.test('review refuses or reports the converted payment lead truthfully', () =>
+      provesConvertedContact(bench, pendingLead, 'documents', candidateDocument)
+    );
     await runSequentially([false, true], confirm =>
       t.test(
         confirm

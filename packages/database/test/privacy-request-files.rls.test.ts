@@ -11,6 +11,8 @@ import {
 } from './privacy-request-copy.proofs';
 import { provePrivacyDigests } from './privacy-request-digest.proofs';
 import { provesEditStamps } from './privacy-request-edit-stamps.proof';
+import { provesReviewFiles } from './privacy-request-review-files.proofs';
+import { provesReviewRaces } from './privacy-request-review-race.proofs';
 import { attachment, pack, run } from './privacy-request-rows.fixture';
 import { provesConfirmedSale } from './privacy-request-sale.proof';
 import { proveCopyShape } from './privacy-request-shape.proof';
@@ -274,3 +276,6 @@ test(
 test('both decisions bind the approved edit stamps', provesEditStamps);
 
 test('a confirmed lead brings its own sale and payments', provesConfirmedSale);
+
+test('review binds candidate file holders and checks their live scope', provesReviewFiles);
+test('review counts live children and refuses changes to stored ownership', provesReviewRaces);

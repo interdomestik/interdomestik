@@ -4,6 +4,7 @@ import type { TestContext } from 'node:test';
 import { assertNoReceipt } from './privacy-request-approval.proofs';
 import { finishClearedCommand } from './privacy-request-challenge.proofs';
 import { reviewDigestOf, rowConfirmation } from './privacy-request-digest.proofs';
+import { provesConvertedContact } from './privacy-request-review-race.proofs';
 import { addPayment, lead, seedLateSale, seedSales } from './privacy-request-sale.fixture';
 import { openAndReview, other, withPrivacyBench, type Bench } from './privacy-request.fixture';
 import { subject, tenant } from './privacy-rights-persons.fixture';
@@ -117,6 +118,9 @@ export async function provesConfirmedSale(t: TestContext) {
     );
     await t.test('a new payment invalidates the approval', () =>
       refusesNewPayment(bench, day, 'export')
+    );
+    await t.test('review refuses or reports the converted sale and payment truthfully', () =>
+      provesConvertedContact(bench, lead, 'membership_payments')
     );
   });
 }
