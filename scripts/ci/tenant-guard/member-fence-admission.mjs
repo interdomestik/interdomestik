@@ -4,6 +4,7 @@ import { sha256 } from './rules-digest.mjs';
 import { fingerprint, unitName, unitOf } from './syntax.mjs';
 import { successor } from './c1-admission-successor.mjs';
 import { WP10_CLOSED_PILOT_BETTER_AUTH_17 } from './c1-admissions-better-auth-17.mjs';
+import { WP11_NEUTRAL_OTP_DELIVERY } from './c1-admissions-pilot.mjs';
 
 const READER = 'apps/web/src/lib/auth/member-sign-in-fence-reader.ts';
 const READER_SHA = '4b70bc2ff272bded7c9a90799712b9454ee2c3be17740d20612310072596eca3';
@@ -45,7 +46,38 @@ const WP10_CLOSED_PILOT_MEMBER_FENCE = successor(WP10_CLOSED_PILOT_BETTER_AUTH_1
   },
 });
 
-export const MEMBER_FENCE_ADMISSIONS = [SI_PR2_MEMBER_FENCE, WP10_CLOSED_PILOT_MEMBER_FENCE];
+const WP11_AUTH_DELIVERY = successor(WP10_CLOSED_PILOT_MEMBER_FENCE, {
+  id: 'wp11-member-fence-auth-delivery-2026-12',
+  reason:
+    'The provider forwards exact mail bindings after existing admission. The member fence, reset hook and all other file bindings retain their checks.',
+  rebind: {
+    'apps/web/src/lib/auth/providers.ts': {
+      sha256: '8db689bb613e8399190c31feddf512687c561d8c22d702d7addced9aefabc721',
+      units: ['buildAuthProviders', 'scheduleSignInOtpDelivery'],
+    },
+  },
+  add: [
+    {
+      file: 'apps/web/src/lib/auth/mail-delivery-binding.ts',
+      sha256: '7b4a7f056015d80f58483192145e3386dadae9f5cdfdbe7295820ddf7c80de99',
+      units: [
+        'otpDispatch',
+        'activation',
+        'withSignInMailBinding',
+        'readSignInMailBinding',
+        'withActivationMailBinding',
+        'readActivationMailBinding',
+      ],
+    },
+  ],
+});
+
+export const MEMBER_FENCE_ADMISSIONS = [
+  SI_PR2_MEMBER_FENCE,
+  WP10_CLOSED_PILOT_MEMBER_FENCE,
+  WP11_AUTH_DELIVERY,
+  WP11_NEUTRAL_OTP_DELIVERY,
+];
 
 const READS = [
   {

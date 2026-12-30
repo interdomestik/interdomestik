@@ -5,9 +5,9 @@ import {
   assertPilotDocumentBoundaryAdmission,
 } from './tenant-guard.c1-document-boundary.test-support.mjs';
 import { C1_ADMISSIONS } from './tenant-guard/c1-admissions.mjs';
-import { createModuleGraph } from './tenant-guard/modules.mjs';
-import { evaluate, sha256 } from './tenant-guard/rules.mjs';
-import { KERNEL, PACKAGES, assertRefused, pinsOf } from './tenant-guard-test-support.mjs';
+import { sha256 } from './tenant-guard/rules.mjs';
+import { assertRefused } from './tenant-guard-test-support.mjs';
+import { judgeWp11, runAdmitted, wp11KernelDrift } from './tenant-guard.wp11.test-support.mjs';
 
 // Reviewed C1 admissions: an exact, complete bundle may stand in for C1's unchanged-unit
 // requirement on its named units and sink edges only; anything else is judged as before.
@@ -34,28 +34,6 @@ function admissionFor(files, { units = ['attack'], sinkEdges } = {}) {
     })),
     sinkEdges: sinkEdges ?? [{ file: ATTACK, unit: 'attack', sink: LEGACY_SINK }],
   };
-}
-
-function runAdmitted(changes, admissions, base = {}) {
-  const trusted = new Map(Object.entries({ ...KERNEL, ...base }));
-  const sources = new Map(trusted);
-  for (const [file, text] of Object.entries(changes)) {
-    if (text === null) sources.delete(file);
-    else sources.set(file, text);
-  }
-  const graph = createModuleGraph({
-    sources,
-    packages: PACKAGES,
-    appAliases: [['@/', 'apps/web/src/']],
-  });
-  return evaluate({
-    sources,
-    trusted,
-    graph,
-    contracts: [],
-    legacyPins: pinsOf(trusted),
-    admissions,
-  });
 }
 
 const CHANGED_CALLER =
@@ -294,4 +272,10 @@ test('D1 successor rejects partial bundles, helper drift and a missing helper un
 
 test('pilot document successors require complete bundles, exact units and caller edges', () => {
   assertPilotDocumentBoundaryAdmission(runAdmitted);
+});
+
+test('WP-11 admissions do not admit tenant-authority kernel drift', () => {
+  const result = judgeWp11({ changes: wp11KernelDrift });
+  assert.equal(result.telemetry.c1Admissions, 2);
+  assertRefused(result, 'pin', /legacy kernel entry differs from its reviewed contract/u);
 });

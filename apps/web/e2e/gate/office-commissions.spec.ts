@@ -7,7 +7,7 @@ import {
   inArray,
   user,
 } from '@interdomestik/database';
-import type { APIResponse, Page, Route, TestInfo } from '@playwright/test';
+import type { Page, Route, TestInfo } from '@playwright/test';
 import mkAdmin from '../../src/messages/mk/admin-commissions.json';
 import mkCommon from '../../src/messages/mk/common.json';
 import sqAdmin from '../../src/messages/sq/admin-commissions.json';
@@ -15,6 +15,8 @@ import sqCommon from '../../src/messages/sq/common.json';
 import { expect, test } from '../fixtures/auth.fixture';
 import { gotoApp } from '../utils/navigation';
 import { focusedElement, hydrated, note, tenantOf } from '../utils/office-proof';
+import { withHeldAnswer } from './held-answer.fixture';
+import { waitForTestSignal } from './signal-wait.fixture';
 
 /** Office review 3, section 4, cases 5, 6 and 8 on the commissions page. */
 const localeOf = (info: TestInfo) => (tenantOf(info) === 'mk' ? 'mk' : 'sq');
@@ -55,29 +57,46 @@ const statusOf = (id: string) =>
     .where(eq(agentCommissions.id, id))
     .then(rows => rows[0]?.status);
 
-type Read = { route: Route; response: APIResponse; body: string };
+type ReloadFailure = 'returned error' | 'lost connection';
 
-/**
- * Opens the page and returns a way to take over the next list read. The read is recognised by its
- * own answer (it carries the owned row), so no server-action id is assumed.
- */
 async function openCommissions(page: Page, info: TestInfo, markerId: string) {
-  let handle: ((read: Read) => Promise<void>) | undefined;
-  await page.route('**/admin/commissions**', async route => {
-    const request = route.request();
-    if (!handle || request.method() !== 'POST' || !request.headers()['next-action']) {
-      return route.fallback();
-    }
-    const response = await route.fetch();
-    const body = await response.text();
-    if (!handle || !body.includes(markerId)) return route.fulfill({ response, body });
-    const take = handle;
-    handle = undefined;
-    await take({ route, response, body });
-  });
   await gotoApp(page, `/${localeOf(info)}/admin/commissions`, info, { marker: 'admin-page-ready' });
   await expect(shown(page, `commission-row-${markerId}`)).toBeVisible();
-  return (next: (read: Read) => Promise<void>) => (handle = next);
+}
+
+/** The list answer carries the owned row, so no server-action id is assumed. */
+async function commissionReloadAnswer(route: Route, markerId: string, failure?: ReloadFailure) {
+  const response = await route.fetch();
+  const body = await response.text();
+  if (!body.includes(markerId)) return { response, body };
+  expect(response.status()).toBe(200);
+  if (failure === 'lost connection') return { response, intercept: 'drop' as const };
+
+  const returnedBody =
+    failure === 'returned error'
+      ? body
+          .split('\n')
+          .map(line =>
+            line.includes(markerId)
+              ? line.replace(
+                  /^([0-9a-f]+):.*$/,
+                  '$1:{"success":false,"error":"Failed to fetch commissions"}'
+                )
+              : line
+          )
+          .join('\n')
+      : body;
+  return { response, body: returnedBody, intercept: 'return' as const };
+}
+
+function prepareCommissionReload(markerId: string, failure?: ReloadFailure) {
+  return (route: Route) => {
+    const request = route.request();
+    if (request.method() === 'POST' && request.headers()['next-action']) {
+      return commissionReloadAnswer(route, markerId, failure);
+    }
+    return undefined;
+  };
 }
 
 async function voidRow(page: Page, info: TestInfo, id: string) {
@@ -91,7 +110,7 @@ for (const failure of ['returned error', 'lost connection'] as const) {
     const ids = await ownedCommissions(info, 3, i => new Date(Date.now() - i * 1000));
     try {
       const texts = textsOf(info);
-      const onNextRead = await openCommissions(page, info, ids[0]);
+      await openCommissions(page, info, ids[0]);
       const bulk = shown(page, 'bulk-approve-commissions');
       for (const id of ids.slice(0, 2)) {
         const box = shown(page, `commission-select-${id}`);
@@ -100,41 +119,33 @@ for (const failure of ['returned error', 'lost connection'] as const) {
       }
       await expect(bulk).toBeEnabled();
 
-      let release!: () => void;
-      const held = new Promise<void>(resolve => (release = resolve));
-      onNextRead(async ({ route, response, body }) => {
-        await held;
-        if (failure === 'lost connection') return route.abort('connectionreset');
-        const refused = body
-          .split('\n')
-          .map(line =>
-            line.includes(ids[0])
-              ? line.replace(
-                  /^([0-9a-f]+):.*$/,
-                  '$1:{"success":false,"error":"Failed to fetch commissions"}'
-                )
-              : line
-          )
-          .join('\n');
-        await route.fulfill({ response, body: refused });
-      });
-      await voidRow(page, info, ids[2]);
-
-      // Case 8: the loading state, while the read is held.
-      const loading = page
-        .locator('[aria-live]')
-        .filter({ hasText: texts.common.loading, visible: true });
-      await expect(loading.first()).toBeVisible();
-      const loadingAnnouncements = await loading.count();
-      note(`case8 ${tenantOf(info)} loading live regions during reload=${loadingAnnouncements}`);
-      expect.soft(loadingAnnouncements, 'loading is announced once').toBe(1);
-      await expect(bulk).toBeDisabled();
-      release();
-
       const alerts = page
         .getByRole('alert')
         .filter({ hasText: texts.common.officeList.readFailed });
-      await expect(alerts).toHaveCount(1);
+      await withHeldAnswer(
+        page,
+        '**/admin/commissions**',
+        prepareCommissionReload(ids[0], failure),
+        async ({ finished, release }) => {
+          await voidRow(page, info, ids[2]);
+
+          // Case 8: the loading state, while the read is held.
+          const loading = page
+            .locator('[aria-live]')
+            .filter({ hasText: texts.common.loading, visible: true });
+          await expect(loading.first()).toBeVisible();
+          const loadingAnnouncements = await loading.count();
+          note(
+            `case8 ${tenantOf(info)} loading live regions during reload=${loadingAnnouncements}`
+          );
+          expect.soft(loadingAnnouncements, 'loading is announced once').toBe(1);
+          await expect(bulk).toBeDisabled();
+          release();
+          await waitForTestSignal(info, `Finish the reload as a ${failure}`, finished);
+          await expect(alerts).toHaveCount(1);
+        }
+      );
+
       await expect(bulk).toBeDisabled();
       await expect.poll(() => statusOf(ids[2])).toBe('void');
       if (failure === 'returned error') {
@@ -178,7 +189,7 @@ test('case 6: on a phone a change far down does not move the page', async ({
   const newest = Date.now() + 60 * 60_000;
   const ids = await ownedCommissions(info, 25, i => new Date(newest - i * 60_000));
   try {
-    const onNextRead = await openCommissions(page, info, ids[0]);
+    await openCommissions(page, info, ids[0]);
     const target = ids[22];
     const row = shown(page, `commission-row-${target}`);
     await hydrated(shown(page, `commission-select-${target}`));
@@ -197,23 +208,26 @@ test('case 6: on a phone a change far down does not move the page', async ({
       .evaluate(node => Math.round(node.getBoundingClientRect().height));
     expect(amountHeight, 'the amount stays on one line').toBeLessThanOrEqual(32);
 
-    let release!: () => void;
-    const held = new Promise<void>(resolve => (release = resolve));
-    onNextRead(async ({ route, response, body }) => {
-      await held;
-      await route.fulfill({ response, body });
-    });
-    await voidRow(page, info, target);
-    await expect(
-      page
-        .locator('[aria-live]')
-        .filter({ hasText: textsOf(info).common.loading })
-        .first()
-    ).toBeAttached();
-    const during = { top: await top(), settings: await height() };
-    release();
-    await expect.poll(() => statusOf(target)).toBe('void');
-    await expect(row.getByRole('combobox')).toBeEnabled();
+    const during = await withHeldAnswer(
+      page,
+      '**/admin/commissions**',
+      prepareCommissionReload(ids[0]),
+      async ({ finished, release }) => {
+        await voidRow(page, info, target);
+        await expect(
+          page
+            .locator('[aria-live]')
+            .filter({ hasText: textsOf(info).common.loading })
+            .first()
+        ).toBeAttached();
+        const position = { top: await top(), settings: await height() };
+        release();
+        await waitForTestSignal(info, 'Return the reloaded commissions', finished);
+        await expect.poll(() => statusOf(target)).toBe('void');
+        await expect(row.getByRole('combobox')).toBeEnabled();
+        return position;
+      }
+    );
     const after = { top: await top(), settings: await height() };
     note(
       `case6 ${tenantOf(info)} before=${JSON.stringify(before)} during=${JSON.stringify(during)} after=${JSON.stringify(after)}`
