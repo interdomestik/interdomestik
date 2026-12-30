@@ -1,3 +1,4 @@
+import { safeErrorClass } from '@interdomestik/domain-communications/server-error';
 import { redactSignedUrlErrorDetails } from '@/lib/storage/signed-url-exposure';
 
 const SIGNED_UPLOAD_MAX_ATTEMPTS = 3;
@@ -25,17 +26,28 @@ async function waitForSignedUploadRetry(attempt: number): Promise<void> {
   await new Promise(resolve => setTimeout(resolve, delay));
 }
 
-type SignatureTarget = { bucket: string; path: string; tenantId: string; logPrefix: string };
+type SignatureTarget = {
+  diagnostic: {
+    bucket: string;
+    claimId?: string;
+    evidenceId: string;
+    fileSize: number;
+    fileType: string;
+  };
+  path: string;
+  tenantId: string;
+  logPrefix: string;
+};
 type ClaimUploadSignature = { signedUrl: string; token: string; deterministicE2E?: true };
 
 export async function requestClaimUploadSignature(
   target: SignatureTarget,
   attempt = 1
 ): Promise<ClaimUploadSignature | null> {
-  const { bucket, path, tenantId, logPrefix } = target;
+  const { diagnostic, path, tenantId, logPrefix } = target;
   const { createTenantSignedUploadUrl } = await import('@/lib/storage/service-role');
   const { data, error } = await createTenantSignedUploadUrl({
-    bucket,
+    bucket: diagnostic.bucket,
     path,
     tenantId,
     context: 'claim evidence signed upload',
@@ -52,13 +64,11 @@ export async function requestClaimUploadSignature(
   const details = redactSignedUrlErrorDetails(error ?? 'Unknown storage error');
   const retryable = shouldRetrySignedUpload(details.message);
   console.error(`${logPrefix} signed URL error`, {
-    bucket,
-    path,
-    detail: details.message,
+    ...diagnostic,
     attempt,
     maxAttempts: SIGNED_UPLOAD_MAX_ATTEMPTS,
     retryable,
-    error: details,
+    error: safeErrorClass(error),
   });
   if (!retryable || attempt >= SIGNED_UPLOAD_MAX_ATTEMPTS) return null;
   await waitForSignedUploadRetry(attempt);

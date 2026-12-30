@@ -115,15 +115,7 @@ export async function recordUpload(params: UploadParams): Promise<UploadResult> 
   });
 
   // Also capture to Sentry for observability
-  captureAudit('upload', {
-    tenantId,
-    documentId,
-    entityType,
-    entityId,
-    fileName,
-    fileSize,
-    uploadedBy,
-  });
+  captureAudit('upload', { documentId, entityType, fileType: 'unknown', fileSize });
 
   return {
     documentId,
