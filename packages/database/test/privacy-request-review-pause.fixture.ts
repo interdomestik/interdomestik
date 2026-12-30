@@ -12,16 +12,19 @@ type Pause = { table: string; key?: string; change: Change };
 const beforeLock = 447310;
 const afterLock = 447311;
 
-async function waitForPause(admin: postgres.Sql, pid: number, lock: number) {
+function waitForPause(admin: postgres.Sql, pid: number, lock: number) {
   const deadline = Date.now() + 4000;
-  do {
+  return checkPause();
+
+  async function checkPause(): Promise<void> {
     const [{ waiting }] = await admin<{ waiting: boolean }[]>`
       select exists (select from pg_locks where pid = ${pid} and locktype = 'advisory'
         and classid = 0 and objid = ${lock}::oid and objsubid = 1 and not granted) as waiting`;
     if (waiting) return;
     await poll(20);
-  } while (Date.now() < deadline);
-  assert.fail(`Review did not reach pause ${lock}`);
+    if (Date.now() < deadline) return checkPause();
+    assert.fail(`Review did not reach pause ${lock}`);
+  }
 }
 
 export async function reviewAcrossChanges(
