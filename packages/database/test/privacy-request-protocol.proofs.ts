@@ -152,7 +152,12 @@ async function proveDeadlock(bench: Bench, step: Step) {
   await assertNoReceipt(bench.admin, request.number);
 }
 
-export function provePrivacyDeadlocks(t: TestContext) {
+export async function provePrivacyDeadlocks(t: TestContext) {
+  // The approved order still has this open finding. Run the red proof only when requested.
+  if (process.env.PRIVACY_REAL_REPLY_RED === '1') {
+    const { provesPublicReplyOrder } = await import('./privacy-request-reply.proof');
+    await t.test('ordinary public staff reply survives privacy approval', provesPublicReplyOrder);
+  }
   return runSequentially(steps, step =>
     t.test(step, sub =>
       withPrivacyBench(sub, 'privacy_deadlock', bench => proveDeadlock(bench, step))

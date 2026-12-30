@@ -444,6 +444,16 @@ BEGIN
         SELECT request.tenant_id, request.id, u.table_name, u.row_key, 'confirm', false, 'address', 'user'
         FROM public.privacy_unproven(request.id) u WHERE NOT u.other_account
         ON CONFLICT DO NOTHING;
+      -- Scope candidate payments for the same lead, but leave them unproven until
+      -- the projection sees a valid confirmation for their parent.
+      INSERT INTO public.privacy_scope_rows
+        SELECT request.tenant_id, request.id, 'lead_payment_attempts', ARRAY[a.id],
+          'confirm', false, 'lead_id', 'member_leads'
+        FROM public.lead_payment_attempts a JOIN public.privacy_scope_rows parent
+          ON (parent.tenant_id, parent.request_id, parent.table_name, parent.row_key, parent.action)
+            = (a.tenant_id, request.id, 'member_leads', ARRAY[a.lead_id], 'confirm')
+        WHERE a.tenant_id = request.tenant_id
+        ON CONFLICT DO NOTHING;
       named_only := true;
     ELSIF pass = 64 THEN
       RAISE EXCEPTION 'SCOPE_LIMIT' USING ERRCODE = 'P1316';
@@ -629,7 +639,7 @@ DECLARE
     WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id)
       AND (s.own OR (s.action = 'confirm' AND s.table_name = ANY (ARRAY[
         'member_leads','crm_leads','lead_downloads','office_registrations','sponsor_roster_entries',
-        'membership_family_members'
+        'membership_family_members','lead_payment_attempts'
       ])))
       AND s.table_name = ANY (ARRAY[
         'claim','subscriptions','membership_periods','support_handoffs','member_leads','crm_leads',
@@ -849,7 +859,15 @@ $locks$;
     WHERE a.tenant_id = subject_request.tenant_id AND s.own AND s.action <> 'keep' AND a.deleted_at IS NULL),
   attempt_data AS (SELECT a.amount, a.currency, a.method, a.status, a.updated_at, a.verification_note, a.id, a.lead_id, a.tenant_id
     FROM public.lead_payment_attempts a JOIN scoped s ON s.table_name = 'lead_payment_attempts' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND (s.own OR s.action = 'confirm')),
+  edit_stamps AS (
+    SELECT 'office_registrations' AS relation, d.id::text AS key, to_jsonb(d.updated_at) AS value FROM registration_data d
+    UNION ALL SELECT 'member_leads', d.id, to_jsonb(d.updated_at) FROM first_contact_data d
+    UNION ALL SELECT 'crm_leads', d.id, to_jsonb(d.updated_at) FROM sales_contact_data d
+    UNION ALL SELECT 'free_start_drafts', d.id::text, to_jsonb(d.updated_at) FROM draft_data d
+    UNION ALL SELECT 'claim', d.id, to_jsonb(d."updatedAt") FROM case_data d
+    UNION ALL SELECT 'lead_payment_attempts', d.id, jsonb_build_array(d.lead_id, d.updated_at) FROM attempt_data d
+  ),
   row_candidates AS (
     SELECT jsonb_build_array('office_registrations', jsonb_build_array(d.id::text))::text AS item_key,
       jsonb_build_array('office_registrations', jsonb_build_object('state', d.state,'id', d.id,'member_email', d.member_email,'member_name', d.member_name,'member_user_id', d.member_user_id,'tenant_id', d.tenant_id,'updated_at', d.updated_at)) AS bytes
@@ -885,6 +903,8 @@ $locks$;
       (SELECT coalesce(jsonb_agg(jsonb_build_array(s.table_name, s.row_key, s.action,
         s.own, s.key_column, s.parent_table) ORDER BY s.table_name COLLATE "C", s.row_key COLLATE "C"), '[]')
         FROM scoped s),
+      (SELECT coalesce(jsonb_agg(jsonb_build_array(e.relation, e.key, e.value)
+        ORDER BY e.relation COLLATE "C", e.key COLLATE "C"), '[]') FROM edit_stamps e),
       (SELECT coalesce(jsonb_agg(h.fact ORDER BY h.fact::text COLLATE "C"), '[]')
         FROM (SELECT jsonb_build_array(f.digest, f.family, f.folder_of, f.table_name,
           f.row_key, f.same_tenant, f.in_scope) AS fact FROM holders f) h),
@@ -959,10 +979,10 @@ $locks$;
         SELECT 14, 'company_list', ARRAY[d.id::text], jsonb_build_object('firstName', d.first_name, 'lastName', d.last_name, 'email', d.email_normalized, 'addedAt', d.added_at, 'optedOutAt', d.opted_out_at, 'leftCompanyAt', d.left_company_at)
          FROM roster_data d WHERE d.user_id = subject_request.user_id OR EXISTS (SELECT FROM confirmed_rows c WHERE c.item_key = jsonb_build_array('sponsor_roster_entries', jsonb_build_array(d.id::text))::text)
         UNION ALL
-        SELECT 15, 'first_contact', ARRAY[d.id::text], jsonb_build_object('company_name', d.company_name, 'lead_kind', d.lead_kind, 'status', d.status, 'updated_at', d.updated_at, 'created_at', d.created_at, 'email', d.email, 'first_name', d.first_name, 'last_name', d.last_name, 'phone', d.phone)
+        SELECT 15, 'first_contact', ARRAY[d.id::text], jsonb_build_object('company_name', d.company_name, 'lead_kind', d.lead_kind, 'status', d.status, 'created_at', d.created_at, 'email', d.email, 'first_name', d.first_name, 'last_name', d.last_name, 'phone', d.phone)
          FROM first_contact_data d WHERE d.id IN (SELECT id FROM member_contacts)
         UNION ALL
-        SELECT 16, 'sales_contact', ARRAY[d.id::text], jsonb_build_object('company_name', d.company_name, 'stage', d.stage, 'type', d.type, 'updated_at', d.updated_at, 'created_at', d.created_at, 'email', d.email, 'full_name', d.full_name, 'phone', d.phone)
+        SELECT 16, 'sales_contact', ARRAY[d.id::text], jsonb_build_object('company_name', d.company_name, 'stage', d.stage, 'type', d.type, 'created_at', d.created_at, 'email', d.email, 'full_name', d.full_name, 'phone', d.phone)
          FROM sales_contact_data d WHERE d.id IN (SELECT id FROM sales_contacts)
         UNION ALL
         SELECT 17, 'downloads', ARRAY[d.id::text], jsonb_build_object('marketing_opt_in', d.marketing_opt_in, 'resource_code', d.resource_code, 'downloaded_at', d.downloaded_at, 'email', d.email)
@@ -995,10 +1015,10 @@ $locks$;
         SELECT 26, 'deliveries', ARRAY[d.id::text], jsonb_build_object('kind', d.kind, 'channel', d.channel, 'state', d.state, 'sentAt', d.sent_at)
          FROM delivery_data d
         UNION ALL
-        SELECT 27, 'saved_drafts', ARRAY[d.id::text], jsonb_build_object('category', d.category,'counterparty', d.counterparty,'created_at', d.created_at,'desired_outcome', d.desired_outcome,'incident_date', d.incident_date,'issue_type', d.issue_type,'summary', d.summary,'updated_at', d.updated_at)
+        SELECT 27, 'saved_drafts', ARRAY[d.id::text], jsonb_build_object('category', d.category,'counterparty', d.counterparty,'created_at', d.created_at,'desired_outcome', d.desired_outcome,'incident_date', d.incident_date,'issue_type', d.issue_type,'summary', d.summary)
          FROM draft_data d
         UNION ALL
-        SELECT 28, 'cases', ARRAY[d.id::text], jsonb_build_object('amount', d.amount, 'category', d.category, 'claim_number', d.claim_number, 'companyName', d."companyName", 'createdAt', d."createdAt", 'currency', d.currency, 'description', d.description, 'incident_country_code', d.incident_country_code, 'title', d.title, 'updatedAt', d."updatedAt", 'case_lifecycle_state', d.case_lifecycle_state, 'recovery_lifecycle_state', d.recovery_lifecycle_state)
+        SELECT 28, 'cases', ARRAY[d.id::text], jsonb_build_object('amount', d.amount, 'category', d.category, 'claim_number', d.claim_number, 'companyName', d."companyName", 'createdAt', d."createdAt", 'currency', d.currency, 'description', d.description, 'incident_country_code', d.incident_country_code, 'title', d.title, 'case_lifecycle_state', d.case_lifecycle_state, 'recovery_lifecycle_state', d.recovery_lifecycle_state)
          FROM case_data d
         UNION ALL
         SELECT 29, 'case_facts', ARRAY[d.tenant_id, d.claim_id], jsonb_build_object('case', c.claim_number, 'case_follow_up_at', d.case_follow_up_at, 'coverage_verification_status', d.coverage_verification_status, 'insurance_proof_reference', d.insurance_proof_reference, 'other_vehicle_country_code', d.other_vehicle_country_code, 'outside_handling_party', d.outside_handling_party)
@@ -1061,7 +1081,7 @@ $locks$;
         SELECT 48, 'notes_for_review', ARRAY[d.id::text], jsonb_build_object('type', d.type, 'content', d.content, 'createdAt', d.created_at)
          FROM note_data d
         UNION ALL
-        SELECT 49, 'activities_for_review', ARRAY[d.id::text], jsonb_build_object('subject', d.subject, 'description', d.description)
+        SELECT 49, 'activities_for_review', ARRAY[d.id::text], jsonb_build_object('type', d.type, 'subject', d.subject, 'description', d.description)
          FROM activity_data d
         UNION ALL
         SELECT 50, 'documents', ARRAY[d.id::text], jsonb_build_object('type', d.mime_type, 'size', d.file_size)
@@ -1091,6 +1111,11 @@ $locks$;
             AND NOT EXISTS (SELECT FROM confirmed_rows c
               WHERE c.item_key = jsonb_build_array(u.table_name, to_jsonb(u.row_key))::text)
           GROUP BY u.table_name
+        UNION ALL
+        SELECT 55, 'notices', ARRAY['unconfirmed_rows', 'lead_payment_attempts'],
+          jsonb_build_object('kind', 'unconfirmed_rows', 'relation', 'lead_payment_attempts', 'count', count(*))
+          FROM attempt_data a WHERE NOT EXISTS (SELECT FROM member_contacts c WHERE c.id = a.lead_id)
+          HAVING count(*) > 0
         UNION ALL
         SELECT 55, 'notices', ARRAY['other_account', u.table_name], jsonb_build_object('kind', 'other_account', 'relation', u.table_name, 'count', count(*))
           FROM unproven u WHERE u.other_account GROUP BY u.table_name
@@ -1175,6 +1200,12 @@ BEGIN
   RETURN QUERY
     SELECT s.action, s.table_name, count(*), NULL::jsonb FROM public.privacy_scope_rows s
       WHERE s.request_id = p_request AND s.action <> 'confirm' GROUP BY 1, 2
+    UNION ALL
+    SELECT 'confirm', 'lead_payment_attempts', count(*), jsonb_build_object('key', ARRAY[a.lead_id])
+      FROM public.privacy_scope_rows s JOIN public.lead_payment_attempts a
+        ON a.tenant_id = s.tenant_id AND ARRAY[a.id] = s.row_key
+      WHERE s.request_id = p_request AND s.table_name = 'lead_payment_attempts' AND s.action = 'confirm'
+      GROUP BY a.lead_id
     UNION ALL
     SELECT 'unproven', u.table_name, 1, jsonb_build_object('key', u.row_key, 'created', u.created_at,
       'nameIsAccount', u.name_is_account, 'phoneKnown', u.phone_known, 'olderThanAccount', u.older_than_account)

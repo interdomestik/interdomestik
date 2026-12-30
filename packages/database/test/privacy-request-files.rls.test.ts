@@ -4,9 +4,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { runSequentially } from './in-order';
-import { provesWithheldCopy, refusesUnavailableConfirmations } from './privacy-request-copy.proofs';
+import {
+  provesConfirmedLeadPayments,
+  provesWithheldCopy,
+  refusesUnavailableConfirmations,
+} from './privacy-request-copy.proofs';
 import { provePrivacyDigests } from './privacy-request-digest.proofs';
+import { provesEditStamps } from './privacy-request-edit-stamps.proof';
 import { attachment, pack, run } from './privacy-request-rows.fixture';
+import { proveCopyShape } from './privacy-request-shape.proof';
 import {
   add,
   changed,
@@ -256,3 +262,12 @@ test(
 );
 test('the copy withholds files and policy values and counts them separately', provesWithheldCopy);
 test('review, approval and export bind the keyed projection', provePrivacyDigests);
+
+test('all 53 copy parts have their exact approved fields', proveCopyShape);
+
+test(
+  'a confirmed lead brings its same-tenant payments and verification notes',
+  provesConfirmedLeadPayments
+);
+
+test('both decisions bind the approved edit stamps', provesEditStamps);

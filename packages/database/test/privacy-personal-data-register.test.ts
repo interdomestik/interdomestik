@@ -97,6 +97,11 @@ export function undecidedText(tables: readonly Table[]): string[] {
 test('pattern check: text and JSON column types in the snapshot, in the set lists of the erase blocks or kept text', () => {
   const schema = newestSchema();
   assert.deepEqual(undecidedText(schema), []);
+  const confirmations = register.privacy_confirmations;
+  assert.ok(confirmations, 'privacy_confirmations is missing from the personal data register');
+  assert.equal(confirmations.holds, 'member');
+  assert.equal(confirmations.erasure, 'keep');
+  assert.match(confirmations.reason, /period: lawyer$/u);
   const widened = schema.map(table =>
     table.name === 'support_handoffs'
       ? { ...table, columns: { ...table.columns, office_remark: { type: 'text' } } }
