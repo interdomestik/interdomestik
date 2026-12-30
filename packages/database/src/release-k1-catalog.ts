@@ -1,4 +1,5 @@
 import {
+  deliveryOutcomesAnchor,
   privacyReadRightsAnchor,
   privacyRequestsAnchor,
   recipientProofAnchor,
@@ -118,8 +119,12 @@ function k1CatalogPins(catalog: Catalog, count: number) {
   if (catalog.office === true) {
     if (count === k1OfficeIdx + 1 || count === privacyRequestsAnchor.idx + 1)
       return k1PolicyAndPrivilegeShapeAfterOffice;
-    // 0132 adds no policies or grants on the K1 catalog's relations and roles.
-    if (count === privacyReadRightsAnchor.idx + 1 || count === recipientProofAnchor.idx + 1)
+    // 0132 and 0133 leave the K1 catalog's relations and roles as in 0131.
+    if (
+      [privacyReadRightsAnchor, recipientProofAnchor, deliveryOutcomesAnchor].some(
+        ({ idx }) => count === idx + 1
+      )
+    )
       return k1PolicyAndPrivilegeShapeAfterPrivacyRights;
     return undefined;
   }

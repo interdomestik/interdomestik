@@ -52,8 +52,8 @@ const SEND_PATHS: Record<string, string> = {
   [`${comms}/notifications/notify-helpers.ts`]: `${comms}/mail-send-paths.test.ts`,
   'apps/web/src/actions/thank-you-letter/send.core.ts': `${comms}/email/thank-you-letter.test.ts`,
   'apps/web/src/app/api/cron/sponsors/_mail.ts': `${comms}/sponsor-mail/sponsor-mail.test.ts`,
-  'apps/web/src/features/admin/verification/server/mutations/verify-attempt.ts':
-    'apps/web/src/lib/notifications/payment-notice.test.ts',
+  'apps/web/src/features/admin/verification/server/mutations/cash-mail.ts':
+    'apps/web/src/features/admin/verification/server/mutations/verify-attempt.cash-mail.test.ts',
   'apps/web/src/lib/auth/different-email-recovery-email.ts':
     'apps/web/src/lib/auth/different-email-recovery-email.test.ts',
   'apps/web/src/lib/notifications/content-notifications.ts': `${comms}/mail-send-paths.test.ts`,

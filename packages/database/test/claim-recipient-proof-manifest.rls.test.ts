@@ -19,6 +19,7 @@ import {
   withRuntime,
   type Connection,
 } from './claim-correspondence.fixture';
+import { proveManifestDocumentProtection } from './claim-recipient-proof-document-protection.fixture';
 import {
   badDocument,
   badEvent,
@@ -31,6 +32,7 @@ import {
   reserve,
   staff,
 } from './claim-recipient-proof-sql.fixture';
+import { runSequentially } from './in-order';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
@@ -46,8 +48,8 @@ async function proveManifest(t: TestContext, connections: Connection) {
   const foreign = await admin.begin(tx => insertDocument(tx, documentInput(other)));
   const missing = documentInput(claim);
 
+  const entry = { ...outboundInput(claim, bases, 1), occurred_at: uploadedAt };
   await t.test('exact upload time is allowed, with a frozen copy of each linked file', async () => {
-    const entry = { ...outboundInput(claim, bases, 1), occurred_at: uploadedAt };
     await restricted(runtime, async tx => {
       await staff(tx);
       await dispatch(tx, entry, [good]);
@@ -60,6 +62,10 @@ async function proveManifest(t: TestContext, connections: Connection) {
     });
     assert.deepEqual([...files], [{ document_id: good.id, same_upload_time: true }]);
   });
+
+  await t.test('the restricted login cannot change or remove a manifested document', () =>
+    proveManifestDocumentProtection(connections, good.id, entry.id)
+  );
 
   await t.test(
     '09:00 sends A, 10:00 uploads same-name B, 11:00 records 09:00 using B',
@@ -85,12 +91,13 @@ async function proveManifest(t: TestContext, connections: Connection) {
   await t.test(
     'one bad file, foreign file, missing file or omitted link rolls back the entire dispatch',
     async () => {
-      for (const [documents, time, expected] of [
+      const attempts = [
         [[good, late], uploadedAt, badDocument],
         [[foreign], after, badDocument],
         [[missing], after, badDocument],
         [[], after, conflict],
-      ] as const) {
+      ] as const;
+      await runSequentially(attempts, async ([documents, time, expected]) => {
         const entry = { ...outboundInput(claim, bases, documents.length || 1), occurred_at: time };
         await assert.rejects(
           restricted(runtime, async tx => {
@@ -99,16 +106,17 @@ async function proveManifest(t: TestContext, connections: Connection) {
           }),
           expected
         );
-        for (const table of [
+        const tables = [
           'claim_correspondence',
           'claim_correspondence_dispatch_proofs',
           'claim_correspondence_dispatch_files',
-        ]) {
+        ];
+        await runSequentially(tables, async table => {
           const id = table === 'claim_correspondence' ? 'id' : 'correspondence_id';
           const rows = await admin`select from ${admin(table)} where ${admin(id)} = ${entry.id}`;
           assert.equal(rows.length, 0, table);
-        }
-      }
+        });
+      });
     }
   );
 

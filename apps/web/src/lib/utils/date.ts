@@ -46,7 +46,21 @@ export function formatPilotDate(value: DateValue, locale: string, fallback: stri
   const date = parseDate(value);
   if (!date) return fallback;
   const { day, month, year } = dateParts(date);
+  return formatCalendarDate(day, month, year, locale);
+}
+
+function formatCalendarDate(day: string, month: string, year: string, locale: string): string {
   return locale === 'en' ? `${month}/${day}/${year}` : `${day}.${month}.${year}`;
+}
+
+/** Numeric date in the locale's usual format and the shared pilot zone. */
+export function formatPilotLocalizedDate(
+  value: DateValue,
+  locale: string,
+  fallback: string
+): string {
+  const date = parseDate(value);
+  return date ? date.toLocaleDateString(locale, { timeZone: PILOT_TIME_ZONE }) : fallback;
 }
 
 export function formatPilotDateTime(value: DateValue, locale: string, fallback: string): string {
@@ -54,6 +68,31 @@ export function formatPilotDateTime(value: DateValue, locale: string, fallback: 
   if (!date) return fallback;
   const { hour, minute } = dateParts(date);
   return `${formatPilotDate(date, locale, fallback)} ${hour}:${minute}`;
+}
+
+export function formatPilotDateTimeWithUtc(
+  value: DateValue,
+  locale: string,
+  fallback: string,
+  utcPrecision: 'minute' | 'exact' = 'minute'
+): string {
+  const date = parseDate(value);
+  if (!date) return fallback;
+  const local = formatPilotDateTime(date, locale, fallback);
+  const [utcDay, utcClock] = date.toISOString().split('T');
+  let utcTime = utcClock.slice(0, 5);
+  if (utcPrecision === 'exact') {
+    if (date.getUTCMilliseconds()) utcTime = utcClock.slice(0, -1);
+    else if (date.getUTCSeconds()) utcTime = utcClock.slice(0, 8);
+  }
+  if (utcDay === pilotDateKey(date)) return `${local} (${utcTime} UTC)`;
+  const utcDate = formatCalendarDate(
+    utcDay.slice(-2),
+    utcDay.slice(-5, -3),
+    utcDay.slice(0, -6),
+    locale
+  );
+  return `${local} (${utcDate} ${utcTime} UTC)`;
 }
 
 /** Locale-specific medium date and short time for server-rendered displays with full ICU. */

@@ -3,10 +3,12 @@
 import { MEMBER_IMPORT_CLIENT_MAX_BYTES } from '@/actions/member-import/limits';
 import { previewMemberImportFormat } from '@/actions/member-import/preview';
 import { MemberImportCheckSummary } from '@/components/membership/member-import-check-summary';
+import { ImportNotice } from '@/components/membership/member-import-card';
+import { MemberImportFileField } from '@/components/membership/member-import-file-field';
 import type { PreviewDiagnostics } from '@interdomestik/domain-membership-billing/member-import/preview-types';
-import { Button, Input, Label } from '@interdomestik/ui';
+import { Button } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
-import { useActionState, useEffect, useId, useRef } from 'react';
+import { useActionState, useEffect, useId, useRef, useState } from 'react';
 
 type Outcome =
   { kind: 'result'; preview: PreviewDiagnostics } | { kind: 'error'; reason: 'no-file' | 'failed' };
@@ -45,20 +47,22 @@ function ErrorNotice({
   seq,
   children,
 }: Readonly<{ seq: number; children: React.ReactNode }>): React.JSX.Element {
-  const ref = useRef<HTMLParagraphElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.focus();
   }, [seq]);
   return (
-    <p
+    <div
       ref={ref}
       role="alert"
       tabIndex={-1}
       data-testid="member-import-error"
-      className="rounded-md border border-destructive/50 p-3 text-sm text-destructive focus-visible:outline-2 focus-visible:outline-ring"
+      className="rounded-[var(--radius)] focus-visible:outline-2 focus-visible:outline-ring"
     >
-      {children}
-    </p>
+      <ImportNotice bad>
+        <p className="font-semibold">{children}</p>
+      </ImportNotice>
+    </div>
   );
 }
 
@@ -131,39 +135,49 @@ export function MemberImportPreview(): React.JSX.Element {
   const t = useTranslations('sponsors.memberImportTemplate.page');
   const [state, formAction, pending] = useActionState(check, IDLE);
   const inputId = useId();
-  const helpId = `${inputId}-help`;
+  const [fileName, setFileName] = useState<string | null>(null);
   const { outcome } = state;
+  const field = useRef<HTMLInputElement>(null);
+  const missing = outcome?.kind === 'error' && outcome.reason === 'no-file';
+  // As on the staff screen: the field that answers the check takes the focus.
+  useEffect(() => {
+    if (missing) field.current?.focus();
+  }, [missing, state.seq]);
 
   return (
-    <div className="max-w-3xl min-w-0 space-y-6" data-testid="member-import-preview">
-      <form action={formAction} className="space-y-3" aria-busy={pending}>
-        <div className="space-y-1.5">
-          <Label htmlFor={inputId}>{t('fileLabel')}</Label>
-          <Input
-            id={inputId}
-            name="file"
-            type="file"
-            accept=".csv,text/csv"
-            aria-describedby={helpId}
-            disabled={pending}
-          />
-          <p id={helpId} className="text-sm text-muted-foreground">
-            {t('fileHelp')}
-          </p>
-        </div>
+    <div className="min-w-0 max-w-[40rem] space-y-5" data-testid="member-import-preview">
+      <form
+        action={formAction}
+        // React empties the field after a check, so the name goes with it.
+        onReset={() => setFileName(null)}
+        data-slot="card"
+        className="grid grid-cols-[minmax(0,1fr)] gap-5 border bg-card p-5 min-[900px]:p-6"
+        aria-busy={pending}
+      >
+        <MemberImportFileField
+          id={inputId}
+          name="file"
+          label={t('fileLabel')}
+          help={t('fileHelp')}
+          fileName={fileName}
+          ref={field}
+          // A file that is chosen now answers the message.
+          error={!pending && missing && !fileName ? t('noFile') : undefined}
+          errorTestId="member-import-no-file"
+          disabled={pending}
+          onChange={event => setFileName(event.target.files?.[0]?.name ?? null)}
+        />
         <Button type="submit" disabled={pending} data-testid="member-import-submit">
           {t('submit')}
         </Button>
+        {pending && (
+          <output data-testid="member-import-pending" className="block font-semibold">
+            {t('pending')}
+          </output>
+        )}
       </form>
-      {pending && (
-        <output data-testid="member-import-pending" className="block text-sm">
-          {t('pending')}
-        </output>
-      )}
-      {!pending && outcome?.kind === 'error' && (
-        <ErrorNotice seq={state.seq}>
-          {outcome.reason === 'no-file' ? t('noFile') : t('error')}
-        </ErrorNotice>
+      {!pending && outcome?.kind === 'error' && !missing && (
+        <ErrorNotice seq={state.seq}>{t('error')}</ErrorNotice>
       )}
       {!pending && outcome?.kind === 'result' && (
         <PreviewResult preview={outcome.preview} focusRequest={state.seq} />

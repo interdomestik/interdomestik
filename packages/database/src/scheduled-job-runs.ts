@@ -13,8 +13,8 @@ export const SCHEDULED_JOB_RUN_CATEGORY = 'scheduled_job_runs';
 const MAX_CAUSES = 10;
 
 /**
- * Every cause a run may store. A new job adds its codes here; anything else is stored as
- * `unknown`, so no name, address or provider text can reach the row.
+ * This list only allows cause words to be stored and decides nothing about sending.
+ * Anything else is stored as `unknown`, so no name, address or provider text can reach the row.
  */
 const KNOWN_CAUSES: ReadonlySet<string> = new Set([
   // The run itself.
@@ -23,11 +23,13 @@ const KNOWN_CAUSES: ReadonlySet<string> = new Set([
   'outcome_not_stored',
   'unexpected_error',
   // Sending: the recipient, the provider and the delivery record.
+  'acceptance_unknown',
   'email_failed',
   'email_suppressed',
   'email_unconfigured',
   'expiry_operational_failure',
   'facts_unavailable',
+  'finish_missing',
   'lease_expired',
   'lease_lost',
   'missing_vapid',
@@ -37,6 +39,7 @@ const KNOWN_CAUSES: ReadonlySet<string> = new Set([
   'period_unavailable',
   'provider_failed',
   'push_failed',
+  'push_rejected',
   'push_unknown',
   'recipient_changed',
   'recipient_locale_unavailable',
@@ -49,6 +52,7 @@ const KNOWN_CAUSES: ReadonlySet<string> = new Set([
   'resend_unknown',
   'smtp_ambiguous',
   'smtp_pre_acceptance',
+  'smtp_unreachable',
   'subscription_gone',
   'tenant_without_origin',
   'timeout',

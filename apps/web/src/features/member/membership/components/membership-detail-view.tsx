@@ -4,18 +4,15 @@ import { membershipStatusKey } from '@/lib/utils/membership-status';
 
 import { LeaveCompanyProgramme } from './leave-company-programme';
 
-import { OpsDocumentsPanel, OpsStatusBadge, OpsTimeline } from '@/components/ops';
+import { OpsStatusBadge } from '@/components/ops';
 import {
   DbDocument,
   getMembershipActions,
   getSponsoredMembershipState,
   OpsActionConfig,
-  toOpsDocuments,
   toOpsStatus,
-  toOpsTimelineEvents,
 } from '@/components/ops/adapters/membership';
 import { useRouter } from '@/i18n/routing';
-import { formatPilotDateTime } from '@/lib/utils/date';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { cancelSubscription, getPaymentUpdateUrl } from '@/actions/subscription.core';
@@ -23,6 +20,7 @@ import { buildCancellationFeedbackMessage } from '@/features/member/membership/c
 import { toast } from 'sonner';
 import { SubscriptionRecord } from '@/app/[locale]/(app)/member/membership/_core';
 import { MembershipEntityDisclosureNotice } from './MembershipEntityDisclosureNotice';
+import { MembershipRecords } from './membership-records';
 import { MembershipActions } from './membership-actions';
 import { MembershipPeriodGraceFacts } from './membership-period-grace-facts';
 import { MEMBERSHIP_REGION } from './membership-region-styles';
@@ -47,7 +45,7 @@ function getMembershipPricingHref(planId?: string | null) {
 
 type DetailViewProps = Readonly<{
   subscription: SubscriptionRecord;
-  documents: DbDocument[];
+  documents: DbDocument[] | undefined;
   t: TranslationFn;
 }>;
 
@@ -277,20 +275,7 @@ export function DetailView({ subscription, documents, t }: DetailViewProps): Rea
         ) : null}
       </section>
 
-      <div className="grid min-w-0 items-start gap-6 md:grid-cols-2">
-        <OpsTimeline
-          title={t('timeline.title')}
-          events={toOpsTimelineEvents(subscription, t)}
-          emptyLabel={t('timeline.empty')}
-          formatTimestamp={value => formatPilotDateTime(value, locale, t('plan.na'))}
-        />
-        <OpsDocumentsPanel
-          title={t('documents.title')}
-          documents={toOpsDocuments(documents)}
-          emptyLabel={t('documents.empty')}
-          viewLabel={t('documents.view')}
-        />
-      </div>
+      <MembershipRecords subscription={subscription} documents={documents} t={t} />
     </div>
   );
 }

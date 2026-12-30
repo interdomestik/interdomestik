@@ -9,6 +9,7 @@ import { and, eq, like } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { sendNewMessageEmail, sendPaymentVerificationEmail } from '../email';
 import { sendPushToUser } from '../push';
+import { reportServerError } from '../server-error';
 import {
   queryUserById,
   resolveNotificationContent,
@@ -83,10 +84,9 @@ export async function sendNotification(
       }
       return true;
     });
-
     return written ? { success: true } : { success: false, error: 'Recipient is not staff' };
   } catch (error) {
-    console.error(`Failed to create in-app notification [${event}]:`, error);
+    reportServerError(`Failed to create in-app notification [${event}]`, error);
     return { success: false, error: 'Database error' };
   }
 }

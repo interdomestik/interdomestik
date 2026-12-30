@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   formatPilotDate,
   formatPilotDateTime,
+  formatPilotDateTimeWithUtc,
   formatPilotLongDate,
   formatPilotTime,
   pilotDateKey,
@@ -94,5 +95,20 @@ describe('pilot time, day key and long date', () => {
     expect(text).toContain('novembar');
     expect(text).not.toMatch(/[\u0400-\u04FF]/);
     expect(formatPilotLongDate(new Date('2026-11-13T09:00:00Z'), 'sq')).toContain('nëntor');
+  });
+});
+
+describe('pilot event time with UTC', () => {
+  it.each([
+    ['2026-12-29T13:35:00Z', 'sq', '29.12.2026 14:35 (13:35 UTC)'],
+    ['2026-07-01T13:35:00Z', 'mk', '01.07.2026 15:35 (13:35 UTC)'],
+    ['2026-12-28T23:35:00Z', 'sq', '29.12.2026 00:35 (28.12.2026 23:35 UTC)'],
+    ['2026-07-01T22:35:00Z', 'en', '07/02/2026 00:35 (07/01/2026 22:35 UTC)'],
+  ])('shows both time bases for %s', (value, locale, expected) => {
+    expect(formatPilotDateTimeWithUtc(value, locale, '')).toBe(expected);
+  });
+
+  it('keeps the fallback for unreadable values', () => {
+    expect(formatPilotDateTimeWithUtc('invalid', 'mk', '—')).toBe('—');
   });
 });

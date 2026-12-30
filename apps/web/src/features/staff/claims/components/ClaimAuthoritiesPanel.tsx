@@ -73,10 +73,14 @@ function RecordAuthorityForm({
   }
 
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       {documents.length === 0 && <p>{t('documents.empty')}</p>}
       {documents.length > 0 && kind && (
-        <form aria-labelledby={title} onSubmit={submit} className="grid gap-3">
+        <form
+          aria-labelledby={title}
+          onSubmit={submit}
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3"
+        >
           <h3 id={title} className="font-semibold">
             {t('authorities.record')}
           </h3>
@@ -180,7 +184,7 @@ function AuthorityRow({
   const date = (value: string) => formatPilotDateTime(value, locale, '');
 
   return (
-    <li className="grid gap-1 break-words rounded-md border p-3">
+    <li className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 rounded-md border p-3">
       <h3 className="font-semibold">{t(`kinds.${entry.kind}`)}</h3>
       <p>{t('versionValue', { version: entry.version })}</p>
       <p>
@@ -237,14 +241,17 @@ export function ClaimAuthoritiesPanel({
   const names = new Map(citedDocuments.map(document => [document.id, document.name]));
 
   return (
-    <section aria-labelledby={title} className="grid gap-3 rounded-lg border bg-card p-4">
+    <section
+      aria-labelledby={title}
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border bg-card p-4 [overflow-wrap:anywhere]"
+    >
       <h2 id={title} className="text-lg font-semibold">
         {t('title')}
       </h2>
       {authorities.length === 0 ? (
         <p>{t('empty')}</p>
       ) : (
-        <ul className="grid gap-2">
+        <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
           {authorities.map(entry => (
             <AuthorityRow
               key={entry.id}

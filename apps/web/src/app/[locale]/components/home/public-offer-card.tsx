@@ -1,34 +1,21 @@
 import { ArrowRight, Check } from 'lucide-react';
-import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { PublicStepLink } from './public-step';
-import vehicleDamagePhoto from './vehicle-damage.webp';
 
-/** The first service of the home: a free first look at an insurer's offer. */
+/** The existing office contact for questions about an insurer’s assessment. */
 export function PublicOfferCard() {
   const t = useTranslations('hero.publicEntry.offer');
   return (
     <article
       data-testid="public-offer"
       aria-labelledby="public-offer-title"
-      className="flex min-w-0 flex-col overflow-hidden rounded-[1.375rem] bg-brand-deep text-white forced-colors:border min-[900px]:grid min-[900px]:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]"
+      className="flex min-w-0 flex-col overflow-hidden rounded-[1.375rem] bg-brand-deep text-white forced-colors:border"
     >
-      {/* The photo has its own column, so no shade lies over the face. */}
-      <span className="relative block h-[6.5rem] shrink-0 sm:h-[13rem] min-[900px]:order-last min-[900px]:h-auto">
-        <Image
-          alt=""
-          className="object-cover object-[30%_22%] min-[900px]:object-[27%_50%]"
-          fill
-          sizes="(min-width: 1184px) 520px, (min-width: 900px) 45vw, 100vw"
-          src={vehicleDamagePhoto}
-        />
-        <span className="absolute inset-0 bg-gradient-to-t from-brand-deep to-transparent to-20% min-[900px]:bg-gradient-to-r min-[900px]:to-15%" />
-      </span>
-      <div className="flex min-w-0 flex-col items-start gap-3 p-[16px] pt-2 sm:p-6 lg:p-8">
+      <div className="flex min-w-0 flex-col items-start gap-3 p-[16px] sm:p-6 lg:p-8">
         <p className="text-[0.95rem] font-[650] text-brand-mint">{t('kicker')}</p>
         <h2
           id="public-offer-title"
-          className="!text-[min(1.75rem,9vw)] !leading-tight !text-white [overflow-wrap:anywhere]"
+          className="!text-[min(1.75rem,9vw)] !leading-tight !text-white scroll-mt-24 [overflow-wrap:anywhere]"
         >
           {t('title')}
         </h2>

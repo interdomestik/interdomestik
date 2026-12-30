@@ -4,12 +4,12 @@
       "failedDeliveries": "Fehlgeschlagene Nachrichten"
     },
     "failedDeliveries": {
-      "title": "Fehlgeschlagene Nachrichten",
-      "subtitle": "Nachrichten, die ein Mitglied nicht erreicht haben. Senden Sie sie erneut, sobald die Ursache behoben ist.",
+      "title": "Zustellstatus",
+      "subtitle": "Prüfen Sie die Ursache und ob die Nachricht erneut gesendet werden kann.",
       "empty": "Keine fehlgeschlagenen Nachrichten.",
-      "load_error": "Die fehlgeschlagenen Nachrichten konnten nicht geladen werden.",
+      "load_error": "Nachrichten konnten nicht geladen werden.",
       "retry": "Erneut versuchen",
-      "end_of_list": "Keine weiteren fehlgeschlagenen Nachrichten.",
+      "end_of_list": "Keine weiteren Nachrichten.",
       "first_page": "Zurück zur ersten Seite",
       "redrive_consequence": "Die Nachricht wird für einen weiteren Zustellversuch in die Warteschlange gestellt.",
       "send_again": "Erneut senden",
@@ -21,8 +21,10 @@
       "columns": {
         "claim": "Fall",
         "channel": "Kanal",
-        "failed_at": "Fehlgeschlagen am",
-        "attempts": "Versuche"
+        "failed_at": "Zeit",
+        "attempts": "Versuche",
+        "kind": "Nachricht",
+        "cause": "Ursache"
       },
       "kinds": {
         "claim_submitted": "Anspruch eingereicht",
@@ -30,13 +32,49 @@
         "claim_recovery_decision": "Entscheidung zur Rückforderung",
         "claim_message_to_member": "Nachricht an Mitglied",
         "staff_claim_submitted": "Team: Anspruch eingereicht",
-        "staff_member_message": "Team: Mitgliedernachricht"
+        "staff_member_message": "Team: Mitgliedernachricht",
+        "cash_needs_info": "Angaben zur Barzahlung fehlen",
+        "cash_rejected": "Barzahlung abgelehnt",
+        "password_reset": "Passwort zurücksetzen",
+        "sign_in_code": "Anmeldecode",
+        "activation": "Aktivierung",
+        "recovery_current": "Wiederherstellung der aktuellen E-Mail-Adresse",
+        "recovery_replacement": "Wiederherstellung mit neuer E-Mail-Adresse",
+        "inbox_write": "Postfachbenachrichtigung",
+        "sponsor_notice": "Firmenmitteilung",
+        "handover_pending": "Übergabe ausstehend",
+        "handover_confirmed": "Übergabe bestätigt",
+        "foreign_account": "Externes Konto",
+        "not_eligible": "Empfänger nicht berechtigt",
+        "company_renewal": "Verlängerung über die Firma",
+        "membership_end_offer": "Angebot zum Ende der Mitgliedschaft",
+        "opt_out_confirmation": "Abmeldung bestätigt",
+        "individual_renewal": "Individuelle Verlängerung"
       },
       "channels": {
         "email": "E-Mail",
-        "push": "Push-Benachrichtigung"
+        "push": "Push-Benachrichtigung",
+        "in_app": "In der App"
       },
-      "redrive_unconfirmed": "Es kam keine Antwort. Die Nachricht ist möglicherweise eingereiht. Prüfen Sie die Liste."
+      "redrive_unconfirmed": "Es kam keine Antwort. Die Nachricht ist möglicherweise eingereiht. Prüfen Sie die Liste.",
+      "empty_unconfirmed": "Keine unbestätigten Nachrichten.",
+      "views": {
+        "failed": "Fehlgeschlagen",
+        "unconfirmed": "Unbestätigt"
+      },
+      "causes": {
+        "schedule_failed": "Planung fehlgeschlagen",
+        "schedule_expired": "Planung fehlgeschlagen",
+        "preparation_failed": "Vorbereitung fehlgeschlagen",
+        "recipient_ineligible": "Empfänger nicht verfügbar",
+        "locale_unavailable": "Sprache nicht verfügbar",
+        "provider_refused": "Dienst hat die Zustellung abgelehnt",
+        "transport_unavailable": "Zustelldienst nicht verfügbar",
+        "inbox_write_failed": "Benachrichtigung wurde nicht gespeichert",
+        "inbox_restriction_failed": "Benachrichtigung wurde nicht gespeichert",
+        "acceptance_unknown": "Ergebnis unbekannt",
+        "finish_missing": "Ergebnis unbekannt"
+      }
     }
   }
 }

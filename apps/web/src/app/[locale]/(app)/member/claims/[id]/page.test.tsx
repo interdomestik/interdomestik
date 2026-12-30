@@ -1,8 +1,16 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import type { ClaimMatterAllowanceDto } from '@/features/claims/tracking/types';
-vi.mock('@interdomestik/domain-claims', () => ({ getInformationRequests: vi.fn(async () => []) }));
+import {
+  failInformationRequestRead,
+  readInformationRequests,
+  verifyEmptyInformationRequestRead,
+} from '../../../../../../../e2e/gate/information-request-read-projection.fixture';
+vi.mock('@interdomestik/domain-claims', () => ({
+  getInformationRequests: vi.fn(() => Promise.resolve<PublicInformationRequest[]>([])),
+}));
 
 const hoisted = vi.hoisted(() => ({
   session: vi.fn(() =>
@@ -76,6 +84,7 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn(),
+  getTranslations: () => Promise.resolve((key: string) => key),
 }));
 
 vi.mock('@/i18n/routing', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -128,6 +137,19 @@ describe('ClaimDetailsPage', () => {
     expect(call[2]).toBe('claim-1');
   });
 
+  it('exposes exactly one member request projection to the read-recovery fixture', async () => {
+    render(await ClaimDetailsPage({ params: Promise.resolve({ locale: 'en', id: 'claim-1' }) }));
+    const body = `0:${JSON.stringify(hoisted.memberClaimDetailOpsPageMock.mock.lastCall?.[0])}\n`;
+    const target = {
+      audience: 'member',
+      claimId: 'claim-1',
+      pathname: '/en/member/claims/claim-1',
+    } as const;
+
+    verifyEmptyInformationRequestRead(body, target);
+    expect(readInformationRequests(failInformationRequestRead(body, target), target)).toBeNull();
+  });
+
   it('renders the acceptance step and never reads claim data for a refused request', async () => {
     hoisted.admit.mockResolvedValue({ ok: false, failure: { code: 'acceptance_required' } });
     render(await ClaimDetailsPage({ params: Promise.resolve({ locale: 'en', id: 'claim-1' }) }));
@@ -168,6 +190,49 @@ describe('ClaimDetailsPage', () => {
     expect(props.informationRequests.props.requests).toBeNull();
     expect(screen.queryByText('private DB detail')).not.toBeInTheDocument();
   });
+  it.each(['awaiting_evidence', 'submitted'] as const)(
+    'gives each open request one upload placement when %s',
+    async progress => {
+      const first: PublicInformationRequest = {
+        requestId: 'request-one',
+        requestedInformation: 'Repair estimate',
+        explanationForMember: 'For comparison',
+        dueAt: '2096-12-29T11:00:00.000Z',
+        createdAt: '2026-12-23T10:00:00.000Z',
+        status: 'open',
+        progress,
+        fulfilledAt: null,
+        fulfilledDocumentId: null,
+        slaPosture: 'incomplete',
+        evidence:
+          progress === 'submitted'
+            ? [
+                {
+                  documentId: 'doc',
+                  documentName: 'estimate.pdf',
+                  submittedAt: '2026-12-23T11:00:00.000Z',
+                  acknowledgedAt: null,
+                },
+              ]
+            : [],
+      };
+      const second = { ...first, requestId: 'request-two', dueAt: '2096-12-30T11:00:00.000Z' };
+      vi.mocked(getInformationRequests).mockResolvedValueOnce([second, first]);
+      render(await ClaimDetailsPage({ params: Promise.resolve({ locale: 'en', id: 'claim-1' }) }));
+      expect(hoisted.memberClaimDetailOpsPageMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          turn: { kind: progress === 'submitted' ? 'office' : 'member', request: first },
+          informationRequests: expect.objectContaining({
+            props: expect.objectContaining({
+              requests: [second, first],
+              confirmationLabel: 'memberCase.case.whatConfirmed',
+            }),
+          }),
+        })
+      );
+    }
+  );
+
   it('passes the authenticated member identity to the canonical member detail UI', async () => {
     const tree = await ClaimDetailsPage({
       params: Promise.resolve({

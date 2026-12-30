@@ -54,13 +54,13 @@ export default async function AdminOverviewPage({
 
   const [overview, failedDeliveries, copy] = await Promise.all([
     getAdminOverviewData(authority),
-    listFailedNotificationDeliveries({ limit: 50 }),
+    listFailedNotificationDeliveries({ status: 'failed', limit: 50 }),
     getTranslations({ locale }),
   ]);
 
   // Only the first page without a next cursor proves the total of the failed queue.
   const deliveries = failedDeliveries.success ? failedDeliveries.data : undefined;
-  const failedLabel = copy('admin.failedDeliveries.title');
+  const failedLabel = copy('admin.sidebar.failedDeliveries');
   const failedTotal = deliveries?.cursor === null ? deliveries.items.length : null;
   const failedCount = failedTotal === null ? null : formatNumber(failedTotal, locale);
   const failedDeliveryMessage = () => {

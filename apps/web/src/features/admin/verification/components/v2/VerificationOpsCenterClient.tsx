@@ -1,5 +1,6 @@
 'use client';
 
+import { ROLES } from '@interdomestik/shared-auth';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -40,7 +41,8 @@ export function VerificationOpsCenterClient({
     selectedId: selectedAttemptId,
     setSelectedId: baseSetSelectedId,
     clearSelectedId: baseClearSelectedId,
-  } = useOpsSelectionParam();
+    backToList,
+  } = useOpsSelectionParam({ pushOnOpen: viewerRole === ROLES.branch_manager });
 
   // Shared responsive search: the draft stays editable while a navigation is
   // outstanding, and a burst of keystrokes commits once, after the last one.
@@ -60,6 +62,9 @@ export function VerificationOpsCenterClient({
     pathname,
     initialDraft: initialParams.query,
     navigate: query => {
+      if (selectedAttemptId && !new URLSearchParams(query).has('selected') && backToList(query)) {
+        return;
+      }
       router.replace(`${pathname}?${query}`);
     },
   });
@@ -68,7 +73,7 @@ export function VerificationOpsCenterClient({
   useSiblingNavigationCancel(cancelScheduledSearch);
 
   // Selection navigation is programmatic, so the click listener cannot observe
-  // it: the queued commit is dropped here, synchronously, before the replace.
+  // it: the queued commit is dropped here, synchronously, before opening the drawer.
   const handleSelect = (id: string) => {
     trackOpsEvent({ surface: 'verification', action: 'select', entityId: id });
     cancelScheduledSearch(null);

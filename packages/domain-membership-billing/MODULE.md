@@ -1,5 +1,9 @@
 # MODULE — `packages/domain-membership-billing`
 
+## WP-11 merged reader
+
+The renewal-notices export provides the safe sponsor and renewal projections for the merged delivery list. Renewal rows require a tenant-admin session with matching access and home tenants. The standalone staff renewal list retains its own admission.
+
 Module contract, adopted from the review of 2026-11-13 (run A). Paths that begin with `A/` or `inputs/` cite the review record, which is kept outside this repository. Written by a helper on Opus 5.5 from the R1 reports and the code at `ef1bd0ef5`; reviewed by the main session on Fable 5.2, which re-read: the provisioning lines that give a company-covered member a `subscriptions` row, and the status of the Paddle code and of the payment port. The table of invariants rests on R1's billing report and was not re-read line by line. Rules of `AGENTS.md` that bind this area: R-07, R-11, R-16, R-18. Line numbers into `docs/engineering/DIRECTION.md` are those of 2026-11-17, 01:00Z; the work-package numbers are the stable reference. **Corrected in R3 (2026-11-17)** after the independent review of R2b (comment R2b-C03): every statement of this file was checked against the pinned commit and the active finding records by a helper on Opus 5.5 (`A/raw/R3/modules/modcheck.md`), and the main session re-read the lines behind each correction it took. "Owned" means the package whose exported commands should write a table; `packages/database` declares every table and owns none (R-16).
 
 ## Responsibility
@@ -29,6 +33,10 @@ Billing owns `membership_import_receipts` and the matching list audits. Replay r
 `./office-registration` exposes `writeOfficeRegistration`, `previewOfficeRegistration` and `readOfficeRegistrationEligibility`. Each refuses before the database unless the tenant authority is the session's own (purpose `session`, principal = actor, no cross-tenant access). Writes retry one `40001`/`40P01` with the same key; an unknown commit is settled only by the matching receipt (`inconclusive` otherwise). A mailbox collision, local or global, has the single neutral outcome `identity_review`. The eligibility reader projects the committed period, fulfilled row, reviewer proof, approved list and latest journal event into the existing `imported` predicate. Mounted entries: `apps/web/src/actions/office-registration.ts`. Dormant until the owner/DPO identifier-class approval is installed.
 
 ## Public API
+
+`./member-import/portal` exports `hasRegisteredMemberImportFixture(tenantId)` for synthetic page
+and navigation admission. It returns only whether the same closed registry used by both portals
+contains the tenant.
 
 `./member-import/portal` is the server-only Billing portal for the assigned staff import screen (WP-18 S2b). `openStaffImportPortal({ authority, session, live })` returns `null` for any tenant outside the closed fixture registry in `src/member-import/fixture.server.ts`, so real files and real tenants have no path in. The caller supplies the registered session authority, the live session identifier and a fresh liveness read. The portal offers `list`, `preview`, `submit` and `outcome` for `prior_paid_individual` and `prior_paid_company` fixtures only. The generic commands stay private.
 

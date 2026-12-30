@@ -128,6 +128,26 @@ describe('MembershipPage commercial coverage matrix', () => {
     );
   });
 
+  it('keeps proven coverage and card eligibility when documents fail', async () => {
+    const card = { kind: 'membership_proof', status: 'active', planId: 'family' };
+    hoisted.getOverviewMock.mockResolvedValueOnce({ subscriptions: [], cardSubscription: card });
+    hoisted.getDocumentsMock.mockRejectedValueOnce(new Error('Documents unavailable'));
+    render(await MembershipPage({ params: Promise.resolve({ locale: 'en' }) }));
+    expect(hoisted.membershipOpsPageMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        showCardLink: true,
+        cardProof: card,
+        documents: undefined,
+        leaveEntryId: 'entry-future',
+      })
+    );
+    expect(hoisted.membershipOpsPageMock).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({
+        readFailed: true,
+      })
+    );
+  });
+
   it('passes read failure to the screen without treating it as an empty result', async () => {
     hoisted.getDocumentsMock.mockClear();
     hoisted.getLeaveMock.mockClear();

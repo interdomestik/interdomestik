@@ -265,8 +265,8 @@
   },
   "actions/audit-log.ts#listAuditLog": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/audit-log.ts:18",
-    "proof": "dfedf2c2d26b"
+    "evidence": "apps/web/src/actions/audit-log.ts:14",
+    "proof": "0fe2d7d3d7a7"
   },
   "actions/billing-test.ts#mockActivateSubscription": {
     "disposition": "exempt",
@@ -534,6 +534,46 @@
     "evidence": "apps/web/src/actions/member-import/preview.ts:12",
     "proof": "3c4f61a99475"
   },
+  "actions/member-import/review.ts#decideMemberImport": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/review.ts:83",
+    "proof": "779332d94b6d"
+  },
+  "actions/member-import/review.ts#getReviewOutcome": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/review.ts:93",
+    "proof": "ea1b13731b15"
+  },
+  "actions/member-import/review.ts#listReviewableImports": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/review.ts:54",
+    "proof": "2f07e566a80b"
+  },
+  "actions/member-import/review.ts#reviewMemberImport": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/review.ts:73",
+    "proof": "b14e1c521be7"
+  },
+  "actions/member-import/staff.ts#getStaffImportOutcome": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/staff.ts:114",
+    "proof": "490026dc3490"
+  },
+  "actions/member-import/staff.ts#listStaffImports": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/staff.ts:56",
+    "proof": "9f407a0fbce3"
+  },
+  "actions/member-import/staff.ts#previewAssignedImport": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/staff.ts:65",
+    "proof": "4cce5d07ee8f"
+  },
+  "actions/member-import/staff.ts#submitMemberImport": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/member-import/staff.ts:85",
+    "proof": "76995148bbc5"
+  },
   "actions/member-notes.ts#createMemberNote": {
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-activities/src/member-notes/result.ts:59",
@@ -705,12 +745,12 @@
   },
   "actions/notification-deliveries.ts#listFailedNotificationDeliveries": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/notification-deliveries.ts:14",
-    "proof": "6cd842f36174"
+    "evidence": "apps/web/src/actions/notification-deliveries.ts:18",
+    "proof": "ffd6fd61515f"
   },
   "actions/notification-deliveries.ts#redriveNotificationDelivery": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/notification-deliveries.ts:30",
+    "evidence": "apps/web/src/actions/notification-deliveries.ts:38",
     "proof": "9f0dc831241d"
   },
   "actions/notifications.core.ts#getNotifications": {
@@ -891,6 +931,26 @@
     "disposition": "not_member_reachable",
     "evidence": "packages/domain-claims/src/claims/fulfil-information-request.ts:38",
     "proof": "9457cdebc581"
+  },
+  "actions/staff-claims/recipient-proof.ts#correctCorrespondenceObservation": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/staff-claims/recipient-proof.ts:58",
+    "proof": "a5c79580796d"
+  },
+  "actions/staff-claims/recipient-proof.ts#readCorrespondenceRecipientProof": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/staff-claims/recipient-proof.ts:72",
+    "proof": "b346e2f7fdc0"
+  },
+  "actions/staff-claims/recipient-proof.ts#recordCorrespondenceObservation": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/staff-claims/recipient-proof.ts:38",
+    "proof": "83760f6af82f"
+  },
+  "actions/staff-claims/recipient-proof.ts#recordOutboundCorrespondenceWithProof": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/staff-claims/recipient-proof.ts:24",
+    "proof": "5aec6798e842"
   },
   "actions/staff-claims/transition-evidence.ts#invalidateVehicleTransitionEvidence": {
     "disposition": "not_member_reachable",
@@ -1704,13 +1764,13 @@
   },
   "features/admin/claims/actions/evidence-upload.ts#confirmAdminUpload": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/features/admin/claims/actions/evidence-upload.ts:178",
-    "proof": "052ee1f0bb0e"
+    "evidence": "apps/web/src/features/admin/claims/actions/evidence-upload.ts:179",
+    "proof": "fd29eadbb146"
   },
   "features/admin/claims/actions/evidence-upload.ts#generateAdminUploadUrl": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/admin/claims/actions/evidence-upload.ts:75",
-    "proof": "0fa3a5c5b706"
+    "proof": "f597f6fe32e1"
   },
   "features/admin/claims/actions/inbound-evidence-upload.ts#issueInboundEvidenceIntent": {
     "disposition": "not_member_reachable",
@@ -1780,7 +1840,7 @@
   "features/admin/verification/actions/verification.ts#verifyCashAttemptAction": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/admin/verification/server/queries/read-access.ts:31",
-    "proof": "198f84db4507"
+    "proof": "6d62afdb3724"
   },
   "features/agent/leads/actions.ts#convertLeadToClient": {
     "disposition": "not_member_reachable",

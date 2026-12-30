@@ -61,16 +61,6 @@
       "migration": "0132_wp12_recipient_proof"
     },
     {
-      "key": "function [\"public\",\"interdomestik_apply_runtime_grants(target name)\"]",
-      "value": "433768cae46dae383162a33440634bf1",
-      "migration": "0132_wp12_recipient_proof"
-    },
-    {
-      "key": "function [\"public\",\"privacy_map_gaps()\"]",
-      "value": "4800cb033f2ce5dddb3cf89ebb80acac",
-      "migration": "0132_wp12_recipient_proof"
-    },
-    {
       "key": "index [\"public\",\"claim_documents\",\"claim_documents_tenant_id_id_uq\"]",
       "value": "unique btree (tenant_id, id)",
       "migration": "0132_wp12_recipient_proof"

@@ -1,10 +1,11 @@
 'use client';
 
-import { MemberUploadLink } from '@/features/member/claims/upload/member-upload-link';
+import { asksForChassisPhoto } from '@/components/dashboard/member-home-case';
+import { CaseDocumentLink } from './member-case-hero';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import { Card, Status, type StatusTone } from '@interdomestik/ui';
-import { FileText, Upload } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { MemberEvidenceDownloadButton } from './member-evidence-download-button';
@@ -19,23 +20,19 @@ function requestStatus(
     : { label: 'turn.office', tone: 'waiting' };
 }
 
-export function MemberInformationRequestUpload({
+function MemberInformationRequestUpload({
   claimId,
   request,
 }: Readonly<{ claimId: string; request: PublicInformationRequest }>) {
-  const t = useTranslations('claims.memberCase');
   if (request.status !== 'open') return null;
   const waiting = request.progress === 'awaiting_evidence';
   return (
-    <MemberUploadLink
-      className="justify-self-start"
+    <CaseDocumentLink
       claimId={claimId}
       requestId={request.requestId}
-      variant={waiting ? 'default' : 'secondary'}
-    >
-      {t(waiting ? 'case.addDocument' : 'request.addAnother')}
-      <Upload aria-hidden="true" />
-    </MemberUploadLink>
+      additional={!waiting}
+      photo={waiting && asksForChassisPhoto(request)}
+    />
   );
 }
 
@@ -43,11 +40,9 @@ export function MemberInformationRequestUpload({
 export function MemberInformationRequestCard({
   claimId,
   request,
-  uploadInEvidence = false,
 }: Readonly<{
   claimId: string;
   request: PublicInformationRequest;
-  uploadInEvidence?: boolean;
 }>) {
   const t = useTranslations('claims.memberCase');
   const tRequest = useTranslations('claims.informationRequests');
@@ -79,6 +74,7 @@ export function MemberInformationRequestCard({
           <span className="type-small">({tRequest('memberTimeZone')})</span>
         </p>
       ) : null}
+      <MemberInformationRequestUpload claimId={claimId} request={request} />
       {request.evidence.length > 0 ? (
         <ul className={styles.sent} aria-label={t('request.sent')}>
           {request.evidence.map(evidence => (
@@ -95,7 +91,11 @@ export function MemberInformationRequestCard({
                   </time>
                 </p>
                 {evidence.acknowledgedAt ? <p className="type-small">{t('request.seen')}</p> : null}
-                {evidence.documentId === request.fulfilledDocumentId ? (
+                {request.status === 'open' && (
+                  <p className="type-small">{t('received.pendingReview')}</p>
+                )}
+                {request.status === 'fulfilled' &&
+                evidence.documentId === request.fulfilledDocumentId ? (
                   <p className="type-small">{t('request.closedWith')}</p>
                 ) : null}
               </div>
@@ -106,9 +106,6 @@ export function MemberInformationRequestCard({
             </li>
           ))}
         </ul>
-      ) : null}
-      {!uploadInEvidence ? (
-        <MemberInformationRequestUpload claimId={claimId} request={request} />
       ) : null}
     </Card>
   );

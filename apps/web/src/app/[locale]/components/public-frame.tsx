@@ -5,6 +5,7 @@ import { pickMessages } from '@/i18n/messages';
 import { readPublicContactCountry } from '@/lib/public-contact-country';
 import { Footer } from './home/footer';
 import { Header } from './home/header';
+import { PublicMobileNav } from './home/public-mobile-nav';
 
 /** The contacts of the country of the host, as on the home. */
 async function CountryFooter() {
@@ -22,7 +23,9 @@ export async function PublicFrame({
   children,
   locale,
 }: Readonly<{ children: ReactNode; locale: string }>) {
-  const messages = pickHeaderMessages(await getMessages({ locale }));
+  const allMessages = await getMessages({ locale });
+  const messages = pickHeaderMessages(allMessages);
+  const { nav } = allMessages;
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <NextIntlClientProvider messages={messages} locale={locale}>
@@ -35,6 +38,9 @@ export async function PublicFrame({
       {/* The page stays prerendered: only the contacts wait for the host of the request. */}
       <Suspense fallback={<Footer countryPending />}>
         <CountryFooter />
+      </Suspense>
+      <Suspense fallback={null}>
+        <PublicMobileNav labels={{ ...nav.publicHome.bottomNav, services: nav.services }} />
       </Suspense>
     </div>
   );

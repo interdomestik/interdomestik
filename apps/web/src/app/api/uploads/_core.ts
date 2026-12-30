@@ -1,3 +1,5 @@
+import { safeErrorClass } from '@interdomestik/domain-communications/server-error';
+import { isOpaqueUploadLogId } from '@/lib/storage/upload-log-id';
 import { isClaimUploadPaused } from '@/features/claims/upload/server/claim-upload-cutover';
 import { and, claims, eq } from '@interdomestik/database';
 import {
@@ -52,7 +54,9 @@ async function resolveUploadTenantId(args: {
   role?: string | null;
   tenantId: string;
   userId: string;
-}): Promise<{ ok: true; tenantId: string } | { ok: false; result: UploadErr }> {
+}): Promise<
+  { ok: true; tenantId: string; readClaimId?: string } | { ok: false; result: UploadErr }
+> {
   const { authority, claimId, role, tenantId, userId } = args;
   if (!claimId) {
     return isMemberUploadRole(role) ? { ok: true, tenantId } : { ok: false, result: FORBIDDEN };
@@ -60,7 +64,7 @@ async function resolveUploadTenantId(args: {
   const claim = await withTenantAuthority(authority, tx =>
     tx.query.claims.findFirst({
       where: and(eq(claims.id, claimId), matchesAccessTenant(claims, tenantId)),
-      columns: { tenantId: true, userId: true },
+      columns: { id: true, tenantId: true, userId: true },
     })
   );
   if (!claim) {
@@ -69,7 +73,7 @@ async function resolveUploadTenantId(args: {
   if (!isMemberUploadRole(role) || claim.userId !== userId) {
     return { ok: false, result: FORBIDDEN };
   }
-  return { ok: true, tenantId: claim.tenantId };
+  return { ok: true, tenantId: claim.tenantId, readClaimId: claim.id };
 }
 
 /** The session's own non-agent principal, or null when session and authority disagree. */
@@ -172,11 +176,13 @@ export async function createSignedUploadCore(args: {
   if (error || !data) {
     console.error('[api/uploads] Signed upload URL creation failed', {
       bucket,
-      path,
-      fileType,
+      evidenceId,
+      fileType: mimeType,
       fileSize,
-      claimId: claimId ?? null,
-      error: error?.message ?? 'unknown',
+      ...(isOpaqueUploadLogId(uploadTenant.readClaimId)
+        ? { claimId: uploadTenant.readClaimId }
+        : {}),
+      error: safeErrorClass(error),
     });
     return { ok: false, status: 500, error: 'Failed to create signed upload URL' };
   }
@@ -230,11 +236,10 @@ function createUnassignedUploadIntentToken(args: {
   } catch (error) {
     console.error('[api/uploads] Upload intent creation failed', {
       bucket,
-      path,
+      evidenceId: fileId,
       fileType,
       fileSize,
-      claimId: null,
-      error: error instanceof Error ? error.message : 'unknown',
+      error: safeErrorClass(error),
     });
 
     return {

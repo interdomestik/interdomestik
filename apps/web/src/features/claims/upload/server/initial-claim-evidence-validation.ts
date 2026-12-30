@@ -54,9 +54,10 @@ export async function validateInitialClaimEvidenceUpload(params: {
 
   const storedObjectResult = await validateStoredObject({
     bucket: expectedBucket,
+    evidenceId: file.id,
     fileSize: file.size,
     logPrefix: '[claim-wizard-upload]',
-    mimeType: file.type,
+    mimeType: validation.format.mimeType,
     storagePath: file.path,
     tenantId,
   });

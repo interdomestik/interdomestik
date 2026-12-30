@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { expect, it, vi } from 'vitest';
 vi.unmock('next-intl');
@@ -250,4 +250,44 @@ it('keeps the request visible and shows retry feedback when acknowledgement reje
   });
   expect(screen.getByText('repair-estimate.pdf')).toBeInTheDocument();
   expect(mocks.refresh).not.toHaveBeenCalled();
+});
+
+it('shows the acknowledgement and a failed download in the closed confirmation summary', async () => {
+  const evidence = {
+    documentId: 'doc-1',
+    documentName: 'estimate.pdf',
+    submittedAt: '2000-01-01T00:00:00.000Z',
+    acknowledgedAt: '2000-01-01T01:00:00.000Z',
+  };
+  const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    const { container } = render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <ClaimInformationRequests
+          audience="member"
+          claimId="claim-1"
+          showConfirmation
+          requests={[{ ...request, evidence: [evidence], progress: 'acknowledged' }]}
+        />
+      </NextIntlClientProvider>
+    );
+    const summary = container.querySelector('summary')!;
+    const details = summary.closest('details')!;
+    expect(details.open).toBe(false);
+    const seen = within(summary).queryByText(en.claims.memberCase.request.seen);
+    details.open = true;
+    fireEvent.click(screen.getByRole('button', { name: en.claims.informationRequests.download }));
+    details.open = false;
+    await waitFor(() =>
+      expect(details.querySelector('[data-member-section-error]')).not.toBeNull()
+    );
+    expect(details.open).toBe(false);
+    expect(
+      within(summary).getByText(en.claims.informationRequests.downloadError)
+    ).toBeInTheDocument();
+    expect(seen).toBeVisible();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

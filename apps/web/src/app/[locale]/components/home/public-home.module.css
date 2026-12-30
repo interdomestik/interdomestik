@@ -14,6 +14,13 @@
   --home-shadow: 0 3px 10px #10254208;
   --home-sky: #e2f3fc;
   --home-horizon: #fff8df;
+  --home-copy-muted: #395675;
+  --home-orange-surface: #fff6ed;
+  --home-orange-border: #f3d6bb;
+  --home-orange-icon: #ad5500;
+  --home-violet-surface: #f3f2ff;
+  --home-violet-border: #d8d8fa;
+  --home-violet-icon: #5252ac;
 
   background: hsl(var(--home-ground));
 }
@@ -21,7 +28,7 @@
 .frame {
   display: grid;
   width: min(100%, 74rem);
-  gap: 14px;
+  gap: 10px;
   margin-inline: auto;
   padding: 14px 20px 0;
   color: hsl(var(--home-text));
@@ -30,69 +37,69 @@
 
 .frame .title {
   color: inherit;
-  font-size: clamp(1.43rem, 5.7vw, 2.7rem);
-  line-height: 1.15;
+  font-size: clamp(1.25rem, 5.2vw, 2.65rem);
+  line-height: 1.12;
+  text-wrap: balance;
 }
 
 .panel {
   min-width: 0;
+  overflow: hidden;
   border: 1px solid var(--home-edge);
   border-radius: 1.25rem;
   background: hsl(var(--home-surface));
   box-shadow: var(--home-shadow);
-  padding: 16px;
 }
 
-.frame .stepsPanel h2 {
-  margin-block-end: 12px;
-  color: inherit;
-  font-size: 1.125rem;
-  line-height: 1.4;
-  font-weight: 700;
-}
-
-.panel.intro {
-  padding: 0;
-  overflow: hidden;
+.intro {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 69fr) minmax(0, 31fr);
   background: linear-gradient(145deg, var(--home-sky), var(--home-horizon));
 }
 
 .introCopy {
-  padding: 16px 16px 3px;
+  align-self: center;
+  padding: 9px 0 9px 10px;
 }
 
 .introCopy p {
   max-inline-size: 38ch;
-  margin-block-start: 7px;
-  line-height: 1.4;
+  margin-block-start: 4px;
+  color: var(--home-copy-muted);
+  font-size: 0.9375rem;
+  line-height: 1.25;
+}
+
+.heroMedia {
+  position: relative;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 22%);
+}
+
+.heroMedia > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .introBody {
   display: grid;
-  gap: 12px;
-  padding: 12px 16px 16px;
-  background: hsl(var(--home-surface));
+  gap: 8px;
+  padding: 7px 8px 8px;
 }
 
 .offers {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 3px 16px;
+  color: var(--home-copy-muted);
   font-size: 0.9375rem;
-  line-height: 1.35;
-  text-align: center;
+  line-height: 1.3;
 }
 
-.offers span {
+.offers strong {
   color: hsl(var(--home-step-text));
-  font-weight: 650;
-}
-
-@media (max-width: 420px) {
-  .offers {
-    flex-direction: column;
-  }
+  font-size: 1.125rem;
 }
 
 .steps {
@@ -143,10 +150,6 @@
   font-weight: 750;
 }
 
-.frame > details > summary {
-  min-height: 80px;
-}
-
 .plans,
 .accident {
   display: flex;
@@ -161,8 +164,9 @@
 }
 
 .plans {
-  min-height: 54px;
+  min-height: 46px;
   justify-content: center;
+  text-align: center;
   padding: 10px;
   border: 1px solid transparent;
   border-radius: 0.875rem;
@@ -175,7 +179,7 @@
 }
 
 .accident {
-  min-height: 54px;
+  min-height: 46px;
   padding: 8px 14px;
   border: 1px solid hsl(var(--home-control-edge));
   border-radius: 1.1rem;
@@ -196,7 +200,7 @@
   outline-offset: 2px;
 }
 
-.intro .plans:focus-visible {
+.introBody .plans:focus-visible {
   outline-offset: -4px;
   outline-color: hsl(var(--home-surface));
 }
@@ -207,21 +211,16 @@
 
 @media (min-width: 43rem) {
   .frame {
-    gap: 20px;
-    padding-top: 24px;
-  }
-
-  .frame > details > summary {
-    min-height: 52px;
+    gap: 14px;
+    padding-top: 20px;
   }
 
   .intro {
-    display: grid;
-    grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
+    grid-template-columns: minmax(0, 54fr) minmax(0, 46fr);
   }
 
   .introCopy {
-    padding: 32px 0 0 32px;
+    padding: 24px 12px 24px 26px;
   }
 
   .introCopy p,
@@ -230,23 +229,7 @@
   }
 
   .introBody {
-    max-inline-size: 24.5rem;
-    padding: 18px 0 32px 32px;
-    background: none;
-  }
-
-  .offers {
-    justify-content: start;
-    text-align: start;
-  }
-
-  .stepsPanel {
-    padding: 24px;
-  }
-
-  .frame .stepsPanel h2 {
-    margin-block-end: 18px;
-    font-size: 1.35rem;
+    padding: 12px 16px;
   }
 
   .steps {
@@ -267,11 +250,6 @@
 @media (max-width: 355px) {
   .frame {
     padding-inline: 12px;
-  }
-
-  .panel,
-  .introBody {
-    padding: 12px;
   }
 }
 

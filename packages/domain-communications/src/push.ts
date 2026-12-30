@@ -19,6 +19,8 @@ import {
 } from './delivery-outcome';
 import type { AuditLogger } from './types';
 
+const PUSH_REFUSAL_STATUSES = new Set([400, 401, 403, 413, 429]);
+
 export type PushPayload = {
   title: string;
   body: string;
@@ -69,8 +71,6 @@ export async function sendPushOutcome(
     return {
       ok: false,
       retryable: false,
-      ambiguous: false,
-      preAcceptance: false,
       code: 'missing_vapid',
       detail: 'missing_vapid',
     };
@@ -84,12 +84,11 @@ export async function sendPushOutcome(
         { agent, vapidDetails, timeout: timeoutMs }
       )
     );
-    if (!(response?.statusCode >= 200 && response.statusCode < 300)) {
+    const status = providerStatus(response?.statusCode);
+    if (status === undefined || status < 200 || status >= 300) {
       return {
         ok: false,
         retryable: true,
-        ambiguous: true,
-        preAcceptance: false,
         code: 'push_unknown',
         detail: 'web-push',
       };
@@ -101,20 +100,20 @@ export async function sendPushOutcome(
       return {
         ok: false,
         retryable: true,
-        ambiguous: true,
-        preAcceptance: false,
         code: 'timeout',
         detail: 'web-push timeout',
       };
     }
     const status = providerStatus(providerField(error, 'statusCode'));
     const gone = status === 404 || status === 410;
+    const refused = status !== undefined && PUSH_REFUSAL_STATUSES.has(status);
+    let code: 'subscription_gone' | 'push_rejected' | 'push_unknown' = 'push_unknown';
+    if (gone) code = 'subscription_gone';
+    else if (refused) code = 'push_rejected';
     return {
       ok: false,
       retryable: status === undefined || status === 408 || status === 429 || status >= 500,
-      ambiguous: status === undefined || status === 408,
-      preAcceptance: false,
-      code: gone ? 'subscription_gone' : 'push_failed',
+      code,
       detail: status === undefined ? 'web-push' : `web-push ${status}`,
     };
   } finally {

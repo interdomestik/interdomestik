@@ -243,6 +243,32 @@ WP-11 adds five tables, each declared in its own module exported before the WP-1
 
 No WP-11 column is added to an existing table. The owning domain is `domain-communications` for deliveries, locale preferences and preview restrictions, and `domain-claims` for response requests and first responses.
 
+For WP-11 delivery outcomes, `insertDeliveryOutcomeReservation` uses the caller's tenant transaction and names only the four insert columns granted by migration 0133. The trigger sets the other fields and the insert returns only runtime-readable columns.
+
+`PROVEN_NOT_ACCEPTED` defines the codes that prove delivery was not accepted. `provesNotAccepted` narrows a stored code to that set. The `notification_deliveries_error_code_check` constraint accepts the new `push_rejected` code. The frozen `membership_renewal_notice_guard` in 0124 still limits what individual renewals can store.
+
+Before applying 0133, close and drain old claim and individual renewal dispatchers and close the delivery list, count and redrive paths. Run the following read-only count with the PostgreSQL maintenance login whose role has `BYPASSRLS` or `SUPERUSER`, with visibility across all tenants. Any nonzero count stops the cutover until a person has decided each matching row.
+
+```sql
+select
+  (select count(*) from public.notification_deliveries d
+   where d.state in ('claimed', 'failed')
+      or (d.state = 'queued' and (d.attempts <> 0 or d.transport is not null
+        or d.last_error_code is not null or exists (
+          select from public.audit_log a
+          where a.tenant_id = d.tenant_id and a.entity_id = d.id
+            and a.action = 'notification.delivery_redriven'
+        )))) as claim_hold,
+  (select count(*) from public.membership_renewal_notices
+   where authorized_at is not null and state not in ('sent', 'skipped')) as authorized_renewals,
+  (select count(*) from public.notification_deliveries
+   where state = 'queued' and attempts > 0) as queued_with_attempt;
+```
+
+The renewal count includes `resend_pre_acceptance`, which older versions could write after an HTTP 200. Rule B covers every terminal end reached by the application at run time. Migration 0133 replaces the earlier code without an audit row because deliveries before the pilot are synthetic and the insert needs an additional temporary policy. If the hold SQL changes, include those audit rows.
+
+WP-11 pull request 3 adds the first outcome producers for the cash needs-info and rejection emails. The shared finish command writes a system audit for each stored `failed`, `skipped` or `unconfirmed` end in the same transaction, with the outcome ID, kind, channel, state and cause code. A read or replay does not write an audit. The list projects abandoned reservations and expired dispatch leases as unconfirmed. If the application later stores `schedule_expired` or `finish_missing`, its first successful finish writes the audit in that transaction. Sponsor and company mail and the legacy communications email sender can still send again after an unknown result until pull request 5. The delivery page never shows those paths under Failed.
+
 Their foreign keys and the composite unique indexes they target, on `claim`, `claim_messages`, `notifications` and `support_handoffs`, are SQL-managed:
 
 - They are declared only in migration `0105`, not in Drizzle.

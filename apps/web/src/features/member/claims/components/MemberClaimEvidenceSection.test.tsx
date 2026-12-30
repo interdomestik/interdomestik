@@ -16,10 +16,11 @@ vi.mock('@/i18n/routing', () => ({
 vi.mock('./MemberVaultConsentCard', () => ({ MemberVaultConsentCard: () => null }));
 
 type Documents = Parameters<typeof MemberClaimEvidenceSection>[0]['documents'];
-const renderSection = (documents: Documents = []) =>
+const renderSection = (documents: Documents = [], showGeneralUpload = true) =>
   render(
     <MemberClaimEvidenceSection
       claimId="claim-1"
+      showGeneralUpload={showGeneralUpload}
       documents={documents}
       vaultConsentDisplay={null as never}
     />
@@ -36,6 +37,12 @@ describe('MemberClaimEvidenceSection', () => {
     expect(upload).not.toHaveClass('hover:bg-slate-100');
     expect(within(screen.getByTestId('ops-documents-panel')).getByRole('link')).toBe(upload);
     expect(upload).toHaveAttribute('href', '/member/claims/claim-1/upload');
+  });
+
+  it('omits general upload while requests are open or unread', () => {
+    renderSection([], false);
+    expect(screen.queryByRole('link', { name: 'addDocument' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('ops-documents-panel')).toBeVisible();
   });
 
   it('shows the empty state under a level-two heading when no document exists', () => {

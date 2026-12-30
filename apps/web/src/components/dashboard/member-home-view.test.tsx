@@ -15,8 +15,9 @@ import { MemberTurn } from './member-turn-region';
 
 vi.unmock('next-intl');
 vi.mock('@/i18n/routing', () => ({
+  getPathname: ({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`,
   Link: ({ prefetch: _prefetch, ...props }: ComponentProps<'a'> & { prefetch?: boolean }) => (
-    <a {...props} />
+    <a {...props} data-router-link="true" />
   ),
 }));
 
@@ -105,10 +106,10 @@ describe('member home view', () => {
     expect(task.getByText(home.chassis_missing)).toBeVisible();
     expect(task.getByText(home.chassis_hint)).toBeVisible();
     expect(task.getAllByRole('link')).toHaveLength(1);
-    expect(task.getByRole('link', { name: home.add_photo })).toHaveAttribute(
-      'href',
-      '/member/claims/claim-1#information-request-r'
-    );
+    const next = task.getByRole('link', { name: home.add_photo });
+    const pageLinks = within(view).getAllByRole('link');
+    expect(pageLinks.filter(link => !link.hasAttribute('data-router-link'))).toEqual([next]);
+    expect(next).toHaveAttribute('href', '/sq/member/claims/claim-1/upload?request=r&step=next');
     const second = within(screen.getByTestId('member-secondary-case'));
     expect(second.getByRole('heading')).toHaveTextContent('Dëm nga uji në banesë');
     expect(second.getByText(home.office_assessment)).toBeVisible();

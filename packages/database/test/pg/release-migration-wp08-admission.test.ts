@@ -64,7 +64,7 @@ test('PG17.12 checks WP-08 owner counts, dependencies and routine authority', as
           k1: 0,
           office: 0,
           privacy: 0,
-          privacyRecipientMap: false,
+          privacyMapRevision: 0,
         });
         await migrateJournalThrough(client, dir, wp08OwnerAnchor.tag);
         assert.deepEqual(await observe(client), {
@@ -73,7 +73,7 @@ test('PG17.12 checks WP-08 owner counts, dependencies and routine authority', as
           k1: 0,
           office: 0,
           privacy: 0,
-          privacyRecipientMap: false,
+          privacyMapRevision: 0,
         });
 
         const routine = 'public.wp08_cash_close_policy(text)';
@@ -96,7 +96,7 @@ test('PG17.12 checks WP-08 owner counts, dependencies and routine authority', as
           k1: 0,
           office: 0,
           privacy: 0,
-          privacyRecipientMap: false,
+          privacyMapRevision: 0,
         });
       },
       [wp08OwnerRole]

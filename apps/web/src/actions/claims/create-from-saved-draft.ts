@@ -1,6 +1,7 @@
 'use server';
 
 import { resolveFreeStartDraftSession } from '@/actions/free-start-drafts/session.core';
+import { DEFAULT_LOCALE, LOCALES } from '@/i18n/locales';
 import { runAdmittedAction } from '@/lib/privacy/require-member-acceptance';
 import { enforceRateLimitForAction } from '@/lib/rate-limit';
 import { classifyThrown } from '@/lib/safe-action.classify';
@@ -21,8 +22,14 @@ import { submitClaimCore } from './submit.core';
 const diasporaCountrySchema = z.enum(['DE', 'CH', 'AT', 'IT']);
 // prettier-ignore
 const claimStartSchema = z.object({ confirmed: z.literal(true), handoffContext: z.object({ source: z.literal('diaspora-green-card'), country: diasporaCountrySchema, incidentLocation: z.literal('abroad') }).strict(), incidentCountryCode: diasporaCountrySchema }).strict().refine(value => value.incidentCountryCode === value.handoffContext.country);
-// prettier-ignore
-const inputSchema = z.object({ id: z.string().uuid(), expectedVersion: z.number().int().positive(), claimStart: claimStartSchema.optional() }).strict();
+const inputSchema = z
+  .object({
+    id: z.string().uuid(),
+    expectedVersion: z.number().int().positive(),
+    claimStart: claimStartSchema.optional(),
+    pageLocale: z.enum(LOCALES).default(DEFAULT_LOCALE).catch(DEFAULT_LOCALE),
+  })
+  .strict();
 const lookupSchema = z.object({ id: z.string().uuid() }).strict();
 const unavailable = () => ({ success: false as const, error: 'Claim submission unavailable.' });
 export type SavedDraftClaimResult =
@@ -87,7 +94,7 @@ async function submitSavedDraft(
   // prettier-ignore
   if (existing.kind === 'invalid' || resumed.draft.version !== input.expectedVersion || resumed.draft.resumeStep !== 'preview') return unavailable();
   const claimStart = resumed.draft.category === 'vehicle' ? input.claimStart : undefined;
-  const data = await mapDraft(resumed.draft, claimStart?.incidentCountryCode);
+  const data = await mapDraft(resumed.draft, input.pageLocale, claimStart?.incidentCountryCode);
   if (!data) return unavailable();
   const limit = await enforceRateLimitForAction({
     name: 'action:submit-claim',

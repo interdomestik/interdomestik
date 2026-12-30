@@ -155,7 +155,7 @@ describe('assigned staff queue facets', () => {
     expect(screen.getByTestId('staff-claim-overdue-follow-up')).toBeInTheDocument();
     expect(within(screen.getByTestId('staff-claims-task-link')).getByRole('link')).toHaveAttribute(
       'href',
-      '/staff/claims/claim-1#staff-claim-requests'
+      '/staff/claims/claim-1#staff-claim-messages'
     );
   });
 

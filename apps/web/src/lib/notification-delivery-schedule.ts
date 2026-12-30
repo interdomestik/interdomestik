@@ -27,6 +27,7 @@ export async function runNotificationDeliverySchedule(
     skipped: 0,
     queued: 0,
     failed: 0,
+    unconfirmed: 0,
     leaseLost: 0,
     leaseShort: 0,
     budgetShort: 0,
@@ -54,6 +55,7 @@ export async function runNotificationDeliverySchedule(
       summary.skipped += result.skipped;
       summary.queued += result.queued;
       summary.failed += result.failed;
+      summary.unconfirmed += result.unconfirmed;
       summary.leaseLost += result.lease_lost;
       summary.leaseShort += result.lease_short;
       summary.budgetShort += result.budget_short;

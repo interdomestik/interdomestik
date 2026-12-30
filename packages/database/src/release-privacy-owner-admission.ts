@@ -2,6 +2,7 @@ import type { MigrationExecutionSql } from './migration-execution-contracts';
 import { expressionToken } from './release-k1-catalog';
 import type { JournalEntry } from './release-migration-journal';
 import {
+  deliveryOutcomesAnchor,
   privacyCapabilityRoles,
   privacyOwnerRoutines,
   privacyReadRightsAnchor,
@@ -9,6 +10,7 @@ import {
   privacyRightsAfter0130,
   privacyRightsAfter0131,
   privacyRightsAfter0132,
+  privacyRightsAfter0133,
   recipientProofAnchor,
 } from './release-privacy-owner-pins';
 
@@ -19,6 +21,7 @@ export function checkPrivacyOwnerAnchors(entries: readonly JournalEntry[]) {
     privacyRequestsAnchor,
     privacyReadRightsAnchor,
     recipientProofAnchor,
+    deliveryOutcomesAnchor,
   ]) {
     if (entries.length <= idx) return;
     const entry = entries[idx];
@@ -27,10 +30,12 @@ export function checkPrivacyOwnerAnchors(entries: readonly JournalEntry[]) {
   }
 }
 
-export function checkPrivacyOwnerPrefix(count: number, ledgerCount: number, recipientMap: boolean) {
+export function checkPrivacyOwnerPrefix(count: number, ledgerCount: number, mapRevision: number) {
   const expected = ledgerCount <= privacyRequestsAnchor.idx ? 0 : privacyOwnerRoutines.length;
-  const expectsRecipientMap = ledgerCount > recipientProofAnchor.idx;
-  if (count !== expected || recipientMap !== expectsRecipientMap) throw new Error(inconsistent);
+  let expectedMap = 0;
+  if (ledgerCount > recipientProofAnchor.idx) expectedMap = recipientProofAnchor.idx;
+  if (ledgerCount > deliveryOutcomesAnchor.idx) expectedMap = deliveryOutcomesAnchor.idx;
+  if (count !== expected || mapRevision !== expectedMap) throw new Error(inconsistent);
 }
 
 export function queryPrivacyRights(sql: MigrationExecutionSql) {
@@ -95,12 +100,13 @@ export function queryPrivacyRights(sql: MigrationExecutionSql) {
 }
 
 export async function verifyPrivacyOwnerRights(sql: MigrationExecutionSql, ledgerCount: number) {
-  if (ledgerCount > recipientProofAnchor.idx + 1) throw new Error(inconsistent);
+  if (ledgerCount > deliveryOutcomesAnchor.idx + 1) throw new Error(inconsistent);
   const [observed] = await queryPrivacyRights(sql);
   const beforePrivacy = ledgerCount <= privacyRequestsAnchor.idx;
   let pin = privacyRightsAfter0131;
   if (ledgerCount === privacyRequestsAnchor.idx + 1) pin = privacyRightsAfter0130;
   if (ledgerCount === recipientProofAnchor.idx + 1) pin = privacyRightsAfter0132;
+  if (ledgerCount === deliveryOutcomesAnchor.idx + 1) pin = privacyRightsAfter0133;
   const privacy_acl_rejected = beforePrivacy
     ? observed?.role_count !== 0
     : observed?.role_count !== privacyCapabilityRoles.length || observed.rights !== pin;
@@ -118,8 +124,8 @@ export function queryPrivacyOwnerAdmission(sql: MigrationExecutionSql) {
       SELECT p.oid, p.proowner, p.proacl,
         p.proowner = c.oid AS owner_ok,
         p.prokind = 'f' AND p.prosupport = 0::oid AND NOT p.proleakproof
-          AND (expected.definition = actual.definition OR actual.recipient_map) AS definition_ok,
-        actual.recipient_map,
+          AND (expected.definition = actual.definition OR actual.map_revision <> 0) AS definition_ok,
+        actual.map_revision,
         expected.executors
       FROM expected JOIN pg_catalog.pg_proc p ON p.oid = pg_catalog.to_regprocedure(expected.signature)
       LEFT JOIN capabilities c ON c.rolname = expected.owner
@@ -127,8 +133,11 @@ export function queryPrivacyOwnerAdmission(sql: MigrationExecutionSql) {
         SELECT pg_catalog.md5(pg_catalog.pg_get_functiondef(p.oid)) AS definition
       ) rendered
       CROSS JOIN LATERAL (
-        SELECT rendered.definition, expected.signature = 'public.privacy_map_gaps()'
-          AND rendered.definition = ${recipientProofAnchor.gapClassifierDefinition} AS recipient_map
+        SELECT rendered.definition, CASE
+          WHEN expected.signature <> 'public.privacy_map_gaps()' THEN 0
+          WHEN rendered.definition = ${recipientProofAnchor.gapClassifierDefinition} THEN ${recipientProofAnchor.idx}::int
+          WHEN rendered.definition = ${deliveryOutcomesAnchor.gapClassifierDefinition} THEN ${deliveryOutcomesAnchor.idx}::int
+          ELSE 0 END AS map_revision
       ) actual
     ), owned AS (
       SELECT d.dbid, d.classid, d.objid, d.objsubid, d.refobjid
@@ -139,7 +148,7 @@ export function queryPrivacyOwnerAdmission(sql: MigrationExecutionSql) {
       FROM routines p CROSS JOIN pg_catalog.pg_database db
       WHERE p.owner_ok AND db.datname = pg_catalog.current_database()
     )
-    SELECT EXISTS (SELECT FROM routines WHERE recipient_map) AS privacy_recipient_map,
+    SELECT COALESCE((SELECT max(map_revision) FROM routines), 0) AS privacy_map_revision,
       (SELECT count(*)::int FROM routines) AS privacy_identity_count,
       (SELECT count(*)::int FROM routines WHERE owner_ok AND definition_ok) AS privacy_foreign_count,
       EXISTS (SELECT * FROM owned EXCEPT ALL SELECT * FROM allowed_owned)

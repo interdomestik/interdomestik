@@ -1,5 +1,6 @@
 import { MemberAcceptanceStep } from '@/components/privacy/member-acceptance-step';
 import { memberCaseHref } from '@/components/dashboard/member-case-href';
+import { resolveMemberCaseTurn } from '@/features/member/claims/components/member-case-turn';
 import { getMemberClaimDetail } from '@/features/claims/tracking/server/getMemberClaimDetail';
 import { MemberUploadReceived } from '@/features/member/claims/upload/member-upload-received';
 import { MemberUploadUnread } from '@/features/member/claims/upload/member-upload-unread';
@@ -46,10 +47,20 @@ export default async function MemberUploadReceivedPage({ params }: Props) {
     Sentry.captureException(error);
     return null;
   });
-  const request = requests?.find(
-    item =>
-      item.status === 'open' && item.evidence.some(evidence => evidence.documentId === document.id)
+  const matching = requests?.filter(request =>
+    request.evidence.some(evidence => evidence.documentId === document.id)
   );
+  const openRequest = matching?.find(request => request.status === 'open');
+  const seen = matching?.some(request =>
+    request.evidence.some(
+      evidence => evidence.documentId === document.id && evidence.acknowledgedAt
+    )
+  );
+  const closedWithFile = matching?.some(
+    request => request.status === 'fulfilled' && request.fulfilledDocumentId === document.id
+  );
+  const turn = resolveMemberCaseTurn(requests);
+  const waitingRequest = turn.kind === 'member' ? turn.request : undefined;
 
   return (
     <MemberUploadReceived
@@ -60,7 +71,11 @@ export default async function MemberUploadReceivedPage({ params }: Props) {
       locale={locale}
       receivedAt={document.storedAt?.toISOString() ?? null}
       reference={read.claim.reference}
-      requestId={request?.requestId}
+      requestId={openRequest?.requestId}
+      requestsUnread={turn.kind === 'unread'}
+      waitingRequest={waitingRequest}
+      seen={seen}
+      closedWithFile={closedWithFile}
     />
   );
 }

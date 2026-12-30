@@ -1,7 +1,7 @@
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'title' 'focus' 'history' 'other';
+  grid-template-areas: 'title' 'focus' 'confirmed' 'history' 'other';
   gap: 1rem;
   width: 100%;
   max-width: 800px;
@@ -37,8 +37,21 @@
   position: relative;
 }
 
+.confirmed:has(> .sr-only:not(:focus)) {
+  display: contents;
+}
+
 .other {
   grid-area: other;
+}
+
+.confirmed {
+  grid-area: confirmed;
+  min-width: 0;
+}
+
+.page:not(:has(.confirmed > :not(.sr-only), .confirmed > :focus)) {
+  grid-template-areas: 'title' 'focus' 'history' 'other';
 }
 
 .history {
@@ -139,8 +152,12 @@
 @media (min-width: 900px) {
   .page {
     grid-template-columns: minmax(0, 44fr) minmax(0, 34fr);
-    grid-template-areas: 'title title' 'focus history' 'other history';
+    grid-template-areas: 'title title' 'focus history' 'confirmed history' 'other history';
     gap: 1.25rem;
     padding-block: 1.75rem 2.5rem;
+  }
+
+  .page:not(:has(.confirmed > :not(.sr-only), .confirmed > :focus)) {
+    grid-template-areas: 'title title' 'focus history' 'other history';
   }
 }
