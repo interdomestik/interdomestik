@@ -4,7 +4,7 @@ import type { ProtectedActionContext } from '@/lib/safe-action';
 import { auditLog, user } from '@interdomestik/database/schema';
 import { leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema/leads';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { aliasedTable, and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import {
   hasHeldActivationInvite,
@@ -44,43 +44,46 @@ export async function resendActivationInviteCore(
   const scope = resolveVerificationReadScope(withSessionStaffBranch(ctx));
   if (scope.kind === 'none') return { success: false, error: 'not_found' };
 
-  const member = aliasedTable(user, 'member');
   const admission: Admission = await withTenantAuthority(authority, async tx => {
     // Serializes concurrent resends of one attempt so the cooldown below cannot be raced.
     const [locked] = await tx
-      .select({ id: leadPaymentAttempts.id })
+      .select({ leadId: leadPaymentAttempts.leadId, status: leadPaymentAttempts.status })
       .from(leadPaymentAttempts)
       .where(
         and(eq(leadPaymentAttempts.id, input.attemptId), eq(leadPaymentAttempts.tenantId, tenantId))
       )
       .for('update');
-    if (!locked) return { success: false, error: 'not_found' };
+    if (locked?.status !== 'succeeded') return { success: false, error: 'not_found' };
 
-    const [row] = await tx
+    // Keep the converted lead stable through the outcome reservation and resend audit.
+    const [lead] = await tx
       .select({
         branchId: memberLeads.branchId,
-        memberId: member.id,
-        email: member.email,
-        emailVerified: member.emailVerified,
+        convertedUserId: memberLeads.convertedUserId,
       })
-      .from(leadPaymentAttempts)
-      .innerJoin(memberLeads, eq(memberLeads.id, leadPaymentAttempts.leadId))
-      .innerJoin(
-        member,
-        and(eq(member.id, memberLeads.convertedUserId), eq(member.tenantId, tenantId))
-      )
+      .from(memberLeads)
       .where(
         and(
-          eq(leadPaymentAttempts.id, input.attemptId),
-          eq(leadPaymentAttempts.status, 'succeeded'),
+          eq(memberLeads.id, locked.leadId),
+          eq(memberLeads.tenantId, tenantId),
           eq(memberLeads.status, 'converted')
         )
       )
-      .for('update', { of: memberLeads })
-      .limit(1);
-    if (!row || (scope.kind === 'branch' && row.branchId !== scope.branchId)) {
+      .for('update');
+    if (
+      !lead ||
+      lead.convertedUserId === null ||
+      (scope.kind === 'branch' && lead.branchId !== scope.branchId)
+    ) {
       return { success: false, error: 'not_found' };
     }
+
+    const [row] = await tx
+      .select({ memberId: user.id, email: user.email, emailVerified: user.emailVerified })
+      .from(user)
+      .where(and(eq(user.id, lead.convertedUserId), eq(user.tenantId, tenantId)))
+      .limit(1);
+    if (!row) return { success: false, error: 'not_found' };
     if (row.emailVerified) return { success: false, error: 'already_active' };
     if (isEmailSuppressed(row.email, true)) return { success: true, invite: 'skipped' };
 

@@ -35,7 +35,11 @@ export function mintAuthDeliveryAuthority(binding: AuthDeliveryScope): AuthDeliv
   ) {
     throw new Error('Invalid auth delivery operation');
   }
-  if (scope.kind !== 'sign_in_code' || scope.subject !== null) {
+  if (scope.subject === null) {
+    if (scope.kind !== 'sign_in_code') {
+      throw new Error('Auth delivery requires an exact delivery subject');
+    }
+  } else {
     requireIdentifier(scope.subject, 'delivery subject');
   }
   const token = Object.freeze(Object.create(null)) as AuthDeliveryAuthority;

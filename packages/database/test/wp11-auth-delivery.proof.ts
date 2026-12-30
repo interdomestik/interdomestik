@@ -55,11 +55,15 @@ export async function proveRestrictedAuthDelivery(t: TestContext) {
   const authority = mintAuthDeliveryAuthority(scope);
   assert.ok(Object.isFrozen(authority));
   for (const kind of ['activation', 'password_reset'] as const) {
-    assert.throws(
-      () => mintAuthDeliveryAuthority({ ...scope, kind, subject: null as unknown as string }),
-      /delivery subject/u
-    );
+    for (const subject of [null, '']) {
+      assert.throws(
+        () => Reflect.apply(mintAuthDeliveryAuthority, undefined, [{ ...scope, kind, subject }]),
+        /delivery subject/u
+      );
+    }
   }
+  const accountless = { ...scope, kind: 'sign_in_code', subject: null } as const;
+  assert.ok(Object.isFrozen(mintAuthDeliveryAuthority(accountless)));
   const mustNotRun = () => assert.fail('Restricted delivery unexpectedly reached the database');
   const mismatches = [
     { ...scope, tenantId: foreign },
