@@ -10,6 +10,7 @@ import {
   BarChart,
   Briefcase,
   Building2,
+  ClipboardCheck,
   FileText,
   GitBranch,
   Home,
@@ -103,6 +104,12 @@ export function adminSidebarItems(
       icon: Shield,
       peopleKey: 'staff',
       hidden: !capabilities.canAccessUsers,
+    },
+    {
+      title: 'memberImportReview',
+      href: '/admin/import/review',
+      icon: ClipboardCheck,
+      hidden: role !== ROLES.tenant_admin || !capabilities.canReviewMemberImports,
     },
     {
       title: 'analytics',

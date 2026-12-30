@@ -43,6 +43,33 @@ An offline or frozen tab depends on a later event to observe an account change.
 Refusals of input, rate and admission keep their responses. A failed dispatch records
 `policy_extract_dispatch_failed` with the same public message on the newly queued run.
 
+WP-18 S2b adds the assigned staff import screen `/[locale]/staff/import` and its four actions in
+`actions/member-import/staff.ts`: `listStaffImports`, `previewAssignedImport`, `submitMemberImport`
+and `getStaffImportOutcome`. All four admit primary `staff` only. `synthetic-context.server.ts`
+opens the Billing portal only in the `local-e2e` class, with two explicit disposable URLs of one
+database, a restricted tenant login that proves its posture, and a fresh session without cookie
+cache or refresh. The page answers 404 and the actions answer unavailable everywhere else. The page reads
+the session from the request headers, so a failed session read is an error. Both import pages and
+their navigation use Billing's fixture registry and the synthetic runtime check. The staff file
+actions opt into the wrapper's `upload` bound with `accept: { extension, mime }`. The wrapper refuses
+oversized files and files of the wrong kind from verified metadata before copying bytes. A file with
+no browser MIME type still needs the accepted extension.
+
+WP-18 S2c adds the four delegated review actions in `actions/member-import/review.ts`:
+`listReviewableImports`, `reviewMemberImport` (load, prepare or renew), `decideMemberImport` and
+`getReviewOutcome`. All four admit primary `tenant_admin` only and use the same synthetic runtime,
+session and tenant checks through `openImportReviews`. Billing owns the delegation, the separation
+from submitter and verifier, the proofs and the receipt. Answers hold facts and codes and assume no
+layout. Their screen is `/[locale]/admin/import/review` (`features/admin/member-import`), which exists
+only in the same runtime; elsewhere it answers 404. One reducer in `review/` holds its state. A
+decision that was sent stays unresolved until a receipt of the actor is found.
+
+The managed built-app proof uses the ordinary authentication and tenant-authority paths. Its harness
+gives the app a per-run read-only identity login as `DATABASE_URL` and the unchanged restricted
+runtime login as `DATABASE_URL_RLS`, both on one generated database of an exclusively assigned
+disposable cluster. The harness fixes the tested commit once at the start; the launched build and the
+evidence name it, and a checkout that moved fails the run. No application code knows about that run.
+
 WP-19 signed and direct evidence confirmations share the upload adapter under
 `features/claims/upload/server/`. Intent and stored-object checks run before the write
 transaction. A metadata replay hint can skip object reads, and replay success still requires
@@ -190,6 +217,13 @@ installed adapter.
 ## Tests to run
 
 The staff claim page's `staff-claim-register` companion wires the existing register and evidence reads to their page links. `ClaimCorrespondenceOutboundFields` renders the outbound form fields. Verify these through the staff claim route and staff claim component unit suites.
+
+WP-12 adds four `staffClaims` actions in `actions/staff-claims/recipient-proof.ts`.
+Strict transport schemas accept case and correspondence IDs, dispatch proof, observation
+evidence or correction input. The existing domain commands own validation and live staff
+assignment under the session authority. Unreachable IDs return `NOT_FOUND`. The reader
+returns the saved dispatch, frozen file times and observation history to the assigned staff
+register. After a lost answer, a mounted editor retries the same payload and correlation ID.
 
 The `admin-claim-detail-paging.spec.ts` gate uses the restricted reader entry point. Its private helpers cover document pagination, concurrent access changes, and the optional EXPLAIN budget using the guarded fixture controller and restricted reader connection. The gate also checks the detail page's ready marker and document panel.
 

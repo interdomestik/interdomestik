@@ -19,7 +19,11 @@ vi.mock('next/server', async original => ({
   ...(await original<typeof import('next/server')>()),
   after: hooks.schedule,
 }));
-vi.mock('@interdomestik/domain-communications/email', () => ({ sendEmail: hooks.send }));
+vi.mock('@interdomestik/domain-communications/email', async original => ({
+  ...(await original<typeof import('@interdomestik/domain-communications/email')>()),
+  isAutomatedEmail: () => false,
+  sendEmailOutcome: hooks.send,
+}));
 vi.mock('@interdomestik/database/tenant-authority-context', async original => {
   const real = await original<typeof import('@interdomestik/database/tenant-authority-context')>();
   const withTenantAuthority: typeof real.withTenantAuthority = (authority, work) =>
@@ -55,7 +59,7 @@ export function useCashSetup() {
     const ids = [randomUUID(), randomUUID()];
     hooks.schedule.mockReset();
     hooks.failed.mockReset();
-    hooks.send.mockReset().mockResolvedValue({ success: true });
+    hooks.send.mockReset().mockResolvedValue({ ok: true, transport: 'smtp' });
     try {
       const f = await seedPilotSalesTenant(owner, ids[0], true);
       const other = await seedPilotSalesTenant(owner, ids[1], true);

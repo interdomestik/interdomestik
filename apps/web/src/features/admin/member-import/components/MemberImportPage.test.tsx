@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
 vi.mock('next-intl/server', () => ({
   getTranslations: () => Promise.resolve((key: string) => key),
 }));
-vi.mock('@/components/admin/admin-page-header', () => ({ AdminPageHeader: () => null }));
+vi.mock('@/components/membership/member-import-head', () => ({ MemberImportHead: () => null }));
 vi.mock('./MemberImportPreview', () => ({ MemberImportPreview: () => null }));
 
 import { MemberImportPage } from './MemberImportPage';
@@ -51,6 +51,7 @@ describe('MemberImportPage', () => {
     mocks.authorize.mockResolvedValue(asRole(role));
     const view = await MemberImportPage({ locale: 'en' });
     expect(view.props['data-testid']).toBe('member-import-page');
+    expect(view.props['data-wp18-theme']).toBe('admin');
     expect(mocks.notFound).not.toHaveBeenCalled();
   });
 });

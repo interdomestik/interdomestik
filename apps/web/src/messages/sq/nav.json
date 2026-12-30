@@ -37,6 +37,8 @@
     "agentPortal": "Portali i Agjentit",
     "staffPortal": "Portali i Stafit",
     "staffCrm": "Raportimi CRM",
+    "intake": "Pranimet",
+    "memberImportReview": "Shqyrtimi",
     "memberPortal": "Portali i Anëtarit",
     "memberRole": "Anëtar",
     "myAccount": "Llogaria ime",
@@ -167,6 +169,7 @@
         "report": "Raporto",
         "home": "Ballina"
       }
-    }
+    },
+    "memberImport": "Importi i anëtarëve"
   }
 }

@@ -1,5 +1,5 @@
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -9,7 +9,11 @@ const hoisted = vi.hoisted(() => ({
 vi.mock('./auth', () => ({ auth: { api: { getSession: hoisted.getSession } } }));
 vi.mock('./auth.server', () => ({ getCachedSession: hoisted.getCachedSession }));
 
-import { authorizeSessionTenant, authorizeSessionUserTenant } from './tenant-authority.server';
+import {
+  authorizeReadOnlySessionTenant,
+  authorizeSessionTenant,
+  authorizeSessionUserTenant,
+} from './tenant-authority.server';
 
 const session = {
   user: {
@@ -67,6 +71,58 @@ describe('authorizeSessionTenant', () => {
     const first = await authorizeSessionTenant();
     const second = await authorizeSessionTenant();
     expect(first!.authority).not.toBe(second!.authority);
+  });
+});
+
+// Two functions mint for a request session. The read-only one must refuse and grant exactly what the
+// ordinary one does, so each case runs both on the same session.
+describe('authorizeReadOnlySessionTenant', () => {
+  const requestHeaders = new Headers({ cookie: 'session=abc' });
+  beforeEach(() => {
+    hoisted.getSession.mockReset();
+    hoisted.getCachedSession.mockReset();
+  });
+
+  it('reads the session of the given headers without renewing it', async () => {
+    hoisted.getSession.mockResolvedValue(session);
+    await authorizeReadOnlySessionTenant(requestHeaders);
+    expect(hoisted.getSession.mock.calls).toEqual([
+      [{ headers: requestHeaders, query: { disableRefresh: true } }],
+    ]);
+    expect(hoisted.getCachedSession).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no session', null],
+    ['a session without a user', { user: null }],
+  ])('grants nothing for %s, like the ordinary read', async (_name, found) => {
+    hoisted.getSession.mockResolvedValue(found);
+    await expect(authorizeReadOnlySessionTenant(requestHeaders)).resolves.toBeNull();
+    await expect(authorizeSessionTenant(requestHeaders)).resolves.toBeNull();
+  });
+
+  it('refuses a session without a tenant, like the ordinary read', async () => {
+    hoisted.getSession.mockResolvedValue({ user: { id: 'user-1', role: 'member' } });
+    const refused = { name: 'MissingTenantError', code: 'MISSING_TENANT' };
+    await expect(authorizeReadOnlySessionTenant(requestHeaders)).rejects.toMatchObject(refused);
+    await expect(authorizeSessionTenant(requestHeaders)).rejects.toMatchObject(refused);
+  });
+
+  it.each([
+    ['a full principal', session],
+    ['a home tenant only', { user: { id: 'user-2', tenantId: 'tenant-home' } }],
+    ['an agent', { user: { ...session.user, role: 'agent', branchId: null, agentId: 'agent-1' } }],
+  ])('grants the same authority as the ordinary read: %s', async (_name, found) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    onTestFinished(() => clock.mockRestore());
+    hoisted.getSession.mockResolvedValue(found);
+    const readOnly = await authorizeReadOnlySessionTenant(requestHeaders);
+    const ordinary = await authorizeSessionTenant(requestHeaders);
+    expect(readOnly?.session).toBe(found);
+    expect(Object.isFrozen(readOnly)).toBe(true);
+    expect(readTenantAuthority(readOnly!.authority)).toEqual(
+      readTenantAuthority(ordinary!.authority)
+    );
   });
 });
 

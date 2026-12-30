@@ -34,6 +34,10 @@ Billing owns `membership_import_receipts` and the matching list audits. Replay r
 
 ## Public API
 
+`./member-import/portal` exports `hasRegisteredMemberImportFixture(tenantId)` for synthetic page
+and navigation admission. It returns only whether the same closed registry used by both portals
+contains the tenant.
+
 `./member-import/portal` is the server-only Billing portal for the assigned staff import screen (WP-18 S2b). `openStaffImportPortal({ authority, session, live })` returns `null` for any tenant outside the closed fixture registry in `src/member-import/fixture.server.ts`, so real files and real tenants have no path in. The caller supplies the registered session authority, the live session identifier and a fresh liveness read. The portal offers `list`, `preview`, `submit` and `outcome` for `prior_paid_individual` and `prior_paid_company` fixtures only. The generic commands stay private.
 
 - Preview writes nothing and reserves no seat. It issues a key, an intent token and a freshness proof only for exact fixture rows, one exact live `import` assignment per group and complete coverage of every scope in the closed inventory. Incomplete coverage answers `import_unavailable` whether or not a hidden reservation exists.
