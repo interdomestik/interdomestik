@@ -29,7 +29,7 @@ function copyRequestTextColumns() {
     columns.replace(/[\s']/gu, '').split(',')
   );
   const [columns, checked] = replacements;
-  if (replacements.length !== 2 || !columns || columns.join(',') !== checked?.join(',')) {
+  if (replacements.length !== 2 || columns?.join(',') !== checked?.join(',')) {
     throw new Error('Privacy request column inventory update is missing or inconsistent');
   }
   return columns;
