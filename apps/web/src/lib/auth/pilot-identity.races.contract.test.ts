@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   contractAuth,
   send,
@@ -23,9 +23,30 @@ import {
   pilotAuth,
   readDoorAccount,
   replacementPassword,
+  sendRequest,
   userCount,
   verifyRequest,
 } from './pilot-identity.contract-test-support';
+
+const otpFixture = vi.hoisted(() => ({
+  generate: undefined as ((email: string) => string | undefined) | undefined,
+}));
+
+vi.mock('better-auth/plugins/email-otp', async importOriginal => {
+  const actual = await importOriginal<typeof import('better-auth/plugins/email-otp')>();
+  return {
+    ...actual,
+    emailOTP(options: Parameters<typeof actual.emailOTP>[0]) {
+      const generate = otpFixture.generate;
+      if (!generate) return actual.emailOTP(options);
+      return actual.emailOTP({
+        ...options,
+        generateOTP: (data, context) =>
+          generate(data.email) ?? options.generateOTP?.(data, context),
+      });
+    },
+  };
+});
 
 describe.runIf(process.env.REQUIRE_PILOT_IDENTITY_CONTRACT === '1')(
   'Pilot identity closures on isolated local Postgres',
@@ -121,6 +142,46 @@ describe.runIf(process.env.REQUIRE_PILOT_IDENTITY_CONTRACT === '1')(
       expect(after.credentials).toEqual(before.credentials);
       expect(after.sessions).toEqual(expect.arrayContaining([...before.sessions]));
       expect(after.sessions).toHaveLength(before.sessions.length + 1);
+    });
+
+    it('rejects the previous code after the resend reply while both delivery tasks are held', async () => {
+      const email = uniqueEmail('pilot-resend-rotation');
+      await insertDoorAccount(email, { verified: true });
+      const oldCode = '123456';
+      const newCode = '654321';
+      const codes = [oldCode, newCode];
+      otpFixture.generate = address => (address === email ? codes.shift() : undefined);
+      try {
+        useAuth();
+        const first = await POST(sendRequest(email));
+        expect(first.status).toBe(200);
+        expect(await first.json()).toEqual({ success: true });
+        expect(wiring.after).toHaveLength(1);
+
+        const resent = await POST(sendRequest(email));
+        expect(resent.status).toBe(200);
+        expect(await resent.json()).toEqual({ success: true });
+        expect(codes).toEqual([]);
+        expect(wiring.after).toHaveLength(2);
+        expect(wiring.sendSignInOtpEmail).not.toHaveBeenCalled();
+
+        const denied = await POST(verifyRequest(email));
+        expect(denied.status).toBe(400);
+        expect(await denied.json()).toEqual({ code: 'INVALID_OTP', message: 'Invalid OTP' });
+        expect(denied.headers.get('set-cookie')).toBeNull();
+        const verified = await POST(
+          doorRequest('sign-in/email-otp', {
+            email,
+            otp: newCode,
+            onboarding: { tenant: 'tenant_ks', mode: 'deferred' },
+          })
+        );
+        expect(verified.status).toBe(200);
+        expect(verified.headers.get('set-cookie')).toContain('session_token');
+        expect(wiring.sendSignInOtpEmail).not.toHaveBeenCalled();
+      } finally {
+        otpFixture.generate = undefined;
+      }
     });
 
     it('rejects a door verify after confirmation of a proven account and preserves its access', async () => {

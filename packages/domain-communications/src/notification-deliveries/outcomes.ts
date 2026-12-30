@@ -1,6 +1,6 @@
 import { insertDeliveryOutcomeReservation, type TenantTransaction } from '@interdomestik/database';
 import { auditLog, notificationDeliveryOutcomes as outcomes } from '@interdomestik/database/schema';
-import { and, desc, eq, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { accessTenant, deliveryRanks, type DeliveryPage } from './delivery-list';
 
@@ -37,7 +37,50 @@ export async function readDeliveryOutcome(tx: TenantTransaction, id: string) {
   return row;
 }
 
+export async function hasHeldActivationResend(
+  tx: TenantTransaction,
+  memberId: string,
+  action: string
+) {
+  const [held] = await tx
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .leftJoin(
+      outcomes,
+      and(
+        eq(outcomes.tenantId, accessTenant),
+        eq(outcomes.kind, 'activation'),
+        eq(outcomes.channel, 'email'),
+        sql`${outcomes.id}::text = ${auditLog.metadata}->>'outcomeId'`
+      )
+    )
+    .where(
+      and(
+        eq(auditLog.tenantId, accessTenant),
+        eq(auditLog.action, action),
+        eq(auditLog.entityType, 'payment_attempt'),
+        sql`${auditLog.metadata}->>'memberId' = ${memberId} and ${auditLog.metadata}->>'outcomeTracked' = 'true'`,
+        or(isNull(outcomes.id), inArray(outcomes.state, ['reserved', 'dispatching', 'unconfirmed']))
+      )
+    )
+    .limit(1);
+  return !!held;
+}
+
 const reservations = new WeakMap<object, Pick<Outcome, 'id' | 'tenantId' | 'createdAt'>>();
+
+export function hasBoundDeliveryReservation(
+  reservation: Identity,
+  binding: Pick<Outcome, 'tenantId' | 'id' | 'kind' | 'channel'>
+): boolean {
+  const proof = reservations.get(reservation);
+  return (
+    proof?.tenantId === binding.tenantId &&
+    proof.id === binding.id &&
+    reservation.kind === binding.kind &&
+    reservation.channel === binding.channel
+  );
+}
 
 export async function reserveDeliveryOutcome(tx: TenantTransaction, identity: Identity) {
   const { id, kind, channel } = identity;
@@ -95,6 +138,34 @@ export async function finishDeliveryOutcome(
   result: Finish,
   leaseToken?: string
 ) {
+  const finished = await updateDeliveryOutcome(tx, id, result, leaseToken);
+  if (!finished) return undefined;
+  const { tenantId, ...outcome } = finished;
+  if (outcome.state !== 'sent') {
+    await tx.insert(auditLog).values({
+      id: randomUUID(),
+      tenantId,
+      action: 'notification.delivery_failed',
+      entityType: 'notification_delivery',
+      entityId: outcome.id,
+      metadata: {
+        kind: outcome.kind,
+        channel: outcome.channel,
+        state: outcome.state,
+        code: outcome.causeCode,
+      },
+    });
+  }
+  return outcome;
+}
+
+// The restricted auth delivery store has no audit-log access.
+export async function updateDeliveryOutcome(
+  tx: TenantTransaction,
+  id: string,
+  result: Finish,
+  leaseToken?: string
+) {
   const [finished] = await tx
     .update(outcomes)
     .set({ state: result.state, causeCode: result.causeCode, finishLease: leaseToken ?? null })
@@ -119,24 +190,7 @@ export async function finishDeliveryOutcome(
       updatedAt: outcomes.updatedAt,
       finishedAt: outcomes.finishedAt,
     });
-  if (!finished) return undefined;
-  const { tenantId, ...outcome } = finished;
-  if (outcome.state !== 'sent') {
-    await tx.insert(auditLog).values({
-      id: randomUUID(),
-      tenantId,
-      action: 'notification.delivery_failed',
-      entityType: 'notification_delivery',
-      entityId: outcome.id,
-      metadata: {
-        kind: outcome.kind,
-        channel: outcome.channel,
-        state: outcome.state,
-        code: outcome.causeCode,
-      },
-    });
-  }
-  return outcome;
+  return finished;
 }
 
 export async function projectDeliveryOutcomes(tx: TenantTransaction, page: DeliveryPage) {

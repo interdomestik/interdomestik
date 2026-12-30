@@ -1,12 +1,6 @@
 // PG17.12, isolated pilot lane. Mount the application handlers and the production Drizzle adapter.
-import { sql } from '@interdomestik/database';
-import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
-import { randomUUID } from 'node:crypto';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GET, POST } from '@/app/api/auth/[...all]/route';
-import { GET as preferences } from '@/app/api/settings/notifications/route';
 import {
+  mail,
   signIn,
   verify,
   reset,
@@ -17,6 +11,13 @@ import {
   assertReaderOutage,
   assertOtpRedeemDenied,
 } from './member-sign-in-fence.contract-test-support';
+import { sql } from '@interdomestik/database';
+import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { randomUUID } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { GET, POST } from '@/app/api/auth/[...all]/route';
+import { GET as preferences } from '@/app/api/settings/notifications/route';
 import {
   cleanupContractRows,
   cookieHeaderFrom,
@@ -39,26 +40,12 @@ vi.hoisted(() => {
   if (process.env.REQUIRE_PILOT_IDENTITY_CONTRACT === '1') vi.stubEnv('DB_MAX_CONNECTIONS', '1');
 });
 
-const mail = vi.hoisted(() => ({
-  after: [] as Array<() => unknown>,
-  otp: vi.fn<(email: string, code: string) => Promise<{ success: boolean }>>(),
-  reset: vi.fn<(email: string, url: string) => Promise<void>>(),
-}));
 vi.mock('./config', () => ({
   authConfig: {
     baseURL: 'http://ida.localhost:3000',
     secret: 'isolated-sign-in-fence-contract-only',
     rateLimit: { enabled: false },
   },
-}));
-vi.mock('next/server', async importOriginal => ({
-  ...(await importOriginal<typeof import('next/server')>()),
-  after: (fn: () => unknown) => mail.after.push(fn),
-}));
-vi.mock('@/lib/email', () => ({
-  normalizeSignInOtpLocale: () => 'en',
-  sendSignInOtpEmail: mail.otp,
-  sendPasswordResetEmail: mail.reset,
 }));
 vi.mock('@/lib/rate-limit', () => ({ enforceRateLimit: () => Promise.resolve(null) }));
 vi.mock('@/lib/rate-limit-otp', () => ({ enforceOtpRateLimits: () => Promise.resolve(null) }));

@@ -13,6 +13,7 @@ import { isMemberEmailConflictError } from '@interdomestik/domain-leads/member-e
 import { ProtectedActionContext } from '@/lib/safe-action';
 import { actionFailure } from '@/lib/safe-action.failure';
 import { finishCashMail, scheduleCashMail } from './cash-mail';
+import { reserveConversionInvite } from './activation-invite-outcome';
 
 type PendingFulfillment = {
   fulfillment: 'pending';
@@ -99,7 +100,7 @@ export async function verifyCashAttemptCore(
         admission: { kind: 'verified_cash', attemptId },
       });
       if (conversionResult) {
-        return await inviteConvertedMember(conversionResult, tenantId);
+        return await inviteConvertedMember(conversionResult, tenantId, authority, attemptId);
       }
     } catch (error) {
       return { ...txResult, ...pendingFulfillment(txResult.leadId, error) };
@@ -167,20 +168,11 @@ async function convertedLastDay(
 
 async function inviteConvertedMember(
   conversionResult: Pick<ConvertLeadResult, 'email' | 'userId' | 'memberNumber' | 'lastCoveredDay'>,
-  tenantId: string
+  tenantId: string,
+  authority: ProtectedActionContext['authority'],
+  attemptId: string
 ) {
-  // The member is created unverified and invited to set a password (ACQ-2b2, owner decision B).
-  const invite = await sendMemberActivationInvite({
-    email: conversionResult.email,
-    tenantId,
-  });
-  if (!invite.sent && invite.reason !== 'email_suppressed') {
-    console.error('Member activation invite not sent', {
-      userId: conversionResult.userId,
-      reason: invite.reason,
-    });
-  }
-  const unsent = invite.sent || invite.reason !== 'email_suppressed' ? 'pending' : 'skipped';
+  const invite = await deliverConvertedInvite(conversionResult, tenantId, authority, attemptId);
   return {
     success: true,
     status: 'succeeded' as const,
@@ -188,6 +180,29 @@ async function inviteConvertedMember(
     userId: conversionResult.userId,
     // Named in the confirmation: the cash membership ends after this day.
     lastCoveredDay: conversionResult.lastCoveredDay,
-    invite: invite.sent ? ('sent' as const) : unsent,
+    invite,
   };
+}
+
+async function deliverConvertedInvite(
+  member: Pick<ConvertLeadResult, 'email' | 'userId'>,
+  tenantId: string,
+  authority: ProtectedActionContext['authority'],
+  attemptId: string
+): Promise<'sent' | 'pending' | 'skipped'> {
+  try {
+    const delivery = await reserveConversionInvite(authority, attemptId, {
+      tenantId,
+      email: member.email,
+      subject: member.userId,
+    });
+    if (!delivery) return 'pending';
+    const invite = await sendMemberActivationInvite({ email: member.email, tenantId, delivery });
+    if (invite.sent) return 'sent';
+    if (invite.reason === 'email_suppressed') return 'skipped';
+    console.error('Member activation invite not sent', { reason: invite.reason });
+  } catch {
+    console.error('Member activation invite not sent', { reason: 'outcome_unavailable' });
+  }
+  return 'pending';
 }

@@ -1,5 +1,6 @@
 import { auth } from '@/lib/auth';
 import { recordValue } from '@/lib/auth/authority-fields';
+import { withSignInMailBinding } from '@/lib/auth/mail-delivery-binding';
 import { lookupNeutralOtpAccountByEmail } from '@/lib/auth/tenant-lookup';
 import { enforceOtpRateLimits } from '@/lib/rate-limit-otp';
 import { isPublicIntakeOpenForTenant } from '@/lib/tenant/public-intake-admission';
@@ -96,7 +97,9 @@ export async function handleNeutralOtpPost(args: {
     if (kind === 'verify' || !(await isPublicIntakeOpenForTenant(tenantId))) {
       return refuseNeutralOtpAccount(kind);
     }
-    return handler(sanitizedRequest({ request, body, email, kind, tenantId }));
+    return withSignInMailBinding({ tenantId, subject: null, email }, () =>
+      handler(sanitizedRequest({ request, body, email, kind, tenantId }))
+    );
   }
   if (
     account.tenantId !== tenantId ||
@@ -106,7 +109,10 @@ export async function handleNeutralOtpPost(args: {
     return refuseNeutralOtpAccount(kind);
   }
 
-  const response = await handler(sanitizedRequest({ request, body, email, kind, tenantId }));
+  const dispatch = () => handler(sanitizedRequest({ request, body, email, kind, tenantId }));
+  const response = await (kind === 'send'
+    ? withSignInMailBinding({ tenantId, subject: account.id, email }, dispatch)
+    : dispatch());
   if (kind === 'send' || !response.ok) return response;
   const guarded = await protectNeutralOtpSession({
     getSession: auth.api.getSession,
