@@ -89,6 +89,9 @@ describe('prepareNotificationDelivery', () => {
       expect(result.rendered.text).toContain(body.trim());
       expect(result.rendered.html).toContain(body.trim());
       expect(result.rendered.html).toContain(`<html lang="mk">`);
+      expect(result.rendered.html).toContain(
+        `https://example.test/mk/${staff ? 'staff' : 'member'}/claims/`
+      );
       expect(new PgDialect().sqlToQuery(h.where.mock.calls[3][0]).params).toEqual([
         'tenant_ks',
         row.recipientUserId,
