@@ -1,7 +1,3 @@
-import 'next/dist/server/node-environment-baseline';
-import { actionAsyncStorage } from 'next/dist/server/app-render/action-async-storage.external';
-import { workUnitAsyncStorage } from 'next/dist/server/app-render/work-unit-async-storage.external';
-import { createRequestStore } from 'next/dist/server/async-storage/request-store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { subscriptionClosedFailure } from '@/actions/subscription/paddle-closed';
@@ -37,8 +33,11 @@ const resolve = async (params: Partial<Params> = {}) => {
     messages: { of: string };
   }>;
   const { locale, messages } = await config({
-    requestLocale: Promise.resolve(undefined),
-    ...params,
+    locale: params.locale,
+    get requestLocale() {
+      // Model next-intl's lazy header lookup when no locale was recorded.
+      return params.requestLocale ?? hoisted.headers().then(() => undefined);
+    },
   });
   expect(messages.of).toBe(locale);
   return locale;
@@ -52,10 +51,12 @@ describe('request locale', () => {
 
   it("takes the route's locale before setRequestLocale has recorded one", async () => {
     await expect(resolve()).resolves.toBe('mk');
+    expect(hoisted.headers).not.toHaveBeenCalled();
   });
 
-  it('lets a caller name another locale', async () => {
+  it('uses the explicit locale from a localized not-found page without reading headers', async () => {
     await expect(resolve({ locale: 'en' })).resolves.toBe('en');
+    expect(hoisted.headers).not.toHaveBeenCalled();
   });
 
   it('uses the recorded locale where there are no root parameters', async () => {
@@ -69,11 +70,24 @@ describe('request locale', () => {
     await expect(resolve({ locale: 'mk' })).resolves.toBe('mk');
   });
 
-  it('falls back to the default for an unknown or absent locale', async () => {
+  it('falls back to the default for an unknown route locale', async () => {
     hoisted.routeLocale.mockResolvedValue('xx');
     await expect(resolve()).resolves.toBe('sq');
+  });
+
+  it('keeps the default when a prerender has no locale and reads empty headers', async () => {
     hoisted.routeLocale.mockResolvedValue(undefined);
     await expect(resolve()).resolves.toBe('sq');
+  });
+
+  it('preserves a prerender interruption from next-intl before trying the action hint', async () => {
+    const interruption = Object.assign(new Error('Dynamic server usage'), {
+      digest: 'DYNAMIC_SERVER_USAGE',
+    });
+    hoisted.routeLocale.mockResolvedValue(undefined);
+    hoisted.headers.mockRejectedValueOnce(interruption);
+    await expect(resolve()).rejects.toBe(interruption);
+    expect(hoisted.headers).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -84,35 +98,13 @@ describe('action page locale', () => {
     const headers = new Headers({
       host: 'pilot.example.test',
       origin,
-      'x-forwarded-proto': 'https',
+      'next-action': 'action-header',
       'next-url': '/sq/other-page',
       ...overrides,
     });
     if (referer !== null) headers.set('referer', referer);
     hoisted.headers.mockResolvedValue(headers);
   }
-
-  function runAction<T>(callback: () => T, phase: 'action' | 'render' = 'action') {
-    const request = createRequestStore({
-      phase,
-      headers: new Headers(),
-      onUpdateCookies: undefined,
-      url: { pathname: '/' },
-      rootParams: {},
-      implicitTags: { tags: [], expirationsByCacheKind: new Map() },
-      resumeDataCache: null,
-      previewProps: undefined,
-      isHmrRefresh: false,
-      serverComponentsHmrCache: undefined,
-      hmrRefreshHash: undefined,
-      stagedFallbackParams: null,
-    });
-    return actionAsyncStorage.run({ isAction: true }, () =>
-      workUnitAsyncStorage.run(request, callback)
-    );
-  }
-
-  const action = (params?: Partial<Params>) => runAction(() => resolve(params));
 
   beforeEach(() => {
     hoisted.routeLocale.mockReset().mockRejectedValue(new Error('used inside a Server Action'));
@@ -135,7 +127,7 @@ describe('action page locale', () => {
     ['empty first segment', `${origin}//mk`, 'sq'],
   ])('resolves %s', async (_label, referer, expected) => {
     setHeaders(referer);
-    await expect(action()).resolves.toBe(expected);
+    await expect(resolve()).resolves.toBe(expected);
   });
 
   it.each([
@@ -152,7 +144,7 @@ describe('action page locale', () => {
         namespace,
       });
     });
-    await expect(runAction(subscriptionClosedFailure)).resolves.toEqual({
+    await expect(subscriptionClosedFailure()).resolves.toEqual({
       success: false,
       code: 'CLOSED',
       error,
@@ -161,27 +153,30 @@ describe('action page locale', () => {
 
   it('requires the origin and request host to agree with the referrer', async () => {
     setHeaders(`${origin}/mk`, { origin: 'https://other.example.test' });
-    await expect(action()).resolves.toBe('sq');
+    await expect(resolve()).resolves.toBe('sq');
     setHeaders(`${origin}/mk`, { host: 'other.example.test' });
-    await expect(action()).resolves.toBe('sq');
+    await expect(resolve()).resolves.toBe('sq');
   });
 
   it('prefers caller, route and recorded locales to the page hint', async () => {
     setHeaders(`${origin}/mk`);
-    await expect(action({ locale: 'en' })).resolves.toBe('en');
-    await expect(action({ requestLocale: Promise.resolve('sr') })).resolves.toBe('sr');
+    await expect(resolve({ locale: 'en' })).resolves.toBe('en');
+    await expect(resolve({ requestLocale: Promise.resolve('sr') })).resolves.toBe('sr');
     hoisted.routeLocale.mockResolvedValue('sq');
-    await expect(action({ requestLocale: Promise.resolve('sr') })).resolves.toBe('sq');
+    await expect(resolve({ requestLocale: Promise.resolve('sr') })).resolves.toBe('sq');
     expect(hoisted.headers).not.toHaveBeenCalled();
   });
 
-  it('ignores a referrer in route handlers and outside actions', async () => {
-    setHeaders(`${origin}/mk`, { 'next-action': 'action-header' });
-    await expect(
-      runAction(() => actionAsyncStorage.run({ isAppRoute: true, isAction: true }, () => resolve()))
-    ).resolves.toBe('sq');
-    await expect(runAction(() => resolve(), 'render')).resolves.toBe('sq');
+  it('keeps the route handler default without a next-action header', async () => {
+    hoisted.routeLocale.mockRejectedValue(new Error('used inside a Route Handler'));
+    hoisted.headers.mockResolvedValue(
+      new Headers({ referer: `${origin}/mk`, origin, host: 'pilot.example.test' })
+    );
     await expect(resolve()).resolves.toBe('sq');
-    expect(hoisted.headers).not.toHaveBeenCalled();
+  });
+
+  it('ignores an empty next-action header', async () => {
+    setHeaders(`${origin}/mk`, { 'next-action': '' });
+    await expect(resolve()).resolves.toBe('sq');
   });
 });
