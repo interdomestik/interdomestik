@@ -49,7 +49,7 @@ export const run = (id: string, more: Row): Named => [
 
 const policyId = 'withheld-copy-policy';
 const policyPath = `pii/tenants/${tenant}/policies/${neighbour.user}/withheld-policy-path.pdf`;
-const casePath = `pii/tenants/${tenant}/claims/${subject.case}/withheld-case-path.pdf`;
+export const withheldCasePath = `pii/tenants/${tenant}/claims/${subject.case}/withheld-case-path.pdf`;
 const claimFileName = 'withheld-claim-filename.pdf';
 const documentId = 'withheld-document-filename';
 const policyProvider = 'withheld-policy-provider';
@@ -67,13 +67,13 @@ export async function addWithheldCopyRows({ admin }: Bench) {
         access_tenant_id: tenant,
         claim_id: subject.case,
         name: claimFileName,
-        file_path: casePath,
+        file_path: withheldCasePath,
         file_type: 'application/pdf',
         file_size: 10,
         uploaded_by: staff,
       },
     ],
-    attachment(documentId, 'claim', subject.case, casePath),
+    attachment(documentId, 'claim', subject.case, withheldCasePath),
     [
       'policies',
       {
@@ -106,7 +106,7 @@ export function assertWithheldCopy(rows: CopyPart[], review: readonly Line[]) {
   for (const value of [
     claimFileName,
     `${documentId}.pdf`,
-    casePath,
+    withheldCasePath,
     policyPath,
     policyProvider,
     policyNumber,

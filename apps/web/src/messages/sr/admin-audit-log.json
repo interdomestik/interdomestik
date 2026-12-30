@@ -128,6 +128,7 @@
         "pilot_trigger_case_refusals_over_limit": "Odbijeni pristupi predmetima prešli su granicu",
         "pilot_trigger_sale_while_closed": "Otkrivena je prodaja dok je prodaja bila zatvorena",
         "privacy_data_deletion_requested": "Zatraženo je brisanje podataka",
+        "privacy_export_executed": "Kopija podataka je izdata",
         "privacy_legal_document_accepted": "Pravni dokument je prihvaćen",
         "push_sent": "Push obaveštenje je poslato",
         "push_subscription_delete": "Push obaveštenja su isključena",

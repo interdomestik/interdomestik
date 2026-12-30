@@ -4,6 +4,7 @@ import {
   privacyOwner,
   privacyOwnerRoutines,
 } from '../../src/release-privacy-owner-pins';
+import { compareNames } from '../e2e-runtime-role-inbound-acl.fixture';
 import { productRights } from './privacy-copy-catalog.grants';
 import type { ScratchClient } from './scratch-database';
 
@@ -108,7 +109,8 @@ const grant = (
   privilege: string,
   role: string = privacyOwner
 ): Grant => ({ role, tab, col, privilege, grantable: false });
-const serialize = (facts: readonly object[]) => facts.map(row => JSON.stringify(row)).sort();
+const serialize = (facts: readonly object[]) =>
+  facts.map(row => JSON.stringify(row)).sort(compareNames);
 
 function expectedGrants(before: readonly Grant[]) {
   const result = before.filter(
@@ -143,7 +145,7 @@ function expectedGrants(before: readonly Grant[]) {
     for (const col of columns.split(',')) result.push(grant(tab, col, 'SELECT'));
     result.push(grant(tab, lock, 'UPDATE'));
   }
-  return [...new Set(serialize(result))].sort();
+  return [...new Set(serialize(result))];
 }
 
 function provePolicies(before: Catalog['policies'], after: Catalog['policies']) {
@@ -177,13 +179,16 @@ function provePolicies(before: Catalog['policies'], after: Catalog['policies']) 
       added
         .filter(row => row.tab === tab && row.cmd === 'w')
         .map(row => row.permissive)
-        .sort(),
+        .sort((left, right) => Number(left) - Number(right)),
       [false, true],
       `lock policy pair for ${tab}`
     );
   }
   const inserts = added.filter(row => row.tab === 'audit_log' && row.cmd === 'a');
-  assert.deepEqual(inserts.map(row => row.permissive).sort(), [false, true]);
+  assert.deepEqual(
+    inserts.map(row => row.permissive).sort((left, right) => Number(left) - Number(right)),
+    [false, true]
+  );
   assert.equal(inserts[0].check, inserts[1].check);
   assert.ok(added.some(row => row.tab === 'audit_log' && row.cmd === 'r' && !row.permissive));
   const commands = new Set(added.filter(row => row.tab === confirmations).map(row => row.cmd));

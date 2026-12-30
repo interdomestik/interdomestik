@@ -128,6 +128,7 @@
         "pilot_trigger_case_refusals_over_limit": "Одбиените пристапи ја надминаа границата",
         "pilot_trigger_sale_while_closed": "Откриена е продажба за време на затворањето",
         "privacy_data_deletion_requested": "Побарано е бришење на податоците",
+        "privacy_export_executed": "Копијата од податоците е изготвена",
         "privacy_legal_document_accepted": "Правниот документ е прифатен",
         "push_sent": "Известувањето до уредот е испратено",
         "push_subscription_delete": "Известувањата до уредот се исклучени",

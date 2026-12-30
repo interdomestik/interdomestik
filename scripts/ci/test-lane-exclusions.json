@@ -336,6 +336,12 @@
     "removeWhen": "A lane provides a disposable PostgreSQL 16 cluster."
   },
   {
+    "file": "packages/database/test/privacy-request-log.test.ts",
+    "reason": "The lead runs this standalone proof on disposable PostgreSQL 17.12 with logging_collector=on and access to read the server log.",
+    "owner": "Privacy",
+    "removeWhen": "A hosted lane provisions the collector and executes the proof."
+  },
+  {
     "file": "packages/domain-membership-billing/test/exchange-rates-upgrade.test.ts",
     "reason": "Needs an old checkout and a database of its own. The release candidate workflow runs it through scripts/ci/rc-wp07-legacy-upgrade.sh; no pull request or nightly lane does.",
     "owner": "Database",

@@ -22,9 +22,6 @@ import { privacyCall } from './privacy-request-call.fixture';
 import { rejectsOpenTransactions } from './privacy-request-approval.proofs';
 import { proveBothSteps } from './privacy-request-order.proofs';
 import { provePrivacyDeadlocks, provePrivacyProtocol } from './privacy-request-protocol.proofs';
-import { provePrivacyServerLog } from './privacy-request-log.proofs';
-
-test('the privacy challenge and bound values stay out of the server log', provePrivacyServerLog);
 
 const pointOf = (lines: readonly Line[]) =>
   lines.find(

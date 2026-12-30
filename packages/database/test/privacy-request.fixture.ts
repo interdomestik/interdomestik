@@ -211,7 +211,7 @@ async function withLogin(
       await admin.unsafe(
         `grant interdomestik_privacy_${capability} to ${quoteIdentifier(role)} with inherit true, set false`
       );
-      for (const setting of [
+      const settings = [
         'log_parameter_max_length = 0',
         'log_parameter_max_length_on_error = 0',
         'log_min_messages = warning',
@@ -224,9 +224,10 @@ async function withLogin(
         'debug_print_rewritten = off',
         'debug_print_plan = off',
         'track_activities = off',
-      ]) {
+      ];
+      await runSequentially(settings, async setting => {
         await admin.unsafe(`alter role ${quoteIdentifier(role)} set ${setting}`);
-      }
+      });
       const commandConnection: CommandConnection = (onNotice, run) =>
         withDisposableClient(
           login.toString(),

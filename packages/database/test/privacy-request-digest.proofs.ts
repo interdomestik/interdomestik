@@ -9,7 +9,7 @@ import {
   record,
   type ChallengeRequest,
 } from './privacy-request-challenge.proofs';
-import { addWithheldCopyRows, attachment } from './privacy-request-rows.fixture';
+import { addWithheldCopyRows, run, withheldCasePath } from './privacy-request-rows.fixture';
 import {
   add,
   countOf,
@@ -20,7 +20,7 @@ import {
   type Bench,
   type Line,
 } from './privacy-request.fixture';
-import { subject, tenant } from './privacy-rights.fixture';
+import { neighbour, subject, tenant } from './privacy-rights.fixture';
 
 export function reviewDigestOf(lines: readonly Line[]) {
   const value = lines.find(line => line.item === 'open_point')?.facts?.reviewDigest;
@@ -79,12 +79,11 @@ const changes: ReadonlyArray<readonly [string, (bench: Bench) => Promise<unknown
     ({ admin }) =>
       add(
         admin,
-        attachment(
-          'new-holder',
-          'member',
-          'different-account',
-          `pii/tenants/${tenant}/claims/${subject.case}/withheld-case-path.pdf`
-        )
+        run('new-holder', {
+          entity_type: 'policy',
+          entity_id: `${neighbour.user}-policy`,
+          request_json: { fileUrl: withheldCasePath },
+        })
       ),
   ],
 ];

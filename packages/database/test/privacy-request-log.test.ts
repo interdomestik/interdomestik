@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { TestContext } from 'node:test';
+import test from 'node:test';
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
@@ -167,14 +167,14 @@ async function unsafeLoggingStopsBeforeBinding(bench: Bench) {
   await assertNoReceipt(bench.admin, request.number);
 }
 
-export async function provePrivacyServerLog(t: TestContext) {
+test('the privacy challenge and bound values stay out of the server log', async t => {
+  assert.ok(
+    process.env.DATABASE_URL,
+    'The privacy server-log proof requires a disposable database'
+  );
   await withPrivacyBench(t, 'privacy_server_log', async bench => {
     const [{ active }] = await bench.admin<{ active: boolean }[]>`
       select pg_current_logfile() is not null as active`;
-    if (!active && process.env.REQUIRE_PRIVACY_SERVER_LOG !== '1') {
-      t.skip('Requires the disposable PostgreSQL server log collector');
-      return;
-    }
     assert.equal(active, true, 'Enable the log collector for the privacy server-log proof');
     await bench.admin`set log_statement = 'all'`;
     try {
@@ -191,4 +191,4 @@ export async function provePrivacyServerLog(t: TestContext) {
       await bench.admin`reset log_statement`;
     }
   });
-}
+});

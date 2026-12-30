@@ -128,6 +128,7 @@
         "pilot_trigger_case_refusals_over_limit": "Refuzimet e qasjes kaluan kufirin",
         "pilot_trigger_sale_while_closed": "U zbulua shitje gjatë mbylljes",
         "privacy_data_deletion_requested": "U kërkua fshirja e të dhënave",
+        "privacy_export_executed": "Kopja e të dhënave u nxor",
         "privacy_legal_document_accepted": "Dokumenti ligjor u pranua",
         "push_sent": "Njoftimi në pajisje u dërgua",
         "push_subscription_delete": "Njoftimet në pajisje u çaktivizuan",

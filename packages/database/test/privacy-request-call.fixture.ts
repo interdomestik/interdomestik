@@ -110,7 +110,11 @@ export function fixedPrivacyQuery(command: unknown) {
 }
 
 export function confirmationArray(values: string[]) {
-  return `{${values.map(value => `"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`).join(',')}}`;
+  const quoted = values.map(value => {
+    const escaped = value.replaceAll(/["\\]/gu, String.raw`\$&`);
+    return `"${escaped}"`;
+  });
+  return `{${quoted.join(',')}}`;
 }
 
 /** A fresh direct connection per invocation. Only the fixed final SELECT uses the simple protocol. */
