@@ -9,10 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('next/server', () => ({
-  after: (callback: () => Promise<void> | void) => {
-    mocks.callbacks.push(callback);
-    mocks.after(callback);
-  },
+  after: mocks.after,
 }));
 vi.mock('better-auth/plugins/email-otp', () => ({ emailOTP: mocks.emailOTP }));
 vi.mock('../email', () => ({
@@ -45,6 +42,9 @@ describe('IDA-UI03a0b2 deferred OTP provider', () => {
     vi.clearAllMocks();
     vi.stubEnv('OTP_CONTENT_FREE_LOGGING', '1');
     mocks.callbacks.length = 0;
+    mocks.after.mockImplementation((callback: () => Promise<void> | void) => {
+      mocks.callbacks.push(callback);
+    });
     mocks.send.mockResolvedValue({ success: true });
   });
 
@@ -104,6 +104,33 @@ describe('IDA-UI03a0b2 deferred OTP provider', () => {
     expect(serialized).not.toContain('654321');
     expect(serialized).not.toContain('RAW_PROVIDER_SECRET');
     error.mockRestore();
+  });
+
+  it('never sends or normalizes language if the platform drops the delivery task', async () => {
+    mocks.after.mockImplementationOnce(() => {});
+    await expect(
+      plugin().sendVerificationOTP({
+        email: 'registered@example.com',
+        otp: '123456',
+        type: 'sign-in',
+      })
+    ).resolves.toBeUndefined();
+    expect(mocks.after).toHaveBeenCalledOnce();
+    expect(mocks.callbacks).toHaveLength(0);
+    expect(mocks.normalize).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it('does not register a delivery for an email-verification callback', async () => {
+    await expect(
+      plugin().sendVerificationOTP({
+        email: 'registered@example.com',
+        otp: '123456',
+        type: 'email-verification',
+      })
+    ).resolves.toBeUndefined();
+    expect(mocks.after).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
   });
 
   it('captures only the locale scalar before after, then normalizes it during delivery', async () => {

@@ -43,6 +43,10 @@ The tenant enters from the host (`lib/proxy-resolve.ts` into `proxy-logic.ts:9`)
 
 Live: password sign-in, e-mailed code sign-in, password reset as the activation path for imported members (`docs/engineering/DIRECTION.md:419`), the proxy gate and the country-host redirect to the one door (`proxy-logic.ts:11-17`, WP-19). Conditional: social sign-in — `lib/auth/social-providers.ts` is wired when `GITHUB_CLIENT_ID`/`SECRET` are present (`providers.ts:38-39,89-90`); whether a deployment sets them is not visible from the code, and WP-10 requires production to refuse those two variables (`docs/engineering/DIRECTION.md:269`, line 3).
 
+Public password-reset issuance awaits the current-mailbox release before registering the deferred mail task. The neutral sign-in code reply follows Better Auth issuance, including code rotation. The delivery task can run after the reply. The two different-email recovery actions await delivery and proof activation or cleanup before replying.
+
+The internal activation invite awaits the reset request. Its `sent` result represents a completed request for a reset link. The resend action uses the audited per-attempt cooldown.
+
 ## Tests to run
 
 `apps/web/src/lib/auth/` holds 20 colocated test files (`config.test.ts`, `providers.test.ts`, `auth-request-authority.test.ts`, three contract tests for the different-e-mail recovery, …) and `lib/` holds 8 proxy tests (`proxy-logic.test.ts`, `proxy-gate.test.ts`, `proxy-secure.test.ts`, `proxy-front-door.test.ts`, `proxy-session-state.test.ts`, `proxy-resolve.test.ts`, `proxy-logic.csp-nonce.test.ts`, `proxy-live-login-cutover.test.ts`) — recounted in R3. They run under the web app's unit test script; it runs in CI inside the coverage step, with `shared-auth`'s `test:unit`: `.github/workflows/ci.yml:138` (`pnpm coverage:gate`, whose `test:coverage` runs the web suite, `shared-auth` and every `domain-*` package, `package.json:86-87`; the step is skipped when coverage is reused, `ci.yml:137`). `packages/shared-auth/package.json:12-15`: `test:unit` (vitest), `type-check`.

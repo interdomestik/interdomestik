@@ -10,6 +10,8 @@ Before 0133 and before any application rollback, close and drain dispatch, the f
 
 Cash decisions reserve their email outcomes in the decision transaction and render with the recipient's stored locale. Needs-info uses the restricted payment notice catalogue. Rejection mail requires its existing inbox write to succeed. A failed prerequisite is recorded as `preparation_failed` on the email outcome. The shared finish writes one system audit in the caller's transaction when it stores a failed, skipped or unconfirmed outcome. Clock projections are read-only. The first stored `schedule_expired` or `finish_missing` end uses the same audit path.
 
+Migration 0133 permits email rows for `password_reset`, `sign_in_code` and `activation`. A separate email-verification kind is outside its kind constraint. The authentication senders do not currently use this store. Public reset and sign-in code mail run in their existing deferred tasks. The two recovery sends use the validated action locale and complete before their action replies.
+
 The package handles messages, notifications, and email and Web Push delivery.
 
 ## WP-11 preparation

@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // The real Better Auth handler with our reset callback and our mail module; only the platform's
 // `after`, the mailbox check and the mail transport are replaced.
 const mocks = vi.hoisted(() => ({
+  register: vi.fn<(callback: () => Promise<void>) => void>(),
   deferred: [] as Array<() => Promise<void>>,
   release: vi.fn(),
   send: vi.fn(),
 }));
 
 vi.mock('next/server', () => ({
-  after: (callback: () => Promise<void>) => mocks.deferred.push(callback),
+  after: mocks.register,
 }));
 vi.mock('./different-email-recovery-store', () => ({ releaseResetMailIfCurrent: mocks.release }));
 vi.mock('@interdomestik/domain-communications/email', () => ({
@@ -22,6 +23,13 @@ import { withResetMailAfterAnswer } from './reset-mail-timing';
 
 const ORIGIN = 'http://ida.localhost:3000';
 const KNOWN = 'member@example.test';
+const neutralReply = {
+  status: 200,
+  body: {
+    status: true,
+    message: 'If this email exists in our system, check your email for the reset link',
+  },
+};
 
 async function requestReset(email: string) {
   const { auth } = await getTestInstance(
@@ -52,6 +60,9 @@ describe('reset mail after the answer', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.deferred.length = 0;
+    mocks.register.mockImplementation(callback => {
+      mocks.deferred.push(callback);
+    });
     mocks.release.mockResolvedValue(true);
     mocks.send.mockResolvedValue({ success: true, id: 'mail' });
   });
@@ -65,6 +76,7 @@ describe('reset mail after the answer', () => {
     );
     const known = await requestReset(KNOWN);
     expect(known.status).toBe(200);
+    expect(known).toEqual(neutralReply);
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.deferred).toHaveLength(1);
 
@@ -73,12 +85,64 @@ describe('reset mail after the answer', () => {
       KNOWN,
       expect.stringContaining('/api/auth/reset-password/')
     );
+    const mailedUrl: unknown = mocks.send.mock.calls[0]?.[1];
+    if (typeof mailedUrl !== 'string') throw new Error('Reset mail did not contain a link');
+    const link = new URL(mailedUrl);
+    expect(link.origin).toBe(ORIGIN);
+    expect(link.searchParams.get('callbackURL')).toBe('/sq/reset-password');
     finish();
     await sending;
 
     expect(await requestReset('nobody@example.test')).toEqual(known);
     expect(mocks.deferred).toHaveLength(1);
   });
+
+  it('waits for the exact-mailbox release before registering delivery and answering', async () => {
+    let release = (_current: boolean) => {};
+    let entered = () => {};
+    const atRelease = new Promise<void>(resolve => {
+      entered = resolve;
+    });
+    mocks.release.mockImplementationOnce(
+      () =>
+        new Promise<boolean>(resolve => {
+          release = resolve;
+          entered();
+        })
+    );
+    let answered = false;
+    const reply = requestReset(KNOWN).then(value => {
+      answered = true;
+      return value;
+    });
+    try {
+      await Promise.race([reply, atRelease]);
+      await new Promise<void>(resolve => setImmediate(resolve));
+      expect(mocks.release).toHaveBeenCalledWith(expect.any(String), expect.any(String), KNOWN);
+      expect(answered).toBe(false);
+      expect(mocks.register).not.toHaveBeenCalled();
+      expect(mocks.send).not.toHaveBeenCalled();
+    } finally {
+      release(true);
+      await reply;
+    }
+    expect(await reply).toEqual(neutralReply);
+    expect(mocks.deferred).toHaveLength(1);
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it.each(['registration refused', 'task dropped'])(
+    'keeps the neutral reply and never sends when the %s',
+    async failure => {
+      mocks.register.mockImplementationOnce(() => {
+        if (failure === 'registration refused') throw new Error('Synthetic registration failure');
+      });
+      expect(await requestReset(KNOWN)).toEqual(neutralReply);
+      expect(mocks.register).toHaveBeenCalledOnce();
+      expect(mocks.deferred).toHaveLength(0);
+      expect(mocks.send).not.toHaveBeenCalled();
+    }
+  );
 
   it('neither sends nor schedules a link for a mailbox the account no longer uses', async () => {
     mocks.release.mockResolvedValue(false);

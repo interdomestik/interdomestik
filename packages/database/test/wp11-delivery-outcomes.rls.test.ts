@@ -24,6 +24,7 @@ import {
 import { proveClosedDeliveryCodes } from './wp11-delivery-proof-codes.proof';
 import { proveClaimDeliveryAudits } from './wp11-delivery-outcomes-claim.proof';
 import { proveLateOutcomeAuthorization } from './wp11-late-outcome-authorization.proof';
+import { withOutcomeRuntime } from './wp11-outcome-runtime.proof';
 import {
   restricted,
   runtimeRole,
@@ -106,6 +107,66 @@ async function proveE2eReservation(tx: TransactionSql, role: string) {
   return id;
 }
 
+async function proveAuthOutcomeHold(kind: 'activation' | 'sign_in_code') {
+  const { authorizeDeliveryOutcome, finishDeliveryOutcome, reserveDeliveryOutcome } =
+    await import('../../domain-communications/src/notification-deliveries/outcomes');
+  const input = { id: randomUUID(), kind, channel: 'email' } as const;
+  const deadline = '2099-01-01T00:00:00Z';
+  const initial = await withOutcomeRuntime(home, tx => reserveDeliveryOutcome(tx, input));
+  assert.ok(initial.inserted);
+
+  await assert.rejects(
+    withOutcomeRuntime(home, tx => authorizeDeliveryOutcome(tx, input, deadline)),
+    /Missing delivery reservation/u
+  );
+  assert.equal(
+    await withOutcomeRuntime(foreign, tx =>
+      authorizeDeliveryOutcome(tx, initial.reservation, deadline)
+    ),
+    undefined
+  );
+  const lease = await withOutcomeRuntime(home, tx =>
+    authorizeDeliveryOutcome(tx, initial.reservation, deadline)
+  );
+  assert.ok(lease);
+  const held = await withOutcomeRuntime(home, tx =>
+    finishDeliveryOutcome(
+      tx,
+      input.id,
+      { state: 'unconfirmed', causeCode: 'acceptance_unknown' },
+      lease.leaseToken
+    )
+  );
+  assert.ok(held);
+  assert.equal(held.state, 'unconfirmed');
+  assert.equal(held.causeCode, 'acceptance_unknown');
+  assert.equal(held.attempts, 1);
+  assert.deepEqual(await withOutcomeRuntime(home, tx => reserveDeliveryOutcome(tx, input)), {
+    inserted: false,
+    outcome: held,
+  });
+  assert.equal(
+    await withOutcomeRuntime(home, tx =>
+      authorizeDeliveryOutcome(tx, initial.reservation, deadline)
+    ),
+    undefined
+  );
+}
+
+async function proveVerificationKindDenied(admin: Sql) {
+  await assert.rejects(
+    restricted(
+      admin,
+      home,
+      tx => tx`
+      insert into public.notification_delivery_outcomes (tenant_id, id, kind, channel)
+      values (${home}, ${randomUUID()}, 'email_verification', 'email')
+    `
+    ),
+    { code: '23514', constraint_name: 'notification_delivery_outcomes_kind_ck' }
+  );
+}
+
 test('WP-11 outcome rights, privacy classification and exact lease under PostgreSQL', async t => {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
@@ -123,12 +184,14 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
       await proveCutoverCount(admin);
       await proveLegacyHold(admin, admin, outcomeJournal, true);
       await proveRights((tenant, work) => restricted(admin, tenant, work));
+      await proveVerificationKindDenied(admin);
       await withNotificationRuntime(admin, async () => {
         await proveOutcomeCommands(admin);
         await proveLateOutcomeAuthorization(admin);
         await proveClaimDeliveryAudits(admin);
         await proveClosedDeliveryCodes(admin);
         await proveCashMail(admin);
+        await runSequentially(['activation', 'sign_in_code'] as const, proveAuthOutcomeHold);
       });
       await proveMapAndWrongRole(admin);
       await withE2eRuntimeGrants(admin, async e2e => {
