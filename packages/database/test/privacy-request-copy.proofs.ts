@@ -4,7 +4,7 @@ import type { TestContext } from 'node:test';
 import { runSequentially } from './in-order';
 import { assertNoReceipt } from './privacy-request-approval.proofs';
 import { finishClearedCommand } from './privacy-request-challenge.proofs';
-import { assertReceipt, reviewDigestOf } from './privacy-request-digest.proofs';
+import { assertReceipt, reviewDigestOf, rowConfirmation } from './privacy-request-digest.proofs';
 import {
   addWithheldCopyRows,
   attachment,
@@ -14,7 +14,6 @@ import {
 import {
   add,
   countOf,
-  digest,
   openAndReview,
   other,
   withPrivacyBench,
@@ -135,9 +134,7 @@ async function copyLeadPayments(bench: Bench, confirm: boolean) {
   const { number, lines } = await openAndReview(bench);
   assert.equal(countOf(lines, 'other_account', 'member_leads'), 1);
   const reviewDigest = reviewDigestOf(lines);
-  const key = JSON.stringify(['member_leads', [pendingLead]]).replace(',', ', ');
-  const hash = digest(`["wp13c-row-v2", ${JSON.stringify(key)}, "${reviewDigest}"]`);
-  const confirmations = confirm ? [JSON.stringify(['row', key, hash])] : [];
+  const confirmations = confirm ? [rowConfirmation('member_leads', pendingLead, reviewDigest)] : [];
   const request = {
     number,
     email: subject.email,

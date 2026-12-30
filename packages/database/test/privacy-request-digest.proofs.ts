@@ -49,9 +49,9 @@ const downloadKey = `${subject.user}-download`;
 
 const pgArray = (...values: string[]) =>
   `[${values.map(value => JSON.stringify(value)).join(', ')}]`;
-function rowConfirmation(row: string, reviewed: string, digestKey = row) {
-  const itemKey = `["lead_downloads", ${pgArray(row)}]`;
-  const keyForDigest = `["lead_downloads", ${pgArray(digestKey)}]`;
+export function rowConfirmation(relation: string, row: string, reviewed: string, digestKey = row) {
+  const itemKey = `[${JSON.stringify(relation)}, ${pgArray(row)}]`;
+  const keyForDigest = `[${JSON.stringify(relation)}, ${pgArray(digestKey)}]`;
   return pgArray('row', itemKey, digest(pgArray('wp13c-row-v2', keyForDigest, reviewed)));
 }
 
@@ -101,8 +101,8 @@ async function rejectsReplay(bench: Bench) {
   const { request } = await reviewedRequest(bench);
   const nextDigest = reviewDigestOf(await review(bench.operator, request.number));
   assert.notEqual(nextDigest, request.reviewDigest);
-  const original = rowConfirmation(downloadKey, request.reviewDigest);
-  const wrongKey = rowConfirmation(downloadKey, nextDigest, 'different-download');
+  const original = rowConfirmation('lead_downloads', downloadKey, request.reviewDigest);
+  const wrongKey = rowConfirmation('lead_downloads', downloadKey, nextDigest, 'different-download');
 
   await withCommand(bench, 'approve', request, async ({ challenge, finished }) => {
     assert.equal(
@@ -161,7 +161,7 @@ async function confirmsOneReviewedRow(bench: Bench) {
   // Both recorders changed clearance bookkeeping since the review. Approval still accepts its digest.
   await approvesWithClearanceAndConfirmation(bench, {
     ...request,
-    confirmations: [rowConfirmation(downloadKey, request.reviewDigest)],
+    confirmations: [rowConfirmation('lead_downloads', downloadKey, request.reviewDigest)],
   });
   const exported = await finishClearedCommand(bench, 'export', request);
   assert.ok(exported.ok, exported.ok ? undefined : exported.message);

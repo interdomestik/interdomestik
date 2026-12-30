@@ -3,27 +3,15 @@ import type { TestContext } from 'node:test';
 
 import { assertNoReceipt } from './privacy-request-approval.proofs';
 import { finishClearedCommand } from './privacy-request-challenge.proofs';
-import { reviewDigestOf } from './privacy-request-digest.proofs';
+import { reviewDigestOf, rowConfirmation } from './privacy-request-digest.proofs';
 import { addPayment, lead, seedLateSale, seedSales } from './privacy-request-sale.fixture';
-import {
-  digest,
-  openAndReview,
-  other,
-  withPrivacyBench,
-  type Bench,
-} from './privacy-request.fixture';
+import { openAndReview, other, withPrivacyBench, type Bench } from './privacy-request.fixture';
 import { subject, tenant } from './privacy-rights-persons.fixture';
-
-function confirmLead(id: string, reviewDigest: string) {
-  const key = JSON.stringify(['member_leads', [id]]).replace(',', ', ');
-  const hash = digest(`["wp13c-row-v2", ${JSON.stringify(key)}, "${reviewDigest}"]`);
-  return JSON.stringify(['row', key, hash]);
-}
 
 async function saleRequest(bench: Bench, confirm: boolean) {
   const { number, lines } = await openAndReview(bench);
   const reviewDigest = reviewDigestOf(lines);
-  const confirmations = confirm ? [confirmLead(lead, reviewDigest)] : [];
+  const confirmations = confirm ? [rowConfirmation('member_leads', lead, reviewDigest)] : [];
   const request = {
     number,
     email: subject.email,
@@ -97,7 +85,7 @@ async function refusesForeignLead(bench: Bench) {
     number,
     email,
     reviewDigest,
-    confirmations: [confirmLead(lead, reviewDigest)],
+    confirmations: [rowConfirmation('member_leads', lead, reviewDigest)],
   };
   assert.deepEqual(await finishClearedCommand(bench, 'approve', request), {
     ok: false,

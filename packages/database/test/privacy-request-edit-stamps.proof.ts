@@ -72,10 +72,14 @@ async function changeStamp(
   admin: postgres.Sql,
   [table, stamp, key, value]: (typeof editStamps)[number]
 ) {
-  const [changed] =
-    await admin`update ${admin(table)} set ${admin(stamp)} = ${admin(stamp)} + interval '1 day'
-    where ${admin(key)} = ${value} and tenant_id = ${tenant} returning 1 as changed`;
-  assert.equal(changed?.changed, 1, table);
+  const [changed] = await admin<{ changed: boolean }[]>`
+    update ${admin(table)} as target
+    set ${admin(stamp)} = coalesce(previous.stamp, '2026-12-01 00:00:00') + interval '1 day'
+    from (select ${admin(stamp)} as stamp from ${admin(table)}
+      where ${admin(key)} = ${value} and tenant_id = ${tenant}) previous
+    where target.${admin(key)} = ${value} and target.tenant_id = ${tenant}
+    returning target.${admin(stamp)} is distinct from previous.stamp as changed`;
+  assert.equal(changed?.changed, true, `${table}.${stamp} must actually change`);
 }
 
 async function refusesEdit(

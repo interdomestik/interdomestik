@@ -124,6 +124,7 @@ export async function provePrivacyProtocol(t: TestContext) {
 
 async function proveDeadlock(bench: Bench, step: Step) {
   const request = await prepare(bench, step);
+  // This cycle is at clearance consumption, before the product row locks can use NOWAIT.
   await changed(bench.admin, pauseAtConsumption, removeConsumptionPause, () =>
     withCommand(bench, step, request, async ({ pid, challenge, finished }) => {
       const nonce = await challenge;
@@ -150,9 +151,15 @@ async function proveDeadlock(bench: Bench, step: Step) {
     })
   );
   await assertNoReceipt(bench.admin, request.number);
+  const rows = await bench.admin`select state, export_audit_id from public.privacy_requests
+    where tenant_id = ${request.tenant} and id = ${request.number}`;
+  assert.deepEqual(
+    [...rows],
+    [{ state: step === 'approve' ? 'open' : 'approved', export_audit_id: null }]
+  );
 }
 
-export async function provePrivacyDeadlocks(t: TestContext) {
+export async function provePrivacyLockRefusals(t: TestContext) {
   const { provesOtherWriterLocks, provesPublicReplyOrder } =
     await import('./privacy-request-reply.proof');
   await t.test('ordinary public staff reply survives privacy commands', provesPublicReplyOrder);
@@ -160,9 +167,11 @@ export async function provePrivacyDeadlocks(t: TestContext) {
     'privacy commands refuse other rows held before their account',
     provesOtherWriterLocks
   );
-  return runSequentially(steps, step =>
-    t.test(step, sub =>
-      withPrivacyBench(sub, 'privacy_deadlock', bench => proveDeadlock(bench, step))
+  await t.test('an actual clearance-consumption deadlock leaves no receipt', sub =>
+    runSequentially(steps, step =>
+      sub.test(step, phase =>
+        withPrivacyBench(phase, 'privacy_deadlock', bench => proveDeadlock(bench, step))
+      )
     )
   );
 }

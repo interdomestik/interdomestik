@@ -98,7 +98,7 @@ export async function addPayment({ admin }: Bench, sale: string, number: string)
     const result = await tx`insert into public.membership_payments
       (id, tenant_id, legal_entity_id, sale_id, channel, amount_mkd_minor, issuer_id,
        document_type, document_version, document_series, document_number, office_id, fiscal_series, fiscal_number)
-      select ${'privacy-sale-payment-' + number}, tenant_id, legal_entity_id, id, 'cash',
+      select gen_random_uuid(), tenant_id, legal_entity_id, id, 'cash',
         amount_mkd_minor, ${staff}, 'internal_receipt', 1, 'OFFICE', ${number}, ${branch}, 'REG-01', ${number}
       from public.membership_sales where id = ${sale}`;
     assert.equal(result.count, 1);

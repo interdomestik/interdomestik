@@ -21,7 +21,7 @@ import { subject, tenant } from './privacy-rights.fixture';
 import { privacyCall } from './privacy-request-call.fixture';
 import { rejectsOpenTransactions } from './privacy-request-approval.proofs';
 import { proveBothSteps } from './privacy-request-order.proofs';
-import { provePrivacyDeadlocks, provePrivacyProtocol } from './privacy-request-protocol.proofs';
+import { provePrivacyLockRefusals, provePrivacyProtocol } from './privacy-request-protocol.proofs';
 
 const pointOf = (lines: readonly Line[]) =>
   lines.find(
@@ -286,4 +286,4 @@ test(
   provePrivacyProtocol
 );
 
-test('approval and export refuse a deadlock without committing a receipt', provePrivacyDeadlocks);
+test('approval and export refuse contended locks without a receipt', provePrivacyLockRefusals);

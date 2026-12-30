@@ -24,6 +24,7 @@ import { openAndReview, withPrivacyBench, type Bench } from './privacy-request.f
 import { branch, staff, subject, tenant } from './privacy-rights-persons.fixture';
 
 type Send = (typeof import('../../domain-claims/src/claims/send-message'))['sendMessageDbCore'];
+type Reply = Awaited<ReturnType<Send>>;
 const refusal = { ok: false, code: 'P1318', message: 'RESULT_CHANGED' };
 
 function reply(send: Send) {
@@ -40,6 +41,20 @@ function reply(send: Send) {
 const waitForReply = (bench: Bench, pid: number) =>
   waitUntilBlocked(bench.admin, () => runtimePid(bench.admin, pid), pid);
 
+function replyFinishedEarly(result: Reply, before: string): never {
+  assert.fail(
+    `Staff reply ${result.success ? 'committed' : `failed (${result.error})`} before ${before}`
+  );
+}
+
+async function assertCommittedReply({ admin }: Bench, result: Reply) {
+  assert.ok(result.success, result.success ? undefined : result.error);
+  const rows = await admin`select is_internal from public.claim_messages
+    where tenant_id = ${tenant} and claim_id = ${subject.case} and sender_id = ${staff}
+      and id = ${result.message.id}`;
+  assert.deepEqual([...rows], [{ is_internal: false }]);
+}
+
 async function commandFirst(bench: Bench, step: Step, request: ChallengeRequest, send: Send) {
   let spent = '';
   await withCommand(bench, step, request, async ({ pid, challenge, finished }) => {
@@ -48,7 +63,7 @@ async function commandFirst(bench: Bench, step: Step, request: ChallengeRequest,
     try {
       await Promise.race([
         waitForReply(bench, pid),
-        writer.then(() => assert.fail('Staff reply did not wait for the account lock')),
+        writer.then(result => replyFinishedEarly(result, 'waiting for the account lock')),
       ]);
       assert.equal(
         await record(bench.approver, request.number, step, spent, 0),
@@ -57,9 +72,10 @@ async function commandFirst(bench: Bench, step: Step, request: ChallengeRequest,
       assert.deepEqual(await finished, refusal);
     } finally {
       await bench.admin`select pg_cancel_backend(${pid})`;
-      assert.equal((await writer).success, true);
+      await assertCommittedReply(bench, await writer);
     }
   });
+  await assertRefusedState(bench, step, request);
   await withCommand(bench, step, request, async ({ challenge, finished }) => {
     const fresh = await challenge;
     assert.notEqual(fresh, spent);
@@ -85,13 +101,13 @@ async function writerFirst(bench: Bench, step: Step, request: ChallengeRequest, 
   try {
     const writerPid = await Promise.race([
       waitForReply(bench, blocker),
-      writer.then(() => assert.fail('Staff reply did not reach its insert')),
+      writer.then(result => replyFinishedEarly(result, 'waiting at its insert')),
     ]);
     await withCommand(bench, step, request, async ({ pid, challenge, finished }) => {
       await waitUntilBlocked(bench.admin, () => Promise.resolve(pid), writerPid);
       release.resolve();
       await held;
-      assert.equal((await writer).success, true);
+      await assertCommittedReply(bench, await writer);
       assert.equal(
         await record(bench.approver, request.number, step, await challenge, 0),
         'ROLE_CHECK_CLEAR'
@@ -122,8 +138,12 @@ async function readyRequest(bench: Bench, step: Step, cases: string[] = []) {
 
 async function assertRefusedState(bench: Bench, step: Step, request: ChallengeRequest) {
   await assertNoReceipt(bench.admin, request.number);
-  const [row] = await bench.admin`select state from privacy_requests where id = ${request.number}`;
-  assert.equal(row.state, step === 'approve' ? 'open' : 'approved');
+  const rows = await bench.admin`select state, export_audit_id from public.privacy_requests
+    where tenant_id = ${request.tenant} and id = ${request.number}`;
+  assert.deepEqual(
+    [...rows],
+    [{ state: step === 'approve' ? 'open' : 'approved', export_audit_id: null }]
+  );
 }
 
 async function holdsRowBeforeAccount(bench: Bench, step: Step, table: string, id: string) {
@@ -132,10 +152,11 @@ async function holdsRowBeforeAccount(bench: Bench, step: Step, table: string, id
     const nonce = await challenge;
     const locked = Promise.withResolvers<number>();
     const writer = bench.second.begin(async tx => {
-      const [{ writer_pid }] = await tx<{ writer_pid: number }[]>`
+      const [row] = await tx<{ writer_pid: number }[]>`
         select pg_backend_pid() as writer_pid from ${tx(table)}
         where tenant_id = ${tenant} and id = ${id} for update`;
-      locked.resolve(writer_pid);
+      assert.ok(row, `Expected to lock the seeded ${table} row`);
+      locked.resolve(row.writer_pid);
       await tx`select id from public."user" where tenant_id = ${tenant} and id = ${subject.user} for share`;
     });
     void writer.catch(locked.reject);
@@ -157,11 +178,12 @@ async function holdsRowBeforeAccount(bench: Bench, step: Step, table: string, id
 
 export async function provesOtherWriterLocks(t: TestContext) {
   await withPrivacyBench(t, 'privacy_product_locks', async bench => {
-    const notice = 'privacy-lock-renewal-notice';
     const subscription = subject.user + '-sub';
-    await bench.admin`insert into public.membership_renewal_notices
-      (id, tenant_id, member_user_id, subscription_id, period_end)
-      values (${notice}, ${tenant}, ${subject.user}, ${subscription}, current_date + 30)`;
+    const [{ id: notice }] = await bench.admin<{ id: string }[]>`
+      insert into public.membership_renewal_notices
+        (tenant_id, member_user_id, subscription_id, period_end)
+      values (${tenant}, ${subject.user}, ${subscription}, current_date + 30)
+      returning id`;
     for (const [table, id] of [
       ['subscriptions', subscription],
       ['support_handoffs', subject.user + '-help'],
@@ -176,33 +198,36 @@ export async function provesOtherWriterLocks(t: TestContext) {
   });
 }
 
-async function proveReply(t: TestContext, step: Step, race: typeof commandFirst) {
-  await withPrivacyBench(t, 'privacy_staff_reply', async bench => {
-    await bench.admin`update claim set "staffId" = ${staff}, branch_id = ${branch} where id = ${subject.case}`;
-    const request = await readyRequest(bench, step, [subject.case]);
-    await withRuntime(
-      bench.admin,
-      ({ admin, runtime }) =>
-        withDomainPools(admin, runtime, async () => {
-          const { sendMessageDbCore } = await importDomain<{ sendMessageDbCore: Send }>(
-            '/claims/send-message'
-          );
-          await race(bench, step, request, sendMessageDbCore);
-        }),
-      1,
-      true
+async function proveReply(bench: Bench, step: Step, send: Send, race: typeof commandFirst) {
+  const request = await readyRequest(bench, step, [subject.case]);
+  await race(bench, step, request, send);
+  await assertRefusedState(bench, step, request);
+}
+
+async function proveReplyOrders(t: TestContext, bench: Bench) {
+  const { sendMessageDbCore } = await importDomain<{ sendMessageDbCore: Send }>(
+    '/claims/send-message'
+  );
+  for (const step of steps) {
+    await t.test(`${step}: command reaches account first; reply keeps claim`, () =>
+      proveReply(bench, step, sendMessageDbCore, commandFirst)
     );
-    await assertRefusedState(bench, step, request);
-  });
+    await t.test(`${step}: reply reaches account first and commits`, () =>
+      proveReply(bench, step, sendMessageDbCore, writerFirst)
+    );
+  }
 }
 
 export async function provesPublicReplyOrder(t: TestContext) {
-  for (const step of steps) {
-    await t.test(`${step}: command reaches account first; reply keeps claim`, sub =>
-      proveReply(sub, step, commandFirst)
+  await withPrivacyBench(t, 'privacy_staff_reply', async bench => {
+    await bench.admin`update public.claim set "staffId" = ${staff}, branch_id = ${branch}
+      where tenant_id = ${tenant} and id = ${subject.case}`;
+    // The imported database module captures its pools once. Each order uses a fresh request.
+    await withRuntime(
+      bench.admin,
+      ({ admin, runtime }) => withDomainPools(admin, runtime, () => proveReplyOrders(t, bench)),
+      1,
+      true
     );
-    await t.test(`${step}: reply reaches account first and commits`, sub =>
-      proveReply(sub, step, writerFirst)
-    );
-  }
+  });
 }
