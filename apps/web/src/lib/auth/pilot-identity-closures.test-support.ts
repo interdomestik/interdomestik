@@ -46,6 +46,12 @@ vi.mock('@/lib/email', () => ({
   sendSignInOtpEmail: wiring.sendSignInOtpEmail,
   sendPasswordResetEmail: wiring.sendPasswordResetEmail,
 }));
+vi.mock('./mail-delivery', () => ({
+  boundOtpTask: (_binding: unknown, email: string, code: string) => async () => {
+    await wiring.sendSignInOtpEmail(email, code);
+    return 'sent';
+  },
+}));
 
 const session = {
   user: { id: 'pilot-contract-admin', role: 'tenant_admin', tenantId: 'tenant_ks' },

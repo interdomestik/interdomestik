@@ -18,6 +18,35 @@ import {
   sendRequest,
 } from './pilot-identity.contract-test-support';
 
+export const mail = vi.hoisted(() => ({
+  after: [] as Array<() => unknown>,
+  otp: vi.fn<(email: string, code: string) => Promise<{ success: boolean }>>(),
+  reset: vi.fn<(email: string, url: string) => Promise<void>>(),
+}));
+vi.mock('next/server', async importOriginal => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (fn: () => unknown) => mail.after.push(fn),
+}));
+vi.mock('./mail-delivery', () => ({
+  boundOtpTask: (_binding: unknown, email: string, code: string) => async () => {
+    await mail.otp(email, code);
+    return 'sent';
+  },
+  sendBoundResetMail: async (account: { email: string }, _event: string, url: string) => {
+    await mail.reset(account.email, url);
+    return 'sent';
+  },
+}));
+// Count a fallback as mail too, especially in the denial cases, with no real transport.
+vi.mock('@interdomestik/domain-communications/email', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/domain-communications/email')>()),
+  sendSignInOtpEmail: mail.otp,
+  sendPasswordResetEmail: async (email: string, url: string) => {
+    await mail.reset(email, url);
+    return { success: true };
+  },
+}));
+
 export function signIn(email: string, tenant?: string) {
   const request = doorRequest('sign-in/email', { email, password: 'Synthetic-Fixture-Password1!' });
   if (tenant) request.headers.set('x-tenant-id', tenant);
