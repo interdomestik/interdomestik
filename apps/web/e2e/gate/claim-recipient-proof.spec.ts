@@ -1,5 +1,5 @@
 import { claimCorrespondence, db, eq } from '@interdomestik/database';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, TestInfo } from '@playwright/test';
 import { expect, test } from '../fixtures/auth.fixture';
 import { getProjectUrlInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
@@ -24,13 +24,21 @@ import { refreshMountedRegister, withLostWriteAnswer } from './claim-recipient-p
 import { isKsGateProject, isMkGateProject } from './gate-project-identity';
 import { requireSeededHost } from './nine-role-actor';
 import { isLocalOfficeHttpUrl, requireOfficeDatabase } from './office-mk-document.fixture';
+import { waitForTestSignal } from './signal-wait.fixture';
 
-async function loseDispatchAnswer(page: Page, form: Locator, copy: Copy, claim: DoorClaim) {
+async function loseDispatchAnswer(
+  page: Page,
+  form: Locator,
+  copy: Copy,
+  claim: DoorClaim,
+  info: TestInfo
+) {
   const select = form.getByLabel(copy.authorities.kinds.power_of_attorney);
   const authorityId = await select.inputValue();
-  await withLostWriteAnswer(page, 'recipientProof', async payloads => {
+  await withLostWriteAnswer(page, 'recipientProof', async (payloads, lostAnswer) => {
     const submit = form.getByRole('button', { name: copy.entry.record });
     await submit.click();
+    await waitForTestSignal(info, 'Save the dispatch and drop its answer', lostAnswer);
     await expect(form.getByRole('alert')).toHaveText(copy.feedback.failed);
     await revokeFixtureRepresentation(claim, authorityId);
     await refreshMountedRegister(page);
@@ -44,10 +52,17 @@ async function loseDispatchAnswer(page: Page, form: Locator, copy: Copy, claim: 
   });
 }
 
-async function loseCorrectionAnswer(page: Page, panel: Locator, copy: Copy, sample: Sample) {
+async function loseCorrectionAnswer(
+  page: Page,
+  panel: Locator,
+  copy: Copy,
+  sample: Sample,
+  info: TestInfo
+) {
   const editor = await prepareCorrection(panel, copy, sample);
-  await withLostWriteAnswer(page, 'correctsId', async payloads => {
+  await withLostWriteAnswer(page, 'correctsId', async (payloads, lostAnswer) => {
     await editor.getByRole('button', { name: copy.proof.saveObservation }).click();
+    await waitForTestSignal(info, 'Save the correction and drop its answer', lostAnswer);
     await expect(panel.getByRole('alert')).toHaveText(copy.feedback.failed);
     await expect(panel.getByTestId('recipient-proof-state')).toHaveAttribute('data-state', 'sent');
     await expect(panel.getByText(sample.correction)).toBeVisible();
@@ -153,7 +168,7 @@ test('assigned staff record and reconcile the dispatch, delivery and correction'
     );
     await staffPage.setViewportSize({ width: 390, height: 900 });
     const form = await prepareDispatch(staffPage, copy, sample);
-    await loseDispatchAnswer(staffPage, form, copy, claim);
+    await loseDispatchAnswer(staffPage, form, copy, claim, info);
     const panel = entryPanel(staffPage, sample.party);
     await expect(panel.getByTestId('recipient-proof-state')).toHaveAttribute('data-state', 'sent');
     await expect(panel.getByRole('heading', { level: 4, name: copy.proof.title })).toBeFocused();
@@ -167,7 +182,7 @@ test('assigned staff record and reconcile the dispatch, delivery and correction'
     await expectFitted(staffPage, panel, 390);
     await recordObservation(staffPage, panel, copy, sample);
     await expectFitted(staffPage, panel, 1440);
-    await loseCorrectionAnswer(staffPage, panel, copy, sample);
+    await loseCorrectionAnswer(staffPage, panel, copy, sample, info);
 
     await openRegister(staffPage, claim, info);
     const row = staffPage

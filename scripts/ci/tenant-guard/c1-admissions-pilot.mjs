@@ -1,4 +1,6 @@
 // WP-10 U1 postimages at 0396babc9. The owner authorized R-37 items 1–6 and 18 on 2026-11-22.
+import { successor } from './c1-admission-successor.mjs';
+
 const LIB = 'apps/web/src/lib';
 const AUTH = `${LIB}/auth`;
 const AUTH_ROUTE = 'apps/web/src/app/api/auth/[...all]';
@@ -140,3 +142,14 @@ export const WP10_NEUTRAL_OTP_SESSION = {
   ],
   sinkEdges: [],
 };
+
+export const WP11_NEUTRAL_OTP_DELIVERY = successor(WP10_NEUTRAL_OTP_SESSION, {
+  id: 'wp11-neutral-otp-delivery-2026-12',
+  reason:
+    'Bind the approved sign-in dispatch synchronously. Keep the session units and their existing exact bindings.',
+  rebind: {
+    [`${AUTH_ROUTE}/neutral-otp-route.ts`]: {
+      sha256: '8b037a746e38be771000c77ca37a78abfc1484fa13bc50e269872adebb9a23ee',
+    },
+  },
+});
