@@ -47,6 +47,8 @@ const SEND_PATHS: Record<string, string> = {
   [`${comms}/email.ts`]: `${comms}/mail-send-paths.test.ts`,
   [`${comms}/dunning-email.ts`]: `${comms}/email/templates/dunning.test.ts`,
   [`${comms}/email-transport.ts`]: `${comms}/mail-send-paths.test.ts`,
+  // Sign-in codes, password resets and activation mails, in the saved language of the person.
+  [`${comms}/auth-delivery.ts`]: `${comms}/auth-delivery.test.ts`,
   [`${comms}/sign-in-otp-email.ts`]: `${comms}/email.test.ts`,
   [`${comms}/engagement-email.ts`]: `${comms}/mail-send-paths.test.ts`,
   [`${comms}/notifications/notify-helpers.ts`]: `${comms}/mail-send-paths.test.ts`,
