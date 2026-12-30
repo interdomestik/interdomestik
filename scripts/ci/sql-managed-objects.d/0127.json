@@ -186,11 +186,6 @@
       "migration": "0129_office_registration"
     },
     {
-      "key": "function [\"public\",\"privacy_file_holders(p_request text)\"]",
-      "value": "d811f60c4a683593d71f9939717d4da8",
-      "migration": "0130_wp13c_privacy_requests"
-    },
-    {
       "key": "function [\"public\",\"privacy_foreign_keys()\"]",
       "value": "2f319e66ceffff2d333dac459b1625e2",
       "migration": "0130_wp13c_privacy_requests"

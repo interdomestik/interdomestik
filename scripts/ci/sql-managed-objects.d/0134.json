@@ -16,6 +16,11 @@
       "migration": "0134_wp13c_privacy_copy"
     },
     {
+      "key": "function [\"public\",\"privacy_file_holders(p_request text)\"]",
+      "value": "5bf6922d21585b7652540e1c5af44d25",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
       "key": "function [\"public\",\"privacy_map_gaps()\"]",
       "value": "5a033cd61f6b66791aa425b151d4b229",
       "migration": "0134_wp13c_privacy_copy"
@@ -32,7 +37,7 @@
     },
     {
       "key": "function [\"public\",\"privacy_review(p_request text)\"]",
-      "value": "4b94b3831b489631f573efea1c0602db",
+      "value": "a353732caa4dce570dfe8ed9649564f4",
       "migration": "0134_wp13c_privacy_copy"
     },
     {

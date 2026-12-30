@@ -149,7 +149,7 @@ export const privacyCopyAnchor = {
   idx: 134,
   tag: '0134_wp13c_privacy_copy',
   when: 1798581600000,
-  hash: '1105b77d361a5b7ca413f67df9da9229f97b36d147ab04ef8474db20350f0078',
+  hash: 'c031441c2271b7de16420247b5e65ffbb8b2bcda07f3e8a3fece9fc6b31c8472',
   gapClassifierDefinition: '5a033cd61f6b66791aa425b151d4b229',
 } as const;
 export const privacyRightsAfter0134 = '1b1dca6b58dbf85fe6f715dc585c99f2';
@@ -168,7 +168,7 @@ const privacyCopyReplacements = [
   {
     signature: 'public.privacy_review(text)',
     executors: ['interdomestik_privacy_approver', 'interdomestik_privacy_operator'],
-    definition: '4b94b3831b489631f573efea1c0602db',
+    definition: 'a353732caa4dce570dfe8ed9649564f4',
   },
   {
     signature: 'public.privacy_record_role_check(text, integer, integer)',
@@ -197,12 +197,21 @@ const privacyCopyReplacements = [
   },
 ] as const;
 
+const privacyCopyHolder = {
+  signature: 'public.privacy_file_holders(text)',
+  owner: privacyLookup,
+  definition: '5bf6922d21585b7652540e1c5af44d25',
+  executors: ['interdomestik_privacy_owner'],
+} as const;
+
 export const privacyOwnerRoutinesAfter0134 = [
   ...privacyOwnerRoutines.filter(
     ({ signature }) =>
       signature !== 'public.privacy_use_role_check(text)' &&
+      signature !== privacyCopyHolder.signature &&
       !privacyCopyReplacements.some(replacement => replacement.signature === signature)
   ),
+  privacyCopyHolder,
   ...privacyCopyReplacements.map(spec => ({
     ...spec,
     owner: privacyOwner,
