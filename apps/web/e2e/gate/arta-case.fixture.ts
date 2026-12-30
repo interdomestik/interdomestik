@@ -63,7 +63,7 @@ async function signInMember(page: Page, info: TestInfo, member: Arta) {
       ...info.project.use.extraHTTPHeaders,
       Origin: origin,
       Referer: origin + routes.login(member.locale),
-      'x-forwarded-for': '10.0.76.15',
+      'x-forwarded-for': '192.0.2.15',
     },
     maxRedirects: 0,
   });
@@ -180,7 +180,7 @@ export async function withArta(
       ]);
       const page = await context.newPage();
       if (actor === 'member') await signInMember(page, target, arta);
-      else if (actor) await signInAs(page, target, actor, '10.0.76.16');
+      else if (actor) await signInAs(page, target, actor, '192.0.2.16');
       return page;
     },
   };
