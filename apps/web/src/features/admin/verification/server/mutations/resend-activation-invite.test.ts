@@ -45,7 +45,7 @@ function createTx() {
     },
     limit: next,
   };
-  chain.from = () => chain;
+  for (const step of ['from', 'leftJoin']) chain[step] = () => chain;
   chain.where = (predicate: SQL) => {
     hoisted.predicates.push(predicate);
     return chain;
