@@ -105,12 +105,21 @@ export async function addPayment({ admin }: Bench, sale: string, number: string)
   });
 }
 
+/** One address per tenant and spelling: every synthetic lead of the subject writes it its own way. */
+function spelling(id: string) {
+  const [name = '', domain = ''] = subject.email.split('@');
+  if (id === lead) return subject.email.toUpperCase();
+  return id.endsWith('approve')
+    ? `${name.toUpperCase()}@${domain}`
+    : `${name}@${domain.toUpperCase()}`;
+}
+
 async function cloneLead({ admin }: Bench, id: string) {
   await admin`insert into public.member_leads
     (id, tenant_id, branch_id, agent_id, first_name, last_name, email, phone, status,
      consent_notice_version, consent_captured_at, capture_channel, updated_at)
     select ${id}, tenant_id, branch_id, agent_id, first_name, last_name,
-      upper(${subject.email}), phone, 'paid', consent_notice_version, consent_captured_at, capture_channel, updated_at
+      ${spelling(id)}, phone, 'paid', consent_notice_version, consent_captured_at, capture_channel, updated_at
     from public.member_leads where id = ${subject.user + '-lead'}`;
 }
 
