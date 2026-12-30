@@ -47,7 +47,9 @@ export function mintAuthDeliveryAuthority(binding: AuthDeliveryScope): AuthDeliv
     requireIdentifier(scope.subject, 'delivery subject');
   }
   const expiresAtMs = Date.now() + 5 * 60_000;
-  const token = Object.freeze({ __proto__: null, expiresAtMs }) as AuthDeliveryAuthority;
+  const tokenFields = { expiresAtMs };
+  Object.setPrototypeOf(tokenFields, null);
+  const token = Object.freeze(tokenFields) as AuthDeliveryAuthority;
   authDeliveries.set(
     token,
     Object.freeze({
