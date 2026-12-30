@@ -463,7 +463,7 @@ BEGIN
         WHERE a.tenant_id = request.tenant_id AND a.member_user_id IS NULL
         ON CONFLICT DO NOTHING;
       INSERT INTO public.privacy_scope_rows
-        SELECT request.tenant_id, request.id, 'membership_payments', ARRAY[a.id],
+        SELECT request.tenant_id, request.id, 'membership_payments', ARRAY[a.id::text],
           'confirm', false, 'sale_id', 'membership_sales'
         FROM public.membership_payments a JOIN public.privacy_scope_rows parent
           ON (parent.tenant_id, parent.request_id, parent.table_name, parent.row_key, parent.action)
@@ -908,7 +908,7 @@ $locks$;
     UNION ALL SELECT 'lead_payment_attempts', d.id, jsonb_build_array(d.lead_id, d.updated_at) FROM attempt_data d
     UNION ALL SELECT 'membership_sales', d.id,
       jsonb_build_array(d.lead_id, d.member_user_id, d.sold_at, d.voided_at) FROM sale_data d
-    UNION ALL SELECT 'membership_payments', d.id, jsonb_build_array(d.sale_id, d.issued_at) FROM payment_data d
+    UNION ALL SELECT 'membership_payments', d.id::text, jsonb_build_array(d.sale_id, d.issued_at) FROM payment_data d
     UNION ALL SELECT 'documents', d.id, jsonb_build_array(d.entity_id, d.digest) FROM withheld_contact_files d
   ),
   row_candidates AS (
@@ -1269,7 +1269,7 @@ BEGIN
     UNION ALL
     SELECT 'confirm', 'membership_payments', count(*), jsonb_build_object('key', ARRAY[a.lead_id])
       FROM public.privacy_scope_rows s JOIN public.membership_payments b
-        ON b.tenant_id = s.tenant_id AND ARRAY[b.id] = s.row_key
+        ON b.tenant_id = s.tenant_id AND ARRAY[b.id::text] = s.row_key
       JOIN public.membership_sales a ON (a.tenant_id, a.id) = (b.tenant_id, b.sale_id)
       WHERE s.request_id = p_request AND s.table_name = 'membership_payments'
         AND s.action = 'confirm' AND a.member_user_id IS NULL
