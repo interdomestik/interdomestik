@@ -1,6 +1,7 @@
 import { extractRequestMetadata } from '@/lib/audit.core';
 import { auth } from '@/lib/auth';
 import { withUnavailableSignIn } from '@/lib/auth/member-sign-in-fence';
+import { withOtpIssuanceStart } from '@/lib/auth/otp-issuance-clock';
 import { withResetMailAfterAnswer } from '@/lib/auth/reset-mail-timing';
 import { lookupUserTenantByEmail } from '@/lib/auth/tenant-lookup';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -117,12 +118,17 @@ export async function POST(req: Request) {
   if (neutral) {
     const neutralOtp = classifyNeutralOtpRequest(req.url, neutral.body);
     if (!neutralOtp) return otpUnavailable();
+    const post = (request: Request) =>
+      handler.POST(request as unknown as Parameters<typeof handler.POST>[0]);
     return handleNeutralOtpPost({
       request: req,
       body: neutral.body,
       kind: neutralOtp,
       tenantId: neutral.tenantId,
-      handler: request => handler.POST(request as unknown as Parameters<typeof handler.POST>[0]),
+      handler:
+        neutralOtp === 'send'
+          ? request => withOtpIssuanceStart(Date.now(), () => post(request))
+          : post,
     });
   }
   const emailSignIn = isEmailSignInUrl(req.url);

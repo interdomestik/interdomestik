@@ -50,6 +50,11 @@ const finiteSources: readonly [AuditField, string, RegExp, ((code: string) => st
   ['action', database + '/domain-event-audit-projection.ts', /event\.eventName !== '([\w.]+)'/g],
   [
     'action',
+    'packages/domain-leads/src/activation-invite-outcome.ts',
+    /const RESEND_ACTIVATION_INVITE_ACTION = '([\w.]+)'/g,
+  ],
+  [
+    'action',
     'packages/domain-leads/src/cash-decision-state.ts',
     /^ {2}(\w+): '\w+',/gm,
     code => 'VERIFY_PAYMENT_' + code.toUpperCase(),

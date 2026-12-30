@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readSignInMailBinding } from '@/lib/auth/mail-delivery-binding';
 
 const mocks = vi.hoisted(() => ({
   enforceRateLimit: vi.fn(),
@@ -131,6 +132,23 @@ describe('IDA-UI03a0b2 neutral OTP send route', () => {
     expect(unregisteredTrace).toEqual(registeredTrace);
     expect(mocks.handlerPost).toHaveBeenCalledTimes(1);
     expect(mocks.isPublicIntakeOpen).toHaveBeenCalledExactlyOnceWith('tenant_ks');
+  });
+
+  it.each([false, true])('binds an accountless code only when intake is open (%s)', async open => {
+    mocks.lookupAccount.mockResolvedValueOnce(null);
+    mocks.isPublicIntakeOpen.mockResolvedValueOnce(open);
+    const email = 'new@example.com';
+    mocks.handlerPost.mockImplementation(() => {
+      expect(readSignInMailBinding()).toEqual({ tenantId: 'tenant_ks', subject: null, email });
+      return Promise.resolve(Response.json({ success: true }));
+    });
+
+    const response = await POST(sendRequest(email));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true });
+    expect(mocks.isPublicIntakeOpen).toHaveBeenCalledExactlyOnceWith('tenant_ks');
+    expect(mocks.handlerPost).toHaveBeenCalledTimes(open ? 1 : 0);
+    expect(readSignInMailBinding()).toBeUndefined();
   });
 
   it.each([

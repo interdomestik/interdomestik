@@ -72,8 +72,8 @@ function resetLocale(resetUrl: string): RecipientLocale {
   return recipientLocales.find(locale => locale === segment) ?? 'en';
 }
 
-export function renderPasswordResetEmail(params: { resetUrl: string }) {
-  const locale = resetLocale(params.resetUrl);
+export function renderPasswordResetEmail(params: { resetUrl: string; locale?: RecipientLocale }) {
+  const locale = params.locale ?? resetLocale(params.resetUrl);
   const copy = COPY[locale];
   return buildEmailTemplate({
     title: copy.title,
