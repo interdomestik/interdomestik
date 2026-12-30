@@ -41,7 +41,10 @@ describe('reset mail release', () => {
     mocks.release.mockResolvedValue(true);
     await sendReset();
     expect(mocks.release).toHaveBeenCalledWith('user-1', 'token-1', 'Member@Example.com');
-    expect(mocks.reset).toHaveBeenCalledWith('Member@Example.com', URL_);
+    expect(mocks.reset).toHaveBeenCalledWith('Member@Example.com', URL_, {
+      account: null,
+      event: 'token-1',
+    });
   });
 
   it('withholds the link for a mailbox the account no longer uses', async () => {

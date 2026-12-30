@@ -1,10 +1,30 @@
 import { resetMailWaitsForAnswer } from '@/lib/auth/reset-mail-timing';
-import type { MailAccount } from '@/lib/auth/mail-delivery-binding';
+import { readActivationMailBinding, type MailAccount } from '@/lib/auth/mail-delivery-binding';
 import { sendPasswordResetEmail as sendResetMailNow } from '@interdomestik/domain-communications/email';
 import { reportServerError } from '@interdomestik/domain-communications/server-error';
 import { after } from 'next/server';
 
 export * from '@interdomestik/domain-communications/email';
+
+const resetLifetimeMs = 60 * 60_000;
+
+async function sendActivationReset(
+  activation: NonNullable<ReturnType<typeof readActivationMailBinding>>,
+  account: MailAccount | null | undefined,
+  resetUrl: string
+) {
+  const { binding } = activation;
+  if (
+    account?.tenantId !== binding.tenantId ||
+    account.subject !== binding.subject ||
+    account.email !== binding.email
+  ) {
+    return;
+  }
+  const { sendBoundActivationMail } = await import('@/lib/auth/mail-delivery');
+  activation.result ??= sendBoundActivationMail(binding, resetUrl, Date.now() + resetLifetimeMs);
+  await activation.result;
+}
 
 /**
  * Better Auth awaits its reset callback, so this send holds up whoever asked for the reset. Callers
@@ -21,11 +41,16 @@ export async function sendPasswordResetEmail(
     event: string;
   }
 ): Promise<void> {
+  const activation = readActivationMailBinding();
+  if (activation) {
+    await sendActivationReset(activation, issuance?.account, resetUrl);
+    return;
+  }
   if (!resetMailWaitsForAnswer()) {
     await sendResetMailNow(to, resetUrl);
     return;
   }
-  const expiresAt = Date.now() + 60 * 60_000;
+  const expiresAt = Date.now() + resetLifetimeMs;
   after(async () => {
     try {
       if (issuance) {

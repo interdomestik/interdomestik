@@ -57,10 +57,11 @@ function disposition(
 
 function openDelivery(scope: AuthDeliveryScope) {
   const authority = mintAuthDeliveryAuthority(scope);
-  const identity = { id: scope.id, kind: scope.kind, channel: 'email' } as const;
   return {
     reserve: () =>
-      runAuthDeliveryTransaction(authority, scope, tx => reserveDeliveryOutcome(tx, identity)),
+      runAuthDeliveryTransaction(authority, scope, (tx, bound) =>
+        reserveDeliveryOutcome(tx, { id: bound.id, kind: bound.kind, channel: 'email' })
+      ),
     locale: (hint: RecipientLocale | undefined) =>
       scope.subject === null
         ? Promise.resolve(hint ?? preferredLocaleForTenant(scope.tenantId))
@@ -73,11 +74,13 @@ function openDelivery(scope: AuthDeliveryScope) {
         authorizeDeliveryOutcome(tx, reservation, new Date(expiresAt).toISOString())
       ),
     finish: (finish: Finish, lease?: Lease) =>
-      runAuthDeliveryTransaction(authority, scope, tx =>
-        updateDeliveryOutcome(tx, scope.id, finish, lease?.leaseToken)
+      runAuthDeliveryTransaction(authority, scope, (tx, bound) =>
+        updateDeliveryOutcome(tx, bound.id, finish, lease?.leaseToken)
       ),
     read: () =>
-      runAuthDeliveryTransaction(authority, scope, tx => readDeliveryOutcome(tx, scope.id)),
+      runAuthDeliveryTransaction(authority, scope, (tx, bound) =>
+        readDeliveryOutcome(tx, bound.id)
+      ),
   };
 }
 
@@ -189,8 +192,9 @@ async function dispatchMail(
   return finishMail(kind, delivery, finish, lease);
 }
 
-export async function deliverAuthMail(mail: AuthMail): Promise<AuthMailResult> {
-  const { scope } = mail;
+export async function deliverAuthMail(input: AuthMail): Promise<AuthMailResult> {
+  const scope = Object.freeze({ ...input.scope });
+  const mail = { ...input, scope };
   const delivery = openDelivery(scope);
   if (mail.reservation) {
     if (!hasBoundDeliveryReservation(mail.reservation, { ...scope, channel: 'email' })) {
@@ -220,7 +224,7 @@ export function finishUnsentActivation(
   }
   return finishMail(
     'activation',
-    openDelivery(scope),
+    openDelivery(Object.freeze({ ...scope })),
     suppressed
       ? { state: 'skipped', causeCode: 'suppressed' }
       : { state: 'failed', causeCode: 'preparation_failed' }

@@ -1,10 +1,9 @@
 import { compare, hash } from 'bcryptjs';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { after } from 'next/server';
-import { readActivationMailBinding, readSignInMailBinding } from './mail-delivery-binding';
+import { readSignInMailBinding } from './mail-delivery-binding';
 import { memberFencePlugin } from './member-sign-in-fence';
 import { resetCompletionPlugin } from './reset-completion';
-import { resetMailWaitsForAnswer } from './reset-mail-timing';
 import { getGitHubSocialProvider } from './social-providers';
 
 type AuthProviderEnv = {
@@ -85,25 +84,7 @@ export function buildAuthProviders(env: AuthProviderEnv = process.env as AuthPro
           user.id
             ? { tenantId: user.tenantId, subject: user.id, email: user.email }
             : null;
-        const activation = readActivationMailBinding();
-        if (activation) {
-          const { binding } = activation;
-          if (
-            account?.tenantId !== binding.tenantId ||
-            account.subject !== binding.subject ||
-            account.email !== binding.email
-          )
-            return;
-          const { sendBoundActivationMail } = await import('./mail-delivery');
-          activation.result ??= sendBoundActivationMail(binding, url, Date.now() + 60 * 60_000);
-          await activation.result;
-          return;
-        }
-        if (resetMailWaitsForAnswer()) {
-          await sendPasswordResetEmail(user.email, url, { account, event: token });
-        } else {
-          await sendPasswordResetEmail(user.email, url);
-        }
+        await sendPasswordResetEmail(user.email, url, { account, event: token });
       },
     },
     plugins: [

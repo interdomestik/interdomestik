@@ -110,7 +110,11 @@ describeResetContract(
 
       expect(await (await requestReset(auth, owner.email)).json()).toEqual(GENERIC);
 
-      expect(mocks.mail).toHaveBeenCalledWith(owner.email, expect.any(String));
+      expect(mocks.mail).toHaveBeenCalledWith(
+        owner.email,
+        expect.any(String),
+        expect.objectContaining({ event: expect.any(String) })
+      );
       expect(await resetRows(owner.id)).toEqual([]);
       await expectRefused(await resetWith(auth, mailedToken()));
     });

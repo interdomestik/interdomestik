@@ -1,6 +1,5 @@
 import type { TenantTransaction } from '@interdomestik/database';
-import { auditLog } from '@interdomestik/database/schema';
-import { leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema/leads';
+import { auditLog, leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import {

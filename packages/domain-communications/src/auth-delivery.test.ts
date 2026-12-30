@@ -85,6 +85,23 @@ describe('WP-11 auth mail delivery', () => {
     expect(mail.render).toHaveBeenCalledWith('sq');
   });
 
+  it('uses the original delivery ID and account throughout an awaited send', async () => {
+    const input = { ...scope, id: 'original' };
+    const mail = { ...setup(), scope: input };
+    mock.locale.mockImplementation(() => {
+      input.id = 'changed';
+      return Promise.resolve('mk');
+    });
+    await expect(deliverAuthMail(mail)).resolves.toBe('sent');
+    expect(mock.send).toHaveBeenCalledWith(
+      'smtp',
+      mail.email,
+      expect.anything(),
+      expect.objectContaining({ idempotencyKey: 'original' })
+    );
+    expect(mock.finish).toHaveBeenCalledWith({}, 'original', expect.anything(), 'lease');
+  });
+
   it('records one content-free incident and no call on reservation failure', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     mock.reserve.mockRejectedValue(new Error('private@example.test secret'));

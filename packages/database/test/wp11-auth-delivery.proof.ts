@@ -2,9 +2,43 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { TestContext } from 'node:test';
 import type { TenantAuthority } from '../src/tenant-authority';
+import type { AuthDeliveryScope } from '../src/tenant-authority-registrar';
 import { runSequentially } from './in-order';
 import { foreign, home } from './wp11-delivery-outcomes-hold.proof';
 import { withOutcomeRuntime } from './wp11-outcome-runtime.proof';
+
+async function proveDeliveryExpiry(t: TestContext, scope: AuthDeliveryScope) {
+  const { mintAuthDeliveryAuthority, runAuthDeliveryTransaction } =
+    await import('../src/tenant-authority-registrar');
+  const { readDeliveryOutcome, reserveDeliveryOutcome } =
+    await import('../../domain-communications/src/notification-deliveries/outcomes');
+  const binding = { ...scope, id: randomUUID() };
+  const identity = { id: binding.id, kind: binding.kind, channel: 'email' } as const;
+  const mintedAt = Date.now();
+  let now = mintedAt;
+  const clock = t.mock.method(Date, 'now', () => now);
+  try {
+    const authority = mintAuthDeliveryAuthority(binding);
+    await assert.rejects(
+      runAuthDeliveryTransaction(authority, binding, async tx => {
+        const reserved = await reserveDeliveryOutcome(tx, identity);
+        assert.equal(reserved.inserted, true);
+        now = mintedAt + 5 * 60_000;
+      }),
+      /Expired auth delivery authority/u
+    );
+    await assert.rejects(
+      runAuthDeliveryTransaction(authority, binding, () =>
+        assert.fail('An expired delivery unexpectedly reached the database')
+      ),
+      /Expired auth delivery authority/u
+    );
+  } finally {
+    clock.mock.restore();
+  }
+  const row = await withOutcomeRuntime(binding.tenantId, tx => readDeliveryOutcome(tx, binding.id));
+  assert.equal(row, undefined, 'expiry during work must roll back the reservation');
+}
 
 export async function proveRestrictedAuthDelivery(t: TestContext) {
   const { mintAuthDeliveryAuthority, runAuthDeliveryTransaction } =
@@ -19,6 +53,13 @@ export async function proveRestrictedAuthDelivery(t: TestContext) {
     id: randomUUID(),
   } as const;
   const authority = mintAuthDeliveryAuthority(scope);
+  assert.ok(Object.isFrozen(authority));
+  for (const kind of ['activation', 'password_reset'] as const) {
+    assert.throws(
+      () => mintAuthDeliveryAuthority({ ...scope, kind, subject: null as unknown as string }),
+      /delivery subject/u
+    );
+  }
   const mustNotRun = () => assert.fail('Restricted delivery unexpectedly reached the database');
   const mismatches = [
     { ...scope, tenantId: foreign },
@@ -37,8 +78,7 @@ export async function proveRestrictedAuthDelivery(t: TestContext) {
     withTenantAuthority(authority as unknown as TenantAuthority, mustNotRun),
     /authority/u
   );
-  const expired = mintAuthDeliveryAuthority(scope, Date.now() - 300_000);
-  await assert.rejects(runAuthDeliveryTransaction(expired, scope, mustNotRun), /Expired/u);
+  await proveDeliveryExpiry(t, scope);
 
   const identity = { id: scope.id, kind: scope.kind, channel: 'email' } as const;
   await withOutcomeRuntime(home, tx => reserveDeliveryOutcome(tx, identity));
