@@ -55,11 +55,9 @@ export async function withHeldAnswer<T>(
     active.delete(handled);
   };
   await page.route(pattern, intercept);
-  let completed = false;
+  let result: T;
   try {
-    const result = await run({ finished: finished.promise, release: released.resolve });
-    completed = true;
-    return result;
+    result = await run({ finished: finished.promise, release: released.resolve });
   } finally {
     stopping = true;
     // Abort held routes promptly. A late fetch result cannot settle a route again.
@@ -67,8 +65,10 @@ export async function withHeldAnswer<T>(
     released.resolve();
     await page.unroute(pattern, intercept).catch(fail);
     await Promise.all(active);
-    if (completed && firstError) throw firstError.error;
   }
+  // Reached only when the test itself did not fail, so its own error always comes first.
+  if (firstError) throw firstError.error;
+  return result;
 }
 
 export function dropWriteAnswer(
