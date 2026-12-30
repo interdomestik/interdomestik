@@ -19,6 +19,7 @@ async function proveDeliveryExpiry(t: TestContext, scope: AuthDeliveryScope) {
   const clock = t.mock.method(Date, 'now', () => now);
   try {
     const authority = mintAuthDeliveryAuthority(binding);
+    assert.equal(authority.expiresAtMs, mintedAt + 5 * 60_000);
     await assert.rejects(
       runAuthDeliveryTransaction(authority, binding, async tx => {
         const reserved = await reserveDeliveryOutcome(tx, identity);

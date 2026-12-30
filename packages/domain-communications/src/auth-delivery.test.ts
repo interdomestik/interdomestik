@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mock = vi.hoisted(() => ({
   reserve: vi.fn(),
@@ -9,14 +9,24 @@ const mock = vi.hoisted(() => ({
   validReservation: vi.fn(),
   send: vi.fn(),
   suppressed: vi.fn(),
+  commit: vi.fn<(result: unknown) => void>(),
 }));
 vi.mock('@interdomestik/database/tenant-authority-registrar', () => ({
-  mintAuthDeliveryAuthority: vi.fn(),
-  runAuthDeliveryTransaction: (
-    _authority: unknown,
+  mintAuthDeliveryAuthority: () => ({ expiresAtMs: Date.now() + 300_000 }),
+  runAuthDeliveryTransaction: async (
+    authority: { expiresAtMs: number },
     scope: unknown,
     work: (tx: unknown, binding: unknown) => unknown
-  ) => work({}, scope),
+  ) => {
+    const checkExpiry = () => {
+      if (Date.now() >= authority.expiresAtMs) throw new Error('Expired delivery authority');
+    };
+    checkExpiry();
+    const result = await work({}, scope);
+    checkExpiry();
+    mock.commit(result);
+    return result;
+  },
 }));
 vi.mock('./notification-deliveries/outcomes', () => ({
   reserveDeliveryOutcome: mock.reserve,
@@ -33,6 +43,7 @@ vi.mock('./email-transport', () => ({
 vi.mock('./non-sending-email', () => ({ isEmailSuppressed: mock.suppressed }));
 
 import { deliverAuthMail, renderSignInOtpEmail, type RecipientLocale } from './auth-delivery';
+import { withDeliveryTimeout } from './delivery-outcome';
 
 const scope = {
   tenantId: 'tenant_mk',
@@ -47,19 +58,26 @@ const setup = () => ({
   localeHint: 'sq' as const,
   render: vi.fn((locale: RecipientLocale) => renderSignInOtpEmail('123456', locale)),
 });
+const leaseAt = (time: number) => ({
+  id: scope.id,
+  leaseToken: 'lease',
+  authorizedAt: new Date(time).toISOString(),
+});
 
 describe('WP-11 auth mail delivery', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
     vi.resetAllMocks();
     mock.reserve.mockResolvedValue({ inserted: true, reservation: { ...scope, channel: 'email' } });
     mock.locale.mockResolvedValue('mk');
-    mock.authorize.mockResolvedValue({
-      id: scope.id,
-      leaseToken: 'lease',
-      authorizedAt: new Date().toISOString(),
-    });
+    mock.authorize.mockResolvedValue(leaseAt(Date.now()));
     mock.send.mockResolvedValue({ ok: true, transport: 'smtp' });
     mock.finish.mockImplementation((_tx, _id, finish) => Promise.resolve(finish));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('uses saved MK copy and authorizes exactly one provider before I/O', async () => {
@@ -68,12 +86,95 @@ describe('WP-11 auth mail delivery', () => {
     expect(mock.locale).toHaveBeenCalledWith({}, scope.tenantId, scope.subject);
     expect(mail.render).toHaveBeenCalledWith('mk');
     expect(mock.authorize).toHaveBeenCalledBefore(mock.send);
+    expect(mock.authorize.mock.calls[0]?.[2]).toBe(new Date(240_000).toISOString());
     expect(mock.send).toHaveBeenCalledExactlyOnceWith(
       'smtp',
       mail.email,
       expect.anything(),
-      expect.objectContaining({ idempotencyKey: scope.id })
+      expect.objectContaining({ idempotencyKey: scope.id, timeoutMs: 20_000 })
     );
+  });
+
+  it.each([false, true])(
+    'closes a lease committed after authority expiry without sending (supplied reservation = %s)',
+    async supplied => {
+      const deliveryScope = { ...scope, kind: supplied ? 'activation' : 'password_reset' } as const;
+      const reservation = { ...deliveryScope, channel: 'email' } as const;
+      const mail = { ...setup(), scope: deliveryScope, expiresAt: 600_000 };
+      const input = supplied ? { ...mail, reservation } : mail;
+      const lease = leaseAt(299_900);
+      let stored: unknown;
+      mock.validReservation.mockReturnValue(true);
+      mock.authorize.mockImplementationOnce(() => {
+        vi.setSystemTime(299_900);
+        return Promise.resolve(lease);
+      });
+      mock.commit.mockImplementation(result => {
+        if (result === lease) vi.setSystemTime(300_100);
+      });
+      mock.finish.mockImplementationOnce((_tx, _id, outcome: unknown) => {
+        stored = outcome;
+        return Promise.resolve(outcome);
+      });
+      await expect(deliverAuthMail(input)).resolves.toBe('failed');
+      const skipped = { state: 'skipped', causeCode: 'expired' };
+      expect(stored).toEqual(skipped);
+      expect(mock.finish).toHaveBeenCalledExactlyOnceWith({}, scope.id, skipped, 'lease');
+
+      mock.authorize.mockResolvedValue(undefined);
+      mock.read.mockResolvedValue(stored);
+      mock.reserve.mockResolvedValue({ inserted: false, outcome: stored });
+      await expect(deliverAuthMail(input)).resolves.toBe('failed');
+      expect(mock.finish).toHaveBeenCalledOnce();
+      expect(mock.send).not.toHaveBeenCalled();
+    }
+  );
+
+  it('skips a code delivered at second 301 after a two-second issuance-to-callback delay', async () => {
+    vi.setSystemTime(2_000);
+    const mail = setup();
+    vi.setSystemTime(301_000);
+    await expect(deliverAuthMail(mail)).resolves.toBe('failed');
+    expect(mock.authorize).not.toHaveBeenCalled();
+    expect(mock.send).not.toHaveBeenCalled();
+    expect(mock.finish.mock.calls[0]?.[2]).toEqual({ state: 'skipped', causeCode: 'expired' });
+  });
+
+  it('keeps authority for finish and readback when a slow transport times out', async () => {
+    const mail = {
+      ...setup(),
+      scope: { ...scope, kind: 'password_reset' } as const,
+      expiresAt: 600_000,
+    };
+    mock.authorize.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          setTimeout(resolve, 290_000, leaseAt(290_000));
+        })
+    );
+    mock.send.mockImplementationOnce(
+      (_transport, _email, _template, { timeoutMs }: { timeoutMs: number }) =>
+        withDeliveryTimeout(timeoutMs, () => new Promise<never>(() => {})).catch(() => ({
+          ok: false,
+          retryable: true,
+          code: 'smtp_ambiguous',
+        }))
+    );
+    let finishAt = Infinity;
+    mock.finish.mockImplementationOnce(() => {
+      finishAt = Date.now();
+      return Promise.resolve(undefined);
+    });
+    mock.read.mockResolvedValue({ state: 'unconfirmed', causeCode: 'acceptance_unknown' });
+    const sending = deliverAuthMail(mail);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(290_000);
+    expect(mock.send).toHaveBeenCalledOnce();
+    expect(mock.send.mock.calls[0]?.[3]).toHaveProperty('timeoutMs', 5_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(sending).resolves.toBe('held');
+    expect(finishAt).toBe(295_000);
+    expect(mock.read).toHaveBeenCalledExactlyOnceWith({}, scope.id);
   });
 
   it('skips the preference query only for explicit accountless intake', async () => {

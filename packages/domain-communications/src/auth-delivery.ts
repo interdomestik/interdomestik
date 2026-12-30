@@ -45,6 +45,9 @@ type AuthMail = Mail & {
 };
 
 const unknownAcceptance = { state: 'unconfirmed', causeCode: 'acceptance_unknown' } as const;
+const expired = { state: 'skipped', causeCode: 'expired' } as const;
+const FINISH_AND_READBACK_RESERVE_MS = 5_000;
+const SIGN_IN_CODE_MIN_USABLE_LIFE_MS = 60_000;
 
 function disposition(
   outcome: Pick<NonNullable<Stored>, 'state' | 'causeCode'> | undefined
@@ -57,7 +60,19 @@ function disposition(
 
 function openDelivery(scope: AuthDeliveryScope) {
   const authority = mintAuthDeliveryAuthority(scope);
+  const outcomeAccess = (grant: typeof authority) => ({
+    finish: (finish: Finish, lease?: Lease) =>
+      runAuthDeliveryTransaction(grant, scope, (tx, bound) =>
+        updateDeliveryOutcome(tx, bound.id, finish, lease?.leaseToken)
+      ),
+    read: () =>
+      runAuthDeliveryTransaction(grant, scope, (tx, bound) => readDeliveryOutcome(tx, bound.id)),
+  });
   return {
+    ...outcomeAccess(authority),
+    expiresAtMs: authority.expiresAtMs,
+    closeUnsent: (lease: Lease) =>
+      finishMail(scope.kind, outcomeAccess(mintAuthDeliveryAuthority(scope)), expired, lease),
     reserve: () =>
       runAuthDeliveryTransaction(authority, scope, (tx, bound) =>
         reserveDeliveryOutcome(tx, { id: bound.id, kind: bound.kind, channel: 'email' })
@@ -73,16 +88,10 @@ function openDelivery(scope: AuthDeliveryScope) {
       runAuthDeliveryTransaction(authority, scope, tx =>
         authorizeDeliveryOutcome(tx, reservation, new Date(expiresAt).toISOString())
       ),
-    finish: (finish: Finish, lease?: Lease) =>
-      runAuthDeliveryTransaction(authority, scope, (tx, bound) =>
-        updateDeliveryOutcome(tx, bound.id, finish, lease?.leaseToken)
-      ),
-    read: () =>
-      runAuthDeliveryTransaction(authority, scope, (tx, bound) =>
-        readDeliveryOutcome(tx, bound.id)
-      ),
   };
 }
+
+type OutcomeAccess = Pick<ReturnType<typeof openDelivery>, 'finish' | 'read'>;
 
 function incident(kind: AuthDeliveryScope['kind'], reason: string) {
   console.error('Auth mail delivery incident', { kind, reason });
@@ -90,16 +99,20 @@ function incident(kind: AuthDeliveryScope['kind'], reason: string) {
 
 async function finishMail(
   kind: AuthDeliveryScope['kind'],
-  delivery: ReturnType<typeof openDelivery>,
+  delivery: OutcomeAccess,
   finish: Finish,
   lease?: Lease
-) {
+): Promise<AuthMailResult> {
   try {
     const saved = await delivery.finish(finish, lease);
     if (saved) return disposition(saved);
   } catch {
     incident(kind, 'finish_write_failed');
   }
+  return readMail(kind, delivery);
+}
+
+async function readMail(kind: AuthDeliveryScope['kind'], delivery: OutcomeAccess) {
   try {
     return disposition(await delivery.read());
   } catch {
@@ -112,12 +125,8 @@ async function sendAuthorized(
   mail: Mail,
   template: EmailTemplate,
   transport: EmailTransport,
-  lease: Lease
+  timeoutMs: number
 ): Promise<Finish> {
-  const now = Date.now();
-  if (now >= mail.expiresAt) return { state: 'skipped', causeCode: 'expired' };
-  const timeoutMs = Math.min(20_000, Date.parse(lease.authorizedAt) + 120_000 - now);
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return unknownAcceptance;
   try {
     const result = await sendEmailOutcome(transport, mail.email, template, {
       idempotencyKey: mail.scope.id,
@@ -148,7 +157,7 @@ async function prepareMail(
   mail: AuthMail,
   delivery: ReturnType<typeof openDelivery>
 ): Promise<Finish | { template: EmailTemplate; transport: EmailTransport }> {
-  if (Date.now() >= mail.expiresAt) return { state: 'skipped', causeCode: 'expired' } as const;
+  if (Date.now() >= mail.expiresAt) return expired;
   if (isEmailSuppressed(mail.email, true))
     return { state: 'skipped', causeCode: 'suppressed' } as const;
   let locale: RecipientLocale;
@@ -168,6 +177,31 @@ async function prepareMail(
   }
 }
 
+async function dispatchAuthorized(
+  mail: AuthMail,
+  delivery: ReturnType<typeof openDelivery>,
+  prepared: { template: EmailTemplate; transport: EmailTransport },
+  lease: Lease
+) {
+  const { scope } = mail;
+  const now = Date.now();
+  const authorityRemaining = delivery.expiresAtMs - now;
+  const leaseRemaining = Date.parse(lease.authorizedAt) + 120_000 - now;
+  const timeoutMs = Math.min(
+    20_000,
+    mail.expiresAt - now,
+    Math.min(authorityRemaining, leaseRemaining) - FINISH_AND_READBACK_RESERVE_MS
+  );
+  if (timeoutMs >= 1) {
+    const finish = await sendAuthorized(mail, prepared.template, prepared.transport, timeoutMs);
+    return finishMail(scope.kind, delivery, finish, lease);
+  }
+
+  // No provider was called. A fresh grant can only close or read this original lease.
+  if (authorityRemaining <= FINISH_AND_READBACK_RESERVE_MS) return delivery.closeUnsent(lease);
+  return finishMail(scope.kind, delivery, expired, lease);
+}
+
 async function dispatchMail(
   mail: AuthMail,
   delivery: ReturnType<typeof openDelivery>,
@@ -184,17 +218,20 @@ async function dispatchMail(
     return 'held';
   }
   if (!lease) {
-    if (Date.now() >= mail.expiresAt)
-      return finishMail(kind, delivery, { state: 'skipped', causeCode: 'expired' });
-    return 'held';
+    if (Date.now() >= mail.expiresAt) return finishMail(kind, delivery, expired);
+    return readMail(kind, delivery);
   }
-  const finish = await sendAuthorized(mail, prepared.template, prepared.transport, lease);
-  return finishMail(kind, delivery, finish, lease);
+  return dispatchAuthorized(mail, delivery, prepared, lease);
 }
 
 export async function deliverAuthMail(input: AuthMail): Promise<AuthMailResult> {
   const scope = Object.freeze({ ...input.scope });
-  const mail = { ...input, scope };
+  // The OTP callback's expiresAt is an upper bound. Better Auth sets expiry before invoking it.
+  const expiresAt =
+    scope.kind === 'sign_in_code'
+      ? input.expiresAt - SIGN_IN_CODE_MIN_USABLE_LIFE_MS
+      : input.expiresAt;
+  const mail = { ...input, scope, expiresAt };
   const delivery = openDelivery(scope);
   if (mail.reservation) {
     if (!hasBoundDeliveryReservation(mail.reservation, { ...scope, channel: 'email' })) {

@@ -7,7 +7,10 @@ export type AuthDeliveryScope = Readonly<
 >;
 
 declare const AUTH_DELIVERY_AUTHORITY: unique symbol;
-export type AuthDeliveryAuthority = Readonly<{ [AUTH_DELIVERY_AUTHORITY]: true }>;
+export type AuthDeliveryAuthority = Readonly<{
+  [AUTH_DELIVERY_AUTHORITY]: true;
+  expiresAtMs: number;
+}>;
 
 const authDeliveries = new WeakMap<
   AuthDeliveryAuthority,
@@ -43,13 +46,14 @@ export function mintAuthDeliveryAuthority(binding: AuthDeliveryScope): AuthDeliv
   } else {
     requireIdentifier(scope.subject, 'delivery subject');
   }
-  const token = Object.freeze(Object.create(null)) as AuthDeliveryAuthority;
+  const expiresAtMs = Date.now() + 5 * 60_000;
+  const token = Object.freeze({ __proto__: null, expiresAtMs }) as AuthDeliveryAuthority;
   authDeliveries.set(
     token,
     Object.freeze({
       scope,
       purpose: 'auth-delivery',
-      expiresAtMs: Date.now() + 5 * 60_000,
+      expiresAtMs,
     })
   );
   return token;
