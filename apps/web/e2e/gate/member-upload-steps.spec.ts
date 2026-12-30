@@ -27,6 +27,7 @@ import {
   uploadStep,
 } from '../utils/member-upload';
 import { gotoApp } from '../utils/navigation';
+import { dropWriteAnswer } from './held-answer.fixture';
 import { countryOf, withUploadCase, type UploadCase } from './member-upload-steps.fixture';
 
 const estimate = {
@@ -172,13 +173,14 @@ test.describe('Member sends a document', () => {
 
       // 2. The server saves the document, but its answer never arrives.
       let lost = 0;
-      await page.route('**/*', async route => {
-        if (lost > 0 || !isConfirmation(route)) return route.fallback();
-        lost += 1;
-        await route.fetch();
-        return route.abort('connectionreset');
+      await dropWriteAnswer(page, info, 'Save the document and drop its answer', {
+        matches: route => {
+          if (!isConfirmation(route)) return false;
+          lost += 1;
+          return true;
+        },
+        submit: () => uploadStep(page, 'check').getByTestId('member-upload-send').click(),
       });
-      await uploadStep(page, 'check').getByTestId('member-upload-send').click();
       await expect(seen(page, 'member-upload-unknown')).toBeVisible();
       expect(lost).toBe(1);
       const [document, ...others] = await stored(fixture);
@@ -224,7 +226,6 @@ test.describe('Member sends a document', () => {
       await expect(receipt.getByText(copy.request.seen, { exact: true })).toBeVisible();
       await expect(receipt.getByText(copy.request.closedWith, { exact: true })).toBeVisible();
       await expect(receipt.getByText(copy.received.pendingReview, { exact: true })).toHaveCount(0);
-      await page.unroute('**/*');
     });
   });
 

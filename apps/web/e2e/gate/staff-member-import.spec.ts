@@ -1,4 +1,5 @@
 import type { Page, Request } from '@playwright/test';
+import { dropWriteAnswer } from './held-answer.fixture';
 import {
   expectFirstCheckRefusedAfterAccountChange,
   isAction,
@@ -110,20 +111,15 @@ if (managedRun) {
     test('recovers a lost acknowledgement by checking the outcome, with no second write', async ({
       openAs,
       tenant,
-    }) => {
+    }, info) => {
       const page = await openAs('staff', SCREEN);
       await check(page, syntheticSheet(tenant, 1));
       await region(page).getByTestId('staff-import-eligible').waitFor();
       const before = await committedEffects();
-      let dropped = false;
-      await page.route('**/*', async route => {
-        if (dropped || !isAction(route.request())) return route.fallback();
-        dropped = true;
-        // The server completes the submission; the browser never sees its answer.
-        await route.fetch();
-        return route.abort('connectionreset');
+      await dropWriteAnswer(page, info, 'Record the submission and drop its answer', {
+        matches: route => isAction(route.request()),
+        submit: () => confirm(page),
       });
-      await confirm(page);
       const unknown = region(page).getByTestId('staff-import-result-unknown');
       await expect(unknown).toBeVisible();
       await expect(region(page).locator('input[type="file"]')).toHaveCount(0);
