@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import type postgres from 'postgres';
 import { withDisposableClient, withDisposableCleanup } from '../src/disposable-client';
 import { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
+import { privacyOwner } from '../src/release-privacy-owner-pins';
 import { sponsorCheckpointGrants, sponsorRuntimeRole } from '../src/release-sponsor-checkpoint';
 import * as schema from '../src/schema';
 import { runSeedGoldenSteps } from '../src/seed-golden/index';
@@ -97,6 +98,76 @@ const retained = new Set([
   'user_locale_preferences',
 ]);
 
+// 0134's approved product matrix on the 0115 retained relations. PostgreSQL needs
+// UPDATE on the first key column for a row lock; the migration's policies deny writes.
+const privacyCopyGrants: Partial<Record<string, { select: readonly string[]; lock: string }>> = {
+  claim_authorities: {
+    select: ['expires_at', 'granted_at', 'kind', 'purpose', 'revoked_at', 'scope'],
+    lock: 'id',
+  },
+  claim_case_fields: {
+    select: [
+      'case_follow_up_at',
+      'coverage_verification_status',
+      'insurance_proof_reference',
+      'other_vehicle_country_code',
+      'outside_handling_party',
+    ],
+    lock: 'tenant_id',
+  },
+  claim_correspondence: {
+    select: ['body', 'channel', 'direction', 'occurred_at', 'party_organisation'],
+    lock: 'id',
+  },
+  legal_acceptances: {
+    select: ['accepted_at', 'document_kind', 'document_version', 'locale'],
+    lock: 'id',
+  },
+  membership_sales: {
+    select: [
+      'amount_mkd_minor',
+      'channel',
+      'due_on',
+      'kind',
+      'plan_members_included',
+      'plan_tier',
+      'price_currency',
+      'price_minor',
+      'sold_at',
+      'sold_on',
+      'voided_at',
+    ],
+    lock: 'id',
+  },
+  notification_deliveries: { select: ['channel', 'kind', 'sent_at', 'state'], lock: 'id' },
+  sponsor_roster_entries: { select: ['left_company_at', 'opted_out_at'], lock: 'id' },
+  user_locale_preferences: { select: ['locale'], lock: 'tenant_id' },
+};
+
+function withPrivacyCopyColumnGrants(row: ReturnType<typeof withPrivacyColumnReads>) {
+  const grant = privacyCopyGrants[row.relation];
+  if (!grant) return row;
+  const ownerRead = `${privacyOwner}=r/${row.owner}`;
+  return sortColumnAcls({
+    ...row,
+    columns: row.columns.map(column => {
+      const canLock = column.name === grant.lock;
+      const canRead = grant.select.includes(column.name);
+      if (!canLock && !canRead) return column;
+
+      const previous = column.acl?.slice(1, -1);
+      if (previous?.includes(ownerRead)) {
+        const rights = canLock
+          ? previous.replace(ownerRead, `${privacyOwner}=rw/${row.owner}`)
+          : previous;
+        return { ...column, acl: `{${rights}}` };
+      }
+      const added = `${privacyOwner}=${canRead ? 'r' : ''}${canLock ? 'w' : ''}/${row.owner}`;
+      return { ...column, acl: `{${previous ? `${previous},` : ''}${added}}` };
+    }),
+  });
+}
+
 type MigrationOrder =
   'present' | 'late' | 'late-unprovisioned' | 'legacy' | 'populated' | 'outcomes-predecessor';
 
@@ -175,7 +246,10 @@ async function proveMigrationOwner<T>(
           }
     );
     if (order === 'present')
-      assert.deepEqual(privileges(after), expected.map(withPrivacyColumnReads));
+      assert.deepEqual(
+        privileges(after),
+        expected.map(withPrivacyColumnReads).map(withPrivacyCopyColumnGrants)
+      );
   } else {
     if (order === 'populated') {
       // N-1 -> N: the journal stops before the vehicle writer, `populate` fills the database
