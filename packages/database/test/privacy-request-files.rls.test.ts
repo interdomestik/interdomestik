@@ -12,6 +12,7 @@ import {
 import { provePrivacyDigests } from './privacy-request-digest.proofs';
 import { provesEditStamps } from './privacy-request-edit-stamps.proof';
 import { attachment, pack, run } from './privacy-request-rows.fixture';
+import { provesConfirmedSale } from './privacy-request-sale.proof';
 import { proveCopyShape } from './privacy-request-shape.proof';
 import {
   add,
@@ -271,3 +272,5 @@ test(
 );
 
 test('both decisions bind the approved edit stamps', provesEditStamps);
+
+test('a confirmed lead brings its own sale and payments', provesConfirmedSale);

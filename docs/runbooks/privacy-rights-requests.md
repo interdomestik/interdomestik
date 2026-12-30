@@ -79,6 +79,8 @@ The EU regulation asks for an answer within one month and allows two more months
 2. Set a bounded statement timeout. Send each value as a bound parameter to `set_config('privacy_input.…', $1, false)`. Issue one fixed simple-protocol autocommit SELECT that reads the inputs with `current_setting`. Authorization comes from the login and the procedure.
 3. Handle the challenge in memory and record the finding on a separate dedicated connection. Close each connection after success, refusal, cancellation or timeout. Release the export after confirmed commit and reconcile an uncertain outcome against the request and its receipt.
 
+If a busy row causes `RESULT_CHANGED`, wait a moment, start a new call and complete a fresh role check.
+
 ## C. Erasure
 
 ### What is erased, changed and kept

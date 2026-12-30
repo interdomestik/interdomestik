@@ -7,6 +7,7 @@ import { finishClearedCommand } from './privacy-request-challenge.proofs';
 import { assertReceipt, reviewDigestOf } from './privacy-request-digest.proofs';
 import {
   addWithheldCopyRows,
+  attachment,
   assertWithheldCopy,
   withheldConfirmationCases,
 } from './privacy-request-rows.fixture';
@@ -120,6 +121,14 @@ async function seedLeadPayments({ admin }: Bench) {
               'cash', 'succeeded', 102, 'Other tenant verification', now()),
            ('privacy-payment-competing-link', ${tenant}, ${sharedPrefix + 'lead'},
               'cash', 'succeeded', 103, 'Other account verification', now())`;
+  const doc = attachment(
+    'privacy-attempt-document',
+    'payment_attempt',
+    'privacy-payment-eligible',
+    'pii/synthetic/attempt-document.pdf'
+  );
+  doc[1].mime_type = 'application/x-synthetic-privacy';
+  await add(admin, doc);
 }
 
 async function copyLeadPayments(bench: Bench, confirm: boolean) {
@@ -162,6 +171,21 @@ async function copyLeadPayments(bench: Bench, confirm: boolean) {
   );
   const notices = result.rows.find(({ n }) => n === 55)?.records;
   assert.ok(notices);
+  const knownFiles = new Set(lines.filter(row => row.item === 'file').map(row => row.name));
+  assert.ok(
+    notices.some(
+      notice =>
+        notice !== null &&
+        typeof notice === 'object' &&
+        'kind' in notice &&
+        notice.kind === 'files_withheld' &&
+        'count' in notice &&
+        notice.count === knownFiles.size + 1
+    )
+  );
+  const documentRows = JSON.stringify(result.rows.filter(({ n }) => n === 50 || n === 54));
+  assert.ok(!documentRows.includes('attempt-document'));
+  assert.ok(!documentRows.includes('application/x-synthetic-privacy'));
   assert.equal(
     notices.some(
       notice =>

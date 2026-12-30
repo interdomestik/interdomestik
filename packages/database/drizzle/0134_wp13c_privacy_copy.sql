@@ -444,8 +444,8 @@ BEGIN
         SELECT request.tenant_id, request.id, u.table_name, u.row_key, 'confirm', false, 'address', 'user'
         FROM public.privacy_unproven(request.id) u WHERE NOT u.other_account
         ON CONFLICT DO NOTHING;
-      -- Scope candidate payments for the same lead, but leave them unproven until
-      -- the projection sees a valid confirmation for their parent.
+      -- Record eligible children as candidates. Only a valid lead confirmation releases
+      -- the money records. File rows record withholding and never qualify as proven.
       INSERT INTO public.privacy_scope_rows
         SELECT request.tenant_id, request.id, 'lead_payment_attempts', ARRAY[a.id],
           'confirm', false, 'lead_id', 'member_leads'
@@ -453,6 +453,30 @@ BEGIN
           ON (parent.tenant_id, parent.request_id, parent.table_name, parent.row_key, parent.action)
             = (a.tenant_id, request.id, 'member_leads', ARRAY[a.lead_id], 'confirm')
         WHERE a.tenant_id = request.tenant_id
+        ON CONFLICT DO NOTHING;
+      INSERT INTO public.privacy_scope_rows
+        SELECT request.tenant_id, request.id, 'membership_sales', ARRAY[a.id],
+          'confirm', false, 'lead_id', 'member_leads'
+        FROM public.membership_sales a JOIN public.privacy_scope_rows parent
+          ON (parent.tenant_id, parent.request_id, parent.table_name, parent.row_key, parent.action)
+            = (a.tenant_id, request.id, 'member_leads', ARRAY[a.lead_id], 'confirm')
+        WHERE a.tenant_id = request.tenant_id AND a.member_user_id IS NULL
+        ON CONFLICT DO NOTHING;
+      INSERT INTO public.privacy_scope_rows
+        SELECT request.tenant_id, request.id, 'membership_payments', ARRAY[a.id],
+          'confirm', false, 'sale_id', 'membership_sales'
+        FROM public.membership_payments a JOIN public.privacy_scope_rows parent
+          ON (parent.tenant_id, parent.request_id, parent.table_name, parent.row_key, parent.action)
+            = (a.tenant_id, request.id, 'membership_sales', ARRAY[a.sale_id], 'confirm')
+        WHERE a.tenant_id = request.tenant_id
+        ON CONFLICT DO NOTHING;
+      INSERT INTO public.privacy_scope_rows
+        SELECT request.tenant_id, request.id, 'documents', ARRAY[d.id],
+          'confirm', false, 'entity_id', 'lead_payment_attempts'
+        FROM public.documents d JOIN public.privacy_scope_rows parent
+          ON (parent.tenant_id, parent.request_id, parent.table_name, parent.row_key, parent.action)
+            = (d.tenant_id, request.id, 'lead_payment_attempts', ARRAY[d.entity_id], 'confirm')
+        WHERE d.tenant_id = request.tenant_id AND d.entity_type = 'payment_attempt' AND d.deleted_at IS NULL
         ON CONFLICT DO NOTHING;
       named_only := true;
     ELSIF pass = 64 THEN
@@ -634,12 +658,13 @@ DECLARE
   lock_and_scope constant text := $locks$
   -- The locks authorize no writes. Keep the published keys and lock in writer order.
   FOR locked IN
-    SELECT s.table_name, s.row_key, m.key_columns
+    SELECT s.table_name, s.row_key, m.key_columns,
+      s.table_name IN ('claim', 'subscriptions', 'support_handoffs', 'membership_renewal_notices') AS no_wait
     FROM public.privacy_scope_rows s JOIN public.privacy_map m USING (table_name)
     WHERE (s.tenant_id, s.request_id) = (request.tenant_id, request.id)
       AND (s.own OR (s.action = 'confirm' AND s.table_name = ANY (ARRAY[
         'member_leads','crm_leads','lead_downloads','office_registrations','sponsor_roster_entries',
-        'membership_family_members','lead_payment_attempts'
+        'membership_family_members','lead_payment_attempts','membership_sales','membership_payments'
       ])))
       AND s.table_name = ANY (ARRAY[
         'claim','subscriptions','membership_periods','support_handoffs','member_leads','crm_leads',
@@ -670,13 +695,19 @@ DECLARE
       WHEN 'user_locale_preferences' THEN ARRAY['tenant_id','user_id']
       WHEN 'claim_case_fields' THEN ARRAY['tenant_id','claim_id'] ELSE ARRAY['id'] END)
     THEN RAISE EXCEPTION 'MAP_INCOMPLETE' USING ERRCODE = 'P1314'; END IF;
-    EXECUTE format('SELECT 1 FROM public.%I AS product WHERE ARRAY[%s] = $1 AND %s FOR UPDATE',
-      locked.table_name,
-      (SELECT string_agg(format('product.%I::text', k), ', ' ORDER BY ord)
-        FROM unnest(locked.key_columns) WITH ORDINALITY AS fields(k, ord)),
-      CASE WHEN locked.table_name IN ('account', 'session')
-        THEN 'product."userId" = $2' ELSE 'product.tenant_id = $3' END)
-      INTO locked_row USING locked.row_key, request.user_id, request.tenant_id;
+    BEGIN
+      EXECUTE format('SELECT 1 FROM public.%I AS product WHERE ARRAY[%s] = $1 AND %s FOR UPDATE%s',
+        locked.table_name,
+        (SELECT string_agg(format('product.%I::text', k), ', ' ORDER BY ord)
+          FROM unnest(locked.key_columns) WITH ORDINALITY AS fields(k, ord)),
+        CASE WHEN locked.table_name IN ('account', 'session')
+          THEN 'product."userId" = $2' ELSE 'product.tenant_id = $3' END,
+        CASE WHEN locked.no_wait THEN ' NOWAIT' ELSE '' END)
+        INTO locked_row USING locked.row_key, request.user_id, request.tenant_id;
+    EXCEPTION WHEN lock_not_available THEN
+      IF NOT locked.no_wait THEN RAISE; END IF;
+      RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318';
+    END;
     IF locked_row IS NULL THEN RAISE EXCEPTION 'RESULT_CHANGED' USING ERRCODE = 'P1318'; END IF;
   END LOOP;
 
@@ -727,12 +758,13 @@ $locks$;
   card_data AS (SELECT a.card_number, a.expires_at, a.issued_at, a.revoked_at, a.status, a.id, a.tenant_id, a.user_id
     FROM public.membership_cards a JOIN scoped s ON s.table_name = 'membership_cards' AND s.row_key = ARRAY[a.id::text]::text[]
     WHERE a.tenant_id = subject_request.tenant_id AND s.own AND a.user_id = subject_request.user_id),
-  sale_data AS (SELECT a.amount_mkd_minor, a.channel, a.due_on, a.kind, a.plan_members_included, a.plan_tier, a.price_currency, a.price_minor, a.sold_at, a.sold_on, a.voided_at, a.id, a.lead_id, a.member_user_id, a.tenant_id
+  sale_data AS (SELECT a.amount_mkd_minor, a.channel, a.due_on, a.kind, a.plan_members_included, a.plan_tier, a.price_currency, a.price_minor, a.sold_at, a.sold_on, a.voided_at, a.id, a.lead_id, a.member_user_id, a.tenant_id, s.action
     FROM public.membership_sales a JOIN scoped s ON s.table_name = 'membership_sales' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
-  payment_data AS (SELECT a.amount_mkd_minor, a.channel, a.document_number, a.document_series, a.document_type, a.fiscal_number, a.fiscal_series, a.issued_at, a.id, a.sale_id, a.tenant_id
+    WHERE a.tenant_id = subject_request.tenant_id AND
+      (s.own OR (s.action = 'confirm' AND a.member_user_id IS NULL))),
+  payment_data AS (SELECT a.amount_mkd_minor, a.channel, a.document_number, a.document_series, a.document_type, a.fiscal_number, a.fiscal_series, a.issued_at, a.id, a.sale_id, a.tenant_id, s.action
     FROM public.membership_payments a JOIN scoped s ON s.table_name = 'membership_payments' AND s.row_key = ARRAY[a.id::text]::text[]
-    WHERE a.tenant_id = subject_request.tenant_id AND s.own),
+    WHERE a.tenant_id = subject_request.tenant_id AND (s.own OR s.action = 'confirm')),
   invoice_data AS (SELECT a.amount_total, a.created_at, a.currency_code, a.provider, a.status, a.id, a.subscription_id, a.tenant_id
     FROM public.billing_invoices a JOIN scoped s ON s.table_name = 'billing_invoices' AND s.row_key = ARRAY[a.id::text]::text[]
     WHERE a.tenant_id = subject_request.tenant_id AND s.own),
@@ -857,9 +889,16 @@ $locks$;
   document_data AS (SELECT a.id, a.tenant_id, a.entity_type, a.entity_id, a.mime_type, a.file_size
     FROM public.documents a JOIN scoped s ON s.table_name = 'documents' AND s.row_key = ARRAY[a.id]
     WHERE a.tenant_id = subject_request.tenant_id AND s.own AND s.action <> 'keep' AND a.deleted_at IS NULL),
-  attempt_data AS (SELECT a.amount, a.currency, a.method, a.status, a.updated_at, a.verification_note, a.id, a.lead_id, a.tenant_id
+  attempt_data AS (SELECT a.amount, a.currency, a.method, a.status, a.updated_at, a.verification_note, a.id, a.lead_id, a.tenant_id, s.action
     FROM public.lead_payment_attempts a JOIN scoped s ON s.table_name = 'lead_payment_attempts' AND s.row_key = ARRAY[a.id::text]::text[]
     WHERE a.tenant_id = subject_request.tenant_id AND (s.own OR s.action = 'confirm')),
+  withheld_contact_files AS (
+    SELECT d.id, d.entity_id, encode(sha256(convert_to(d.storage_path, 'UTF8')), 'hex') AS digest
+    FROM public.documents d JOIN scoped s ON s.table_name = 'documents' AND s.row_key = ARRAY[d.id]
+    JOIN attempt_data a ON (a.tenant_id, a.id) = (d.tenant_id, d.entity_id)
+    WHERE d.tenant_id = subject_request.tenant_id AND d.deleted_at IS NULL
+      AND d.entity_type = 'payment_attempt' AND s.action = 'confirm' AND a.action = 'confirm'
+  ),
   edit_stamps AS (
     SELECT 'office_registrations' AS relation, d.id::text AS key, to_jsonb(d.updated_at) AS value FROM registration_data d
     UNION ALL SELECT 'member_leads', d.id, to_jsonb(d.updated_at) FROM first_contact_data d
@@ -867,6 +906,10 @@ $locks$;
     UNION ALL SELECT 'free_start_drafts', d.id::text, to_jsonb(d.updated_at) FROM draft_data d
     UNION ALL SELECT 'claim', d.id, to_jsonb(d."updatedAt") FROM case_data d
     UNION ALL SELECT 'lead_payment_attempts', d.id, jsonb_build_array(d.lead_id, d.updated_at) FROM attempt_data d
+    UNION ALL SELECT 'membership_sales', d.id,
+      jsonb_build_array(d.lead_id, d.member_user_id, d.sold_at, d.voided_at) FROM sale_data d
+    UNION ALL SELECT 'membership_payments', d.id, jsonb_build_array(d.sale_id, d.issued_at) FROM payment_data d
+    UNION ALL SELECT 'documents', d.id, jsonb_build_array(d.entity_id, d.digest) FROM withheld_contact_files d
   ),
   row_candidates AS (
     SELECT jsonb_build_array('office_registrations', jsonb_build_array(d.id::text))::text AS item_key,
@@ -1117,11 +1160,21 @@ $locks$;
           FROM attempt_data a WHERE NOT EXISTS (SELECT FROM member_contacts c WHERE c.id = a.lead_id)
           HAVING count(*) > 0
         UNION ALL
+        SELECT 55, 'notices', ARRAY['unconfirmed_rows', 'membership_sales'],
+          jsonb_build_object('kind', 'unconfirmed_rows', 'relation', 'membership_sales', 'count', count(*))
+          FROM sale_data a WHERE a.action = 'confirm' AND NOT EXISTS (SELECT FROM member_sales s WHERE s.id = a.id)
+          HAVING count(*) > 0
+        UNION ALL
+        SELECT 55, 'notices', ARRAY['unconfirmed_rows', 'membership_payments'],
+          jsonb_build_object('kind', 'unconfirmed_rows', 'relation', 'membership_payments', 'count', count(*))
+          FROM payment_data a WHERE a.action = 'confirm' AND NOT EXISTS (SELECT FROM member_sales s WHERE s.id = a.sale_id)
+          HAVING count(*) > 0
+        UNION ALL
         SELECT 55, 'notices', ARRAY['other_account', u.table_name], jsonb_build_object('kind', 'other_account', 'relation', u.table_name, 'count', count(*))
           FROM unproven u WHERE u.other_account GROUP BY u.table_name
         UNION ALL
         SELECT 55, 'notices', ARRAY['files_withheld'], jsonb_build_object('kind', 'files_withheld', 'count', count(DISTINCT h.digest))
-          FROM holders h HAVING count(*) > 0
+          FROM (SELECT digest FROM holders UNION SELECT digest FROM withheld_contact_files) h HAVING count(*) > 0
         UNION ALL
         SELECT 55, 'notices', ARRAY['policy_values_withheld'], jsonb_build_object('kind', 'policy_values_withheld', 'count', count(*))
           FROM policy_data HAVING count(*) > 0
@@ -1205,6 +1258,21 @@ BEGIN
       FROM public.privacy_scope_rows s JOIN public.lead_payment_attempts a
         ON a.tenant_id = s.tenant_id AND ARRAY[a.id] = s.row_key
       WHERE s.request_id = p_request AND s.table_name = 'lead_payment_attempts' AND s.action = 'confirm'
+      GROUP BY a.lead_id
+    UNION ALL
+    SELECT 'confirm', 'membership_sales', count(*), jsonb_build_object('key', ARRAY[a.lead_id])
+      FROM public.privacy_scope_rows s JOIN public.membership_sales a
+        ON a.tenant_id = s.tenant_id AND ARRAY[a.id] = s.row_key
+      WHERE s.request_id = p_request AND s.table_name = 'membership_sales'
+        AND s.action = 'confirm' AND a.member_user_id IS NULL
+      GROUP BY a.lead_id
+    UNION ALL
+    SELECT 'confirm', 'membership_payments', count(*), jsonb_build_object('key', ARRAY[a.lead_id])
+      FROM public.privacy_scope_rows s JOIN public.membership_payments b
+        ON b.tenant_id = s.tenant_id AND ARRAY[b.id] = s.row_key
+      JOIN public.membership_sales a ON (a.tenant_id, a.id) = (b.tenant_id, b.sale_id)
+      WHERE s.request_id = p_request AND s.table_name = 'membership_payments'
+        AND s.action = 'confirm' AND a.member_user_id IS NULL
       GROUP BY a.lead_id
     UNION ALL
     SELECT 'unproven', u.table_name, 1, jsonb_build_object('key', u.row_key, 'created', u.created_at,
