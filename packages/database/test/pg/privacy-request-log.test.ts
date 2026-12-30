@@ -2,18 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type postgres from 'postgres';
 
-import { runSequentially } from './in-order';
-import { readPhaseLog, startPhaseLog } from './pg17/staging-runtime-recovery-log.fixture';
-import { assertNoReceipt } from './privacy-request-approval.proofs';
-import { privacyCall } from './privacy-request-call.fixture';
+import { runSequentially } from '../in-order';
+import { readPhaseLog, startPhaseLog } from '../pg17/staging-runtime-recovery-log.fixture';
+import { assertNoReceipt } from '../privacy-request-approval.proofs';
+import { privacyCall } from '../privacy-request-call.fixture';
 import {
   prepare,
   steps,
   withCommand,
   type ChallengeRequest,
   type Step,
-} from './privacy-request-challenge.proofs';
-import { reviewDigestOf } from './privacy-request-digest.proofs';
+} from '../privacy-request-challenge.proofs';
+import { reviewDigestOf } from '../privacy-request-digest.proofs';
 import {
   digest,
   openText,
@@ -21,8 +21,8 @@ import {
   withPrivacyBench,
   type Bench,
   type Line,
-} from './privacy-request.fixture';
-import { subject, tenant } from './privacy-rights.fixture';
+} from '../privacy-request.fixture';
+import { subject, tenant } from '../privacy-rights.fixture';
 
 async function observeCall(
   bench: Bench,

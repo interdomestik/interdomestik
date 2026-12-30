@@ -336,7 +336,7 @@
     "removeWhen": "A lane provides a disposable PostgreSQL 16 cluster."
   },
   {
-    "file": "packages/database/test/privacy-request-log.test.ts",
+    "file": "packages/database/test/pg/privacy-request-log.test.ts",
     "reason": "The lead runs this standalone proof on disposable PostgreSQL 17.12 with logging_collector=on and access to read the server log.",
     "owner": "Privacy",
     "removeWhen": "A hosted lane provisions the collector and executes the proof."
