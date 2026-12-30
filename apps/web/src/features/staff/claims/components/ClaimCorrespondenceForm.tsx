@@ -4,6 +4,7 @@ import {
   recordInboundCorrespondence,
   recordOutboundCorrespondence,
 } from '@/actions/staff-claims/correspondence';
+import { recordOutboundCorrespondenceWithProof } from '@/actions/staff-claims/recipient-proof';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import type { CaseAuthorityEntry } from '@interdomestik/domain-claims/claims/case-authorities';
 import type { ClaimCorrespondenceEntry } from '@interdomestik/domain-claims/claims/correspondence-read';
@@ -17,6 +18,7 @@ import {
   RegisterSubmit,
   formText,
   formTimestamp,
+  formValue,
   useRegisterCorrelation,
   useRegisterMutation,
   type RegisterDocument,
@@ -27,6 +29,8 @@ import {
 } from './ClaimCorrespondenceOutboundFields';
 
 import { ClaimReceivedDocumentPicker } from './ClaimReceivedDocumentPicker';
+import { ClaimRecipientProofFields } from './ClaimRecipientProofFields';
+import { useRecipientProofSelection } from './ClaimRecipientProofPanel';
 
 const parties = ['insurer', 'bureau', 'other'] as const;
 const channels = ['email', 'post', 'phone', 'portal', 'other'] as const;
@@ -52,6 +56,8 @@ export function ClaimCorrespondenceForm({
   const [direction, setDirection] = useState('inbound');
   const [selectedDocuments, setSelectedDocuments] = useState<SelectedDocument[]>([]);
   const [receivedDocuments, setReceivedDocuments] = useState<RegisterDocument[]>([]);
+  const [includeProof, setIncludeProof] = useState(false);
+  const proofSelection = useRecipientProofSelection();
   const mutation = useRegisterMutation();
   const correlation = useRegisterCorrelation();
   const outbound = entries.filter(entry => entry.direction === 'outbound');
@@ -62,10 +68,15 @@ export function ClaimCorrespondenceForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (hasUnresolvedSelection) return;
+    if (mutation.retry) {
+      correlation.requireReload();
+      return;
+    }
+    if (correlation.reloadRequired || hasUnresolvedSelection) return;
     const form = event.currentTarget;
     const data = new FormData(form);
-    const save = () => {
+    const withProof = direction === 'outbound' && data.has('recipientProof');
+    function prepareWrite() {
       const common = {
         claimId,
         partyKind: formText(data, 'partyKind'),
@@ -85,10 +96,8 @@ export function ClaimCorrespondenceForm({
           inReplyToId: formText(data, 'inReplyToId') || null,
           ...(receivedDocumentIds.length ? { receivedDocumentIds } : {}),
         };
-        return recordInboundCorrespondence({
-          ...input,
-          correlationId: correlation.forInput(input),
-        });
+        const payload = { ...input, correlationId: correlation.forInput(input) };
+        return () => recordInboundCorrespondence(payload);
       }
       const input = {
         ...common,
@@ -103,23 +112,47 @@ export function ClaimCorrespondenceForm({
           .map(document => document.id)
           .sort((left, right) => Number(left > right) - Number(left < right)),
       };
-      return recordOutboundCorrespondence({ ...input, correlationId: correlation.forInput(input) });
-    };
-    mutation.run(save, () => {
+      if (withProof) {
+        const proofInput = {
+          ...input,
+          recipientProof: {
+            destination: formValue(data, 'destination'),
+            addressSource: formValue(data, 'addressSource'),
+            sourceReference: formValue(data, 'sourceReference'),
+          },
+        };
+        const payload = { ...proofInput, correlationId: correlation.forInput(proofInput) };
+        return () => recordOutboundCorrespondenceWithProof(payload);
+      }
+      const payload = { ...input, correlationId: correlation.forInput(input) };
+      return () => recordOutboundCorrespondence(payload);
+    }
+
+    function onSaved(saved: { correspondenceId: string } | undefined) {
+      if (withProof && saved) proofSelection?.open(saved.correspondenceId);
       correlation.clear();
       form.reset();
+      setIncludeProof(false);
       setSelectedDocuments([]);
       setReceivedDocuments([]);
-    });
+    }
+    if (direction === 'outbound') mutation.runWithReplay(prepareWrite, onSaved, withProof);
+    else mutation.run(() => prepareWrite()(), onSaved);
   }
 
   return (
-    <section aria-labelledby={title} className="rounded-lg border bg-card p-4">
+    <section
+      aria-labelledby={title}
+      className="min-w-0 rounded-lg border bg-card p-4 [overflow-wrap:anywhere]"
+    >
       <h2 id={title} className="mb-3 text-lg font-semibold">
         {t('entry.title')}
       </h2>
       <form onSubmit={submit} aria-labelledby={title} className="grid gap-3">
-        <fieldset disabled={mutation.pending} className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <fieldset
+          disabled={mutation.pending || Boolean(mutation.retry)}
+          className="grid min-w-0 gap-3 sm:grid-cols-2"
+        >
           <RegisterSelect
             label={t('entry.directionLabel')}
             name="direction"
@@ -136,6 +169,7 @@ export function ClaimCorrespondenceForm({
             label={t('entry.occurredUtc')}
             name="occurredAt"
             type="datetime-local"
+            step={includeProof ? 'any' : undefined}
             required
           />
           <RegisterSelect label={t('entry.partyKind')} name="partyKind">
@@ -160,6 +194,9 @@ export function ClaimCorrespondenceForm({
               </option>
             ))}
           </RegisterSelect>
+          {direction === 'outbound' && (
+            <ClaimRecipientProofFields included={includeProof} onChange={setIncludeProof} />
+          )}
           {direction === 'inbound' && outbound.length > 0 && (
             <RegisterSelect label={t('entry.replyTo')} name="inReplyToId" defaultValue="">
               <option value="">{t('entry.noReply')}</option>
@@ -196,10 +233,15 @@ export function ClaimCorrespondenceForm({
             />
           )}
         </fieldset>
-        <RegisterSubmit pending={mutation.pending} disabled={hasUnresolvedSelection}>
-          {t('entry.record')}
-        </RegisterSubmit>
-        <RegisterFeedback {...mutation} />
+        {!mutation.retry && (
+          <RegisterSubmit
+            pending={mutation.pending}
+            disabled={hasUnresolvedSelection || correlation.reloadRequired}
+          >
+            {t('entry.record')}
+          </RegisterSubmit>
+        )}
+        <RegisterFeedback {...mutation} reloadRequired={correlation.reloadRequired} />
       </form>
     </section>
   );

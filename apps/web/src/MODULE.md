@@ -12,6 +12,8 @@ The HTTP and RSC surface of the product: route handlers under `app/api/`, export
 
 The Free Start draft lifecycle delegates write admission to its internal `actions/free-start-drafts/write-admission.core.ts` module.
 
+`createClaimFromSavedDraft` accepts an optional `pageLocale` for the generated claim title and description. It uses the app default for an absent or unsupported locale. Draft ownership, claim identity and replay use the existing server context.
+
 The admin claim detail `ClaimHeader` composes private breadcrumb and summary components. They render the claim data and links supplied to the header inside the existing client component tree.
 
 The private `components/office` presentation parts compose the case table, filters, pagination,
@@ -40,6 +42,33 @@ An offline or frozen tab depends on a later event to observe an account change.
 `Server error`; the server log names the cause by labels only (stage, kind, class, code, status, run).
 Refusals of input, rate and admission keep their responses. A failed dispatch records
 `policy_extract_dispatch_failed` with the same public message on the newly queued run.
+
+WP-18 S2b adds the assigned staff import screen `/[locale]/staff/import` and its four actions in
+`actions/member-import/staff.ts`: `listStaffImports`, `previewAssignedImport`, `submitMemberImport`
+and `getStaffImportOutcome`. All four admit primary `staff` only. `synthetic-context.server.ts`
+opens the Billing portal only in the `local-e2e` class, with two explicit disposable URLs of one
+database, a restricted tenant login that proves its posture, and a fresh session without cookie
+cache or refresh. The page answers 404 and the actions answer unavailable everywhere else. The page reads
+the session from the request headers, so a failed session read is an error. Both import pages and
+their navigation use Billing's fixture registry and the synthetic runtime check. The staff file
+actions opt into the wrapper's `upload` bound with `accept: { extension, mime }`. The wrapper refuses
+oversized files and files of the wrong kind from verified metadata before copying bytes. A file with
+no browser MIME type still needs the accepted extension.
+
+WP-18 S2c adds the four delegated review actions in `actions/member-import/review.ts`:
+`listReviewableImports`, `reviewMemberImport` (load, prepare or renew), `decideMemberImport` and
+`getReviewOutcome`. All four admit primary `tenant_admin` only and use the same synthetic runtime,
+session and tenant checks through `openImportReviews`. Billing owns the delegation, the separation
+from submitter and verifier, the proofs and the receipt. Answers hold facts and codes and assume no
+layout. Their screen is `/[locale]/admin/import/review` (`features/admin/member-import`), which exists
+only in the same runtime; elsewhere it answers 404. One reducer in `review/` holds its state. A
+decision that was sent stays unresolved until a receipt of the actor is found.
+
+The managed built-app proof uses the ordinary authentication and tenant-authority paths. Its harness
+gives the app a per-run read-only identity login as `DATABASE_URL` and the unchanged restricted
+runtime login as `DATABASE_URL_RLS`, both on one generated database of an exclusively assigned
+disposable cluster. The harness fixes the tested commit once at the start; the launched build and the
+evidence name it, and a checkout that moved fails the run. No application code knows about that run.
 
 WP-19 signed and direct evidence confirmations share the upload adapter under
 `features/claims/upload/server/`. Intent and stored-object checks run before the write
@@ -189,6 +218,13 @@ installed adapter.
 
 The staff claim page's `staff-claim-register` companion wires the existing register and evidence reads to their page links. `ClaimCorrespondenceOutboundFields` renders the outbound form fields. Verify these through the staff claim route and staff claim component unit suites.
 
+WP-12 adds four `staffClaims` actions in `actions/staff-claims/recipient-proof.ts`.
+Strict transport schemas accept case and correspondence IDs, dispatch proof, observation
+evidence or correction input. The existing domain commands own validation and live staff
+assignment under the session authority. Unreachable IDs return `NOT_FOUND`. The reader
+returns the saved dispatch, frozen file times and observation history to the assigned staff
+register. After a lost answer, a mounted editor retries the same payload and correlation ID.
+
 The `admin-claim-detail-paging.spec.ts` gate uses the restricted reader entry point. Its private helpers cover document pagination, concurrent access changes, and the optional EXPLAIN budget using the guarded fixture controller and restricted reader connection. The gate also checks the detail page's ready marker and document panel.
 
 The web app's unit suite (vitest) and the Playwright e2e suite under `apps/web/e2e/`. The unit suite runs in CI inside the coverage step: `.github/workflows/ci.yml:138` (`pnpm coverage:gate`, whose `test:coverage` runs the web suite, `shared-auth` and every `domain-*` package, `package.json:86-87`; the step is skipped when coverage is reused, `ci.yml:137`). The browser suites run at `ci.yml:184` (`e2e:guards`) and `ci.yml:202` (`e2e:gate`) and in `e2e-pr.yml` and `e2e-nightly.yml` (the unit's reading). Since WP-02 part 1, CHK-04 (the wrapper), CHK-05 (write provenance), CHK-05b (cast response bodies), CHK-26 (the public-entry registry, both directions) and UNAUTH-TEXT run as one script, `node scripts/ci/server-mutation-check.mjs --base <sha>`, in the advisory workflow `server-mutation-report.yml` against `scripts/ci/server-mutation-baseline.json`; every check is in `report` mode until its own flip PR. Their fixture tests are `scripts/ci/server-mutation-check.*.test.mjs`; the refusal row's row policy is tested by `packages/database/test/audit-log-refusal-rls.test.ts` (`test:rls`). CHK-08 (catch clauses) and CHK-20 (the result type) remain proposals.
@@ -218,16 +254,14 @@ service prefers its compiled commit and environment and retains the public build
 The checked-in null stamp selects the existing runtime metadata fallback. Both preparation
 builders validate their effective settings in the Next preflight after environment loading.
 
-The member cases page uses the existing `GET /api/claims` admission with the optional
-`memberView=1` projection. Its own-case search and pagination feed the four member filters in one
-tenant transaction. `status=your-turn`, `office`, or `closed` selects that bucket. The existing
-status URLs remain usable. Counts cover all matching pages among the newest 2,000 own cases. When
-more exist, `memberCounts.capped` is `true` and the page shows counts with a plus. Drafts remain
-visible under All and Draft. A failed read returns the existing error response without case rows
-or counts.
+The member cases page reads `status`, `search` and `page` from its address and calls
+`getMemberCases` after member acceptance. The list query obtains the same request's cached
+admission and uses its authority to open the tenant transaction. Counts, rows and
+the earliest waiting request are rendered from the same result. The candidate and request reads
+are repeated around page hydration. A changed snapshot is retried twice before the page offers
+a retry at the same address. Drafts remain visible under All and Draft.
 
-Successful member-view responses, including empty pages, carry an opaque `viewer` derived from
-the admitted session's tenant and user. The page keys its list by this viewer and rejects a
-response with a missing or different viewer before caching it. A rejection clears cached member
-lists and replaces the current URL with the locale's member landing. List rows report
-`waitingForMember` for the turn indicator. The pending request text is on the case detail page.
+`GET /api/claims` retains its existing admission and generic list response. The retired
+`memberView=1` projection, including its viewer and next-request fields, has no callers.
+The page and route share input parsing. A page value that is not a positive safe integer
+defaults to 1. A marked upload link from a next step checks the request again on arrival.

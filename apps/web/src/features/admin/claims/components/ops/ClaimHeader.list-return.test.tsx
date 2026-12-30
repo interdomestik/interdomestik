@@ -1,3 +1,4 @@
+import { BranchHomeReturnContext } from '@/components/admin/branch-home-return';
 import { act, render, screen } from '@testing-library/react';
 import { Activity } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -52,6 +53,19 @@ afterEach(() => {
 });
 
 describe('ClaimHeader back-link to the claims list view, from tab history (1a n05)', () => {
+  it('returns a branch-home case directly to the assigned branch in MK', () => {
+    detailSearch.value = 'fromBranch=1';
+    render(
+      <BranchHomeReturnContext.Provider value="/admin/branches/assigned-a">
+        <ClaimHeader claim={claim} locale="mk" />
+      </BranchHomeReturnContext.Provider>
+    );
+    expect(screen.getByRole('link', { name: 'nav.office.myBranch' })).toHaveAttribute(
+      'href',
+      '/admin/branches/assigned-a'
+    );
+  });
+
   it('returns to the list filters and page this tab opened the claim from', () => {
     fakeNavigation([
       '/sq/admin/claims?view=list&lifecycle=legal&status=active&assigned=me&diaspora=diaspora&page=2',

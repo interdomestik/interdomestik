@@ -27,6 +27,7 @@ import {
   type ProtectedActionContext,
   type SubjectType,
 } from './safe-action.types';
+import { readUpload, type UploadBound } from './safe-action.upload';
 
 export { actionNormalizers } from './safe-action.normalizers';
 export { actionFailure, isActionFailure } from './safe-action.failure';
@@ -53,6 +54,10 @@ export type ActionDefinition<B extends ActionBasis, S extends z.ZodType, T> = {
   basis: B;
   input: S;
   subject: ActionSubject;
+  /** Form actions only: refuse a larger file from its metadata, before any byte is copied. */
+  upload?: UploadBound;
+  /** Read the session without renewing it, for an action whose replay may write nothing. */
+  readOnlySession?: true;
   handler: (input: z.output<S>, ctx: CtxFor<B>) => Promise<T | ActionFailure>;
 };
 
@@ -116,13 +121,28 @@ function readDefinition(definition: AnyDefinition, form: boolean) {
   if (typeof handler !== 'function' || !isOwnReadable(handler)) {
     throw new ActionDefinitionError(name, 'handler missing');
   }
-  const guard = buildInputGuard(ownValue(definition, 'input'), {
-    operation: name,
-    basisKind: basis.kind,
-    form,
-    subjectFrom: 'from' in subject ? [subject.from] : null,
+  const readOnlySession = ownValue(definition, 'readOnlySession');
+  if (readOnlySession !== undefined && readOnlySession !== true) {
+    throw new ActionDefinitionError(name, 'readOnlySession must be true when it is declared');
+  }
+  const guard = buildInputGuard(
+    ownValue(definition, 'input'),
+    {
+      operation: name,
+      basisKind: basis.kind,
+      form,
+      subjectFrom: 'from' in subject ? [subject.from] : null,
+    },
+    readUpload(name, ownValue(definition, 'upload'))
+  );
+  return Object.freeze({
+    name,
+    basis,
+    guard,
+    subject,
+    readOnlySession: readOnlySession === true,
+    handler,
   });
-  return Object.freeze({ name, basis, guard, subject, handler });
 }
 
 type Protected<S extends z.ZodType, T> = Parameters<typeof runProtected<S, T>>[0];

@@ -26,6 +26,7 @@ vi.mock('next-intl', () => ({
       history: 'History',
       messages: 'Messages',
       referenceLabel: 'Reference',
+      'case.addDocument': 'Add document',
     };
 
     return translations[key] ?? key;
@@ -66,7 +67,8 @@ describe('MemberClaimDetailHeader', () => {
     expect(screen.queryByText(claimId)).not.toBeInTheDocument();
     expect(screen.queryByText('Status')).not.toBeInTheDocument();
     expect(screen.getByTestId('member-claim-head')).toContainElement(screen.getByText('Your turn'));
-    const upload = screen.getByRole('link', { name: 'addDocument' });
+    // MemberClaimDetailOpsPage supplies the hero in this slot. The hero owns the upload.
+    const upload = screen.getByRole('link', { name: 'Add document' });
     expect(upload).toHaveClass('min-h-11');
     // The step stands before the action that answers it.
     expect(
@@ -100,6 +102,6 @@ describe('MemberClaimDetailHeader', () => {
     render(<MemberClaimDetailHeader phase={null} nextStep={null} title="Delayed flight" />);
     expect(screen.queryByText('Reference')).not.toBeInTheDocument();
     expect(screen.queryByText('internal-id')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'addDocument' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add document' })).not.toBeInTheDocument();
   });
 });

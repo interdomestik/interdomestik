@@ -18,6 +18,8 @@ test.describe('Member Claim Detail Ops (Golden)', () => {
     await gotoApp(page, routes.memberClaims(testInfo), testInfo, { marker: 'page-ready' });
 
     const list = page.getByTestId('member-claims-table-region');
+    // The hidden copy of the server stream goes once the page has its own list.
+    await expect(list).toHaveCount(1);
     await expect(list).toBeVisible();
     const claimLink = list
       .locator('a[href^="/"][href*="/member/claims/"]')

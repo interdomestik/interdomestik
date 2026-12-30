@@ -1,5 +1,6 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { useTranslations } from 'next-intl';
 
 const mocks = vi.hoisted(() => ({
   acknowledge: vi.fn(),
@@ -23,7 +24,26 @@ vi.mock('@/i18n/routing', () => ({
   ),
   useRouter: () => ({ refresh: mocks.refresh }),
 }));
-export const { ClaimInformationRequests } = await import('./ClaimInformationRequests');
+const { ClaimInformationRequests: SharedRequests } = await import('./ClaimInformationRequests');
+const { MemberClaimInformationRequests } = await import('./member-claim-information-requests');
+
+export function ClaimInformationRequests({
+  showConfirmation,
+  ...props
+}: Omit<Parameters<typeof SharedRequests>[0], 'renderMemberRequest' | 'confirmationLabel'> & {
+  showConfirmation?: boolean;
+}) {
+  const t = useTranslations('claims.memberCase.case');
+  if (props.audience === 'staff') return <SharedRequests {...props} />;
+  return (
+    <MemberClaimInformationRequests
+      audience={props.audience}
+      claimId={props.claimId}
+      requests={props.requests}
+      confirmationLabel={showConfirmation ? t('whatConfirmed') : undefined}
+    />
+  );
+}
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();

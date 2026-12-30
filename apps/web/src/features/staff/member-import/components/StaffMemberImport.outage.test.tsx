@@ -1,0 +1,222 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  check,
+  confirm,
+  copy,
+  deferred,
+  eligible,
+  failure,
+  fields,
+  file,
+  imports,
+  installScreenMocks,
+  lose,
+  mocks,
+  ready,
+  recorded,
+  renew,
+  screenOf,
+  settle,
+  submission,
+  type User,
+} from './StaffMemberImport.test-support';
+
+// A failed read of the route removes the whole screen. What it owed has to be there on the next one.
+installScreenMocks();
+
+const original = { entity: 'entity-1', key: 'key-1', intent: 'intent-1' };
+const secret = () => file('list-of-person-1.csv');
+/** The error page of the portal took the place of the screen, and its retry brought a new one. */
+function replaced() {
+  cleanup();
+  return ready();
+}
+const openCard = () => screen.findByTestId('staff-import-result-unknown');
+/** Whether the browser would ask before it leaves the document. */
+const asks = () => !globalThis.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+describe('an unconfirmed submission after the screen was lost', () => {
+  it('that was recorded is found by a check, with no second submission', async () => {
+    await lose(await ready());
+    const user = await replaced();
+    await openCard();
+    expect(screen.queryByLabelText(copy.file)).not.toBeInTheDocument();
+    expect(mocks.outcome).not.toHaveBeenCalled();
+    mocks.outcome.mockResolvedValueOnce(recorded());
+    mocks.list.mockResolvedValue(imports({ submissions: [submission()] }));
+    await user.click(screen.getByTestId('staff-import-check-outcome'));
+    expect(await screen.findByTestId('staff-import-result-recorded')).toBeVisible();
+    const [, asked] = mocks.outcome.mock.calls[0] as [unknown, FormData];
+    expect(fields(asked)).toEqual(original);
+    expect(await (asked.get('file') as File).text()).toBe('a,b');
+    expect(mocks.submit).toHaveBeenCalledOnce();
+  });
+
+  it('that was not recorded needs a check, a fresh proof and a new confirmation', async () => {
+    await lose(await ready());
+    const user = await replaced();
+    await openCard();
+    expect(screen.queryByTestId('staff-import-renew')).not.toBeInTheDocument();
+    mocks.preview.mockResolvedValueOnce(eligible({ proof: 'proof-2' }));
+    await renew(user);
+    const card = await screen.findByTestId('staff-import-eligible');
+    expect(card).toHaveTextContent(copy.reconfirm.text);
+    expect(within(card).getByRole('checkbox')).not.toBeChecked();
+    expect(within(card).getByTestId('staff-import-submit')).toBeDisabled();
+    expect(fields(mocks.preview.mock.calls[1][1])).toEqual({ mode: 'renew', ...original });
+    expect(mocks.submit).toHaveBeenCalledOnce();
+    mocks.list.mockResolvedValue(imports({ submissions: [submission()] }));
+    await confirm(user);
+    await screen.findByTestId('staff-import-result-recorded');
+    expect(mocks.submit).toHaveBeenCalledTimes(2);
+    expect(fields(mocks.submit.mock.calls[1][1])).toEqual({
+      ...original,
+      proof: 'proof-2',
+      verified: 'yes',
+    });
+  });
+
+  it('loses its renewed proof and its check with the screen, also after a second loss', async () => {
+    const first = await ready();
+    await lose(first);
+    await renew(first);
+    await screen.findByTestId('staff-import-eligible');
+    await replaced();
+    await openCard();
+    await replaced();
+    await openCard();
+    expect(screen.queryByTestId('staff-import-renew')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('staff-import-submit')).not.toBeInTheDocument();
+    expect(mocks.submit).toHaveBeenCalledOnce();
+  });
+
+  it('can still be checked after the ten minutes of its proof', async () => {
+    await lose(await ready());
+    const now = Date.now() + 11 * 60_000;
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    const user = await replaced();
+    await openCard();
+    mocks.outcome.mockResolvedValueOnce(recorded());
+    mocks.list.mockResolvedValue(imports({ submissions: [submission()] }));
+    await user.click(screen.getByTestId('staff-import-check-outcome'));
+    expect(await screen.findByTestId('staff-import-result-recorded')).toBeVisible();
+    clock.mockRestore();
+  });
+
+  it('is kept while its answer is on the way, and a late answer changes no later screen', async () => {
+    const answer = deferred();
+    mocks.submit.mockReturnValueOnce(answer.promise);
+    const first = await ready();
+    await check(first);
+    await confirm(first);
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledOnce());
+    const user = await replaced();
+    await settle(answer, recorded());
+    await openCard();
+    mocks.outcome.mockResolvedValueOnce(recorded());
+    mocks.list.mockResolvedValue(imports({ submissions: [submission()] }));
+    await user.click(screen.getByTestId('staff-import-check-outcome'));
+    expect(await screen.findByTestId('staff-import-result-recorded')).toBeVisible();
+    expect(mocks.submit).toHaveBeenCalledOnce();
+  });
+
+  it('is kept through failed reads of the new screen, which say that it waits', async () => {
+    await lose(await ready());
+    cleanup();
+    mocks.list.mockResolvedValue(failure('SERVICE_UNAVAILABLE'));
+    render(screenOf());
+    expect(await screen.findByTestId('staff-import-error')).toHaveTextContent(
+      copy.result.unknown.text
+    );
+    cleanup();
+    mocks.list.mockResolvedValue(imports());
+    await ready();
+    expect(await openCard()).toBeVisible();
+  });
+});
+
+describe('whose submission it is', () => {
+  it('shows no fact of it before the same session is confirmed, and no file name after', async () => {
+    await lose(await ready(), secret());
+    cleanup();
+    const answer = deferred();
+    mocks.list.mockReturnValueOnce(answer.promise);
+    render(screenOf());
+    expect(screen.getByTestId('staff-import-loading')).toBeVisible();
+    expect(screen.queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain('person-1');
+    await settle(answer, imports());
+    await openCard();
+    expect(document.body.innerHTML).not.toContain('person-1');
+  });
+
+  it('is forgotten for another session, on this screen and on every later one', async () => {
+    await lose(await ready(), secret());
+    mocks.list.mockResolvedValue(imports({ viewer: 'viewer-2' }));
+    await replaced();
+    expect(await screen.findByTestId('staff-import-note-sessionChanged')).toBeVisible();
+    expect(screen.queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain('person-1');
+    mocks.list.mockResolvedValue(imports());
+    await replaced();
+    expect(await screen.findByLabelText(copy.file)).toBeInTheDocument();
+    expect(screen.queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
+    expect(mocks.outcome).not.toHaveBeenCalled();
+    expect(mocks.submit).toHaveBeenCalledOnce();
+  });
+
+  it('writes nothing to the storage of the browser', async () => {
+    const write = vi.spyOn(Storage.prototype, 'setItem');
+    await lose(await ready());
+    await replaced();
+    await openCard();
+    expect(write).not.toHaveBeenCalled();
+    write.mockRestore();
+  });
+});
+
+describe('the end of the duty', () => {
+  const found = async (user: User) => {
+    mocks.outcome.mockResolvedValueOnce(recorded());
+    mocks.list.mockResolvedValue(imports({ submissions: [submission()] }));
+    await user.click(screen.getByTestId('staff-import-check-outcome'));
+    await screen.findByTestId('staff-import-result-recorded');
+  };
+  const left = async (user: User) => {
+    await user.click(screen.getByTestId('staff-import-choose-other'));
+    expect(asks()).toBe(true);
+    await user.click(screen.getByTestId('staff-import-leave'));
+    await screen.findByLabelText(copy.file);
+  };
+  it.each([
+    ['a receipt', found],
+    ['a confirmed Leave', left],
+  ])('comes with %s, and the next screen starts empty', async (_name, end) => {
+    const user = await ready();
+    expect(asks()).toBe(false);
+    await lose(user);
+    // A new document ends the memory of the tab, so the browser asks before it.
+    expect(asks()).toBe(true);
+    await end(user);
+    expect(asks()).toBe(false);
+    await replaced();
+    expect(await screen.findByLabelText(copy.file)).toBeInTheDocument();
+    expect(screen.queryByTestId('staff-import-check-outcome')).not.toBeInTheDocument();
+  });
+
+  it('comes with a certain refusal of the first submission', async () => {
+    const answer = deferred();
+    mocks.submit.mockReturnValueOnce(answer.promise);
+    const user = await ready();
+    await check(user);
+    await confirm(user);
+    await waitFor(() => expect(mocks.submit).toHaveBeenCalledOnce());
+    expect(asks()).toBe(true);
+    await settle(answer, failure('IMPORT_CONFLICT'));
+    await screen.findByTestId('staff-import-result-conflict');
+    expect(asks()).toBe(false);
+    await replaced();
+    expect(await screen.findByLabelText(copy.file)).toBeInTheDocument();
+  });
+});

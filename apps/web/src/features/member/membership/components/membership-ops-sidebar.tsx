@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Button } from '@interdomestik/ui';
+import { ReadFailedRetry } from '@/components/shared/read-failed-retry';
 import { FileText, Shield } from 'lucide-react';
 import { HomeDisclosure } from '@/app/[locale]/components/home/home-disclosure';
 import { CommercialDisclaimerNotice } from '@/components/commercial/commercial-disclaimer-notice';
@@ -11,7 +11,7 @@ import type {
   SubscriptionRecord,
 } from '@/app/[locale]/(app)/member/membership/_core';
 import type { DbDocument } from '@/components/ops/adapters/membership';
-import { OUTLINED_LINK, PRIMARY_LINK } from '@/components/dashboard/member-portal-link-styles';
+import { OUTLINED_LINK } from '@/components/dashboard/member-portal-link-styles';
 import { Link } from '@/i18n/routing';
 import { formatPilotDate } from '@/lib/utils/date';
 import { membershipStatusKey } from '@/lib/utils/membership-status';
@@ -27,6 +27,8 @@ import {
 
 export function renderMembershipSidebar({
   readFailed,
+  showPlans,
+  leaveReadFailed,
   selectedSubscription,
   offer,
   proof,
@@ -46,6 +48,8 @@ export function renderMembershipSidebar({
   tStatus,
 }: Readonly<{
   readFailed: boolean;
+  showPlans: boolean;
+  leaveReadFailed: boolean;
   selectedSubscription: SubscriptionRecord | undefined;
   offer: MembershipPlanDisplay | undefined;
   proof: MemberMembershipOverview['cardSubscription'];
@@ -57,7 +61,7 @@ export function renderMembershipSidebar({
   subscriptions: SubscriptionRecord[];
   empty: boolean;
   leaveEntryId: string | null;
-  documents: DbDocument[];
+  documents: DbDocument[] | undefined;
   setSelectedId: (id: string | null) => void;
   locale: string;
   t: ReturnType<typeof useTranslations<'membership'>>;
@@ -134,6 +138,13 @@ export function renderMembershipSidebar({
             </Link>
           ) : null}
           {selectedSubscription ? renderSubscription(selectedSubscription) : null}
+          {!selectedSubscription && documents === undefined && (
+            <ReadFailedRetry
+              message={tError('description')}
+              retryLabel={tError('retry')}
+              testId="membership-documents-read-failed"
+            />
+          )}
           {empty ? (
             <section
               aria-labelledby="membership-empty-title"
@@ -146,14 +157,16 @@ export function renderMembershipSidebar({
               <p className="max-w-prose text-sm leading-6 text-foreground/70">
                 {t('ops.no_membership_body')}
               </p>
-              <Link href="/pricing" className={`${PRIMARY_LINK} w-full max-sm:min-h-14 sm:w-fit`}>
-                <span className="min-w-0">{t('ops.choose_plan')}</span>
-                <span aria-hidden="true" className="shrink-0 text-lg leading-none">
-                  →
-                </span>
-              </Link>
             </section>
           ) : null}
+          {showPlans && selectedSubscription ? <MembershipRenewalLink /> : null}
+          {leaveReadFailed && (
+            <ReadFailedRetry
+              message={tError('description')}
+              retryLabel={tError('retry')}
+              testId="membership-sponsor-read-failed"
+            />
+          )}
           {leaveEntryId ? <LeaveCompanyProgramme entryId={leaveEntryId} t={t} /> : null}
         </div>
       </HomeDisclosure>
@@ -161,14 +174,15 @@ export function renderMembershipSidebar({
   }
 
   return readFailed ? (
-    <div className={MEMBERSHIP_REGION} data-testid="membership-read-failed">
-      <p role="alert">{tError('description')}</p>
-      <Button onClick={() => window.location.reload()}>{tError('retry')}</Button>
-    </div>
+    <ReadFailedRetry
+      message={tError('description')}
+      retryLabel={tError('retry')}
+      testId="membership-read-failed"
+    />
   ) : (
     <>
+      {!showPlans && (selectedSubscription || proof) ? <MembershipRenewalLink /> : null}
       {selectedSubscription?.grantsAccess && offer ? <MembershipBenefits /> : null}
-      {selectedSubscription || proof ? <MembershipRenewalLink /> : null}
       {isStaleSelection ? (
         <section
           aria-labelledby="membership-stale-title"

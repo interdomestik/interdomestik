@@ -1,5 +1,5 @@
 import { types } from 'node:util';
-import { z } from 'zod';
+import { matchesUploadFileKind, type UploadFileKind } from './upload-file-kind';
 
 import {
   ACCESSOR,
@@ -10,27 +10,11 @@ import {
   ownKeys,
   ownValue,
 } from './safe-action.check-def';
+import { hasFileGetter } from './safe-action.file-getter';
 import { assertPristineObjectPrototype, isIntegrityError } from './safe-action.recheck';
 import type { ObjectShape, Shape } from './safe-action.shape';
 
-export const formatSnapshotIssue: z.core.$ZodErrorMap = issue => {
-  if (
-    issue.code !== 'invalid_type' ||
-    !isSnapshotRecord(issue.input) ||
-    !Object.hasOwn(issue.input, 'constructor')
-  ) {
-    return undefined;
-  }
-  // Zod's locale maps infer the type from constructor.name on non-plain objects.
-  // A plain copy for localization retains the fields without using the submitted constructor.
-  const config = z.config();
-  const { unwrapMessage } = z.core.util;
-  return (
-    unwrapMessage(config.customError?.(issue)) ??
-    unwrapMessage(config.localeError?.({ ...issue, input: { ...issue.input } })) ??
-    'Invalid input'
-  );
-};
+export { issuesOf } from './safe-action.issues';
 
 type Slot = { key: PropertyKey; type: string; object?: ObjectLayout };
 type ObjectLayout = { prototype: object | null; slots: Slot[] };
@@ -96,6 +80,25 @@ export async function privateFile(value: unknown): Promise<File | null> {
     assertPristineObjectPrototype();
     return null;
   }
+}
+
+/** Bound the file by its verified size before reading bytes. */
+export function fileWithin(value: unknown, maxBytes: number): boolean {
+  if (!matchesLayout(value, fileLayout) || !hasFileGetter(value, 'size', blobSize)) return false;
+  const { size } = value as File;
+  return Number.isSafeInteger(size) && size >= 0 && size <= maxBytes;
+}
+
+/** Verify both metadata getters before reading either property. */
+export function fileKindMatches(file: unknown, accept: UploadFileKind): boolean {
+  if (
+    !matchesLayout(file, fileLayout) ||
+    !hasFileGetter(file, 'name', fileName) ||
+    !hasFileGetter(file, 'type', blobType)
+  )
+    return false;
+  const { name, type } = file as File;
+  return matchesUploadFileKind(name, type, accept);
 }
 
 type Copy =
@@ -279,22 +282,4 @@ export function exactParsedInput(shape: Shape, raw: unknown, parsed: unknown, pa
     default:
       return typeof parsed === shape.type ? copied(parsed) : DEFECT;
   }
-}
-
-/** `{ "a.b": "too_small" }`: the path and zod issue code, never the input value. */
-export function issuesOf(error: z.ZodError): Record<string, string> {
-  const issues: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.map(String).join('.') || '_root';
-    // Own keys only: a field named like an Object.prototype member is still recorded (r2 B13).
-    if (!Object.hasOwn(issues, key)) {
-      Object.defineProperty(issues, key, {
-        value: issue.code,
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
-    }
-  }
-  return issues;
 }

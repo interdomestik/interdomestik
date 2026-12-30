@@ -2,7 +2,7 @@
 
 import { createClientUuidV4 } from '@/lib/client-request-id';
 import type { ActionResult } from '@/lib/safe-action';
-import { Button, Input } from '@interdomestik/ui';
+import { Button, Input, cn } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -27,17 +27,29 @@ const errorKeys: Readonly<Record<string, string>> = {
   authority_invalid: 'authorityInvalid',
   document_invalid: 'documentInvalid',
   conflict: 'conflict',
+  RELOAD_REQUIRED: 'conflict',
 };
+
+export function registerErrorKey(code: string) {
+  if (code.startsWith('FORBIDDEN')) return 'forbidden';
+  return errorKeys[code] ?? 'failed';
+}
 
 // A case can be restored from browser history after its form unmounts.
 const pathsNeedingRefresh = new Set<string>();
 
-export function useRegisterMutation() {
+export type RegisterFailure = { key: string; unconfirmed: boolean };
+
+type RegisterWrite<T> = () => ActionResult<T>;
+type RegisterReplay = { requiredData: boolean; retained: () => boolean; unconfirmed: boolean };
+
+export function useRegisterMutation(onFailure?: (failure: RegisterFailure) => void) {
   const router = useRouter();
   const pathname = usePathname();
   const inFlight = useRef(false);
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ failed: boolean; key: string } | null>(null);
+  const [retry, setRetry] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     // Wait for the save transition to commit. A navigation started during the save can unmount
@@ -45,49 +57,105 @@ export function useRegisterMutation() {
     if (!pending && pathsNeedingRefresh.delete(pathname)) router.refresh();
   }, [pathname, pending, router]);
 
-  function run(write: () => ActionResult<unknown>, onSaved?: () => void) {
+  // A write whose steps answer with different data takes the first form.
+  function run(write: RegisterWrite<unknown>, onSaved?: () => void): void;
+  function run<T>(
+    write: RegisterWrite<T>,
+    onSaved?: (data: T | undefined) => void,
+    replay?: RegisterReplay
+  ): void;
+  function run<T>(
+    write: RegisterWrite<T>,
+    onSaved?: (data: T | undefined) => void,
+    replay?: RegisterReplay
+  ) {
     if (inFlight.current || pending) return;
     inFlight.current = true;
     setFeedback(null);
+
+    function fail(code?: string) {
+      const key = registerErrorKey(code ?? '');
+      // A refusal answers this attempt. It cannot settle an earlier lost answer.
+      const unconfirmed = !code || code === 'INTERNAL_SERVER_ERROR' || replay?.unconfirmed === true;
+      if (replay) replay.unconfirmed = unconfirmed;
+      if (code === 'conflict') pathsNeedingRefresh.add(pathname);
+      setFeedback({ failed: true, key });
+      setRetry(unconfirmed && replay?.retained() ? () => () => run(write, onSaved, replay) : null);
+      onFailure?.({ key, unconfirmed });
+    }
+
     startTransition(async () => {
       try {
         const result = await write();
         if (!result.success) {
-          const code = result.code ?? '';
-          const key = code.startsWith('FORBIDDEN') ? 'forbidden' : errorKeys[code];
-          if (code === 'conflict') pathsNeedingRefresh.add(pathname);
-          setFeedback({ failed: true, key: key ?? 'failed' });
+          fail(result.code);
           return;
         }
-        onSaved?.();
+        if (replay?.requiredData && !result.data) {
+          fail();
+          return;
+        }
+        setRetry(null);
+        onSaved?.(result.data);
         setFeedback({ failed: false, key: 'saved' });
         pathsNeedingRefresh.add(pathname);
       } catch {
-        setFeedback({ failed: true, key: 'failed' });
+        fail();
       } finally {
         inFlight.current = false;
       }
     });
   }
 
-  return { feedback, pending, run };
+  function runWithReplay<T>(
+    prepare: () => RegisterWrite<T>,
+    onSaved: (data: T | undefined) => void,
+    requiredData = true
+  ) {
+    let retained: RegisterWrite<T> | undefined;
+    run(
+      () => {
+        retained ??= prepare();
+        return retained();
+      },
+      onSaved,
+      { requiredData, retained: () => retained !== undefined, unconfirmed: false }
+    );
+  }
+
+  return { feedback, pending, retry, run, runWithReplay };
 }
 
 export function RegisterFeedback({
   pending,
   feedback,
-}: Readonly<Pick<ReturnType<typeof useRegisterMutation>, 'feedback' | 'pending'>>) {
+  reloadRequired = false,
+  retry,
+  hideError = false,
+}: Readonly<
+  Pick<ReturnType<typeof useRegisterMutation>, 'feedback' | 'pending'> & {
+    reloadRequired?: boolean;
+    retry?: (() => void) | null;
+    hideError?: boolean;
+  }
+>) {
   const t = useTranslations('staff-correspondence.feedback');
+  const common = useTranslations('common');
   let status: string | null = null;
   if (pending) status = t('saving');
   else if (feedback && !feedback.failed) status = t(feedback.key);
   return (
     <>
       <output className="text-sm">{status}</output>
-      {feedback?.failed && (
+      {!hideError && feedback?.failed && (
         <p role="alert" className="text-sm text-red-800">
-          {t(feedback.key)}
+          {reloadRequired ? common('claimStatusErrors.conflict') : t(feedback.key)}
         </p>
+      )}
+      {retry && !reloadRequired && (
+        <Button type="button" variant="outline" disabled={pending} onClick={retry}>
+          {t('retry')}
+        </Button>
       )}
     </>
   );
@@ -122,7 +190,12 @@ export function RegisterSubmit({
   pending,
 }: Readonly<{ children: ReactNode; disabled?: boolean; pending: boolean }>) {
   return (
-    <Button type="submit" disabled={disabled} aria-disabled={pending || disabled} className="w-fit">
+    <Button
+      type="submit"
+      disabled={disabled}
+      aria-disabled={pending || disabled}
+      className="h-auto min-h-10 w-fit max-w-full whitespace-normal"
+    >
       {children}
     </Button>
   );
@@ -130,12 +203,13 @@ export function RegisterSubmit({
 
 export function RegisterInput({
   label,
+  className,
   ...props
 }: ComponentProps<typeof Input> & { label: string }) {
   return (
-    <label className="grid min-w-0 content-start gap-1 text-sm font-medium">
+    <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm font-medium [overflow-wrap:anywhere]">
       {label}
-      <Input {...props} />
+      <Input className={cn('min-w-0 max-w-full', className)} {...props} />
     </label>
   );
 }
@@ -143,13 +217,17 @@ export function RegisterInput({
 export function RegisterSelect({
   label,
   children,
+  className,
   ...props
 }: ComponentProps<'select'> & { label: string }) {
   return (
-    <label className="grid min-w-0 content-start gap-1 text-sm font-medium">
+    <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm font-medium [overflow-wrap:anywhere]">
       {label}
       <select
-        className="h-10 min-w-0 rounded-md border border-slate-500 bg-background px-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+        className={cn(
+          'h-10 w-full min-w-0 max-w-full rounded-md border border-slate-500 bg-background px-2 focus-visible:outline-2 focus-visible:outline-offset-2',
+          className
+        )}
         {...props}
       >
         {children}
@@ -182,14 +260,20 @@ export function utcInputValue(iso: string | null): string {
 
 export function useRegisterCorrelation() {
   const last = useRef<{ fingerprint: string; id: string } | null>(null);
+  const [reloadRequired, setReloadRequired] = useState(false);
+
+  function forInput(input: object) {
+    const fingerprint = JSON.stringify(input);
+    if (last.current?.fingerprint !== fingerprint) {
+      last.current = { fingerprint, id: createClientUuidV4() };
+    }
+    return last.current.id;
+  }
+
   return {
-    forInput(input: object) {
-      const fingerprint = JSON.stringify(input);
-      if (last.current?.fingerprint !== fingerprint) {
-        last.current = { fingerprint, id: createClientUuidV4() };
-      }
-      return last.current.id;
-    },
+    forInput,
+    reloadRequired,
+    requireReload: () => setReloadRequired(true),
     clear() {
       last.current = null;
     },

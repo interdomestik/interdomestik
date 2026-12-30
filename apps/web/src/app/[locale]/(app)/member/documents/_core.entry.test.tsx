@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   select: vi.fn(),
   pending: vi.fn(),
+  membership: vi.fn(),
   capture: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error('Not found');
@@ -33,15 +34,23 @@ vi.mock('next-intl', () => ({
 vi.mock('@/i18n/routing', async () => {
   const { createElement } = await import('react');
   return {
+    getPathname: ({ href, locale }: { href: string; locale: string }) => `/${locale}${href}`,
     Link: ({ children, href, ...rest }: { children?: ReactNode; href: string }) =>
-      createElement('a', { ...rest, href }, children),
+      createElement('a', { ...rest, href, 'data-router-link': 'true' }, children),
   };
 });
 vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn(),
   getTranslations: (namespace: string) => Promise.resolve((key: string) => `${namespace}.${key}`),
 }));
-vi.mock('next/navigation', () => ({ notFound: mocks.notFound }));
+vi.mock('next/navigation', () => ({
+  notFound: mocks.notFound,
+  usePathname: () => '/sq/member/documents',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('../claims/new-case-entry.server', () => ({
+  resolveMemberNewCaseEntry: mocks.membership,
+}));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: (
     _authority: unknown,
@@ -60,8 +69,7 @@ const document = (overrides = {}) => ({
 const caseLinks = (group: HTMLElement) =>
   within(group)
     .queryAllByRole('link')
-    .filter(link => link.getAttribute('href')?.startsWith('/member/'))
-    .filter(link => !link.dataset.testid?.startsWith('member-documents-upload-'));
+    .filter(link => link.getAttribute('href')?.startsWith('/member/'));
 
 function admit(role: 'member' | 'agent' | 'staff' | 'admin') {
   const user = { id: 'owner', role, tenantId: 'tenant-1' };
@@ -170,16 +178,19 @@ describe('member documents page inventory', () => {
     }
   );
 
-  it('falls back to starting a case, with no case link, when the member owns no case', async () => {
+  it('points to My Cases without another membership lookup when the member owns no case', async () => {
     mocks.query.mockReset();
     mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    mocks.membership.mockRejectedValueOnce(new Error('membership unavailable'));
     admit('member');
     render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
 
     expect(screen.getByTestId('member-documents-empty-state')).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'claims.memberCase.documents.startCase' })
-    ).toHaveAttribute('href', '/member/claims/new');
+    expect(screen.getByRole('link', { name: 'dashboard.portal.home.my_cases' })).toHaveAttribute(
+      'href',
+      '/member/claims'
+    );
+    expect(mocks.membership).not.toHaveBeenCalled();
     expect(
       screen.queryByRole('link', { name: 'claims.memberCase.documents.openCase' })
     ).not.toBeInTheDocument();
@@ -219,11 +230,26 @@ describe('member documents page inventory', () => {
     const turn = screen.getByTestId('member-documents-turn');
     expect(turn).toHaveTextContent('Repair estimate');
     expect(turn.querySelector('time')).toHaveAttribute('datetime', '2096-12-29T11:00:00.000Z');
-    expect(screen.getByTestId('member-documents-upload-claim-1')).toHaveAttribute(
+    const next = screen.getByTestId('member-documents-turn-upload');
+    const pageLinks = screen
+      .getAllByRole('link')
+      .filter(link => link.getAttribute('target') !== '_blank');
+    expect(pageLinks.filter(link => !link.hasAttribute('data-router-link'))).toEqual([next]);
+    expect(next).toHaveAttribute(
       'href',
-      '/member/claims/claim-1/upload?request=request-1'
+      '/sq/member/claims/claim-1/upload?request=request-1&step=next'
     );
     expect(mocks.pending).toHaveBeenCalledOnce();
+  });
+
+  it('shows retry without an intake invitation when no case is known and the request read fails', async () => {
+    mocks.query.mockReset().mockResolvedValue([]);
+    mocks.pending.mockRejectedValueOnce(new Error('requests unavailable'));
+    admit('member');
+    render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
+    expect(screen.getByTestId('member-documents-turn-unread')).toBeVisible();
+    expect(screen.queryByTestId('member-documents-empty-state')).not.toBeInTheDocument();
+    expect(mocks.membership).not.toHaveBeenCalled();
   });
 
   it('keeps the documents and says so when the requests cannot be read', async () => {
@@ -238,5 +264,24 @@ describe('member documents page inventory', () => {
     expect(screen.queryByTestId('member-documents-nothing-asked')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('member-document-row')).toHaveLength(1);
     expect(mocks.capture).toHaveBeenCalledExactlyOnceWith(failure);
+  });
+  it('keeps a proven request and its link when only the document read fails', async () => {
+    mocks.query.mockReset().mockRejectedValueOnce(new Error('files unavailable'));
+    mocks.pending.mockResolvedValue({
+      claimId: 'claim-1',
+      requestId: 'request-1',
+      requestedInformation: 'Repair estimate',
+      explanationForMember: 'For comparison',
+      dueAt: '2096-12-29T11:00:00.000Z',
+    });
+    admit('member');
+    render(await DocumentsPage({ params: Promise.resolve({ locale: 'sq' }) }));
+    expect(screen.getByTestId('member-documents-turn')).toHaveTextContent('Repair estimate');
+    expect(screen.getByTestId('member-documents-turn-upload')).toHaveAttribute(
+      'href',
+      '/sq/member/claims/claim-1/upload?request=request-1&step=next'
+    );
+    expect(screen.getByTestId('member-documents-read-failed')).toBeVisible();
+    expect(screen.queryByTestId('member-documents-empty-state')).not.toBeInTheDocument();
   });
 });

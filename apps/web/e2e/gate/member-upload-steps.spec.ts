@@ -4,6 +4,7 @@ import {
   and,
   claimDocumentAiExtractionConsents,
   claimDocuments,
+  claimInformationRequestEvidence,
   claimInformationRequests,
   db,
   documentExtractions,
@@ -14,7 +15,9 @@ import type { Page, Route } from '@playwright/test';
 
 import { formatPilotDateTime } from '../../src/lib/utils/date';
 import mk from '../../src/messages/mk/claims.json';
+import mkDashboard from '../../src/messages/mk/dashboard.json';
 import sq from '../../src/messages/sq/claims.json';
+import sqDashboard from '../../src/messages/sq/dashboard.json';
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import {
@@ -56,6 +59,8 @@ test.describe('Member sends a document', () => {
     test.setTimeout(120_000);
     const locale = routes.getLocale(info);
     const copy = (locale === 'mk' ? mk : sq).claims.memberCase;
+    const viewProgress = (locale === 'mk' ? mkDashboard : sqDashboard).dashboard.portal.home
+      .view_progress;
     await withUploadCase(countryOf(info), async fixture => {
       await page.setViewportSize({ width: 390, height: 844 });
       await gotoApp(page, routes.memberClaimDetail(fixture.claimId, info), info, {
@@ -78,9 +83,20 @@ test.describe('Member sends a document', () => {
       await expect(deadline).toHaveAttribute('datetime', fixture.dueAt.toISOString());
       await expect(deadline).toHaveText(formatPilotDateTime(fixture.dueAt, locale, ''));
 
-      await seen(page, 'member-claim-head')
-        .getByRole('link', { name: copy.case.addDocument })
-        .click();
+      const requestCard = detail.locator(`#information-request-${fixture.requestId}`);
+      const uploadHref = `${routes.memberClaimDetail(fixture.claimId, locale)}/upload?request=${fixture.requestId}`;
+      const hero = detail.getByTestId('member-case-hero');
+      const heroUpload = hero.getByRole('link', { name: copy.case.addDocument });
+      const cardUpload = requestCard.getByRole('link', { name: copy.case.addDocument });
+      await expect(heroUpload).toHaveAttribute('href', uploadHref);
+      await expect(detail.locator(`a[href="${uploadHref}"]`)).toHaveCount(2);
+      await openMemberCaseSection(page, `#information-request-${fixture.requestId}`);
+      await requestCard.focus();
+      await expect(requestCard).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(cardUpload).toBeFocused();
+      await expect(cardUpload).toHaveAttribute('href', uploadHref);
+      await heroUpload.click();
       await expect(page).toHaveURL(url => url.searchParams.get('request') === fixture.requestId);
       await chooseMemberFile(page, estimate);
       expect(await stored(fixture)).toEqual([]);
@@ -95,6 +111,9 @@ test.describe('Member sends a document', () => {
       await expectMemberFileReceived(page, estimate.name);
       const [document, ...others] = await stored(fixture);
       expect(others).toEqual([]);
+      await expect(seen(page, 'member-upload-confirmed-facts')).toContainText(
+        copy.received.pendingReview
+      );
       // No AI reading in the pilot: no consent is recorded and no extraction starts.
       for (const [table, column] of [
         [claimDocumentAiExtractionConsents, claimDocumentAiExtractionConsents.documentId],
@@ -113,18 +132,22 @@ test.describe('Member sends a document', () => {
         .getByRole('link', { name: copy.received.openCase })
         .click();
       await expect(seen(page, 'member-claim-turn')).toHaveText(copy.phase.office);
-      await expect(seen(page, 'member-case-turn-until').locator('time')).toHaveCount(0);
-      await expect(
-        detail.getByTestId('member-case-hero').getByText(copy.upload.toDocuments)
-      ).toBeVisible();
-      const uploadHref = `${routes.memberClaimDetail(fixture.claimId, locale)}/upload?request=${fixture.requestId}`;
+      await expect(hero.locator('time')).toHaveCount(0);
+      await expect(hero.getByText(copy.phase.noAction)).toBeVisible();
+      await expect(hero.getByRole('link')).toHaveCount(1);
+      await expect(hero.getByRole('link', { name: viewProgress, exact: true })).toHaveAttribute(
+        'href',
+        '#member-claim-detail-progress'
+      );
+      await openMemberCaseSection(page, '#member-claim-detail-progress');
+      await expect(seen(page, 'member-case-turn-until')).toHaveText(copy.request.officeHours);
       const uploadLinks = detail.locator('a[href="' + uploadHref + '"]');
       await expect(uploadLinks).toHaveCount(1);
+      await expect(detail.locator('a[href$="/upload"]')).toHaveCount(0);
       await expect(uploadLinks).toBeHidden();
-      const evidence = '#member-claim-detail-evidence';
-      await openMemberCaseSection(page, evidence);
+      await openMemberCaseSection(page, `#information-request-${fixture.requestId}`);
       await expect(
-        detail.locator(evidence).getByRole('link', { name: copy.request.addAnother })
+        requestCard.getByRole('link', { name: copy.request.addAnother })
       ).toHaveAttribute('href', uploadHref);
     });
   });
@@ -161,6 +184,14 @@ test.describe('Member sends a document', () => {
       const [document, ...others] = await stored(fixture);
       expect(others).toEqual([]);
 
+      await db
+        .update(claimInformationRequestEvidence)
+        .set({
+          acknowledgedAt: new Date(),
+          acknowledgedByStaffId: sql`(SELECT responsible_staff_id FROM claim_information_requests WHERE id = ${fixture.requestId})`,
+        })
+        .where(eq(claimInformationRequestEvidence.requestId, fixture.requestId));
+
       // 3. The office closes its request with that document while the member still does not know.
       await db
         .update(claimInformationRequests)
@@ -180,6 +211,19 @@ test.describe('Member sends a document', () => {
       // 4. The same attempt again: one document, and now its confirmation.
       await sendMemberFile(page, estimate.name);
       expect(await stored(fixture)).toHaveLength(1);
+      const evidence = await db.query.claimInformationRequestEvidence.findMany({
+        where: and(
+          eq(claimInformationRequestEvidence.tenantId, fixture.tenantId),
+          eq(claimInformationRequestEvidence.requestId, fixture.requestId)
+        ),
+      });
+      expect(evidence).toHaveLength(1);
+      expect(evidence[0]?.documentId).toBe(document.id);
+      const copy = (countryOf(info) === 'mk' ? mk : sq).claims.memberCase;
+      const receipt = seen(page, 'member-upload-received');
+      await expect(receipt.getByText(copy.request.seen, { exact: true })).toBeVisible();
+      await expect(receipt.getByText(copy.request.closedWith, { exact: true })).toBeVisible();
+      await expect(receipt.getByText(copy.received.pendingReview, { exact: true })).toHaveCount(0);
       await page.unroute('**/*');
     });
   });

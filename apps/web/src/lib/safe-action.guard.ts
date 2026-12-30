@@ -10,14 +10,10 @@ import {
   ownValue,
 } from './safe-action.check-def';
 import { isThenableRefinementError } from './safe-action.checks';
-import { actionFailure, type ActionFailure } from './safe-action.failure';
-import {
-  exactParsedInput,
-  formatSnapshotIssue,
-  issuesOf,
-  privateFile,
-  snapshotIssue,
-} from './safe-action.output';
+import { actionFailure } from './safe-action.failure';
+import { invalid, type GuardOutcome, type Invalid } from './safe-action.guard-outcome';
+import { formatSnapshotIssue, issuesOf } from './safe-action.issues';
+import { exactParsedInput, privateFile, snapshotIssue } from './safe-action.output';
 import { assertPristineObjectPrototype, isIntegrityError } from './safe-action.recheck';
 import {
   ActionDefinitionError,
@@ -33,6 +29,7 @@ import {
   type FieldKind,
   type Shape,
 } from './safe-action.shape';
+import { boundedForm, type UploadBound } from './safe-action.upload';
 
 export {
   assertPristineObjectPrototype,
@@ -40,13 +37,7 @@ export {
   ObjectPrototypeIntegrityError,
 } from './safe-action.recheck';
 
-export type GuardOutcome =
-  | { kind: 'value'; value: unknown; snapshot: unknown }
-  | { kind: 'invalid'; failure: ActionFailure; snapshot: unknown }
-  | { kind: 'thrown'; error: unknown; snapshot: unknown }
-  | { kind: 'defect'; snapshot: unknown; reason?: 'thenable_refinement' | 'async_parse' };
-
-type Invalid = Extract<GuardOutcome, { kind: 'invalid' }>;
+export type { GuardOutcome } from './safe-action.guard-outcome';
 
 export type InputGuard = {
   fieldKind(path: readonly string[]): FieldKind | undefined;
@@ -62,13 +53,6 @@ const formEntries = FormData.prototype.entries;
 const formNext: ReturnType<FormData['entries']>['next'] = Object.getPrototypeOf(
   Reflect.apply(formEntries, new FormData(), [])
 ).next;
-function invalid(path = '_root', issue = 'invalid_type', snapshot: unknown = null): Invalid {
-  return {
-    kind: 'invalid',
-    snapshot,
-    failure: actionFailure('VALIDATION_ERROR', undefined, { issues: { [path]: issue } }),
-  };
-}
 
 function collectForm(
   raw: unknown,
@@ -201,9 +185,16 @@ async function runGuard(
   form: boolean,
   snapshotOptions: SnapshotOptions,
   shape: Shape,
-  parser: z.ZodType
+  parser: z.ZodType,
+  upload: UploadBound | null
 ): Promise<GuardOutcome> {
   assertPristineObjectPrototype();
+  if (upload !== null) {
+    const bounded = boundedForm(() => collectForm(raw, snapshotOptions.fieldKind), upload);
+    if (bounded.kind === 'invalid') return bounded;
+    raw = bounded.fields;
+    form = false;
+  }
   const owned = await snapshotOf(raw, form, snapshotOptions);
   assertPristineObjectPrototype();
   if ('refusal' in owned) return owned.refusal;
@@ -267,7 +258,11 @@ function parsedOutcome(
   return copy.kind === 'defect' ? { kind: 'defect', snapshot } : { ...copy, snapshot };
 }
 
-export function buildInputGuard(input: unknown, options: SchemaCheckOptions): InputGuard {
+export function buildInputGuard(
+  input: unknown,
+  options: SchemaCheckOptions,
+  upload: UploadBound | null = null
+): InputGuard {
   assertPristineObjectPrototype();
   const shape = captureSchema(input, options);
   assertPristineObjectPrototype();
@@ -286,9 +281,16 @@ export function buildInputGuard(input: unknown, options: SchemaCheckOptions): In
     const kind = node && formKind(node);
     return kind === 'mixed' ? 'scalar' : kind;
   };
+  if (upload !== null && (!options.form || fieldAt(shape, [upload.field])?.type !== 'file')) {
+    throw new ActionDefinitionError(
+      options.operation,
+      'upload must name a required form file field'
+    );
+  }
   const snapshotOptions = { fieldKind, allowFiles: hasFile(shape) };
   return Object.freeze({
     fieldKind,
-    run: (raw: unknown, form: boolean) => runGuard(raw, form, snapshotOptions, shape, parser),
+    run: (raw: unknown, form: boolean) =>
+      runGuard(raw, form, snapshotOptions, shape, parser, upload),
   });
 }

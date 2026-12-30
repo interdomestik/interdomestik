@@ -102,7 +102,8 @@ test.describe('WP-18: member list import preview', () => {
     await loginAs('admin');
     const pageRegion = await openImportPage(page, info);
     await submitPreview(pageRegion);
-    await expect(pageRegion.getByTestId('member-import-error')).toBeFocused();
+    await expect(pageRegion.getByTestId('member-import-no-file')).toBeVisible();
+    await expect(pageRegion.locator('input[type="file"]')).toBeFocused();
   });
 
   for (const role of ['agent', 'staff', 'member', 'branch_manager'] as const) {

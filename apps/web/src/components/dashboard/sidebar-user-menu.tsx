@@ -5,6 +5,7 @@ import type { AppLocale } from '@/i18n/locales';
 import { Link } from '@/i18n/routing';
 import { authClient } from '@/lib/auth-client';
 import { signOutAndRedirectToLogin } from '@/lib/auth/logout';
+import type { LocaleQueryRetention } from '@/lib/locale-switch-href';
 import {
   Avatar,
   AvatarFallback,
@@ -52,21 +53,8 @@ function SidebarUserMenuInner({
   action,
   currentPath,
   theme,
-}: Readonly<{
-  user: ClientShellUser | null;
-  retainedLocaleQueryKeys: readonly string[];
-  profileHref?: string;
-  settingsHref?: string;
-  adminHref?: string;
-  agentHref?: string;
-  onNavigate?: MouseEventHandler;
-  firstLocales?: readonly AppLocale[];
-  menuClassName?: string;
-  line?: string;
-  action?: MenuAction;
-  currentPath?: string;
-  theme?: string;
-}>) {
+}: Omit<SidebarUserMenuProps, 'user' | 'retainedLocaleQueryKeys'> &
+  Readonly<{ user: ClientShellUser | null; retainedLocaleQueryKeys: LocaleQueryRetention }>) {
   const locale = useLocale();
   const t = useTranslations('nav');
   const tCommon = useTranslations('common');
@@ -218,7 +206,7 @@ function SidebarUserMenuFromSession({
   retainedLocaleQueryKeys,
   profileHref,
 }: Readonly<{
-  retainedLocaleQueryKeys: readonly string[];
+  retainedLocaleQueryKeys: LocaleQueryRetention;
   profileHref?: string;
 }>) {
   const { data: session } = authClient.useSession();
@@ -231,23 +219,9 @@ function SidebarUserMenuFromSession({
   );
 }
 
-export function SidebarUserMenu({
-  user,
-  retainedLocaleQueryKeys = [],
-  profileHref,
-  settingsHref,
-  adminHref,
-  agentHref,
-  onNavigate,
-  firstLocales,
-  menuClassName,
-  line,
-  action,
-  currentPath,
-  theme,
-}: Readonly<{
+type SidebarUserMenuProps = Readonly<{
   user?: ClientShellUser | null;
-  retainedLocaleQueryKeys?: readonly string[];
+  retainedLocaleQueryKeys?: LocaleQueryRetention;
   profileHref?: string;
   settingsHref?: string;
   adminHref?: string;
@@ -266,7 +240,23 @@ export function SidebarUserMenu({
   currentPath?: string;
   /** The frame's look for both menus, which open outside its elements. */
   theme?: string;
-}>) {
+}>;
+
+export function SidebarUserMenu({
+  user,
+  retainedLocaleQueryKeys = [],
+  profileHref,
+  settingsHref,
+  adminHref,
+  agentHref,
+  onNavigate,
+  firstLocales,
+  menuClassName,
+  line,
+  action,
+  currentPath,
+  theme,
+}: SidebarUserMenuProps) {
   if (user !== undefined) {
     return (
       <SidebarUserMenuInner

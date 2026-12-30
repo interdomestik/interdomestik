@@ -1,6 +1,8 @@
 import 'server-only';
 
+import { hasMemberImportEntry } from '@/components/membership/member-import-entry.server';
 import { hasEffectivePortalAccess } from '@/server/auth/effective-portal-access';
+import { ROLES } from '@interdomestik/shared-auth';
 import {
   ADMIN_USER_ROLES,
   canReadAdminAnalytics,
@@ -20,6 +22,7 @@ export async function resolveAdminNavigationCapabilities(
   const canAccessUsers = await hasEffectivePortalAccess(session, ADMIN_USER_ROLES).catch(
     () => false
   );
+  const reviews = await hasMemberImportEntry(session?.user, ROLES.tenant_admin);
   return {
     canAccessUsers,
     canReadAnalytics: canReadAdminAnalytics(
@@ -27,5 +30,6 @@ export async function resolveAdminNavigationCapabilities(
       session?.user?.branchId,
       canAccessUsers
     ),
+    ...(reviews && { canReviewMemberImports: true }),
   };
 }

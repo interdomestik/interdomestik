@@ -84,6 +84,18 @@ describe('BranchDashboardV2Page branch-manager guard', () => {
     expect(hoisted.getBranchDashboardV2DataMock).not.toHaveBeenCalled();
   });
 
+  it('keeps a failed read distinct from an empty branch or an access refusal', async () => {
+    hoisted.getSessionMock.mockResolvedValue({
+      user: { role: 'branch_manager', branchId: 'branch-a' },
+    });
+    hoisted.getBranchDashboardV2DataMock.mockRejectedValueOnce(new Error('branch read failed'));
+
+    await expect(BranchDashboardV2Page({ branchId: 'branch-a', locale: 'sq' })).rejects.toThrow(
+      'branch read failed'
+    );
+    expect(hoisted.notFoundMock).not.toHaveBeenCalled();
+  });
+
   it('keeps a refused read on the not-found surface', async () => {
     hoisted.getSessionMock.mockResolvedValue({
       user: { role: 'branch_manager', branchId: 'branch-a' },

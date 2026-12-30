@@ -1,0 +1,110 @@
+'use client';
+
+import { ImportStatusCard } from '@/components/membership/member-import-card';
+import { ImportRetryCard } from '@/components/membership/member-import-retry-card';
+import type { ImportAct } from '@/components/membership/use-member-import-act';
+import { useTranslations } from 'next-intl';
+import type { Dispatch } from 'react';
+import { viewOf, type Event, type ReviewRequest, type State } from '../review/review-state';
+import { OpenCard, ReconfirmCard } from './ReviewAttempt';
+import { ExpiredDetail, ReviewDetail } from './ReviewDetail';
+import { ReviewQueue } from './ReviewQueue';
+import { ReviewResult } from './ReviewResult';
+
+export const WORK = {
+  load: 'queue.opening',
+  prepare: 'dialog.sending',
+  write: 'dialog.sending',
+  outcome: 'open.checking',
+  renew: 'open.renewing',
+} as const satisfies Partial<Record<ReviewRequest['kind'], string>>;
+
+function ReadFailure({
+  refused,
+  waiting,
+  over,
+  asking,
+  dispatch,
+}: Readonly<{
+  refused: boolean;
+  waiting: boolean;
+  over: boolean;
+  asking: boolean;
+  dispatch: Dispatch<Event>;
+}>) {
+  const t = useTranslations('sponsors.memberImportReview');
+  return (
+    <ImportRetryCard
+      testId={refused ? 'import-review-refused' : 'import-review-error'}
+      title={t(refused ? 'refused' : 'loadError')}
+      text={waiting ? t('open.unknown.text') : undefined}
+      asking={asking}
+      onRetry={over ? undefined : () => dispatch({ type: 'retry' })}
+    />
+  );
+}
+
+/** Exactly one card for the current view. */
+export function ReviewCard({
+  state,
+  dispatch,
+  asking,
+  over,
+}: Readonly<{ state: State; dispatch: ImportAct<Event>; asking: boolean; over: boolean }>) {
+  const t = useTranslations('sponsors.memberImportReview');
+  const { flow, request, owed } = state;
+  const view = viewOf(state);
+  if (view === 'loading') {
+    return <ImportStatusCard testId="import-review-loading" look="waiting" title={t('loading')} />;
+  }
+  if (view === 'error' || view === 'refused') {
+    return (
+      <ReadFailure
+        refused={view === 'refused'}
+        waiting={owed !== null}
+        over={over}
+        asking={asking}
+        dispatch={dispatch}
+      />
+    );
+  }
+  if (view === 'noDelegation') {
+    return (
+      <ImportStatusCard
+        testId="import-review-no-delegation"
+        look="empty"
+        title={t('noDelegation')}
+        text={<p>{t('noDelegationHelp')}</p>}
+      />
+    );
+  }
+  if (view === 'busy' && request) {
+    return (
+      <ImportStatusCard
+        testId="import-review-pending"
+        look="waiting"
+        title={t(WORK[request.kind])}
+      />
+    );
+  }
+  // A decision without a known outcome comes before every other card, also without a delegation.
+  if (owed) {
+    return owed.proof ? (
+      <ReconfirmCard state={state} owed={owed} dispatch={dispatch} asking={asking} />
+    ) : (
+      <OpenCard owed={owed} dispatch={dispatch} asking={asking} />
+    );
+  }
+  switch (flow.at) {
+    case 'queue':
+      return <ReviewQueue state={state} flow={flow} dispatch={dispatch} asking={asking} />;
+    case 'detail':
+      return flow.view ? (
+        <ReviewDetail state={state} flow={flow} dispatch={dispatch} />
+      ) : (
+        <ExpiredDetail flow={flow} dispatch={dispatch} asking={asking} />
+      );
+    case 'done':
+      return <ReviewResult state={state} flow={flow} dispatch={dispatch} />;
+  }
+}

@@ -1,3 +1,4 @@
+import { proveCashMail } from './wp11-cash-mail.proof';
 import { proveCutoverCount } from './wp11-cutover-count.proof';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -127,6 +128,7 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
         await proveLateOutcomeAuthorization(admin);
         await proveClaimDeliveryAudits(admin);
         await proveClosedDeliveryCodes(admin);
+        await proveCashMail(admin);
       });
       await proveMapAndWrongRole(admin);
       await withE2eRuntimeGrants(admin, async e2e => {

@@ -67,6 +67,26 @@ describe('FailedDeliveriesPage', () => {
     hoisted.getSession.mockResolvedValue({ user: { role: 'tenant_admin' } });
   });
 
+  it.each([
+    ['failed', 'cash_rejected', 'preparation_failed'],
+    ['unconfirmed', 'cash_needs_info', 'acceptance_unknown'],
+  ] as const)('shows %s cash rows and their cause without redrive', async (status, kind, cause) => {
+    hoisted.list.mockResolvedValue({
+      success: true,
+      data: {
+        items: [{ ...row, kind, cause, claimId: null, rank: 2, redrive: false }],
+        cursor: null,
+      },
+    });
+    const html = renderToStaticMarkup(
+      await FailedDeliveriesPage({ locale: 'en', cursorInput: { status } })
+    );
+    expect(hoisted.list).toHaveBeenCalledWith({ status, limit: 25 });
+    expect(html).toContain(`kinds.${kind}`);
+    expect(html).toContain(`causes.${cause}`);
+    expect(html).not.toContain('data-redrive=');
+  });
+
   it('asks for one page and renders a row per failed delivery without error details', async () => {
     hoisted.list.mockResolvedValue({
       success: true,

@@ -1,4 +1,4 @@
-import { AdminPageHeader } from '@/components/admin/admin-page-header';
+import { MemberImportHead } from '@/components/membership/member-import-head';
 import { canPreviewMemberImport } from '@/features/admin/access/admin-capabilities';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { getTranslations } from 'next-intl/server';
@@ -24,9 +24,20 @@ export async function MemberImportPage({
   if (!authorized || !canPreviewMemberImport(authorized.session.user.role)) notFound();
   const t = await getTranslations({ locale, namespace: 'sponsors.memberImportTemplate.page' });
 
+  const review = await getTranslations({ locale, namespace: 'sponsors.memberImportReview' });
+
   return (
-    <div className="space-y-6" data-testid="member-import-page">
-      <AdminPageHeader title={t('title')} subtitle={t('guard')} />
+    <div
+      className="mx-auto w-full max-w-[81rem]"
+      data-testid="member-import-page"
+      data-wp18-theme="admin"
+      data-density="work"
+    >
+      <MemberImportHead
+        back={{ href: '/admin/overview', label: review('backToPortal') }}
+        title={t('title')}
+        description={t('guard')}
+      />
       <MemberImportPreview />
     </div>
   );
