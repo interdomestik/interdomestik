@@ -1,3 +1,4 @@
+import { sendPaymentReminderEmail } from '@/lib/email';
 import type { IngressCapability } from '@interdomestik/database/ingress';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
@@ -86,7 +87,9 @@ describe('dunning core tenant context', () => {
     h.txWhere.mockResolvedValue(undefined);
     h.withTenantContext.mockImplementation(async (_context: TenantAuthority, action: (tx: unknown) => Promise<void>) => await action({ update: h.txUpdate, query: { subscriptions: { findMany: h.txFindManySubscriptions }, user: { findFirst: h.findFirstUser } } }));
     const now = new Date('2026-01-08T00:00:00.000Z');
-    await runDunningCronCore({ ingress: INGRESS, headers: new Headers(), now });
+    const headers = new Headers({ referer: 'https://pilot.example.test/sq/member', 'next-action': 'action-shaped-header' });
+    await runDunningCronCore({ ingress: INGRESS, headers, now });
+    expect(sendPaymentReminderEmail).toHaveBeenCalledExactlyOnceWith('member@example.com', expect.objectContaining({ locale: 'mk' }));
     expect(h.listScheduledTenantWork).toHaveBeenCalledWith(INGRESS);
     expect(h.isDunningSuppressed).toHaveBeenCalledExactlyOnceWith(authorities.get('tenant-1'), JSON.stringify(['dunning', 'tenant-1', 'sub-1', '2026-01-01T00:00:00.000Z', 'day7']));
     expect(h.withTenantContext).toHaveBeenCalledTimes(5); // page, member read, outlook, update, empty page
