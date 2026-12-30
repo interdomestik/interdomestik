@@ -19,7 +19,8 @@ const authDeliveries = new WeakMap<
 >();
 
 function requireIdentifier(value: string, label: string) {
-  if (typeof value !== 'string' || !value || value !== value.trim()) {
+  const identifier = typeof value === 'string' ? value : undefined;
+  if (!identifier?.length || identifier !== identifier.trim()) {
     throw new Error(`Auth delivery requires an exact ${label}`);
   }
 }

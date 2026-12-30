@@ -71,8 +71,8 @@ export async function resendActivationInviteCore(
       )
       .for('update');
     if (
+      lead?.convertedUserId === null ||
       !lead ||
-      lead.convertedUserId === null ||
       (scope.kind === 'branch' && lead.branchId !== scope.branchId)
     ) {
       return { success: false, error: 'not_found' };
