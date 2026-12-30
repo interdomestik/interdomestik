@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
+import { dropWriteAnswer } from './held-answer.fixture';
 import {
   committedEffects,
   expect,
@@ -43,13 +44,12 @@ const oneMore = (before: Effects): Effects => ({
   audits: before.audits + 1,
 });
 
-/** Loses the answer of the next action. The server gets to see that action only when `recorded`. */
-async function loseAnswer(page: Page, recorded: boolean) {
+/** Interrupts the next action before the server receives it. */
+async function loseUnsentAction(page: Page) {
   let dropped = false;
-  await page.route('**/*', async route => {
+  await page.route('**/*', route => {
     if (dropped || !isAction(route.request())) return route.fallback();
     dropped = true;
-    if (recorded) await route.fetch();
     return route.abort('connectionreset');
   });
 }
@@ -61,15 +61,26 @@ async function loseAnswer(page: Page, recorded: boolean) {
  */
 async function loseThroughOutage(
   page: Page,
+  info: TestInfo,
   row: ReturnType<typeof syntheticSheet>,
   recorded: boolean
 ) {
   await check(page, row);
   await region(page).getByTestId('staff-import-eligible').waitFor();
   const before = await committedEffects();
-  await loseAnswer(page, recorded);
-  await confirm(page);
-  await expect(region(page).getByTestId('staff-import-result-unknown')).toBeVisible();
+  const expectMessage = () =>
+    expect(region(page).getByTestId('staff-import-result-unknown')).toBeVisible();
+  if (recorded) {
+    await dropWriteAnswer(page, info, 'Record the submission and drop its answer', {
+      matches: route => isAction(route.request()),
+      submit: () => confirm(page),
+      expectMessage,
+    });
+  } else {
+    await loseUnsentAction(page);
+    await confirm(page);
+    await expectMessage();
+  }
   const sent = await committedEffects();
   const opened = await page.evaluate(() => performance.timeOrigin);
   const screen = page.getByTestId('staff-member-import-page').filter({ visible: true });
@@ -116,10 +127,10 @@ if (managedRun) {
     test('finds a recorded submission after a session outage, with no second write', async ({
       openAs,
       tenant,
-    }) => {
+    }, info) => {
       const page = await openAs('staff', SCREEN);
       const submissions = countSubmissions(page);
-      const { before, sent } = await loseThroughOutage(page, syntheticSheet(tenant, 8), true);
+      const { before, sent } = await loseThroughOutage(page, info, syntheticSheet(tenant, 8), true);
       expect(sent).toEqual(oneMore(before));
       await region(page).getByTestId('staff-import-check-outcome').click();
       await expect(region(page).getByTestId('staff-import-result-recorded')).toBeVisible();
@@ -130,10 +141,15 @@ if (managedRun) {
     test('repeats an unrecorded submission after a session outage only when confirmed again', async ({
       openAs,
       tenant,
-    }) => {
+    }, info) => {
       const page = await openAs('staff', SCREEN);
       const submissions = countSubmissions(page);
-      const { before, sent } = await loseThroughOutage(page, syntheticSheet(tenant, 9), false);
+      const { before, sent } = await loseThroughOutage(
+        page,
+        info,
+        syntheticSheet(tenant, 9),
+        false
+      );
       expect(sent).toEqual(before);
       await expect(region(page).getByTestId('staff-import-renew')).toHaveCount(0);
       await region(page).getByTestId('staff-import-check-outcome').click();
