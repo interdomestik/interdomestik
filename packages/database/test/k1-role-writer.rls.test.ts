@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { privacyCopyAnchor } from '../src/release-privacy-owner-pins';
 import { proveK1Catalog } from './k1-role-writer-catalog.fixture';
 import { proveK1Approvals } from './k1-role-writer-approvals.fixture';
 import { migrateJournalThrough } from './journal-prefix.support';
@@ -17,7 +16,7 @@ import {
   withK1Login,
   type RoleRequest,
 } from './k1-role-writer.fixture';
-import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
+import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
 const refuse = { code: 'PK103' };
@@ -32,8 +31,8 @@ test('K1 upgrade preserves the predecessor and gates both pilot role stores unde
     await seedK1(admin);
     await admin`INSERT INTO user_roles (id, tenant_id, user_id, role)
       VALUES ('k1-fixture-extra-admin', ${ids.pilot}, ${ids.clerk}, 'tenant_admin')`;
-    await migrateJournalThrough(admin, migrations, privacyCopyAnchor.tag);
-    await proveK1Catalog(admin, privacyCopyAnchor.idx + 1);
+    await migrateJournal(admin, migrations);
+    await proveK1Catalog(admin, 135);
 
     await withK1Login(admin, url, 'runtime', async (runtime, runtimeRole) =>
       withK1Login(admin, url, 'role_call', async command =>

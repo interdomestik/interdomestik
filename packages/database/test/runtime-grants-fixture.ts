@@ -26,7 +26,6 @@ const folder = fileURLToPath(new URL('../drizzle/', import.meta.url));
 export const runtime = sponsorRuntimeRole;
 export const provision = (sql: postgres.Sql | postgres.TransactionSql, role: string = runtime) =>
   sql`select public.interdomestik_apply_runtime_grants(${role})`;
-
 export function credential(url: URL, role: string, password: string) {
   const copy = new URL(url);
   copy.username = role;

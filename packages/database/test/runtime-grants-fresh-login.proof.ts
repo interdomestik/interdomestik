@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
+import { runSequentially } from './in-order';
 
 export async function proveFreshRuntimeLogin(
   sql: postgres.Sql,
@@ -16,7 +17,7 @@ export async function proveFreshRuntimeLogin(
     ],
     [{ session: runtime, role: runtime, replication: 'origin', scope: '' }]
   );
-  for (const statement of [
+  const refused = [
     'truncate public.claim',
     'delete from public.claim where false',
     'delete from public.branches where false',
@@ -25,8 +26,10 @@ export async function proveFreshRuntimeLogin(
     'update public.subscriptions set user_id = user_id where false',
     'select billing_contact_email from public.sponsors',
     `select public.interdomestik_apply_runtime_grants('${runtime}')`,
-  ])
-    await assert.rejects(restricted.unsafe(statement), { code: '42501' }, statement);
+  ];
+  await runSequentially(refused, statement =>
+    assert.rejects(restricted.unsafe(statement), { code: '42501' }, statement)
+  );
   await sql`alter table public.claim add column future_b1_probe text`;
   await assert.rejects(restricted`update public.claim set future_b1_probe = null where false`, {
     code: '42501',
