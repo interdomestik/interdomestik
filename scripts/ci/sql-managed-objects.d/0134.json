@@ -37,7 +37,7 @@
     },
     {
       "key": "function [\"public\",\"privacy_review(p_request text)\"]",
-      "value": "a353732caa4dce570dfe8ed9649564f4",
+      "value": "ff08daecd5f567dd380584ed07815876",
       "migration": "0134_wp13c_privacy_copy"
     },
     {
