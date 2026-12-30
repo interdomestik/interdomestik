@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import mkNotifications from '@/messages/mk/notifications.json';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import type { Session } from './context';
-const mocks = vi.hoisted(() => ({ read: vi.fn(), claim: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  read: vi.fn(),
+  claim: vi.fn(),
+  locale: vi.fn(),
+  translations: vi.fn(),
+}));
 vi.mock('@interdomestik/domain-claims', () => ({
   getMemberClaimTitle: mocks.claim,
 }));
@@ -9,8 +15,8 @@ vi.mock('@interdomestik/domain-communications/notifications/get', () => ({
   getNotificationsCore: mocks.read,
 }));
 vi.mock('next-intl/server', () => ({
-  getLocale: () => Promise.resolve('en'),
-  getTranslations: () => Promise.resolve((key: string) => `trusted:${key}`),
+  getLocale: mocks.locale,
+  getTranslations: mocks.translations,
 }));
 import { getNotificationsCore } from './get.core';
 const authority = {} as TenantAuthority;
@@ -31,6 +37,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.read.mockResolvedValue([row]);
   mocks.claim.mockResolvedValue('Visible claim');
+  mocks.locale.mockReset().mockResolvedValue('en');
+  mocks.translations.mockReset().mockResolvedValue((key: string) => `trusted:${key}`);
 });
 describe('in-app BM notification reader boundary', () => {
   it.each([
@@ -90,6 +98,23 @@ describe('in-app BM notification reader boundary', () => {
       content: 'trusted:updateOn',
     });
     expect(mocks.claim).toHaveBeenCalledTimes(role === 'member' ? 1 : 0);
+  });
+  it('keeps the saved recipient-language notice body when the bell uses Macedonian labels', async () => {
+    const notice = {
+      ...row,
+      type: 'office_agent_contact_requested',
+      content: 'Zyra kërkon që ta kontaktoni këtë klient.',
+    };
+    mocks.read.mockResolvedValue([notice]);
+    mocks.locale.mockResolvedValue('mk');
+    const { createTranslator } = await vi.importActual<typeof import('next-intl')>('next-intl');
+    mocks.translations.mockResolvedValue(
+      createTranslator({ locale: 'mk', messages: mkNotifications, namespace: 'notifications' })
+    );
+    const result = await getNotificationsCore({ authority, session: session('agent') });
+    expect(result).toEqual([
+      { ...notice, title: mkNotifications.notifications.events.officeAgentContactRequested.title },
+    ]);
   });
   it.each(['missing', 'denied'])('uses neutral copy for %s raw-ID claim lookups', async () => {
     mocks.claim.mockResolvedValue(null);
