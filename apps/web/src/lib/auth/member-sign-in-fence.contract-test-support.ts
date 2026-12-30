@@ -18,7 +18,8 @@ import {
   sendRequest,
 } from './pilot-identity.contract-test-support';
 
-export const mail = vi.hoisted(() => ({
+// The contract imports this module first. Vitest registers these mocks before loading the route.
+const mail = vi.hoisted(() => ({
   after: [] as Array<() => unknown>,
   otp: vi.fn<(email: string, code: string) => Promise<{ success: boolean }>>(),
   reset: vi.fn<(email: string, url: string) => Promise<void>>(),
@@ -46,6 +47,8 @@ vi.mock('@interdomestik/domain-communications/email', async importOriginal => ({
     return { success: true };
   },
 }));
+
+export { mail };
 
 export function signIn(email: string, tenant?: string) {
   const request = doorRequest('sign-in/email', { email, password: 'Synthetic-Fixture-Password1!' });
