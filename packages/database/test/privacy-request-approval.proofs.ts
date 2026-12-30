@@ -9,6 +9,7 @@ import {
 } from './privacy-request-call.fixture';
 import { digest, openAndReview, other, type Bench } from './privacy-request.fixture';
 import { procedureBlock, subject, tenant } from './privacy-rights.fixture';
+import { fenceRelation } from './runtime-grants.manifest';
 
 const invalidDigest = '0'.repeat(64);
 
@@ -170,11 +171,16 @@ export async function protectedGrantSourcesStayClosed({ admin }: Bench) {
     ) as enforced`;
   assert.equal(enforced, true);
 
-  const reads = await admin`select r.rolname, sources.name from pg_catalog.pg_roles r
-    cross join unnest(array['user_roles', 'pilot_role_binding', 'pilot_role_delegations',
-      'pilot_role_receipts', 'pilot_role_roster_approvals', 'member_sign_in_fences',
+  const sources = admin`unnest(array['user_roles', 'pilot_role_binding', 'pilot_role_delegations',
+      'pilot_role_receipts', 'pilot_role_roster_approvals', ${fenceRelation}::text,
       'claim_correspondence_dispatch_files', 'claim_correspondence_dispatch_proofs',
-      'claim_correspondence_observations', 'claim_document_upload_times']) as sources(name)
+      'claim_correspondence_observations', 'claim_document_upload_times']) as sources(name)`;
+  const [{ existing }] = await admin<{ existing: number }[]>`
+    select count(distinct to_regclass('public.' || sources.name))::int as existing from ${sources}`;
+  assert.equal(existing, 10, 'All ten protected grant sources must be distinct existing relations');
+
+  const reads = await admin`select r.rolname, sources.name from pg_catalog.pg_roles r
+    cross join ${sources}
     where r.rolname in ('interdomestik_privacy_owner', 'interdomestik_privacy_lookup',
       'interdomestik_privacy_approver', 'interdomestik_privacy_operator')
       and has_any_column_privilege(r.oid, to_regclass('public.' || sources.name), 'SELECT')`;
