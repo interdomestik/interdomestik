@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
+import { posix } from 'node:path';
 import test from 'node:test';
-import { assertRefused, run } from './tenant-guard-test-support.mjs';
+import { assertRefused, KERNEL, run } from './tenant-guard-test-support.mjs';
+import {
+  assertWp11AdmissionShape,
+  judgeWp11,
+  wp11BundleDrifts,
+} from './tenant-guard.wp11.test-support.mjs';
 import { memberFenceContracts } from './tenant-guard/member-fence-admission.mjs';
 
 const reader = 'apps/web/src/lib/auth/member-sign-in-fence-reader.ts';
@@ -114,3 +120,97 @@ test('R-a also rejects a changed operation inside a named reader', () => {
   assert.ok(result.violations.some(v => v.rule === 'R-a' && v.unit === 'memberSignInClosed'));
   assertRefused(result, 'contract', /execute: contract admits 1, source has 0/u);
 });
+
+const db = 'packages/database/src';
+const communications = 'packages/domain-communications/src';
+const registrar = `${db}/tenant-authority-registrar.ts`;
+const authority = `${db}/auth-delivery-authority.ts`;
+const delivery = `${communications}/auth-delivery.ts`;
+const auth = 'apps/web/src/lib/auth';
+const binding = `${auth}/mail-delivery-binding.ts`;
+const verification = 'apps/web/src/features/admin/verification/server/mutations';
+const unrelated = 'apps/web/src/unrelated-caller.ts';
+const mintExport = "export { mintAuthDeliveryAuthority } from './auth-delivery-authority';\n";
+
+const capabilities = [
+  [authority, 'mintAuthDeliveryAuthority', delivery, registrar],
+  [authority, 'requireAuthDeliveryBinding', registrar],
+  [registrar, 'runAuthDeliveryTransaction', delivery],
+  [delivery, 'deliverAuthMail', `${auth}/mail-delivery.ts`],
+  [`${communications}/notification-deliveries/outcomes.ts`, 'updateDeliveryOutcome', delivery],
+  [delivery, 'finishUnsentActivation', `${auth}/mail-delivery.ts`],
+  [binding, 'withSignInMailBinding', 'apps/web/src/app/api/auth/[...all]/neutral-otp-route.ts'],
+  [binding, 'withActivationMailBinding', 'apps/web/src/lib/member-activation-invite.ts'],
+  [binding, 'registerActivationMailBinding', `${verification}/activation-invite-outcome.ts`],
+];
+
+function specifier(from, to) {
+  const path = posix.relative(posix.dirname(from), to).replace(/\.ts$/u, '');
+  return path.startsWith('.') ? path : `./${path}`;
+}
+
+for (const [origin, name, admitted, via = origin] of capabilities) {
+  const definitions = {
+    [origin]: `${KERNEL[origin] ?? ''}export function ${name}() { return 1; }\n`,
+    ...(via === registrar && via !== origin ? { [via]: KERNEL[via] + mintExport } : {}),
+  };
+  const routeTo = file =>
+    via === registrar ? '@interdomestik/database/tenant-authority-registrar' : specifier(file, via);
+  const call = file =>
+    `${KERNEL[file] ?? ''}import { ${name} } from '${routeTo(file)}';\n` +
+    `export function consume() { return ${name}(); }\n`;
+
+  test(`R-a admits only the bound direct caller of ${name}`, () => {
+    assert.deepEqual(run({ ...definitions, [admitted]: call(admitted) }).violations, []);
+    const { violations } = run({ ...definitions, [unrelated]: call(unrelated) });
+    assert.ok(
+      violations.some(
+        v =>
+          v.rule === 'R-a' &&
+          v.file === unrelated &&
+          v.detail === `${origin}#${name} is not available to this file`
+      ),
+      JSON.stringify(violations)
+    );
+  });
+
+  test(`R-a refuses a re-export of ${name} from its admitted caller`, () => {
+    const { violations } = run({
+      ...definitions,
+      [admitted]: `${KERNEL[admitted] ?? ''}export { ${name} } from '${routeTo(admitted)}';\n`,
+    });
+    assert.ok(
+      violations.some(
+        v =>
+          v.rule === 'R-a' && v.file === admitted && v.detail === `re-export of ${origin}#${name}`
+      ),
+      JSON.stringify(violations)
+    );
+  });
+}
+
+const refusedHandoff = name =>
+  new RegExp(`hands its transaction to changed code \\(${name}\\)`, 'u');
+
+test('WP-11 binds the reviewed successors and keeps the predecessor behavior', () => {
+  assertWp11AdmissionShape();
+  const prior = judgeWp11({ predecessor: true, priorGuard: true });
+  assert.deepEqual(prior.violations, []);
+  assert.equal(prior.telemetry.c1Admissions, 2);
+  assert.deepEqual(judgeWp11({ predecessor: true }), prior);
+  const reviewed = judgeWp11();
+  assert.deepEqual(reviewed.violations, []);
+  assert.equal(reviewed.telemetry.c1Admissions, 2);
+  const oldGuard = judgeWp11({ priorGuard: true });
+  for (const unit of ['buildAuthProviders', 'protectNeutralOtpSession']) {
+    assertRefused(oldGuard, 'C1', refusedHandoff(unit));
+  }
+});
+
+for (const [label, changes, unit] of wp11BundleDrifts) {
+  test(`WP-11 refuses ${label}`, () => {
+    const result = judgeWp11({ changes });
+    assert.equal(result.telemetry.c1Admissions, 1);
+    assertRefused(result, 'C1', refusedHandoff(unit));
+  });
+}
