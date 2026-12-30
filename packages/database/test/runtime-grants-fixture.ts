@@ -163,7 +163,7 @@ function withPrivacyCopyColumnGrants(row: ReturnType<typeof withPrivacyColumnRea
         return { ...column, acl: `{${rights}}` };
       }
       const added = `${privacyOwner}=${canRead ? 'r' : ''}${canLock ? 'w' : ''}/${row.owner}`;
-      return { ...column, acl: `{${previous ? `${previous},` : ''}${added}}` };
+      return { ...column, acl: `{${[previous, added].filter(Boolean).join(',')}}` };
     }),
   });
 }
