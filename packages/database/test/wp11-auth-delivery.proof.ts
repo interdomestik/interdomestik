@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import type { TestContext } from 'node:test';
+import type { TenantAuthority } from '../src/tenant-authority';
+import { foreign, home } from './wp11-delivery-outcomes-hold.proof';
+import { withOutcomeRuntime } from './wp11-outcome-runtime.proof';
+
+export async function proveRestrictedAuthDelivery(t: TestContext) {
+  const { mintAuthDeliveryAuthority, runAuthDeliveryTransaction } =
+    await import('../src/tenant-authority-registrar');
+  const { withTenantAuthority } = await import('../src/tenant-authority-context');
+  const { reserveDeliveryOutcome } =
+    await import('../../domain-communications/src/notification-deliveries/outcomes');
+  const scope = {
+    tenantId: home,
+    subject: 'member',
+    kind: 'password_reset',
+    id: randomUUID(),
+  } as const;
+  const authority = mintAuthDeliveryAuthority(scope);
+  const mustNotRun = () => assert.fail('Invalid binding reached the database');
+  for (const binding of [
+    { ...scope, tenantId: foreign },
+    { ...scope, subject: 'other-member' },
+    { ...scope, kind: 'activation' } as const,
+    { ...scope, id: randomUUID() },
+  ]) {
+    await assert.rejects(runAuthDeliveryTransaction(authority, binding, mustNotRun), /binding/u);
+  }
+  await assert.rejects(
+    runAuthDeliveryTransaction({ ...authority }, scope, mustNotRun),
+    /authority/u
+  );
+  await assert.rejects(
+    withTenantAuthority(authority as unknown as TenantAuthority, mustNotRun),
+    /authority/u
+  );
+  const expired = mintAuthDeliveryAuthority(scope, Date.now() - 300_000);
+  await assert.rejects(runAuthDeliveryTransaction(expired, scope, mustNotRun), /Expired/u);
+
+  const identity = { id: scope.id, kind: scope.kind, channel: 'email' } as const;
+  await withOutcomeRuntime(home, tx => reserveDeliveryOutcome(tx, identity));
+  const duplicate = await runAuthDeliveryTransaction(authority, scope, tx =>
+    reserveDeliveryOutcome(tx, identity)
+  );
+  assert.equal(duplicate.inserted, false);
+  assert.equal(duplicate.outcome.attempts, 0);
+
+  const { deliverAuthMail } = await import('../../domain-communications/src/auth-delivery');
+  const log = t.mock.method(console, 'error', () => {});
+  try {
+    const result = await deliverAuthMail({
+      scope: { ...scope, kind: 'activation' },
+      email: 'member@example.test',
+      expiresAt: Date.now() + 60_000,
+      render: () => assert.fail('A conflicting reservation must stop before rendering'),
+    });
+    assert.equal(result, 'failed');
+    assert.deepEqual(
+      log.mock.calls.map(call => call.arguments),
+      [['Auth mail delivery incident', { kind: 'activation', reason: 'reservation_failed' }]]
+    );
+  } finally {
+    log.mock.restore();
+  }
+}

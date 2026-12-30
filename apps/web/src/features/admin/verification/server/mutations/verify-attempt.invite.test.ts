@@ -4,10 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   convertLeadToMember: vi.fn(),
   sendMemberActivationInvite: vi.fn(),
+  reserveConversionInvite: vi.fn(),
 }));
 
 vi.mock('@/lib/member-activation-invite', () => ({
   sendMemberActivationInvite: hoisted.sendMemberActivationInvite,
+}));
+vi.mock('./activation-invite-outcome', () => ({
+  reserveConversionInvite: hoisted.reserveConversionInvite,
 }));
 vi.mock('@/lib/notifications', () => ({ notifyPaymentVerificationUpdate: vi.fn() }));
 vi.mock('@interdomestik/database/pilot-switch', async importOriginal => ({
@@ -72,6 +76,7 @@ const approve = {
 describe('verifyCashAttemptCore activation invite', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    hoisted.reserveConversionInvite.mockResolvedValue({ subject: 'member-1', id: 'activation-1' });
     hoisted.convertLeadToMember.mockResolvedValue({
       userId: 'member-1',
       memberNumber: 'M-1',
@@ -93,6 +98,7 @@ describe('verifyCashAttemptCore activation invite', () => {
     expect(hoisted.sendMemberActivationInvite).toHaveBeenCalledWith({
       email: 'member@example.test',
       tenantId: 'tenant-1',
+      delivery: expect.objectContaining({ subject: 'member-1', id: 'activation-1' }),
     });
   });
 

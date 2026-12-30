@@ -6,6 +6,12 @@ import { leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { aliasedTable, and, eq, gt } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
+import {
+  hasHeldActivationInvite,
+  reserveActivationInvite,
+  RESEND_ACTIVATION_INVITE_ACTION,
+} from './activation-invite-outcome';
+import type { ActivationBinding } from '@/lib/auth/mail-delivery-binding';
 import type { z } from 'zod';
 import type { resendActivationInviteSchema } from '../schemas';
 import {
@@ -14,14 +20,14 @@ import {
   withSessionStaffBranch,
 } from '../queries/read-access';
 
-export const RESEND_ACTIVATION_INVITE_ACTION = 'MEMBER_ACTIVATION_INVITE_RESENT';
+export { RESEND_ACTIVATION_INVITE_ACTION } from './activation-invite-outcome';
 export const RESEND_ACTIVATION_INVITE_COOLDOWN_MS = 60_000;
 
 export type ResendActivationInviteResult =
   | { success: true; invite: 'sent' | 'skipped' }
   | { success: false; error: 'not_found' | 'already_active' | 'cooldown' | 'delivery_failed' };
 
-type Admission = { ok: true; email: string; memberId: string } | ResendActivationInviteResult;
+type Admission = { ok: true; delivery: ActivationBinding } | ResendActivationInviteResult;
 
 /**
  * Resends the activation invite of a member converted from an approved cash attempt who has not
@@ -70,6 +76,7 @@ export async function resendActivationInviteCore(
           eq(memberLeads.status, 'converted')
         )
       )
+      .for('update', { of: memberLeads })
       .limit(1);
     if (!row || (scope.kind === 'branch' && row.branchId !== scope.branchId)) {
       return { success: false, error: 'not_found' };
@@ -93,27 +100,42 @@ export async function resendActivationInviteCore(
       .limit(1);
     if (recent) return { success: false, error: 'cooldown' };
 
+    if (await hasHeldActivationInvite(tx, tenantId, row.memberId)) {
+      return { success: false, error: 'delivery_failed' };
+    }
+    const auditId = nanoid();
+    const delivery = await reserveActivationInvite(
+      tx,
+      {
+        tenantId,
+        subject: row.memberId,
+        email: row.email,
+      },
+      auditId
+    );
+    if (!delivery) return { success: false, error: 'delivery_failed' };
+
     // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values or where clause
     await tx.insert(auditLog).values({
-      id: nanoid(),
+      id: auditId,
       tenantId,
       actorId: session.user.id,
       actorRole: session.user.role,
       action: RESEND_ACTIVATION_INVITE_ACTION,
       entityType: 'payment_attempt',
       entityId: input.attemptId,
-      metadata: { memberId: row.memberId },
+      metadata: { memberId: row.memberId, outcomeTracked: true, outcomeId: delivery.id },
       createdAt: new Date(),
     });
-    return { ok: true, email: row.email, memberId: row.memberId };
+    return { ok: true, delivery };
   });
 
   if (!('ok' in admission)) return admission;
-  const invite = await sendMemberActivationInvite({ email: admission.email, tenantId });
+  const { delivery } = admission;
+  const invite = await sendMemberActivationInvite({ email: delivery.email, tenantId, delivery });
   if (invite.sent) return { success: true, invite: 'sent' };
   if (invite.reason === 'email_suppressed') return { success: true, invite: 'skipped' };
   console.error('Member activation invite resend failed', {
-    userId: admission.memberId,
     reason: invite.reason,
   });
   return { success: false, error: 'delivery_failed' };

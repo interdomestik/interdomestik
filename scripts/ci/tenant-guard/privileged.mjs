@@ -4,6 +4,9 @@
 import { RECEIPT_CALLER, RECEIPT_KEY, RECEIPT_REEXPORT } from './storage-receipt-admission.mjs';
 
 export const DB = 'packages/database/src';
+const AUTH_DELIVERY = 'packages/domain-communications/src/auth-delivery.ts';
+const AUTH_MAIL = 'apps/web/src/lib/auth/mail-delivery.ts';
+const AUTH_MAIL_BINDING = 'apps/web/src/lib/auth/mail-delivery-binding.ts';
 
 /**
  * Privileged capabilities: referenced only as a direct call (or, for clients, a direct member
@@ -12,6 +15,49 @@ export const DB = 'packages/database/src';
  */
 export const PRIVILEGED = new Map([
   [RECEIPT_KEY, { form: 'call', callers: [RECEIPT_CALLER], reexports: [RECEIPT_REEXPORT] }],
+  [
+    `${DB}/tenant-authority.ts#mintAuthDeliveryAuthority`,
+    { form: 'call', callers: [AUTH_DELIVERY], reexports: [`${DB}/tenant-authority-registrar.ts`] },
+  ],
+  [
+    `${DB}/tenant-authority.ts#requireAuthDeliveryBinding`,
+    { form: 'call', callers: [`${DB}/tenant-authority-registrar.ts`], reexports: [] },
+  ],
+  [
+    `${DB}/tenant-authority-registrar.ts#runAuthDeliveryTransaction`,
+    { form: 'call', callers: [AUTH_DELIVERY], reexports: [] },
+  ],
+  [`${AUTH_DELIVERY}#deliverAuthMail`, { form: 'call', callers: [AUTH_MAIL], reexports: [] }],
+  [
+    'packages/domain-communications/src/notification-deliveries/outcomes.ts#updateDeliveryOutcome',
+    { form: 'call', callers: [AUTH_DELIVERY], reexports: [] },
+  ],
+  [
+    `${AUTH_DELIVERY}#finishUnsentActivation`,
+    { form: 'call', callers: [AUTH_MAIL], reexports: [] },
+  ],
+  [
+    `${AUTH_MAIL_BINDING}#withSignInMailBinding`,
+    {
+      form: 'call',
+      callers: ['apps/web/src/app/api/auth/[...all]/neutral-otp-route.ts'],
+      reexports: [],
+    },
+  ],
+  [
+    `${AUTH_MAIL_BINDING}#withActivationMailBinding`,
+    { form: 'call', callers: ['apps/web/src/lib/member-activation-invite.ts'], reexports: [] },
+  ],
+  [
+    `${AUTH_MAIL_BINDING}#registerActivationMailBinding`,
+    {
+      form: 'call',
+      callers: [
+        'apps/web/src/features/admin/verification/server/mutations/activation-invite-outcome.ts',
+      ],
+      reexports: [],
+    },
+  ],
   [
     `${DB}/db.ts#dbAdmin`,
     {

@@ -25,6 +25,7 @@ import { proveClosedDeliveryCodes } from './wp11-delivery-proof-codes.proof';
 import { proveClaimDeliveryAudits } from './wp11-delivery-outcomes-claim.proof';
 import { proveLateOutcomeAuthorization } from './wp11-late-outcome-authorization.proof';
 import { withOutcomeRuntime } from './wp11-outcome-runtime.proof';
+import { proveRestrictedAuthDelivery } from './wp11-auth-delivery.proof';
 import {
   restricted,
   runtimeRole,
@@ -192,6 +193,7 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
         await proveClosedDeliveryCodes(admin);
         await proveCashMail(admin);
         await runSequentially(['activation', 'sign_in_code'] as const, proveAuthOutcomeHold);
+        await proveRestrictedAuthDelivery(t);
       });
       await proveMapAndWrongRole(admin);
       await withE2eRuntimeGrants(admin, async e2e => {

@@ -10,10 +10,19 @@ const hoisted = vi.hoisted(() => ({
   audits: [] as Array<Record<string, unknown>>,
   sendMemberActivationInvite: vi.fn(),
   enterTransaction: vi.fn(),
+  readOutcome: vi.fn(),
+  reserveOutcome: vi.fn(),
 }));
 
 vi.mock('@/lib/member-activation-invite', () => ({
   sendMemberActivationInvite: hoisted.sendMemberActivationInvite,
+}));
+vi.mock('@interdomestik/domain-communications/notification-deliveries', async importOriginal => ({
+  ...(await importOriginal<
+    typeof import('@interdomestik/domain-communications/notification-deliveries')
+  >()),
+  readDeliveryOutcome: hoisted.readOutcome,
+  reserveDeliveryOutcome: hoisted.reserveOutcome,
 }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: async (_authority: unknown, callback: (tx: unknown) => unknown) => {
@@ -30,13 +39,13 @@ import { resendActivationInviteCore } from './resend-activation-invite';
 function createTx() {
   const next = async () => hoisted.reads.shift() ?? [];
   const chain: Record<string, unknown> = {
-    for: (mode: string) => {
+    for: (mode: string, targets?: { of: unknown }) => {
       hoisted.lockModes.push(mode);
-      return next();
+      return targets ? chain : next();
     },
     limit: next,
   };
-  for (const step of ['from', 'innerJoin']) chain[step] = () => chain;
+  for (const step of ['from', 'innerJoin', 'leftJoin']) chain[step] = () => chain;
   chain.where = (predicate: SQL) => {
     hoisted.predicates.push(predicate);
     return chain;
@@ -78,6 +87,10 @@ describe('resendActivationInviteCore (ACQ-2b2)', () => {
     hoisted.predicates.length = 0;
     hoisted.lockModes.length = 0;
     hoisted.sendMemberActivationInvite.mockResolvedValue({ sent: true });
+    hoisted.readOutcome.mockResolvedValue(undefined);
+    hoisted.reserveOutcome.mockImplementation((_tx, identity) =>
+      Promise.resolve({ inserted: true, reservation: identity })
+    );
   });
 
   it('resends to the committed member email and audits without the email', async () => {
@@ -90,6 +103,7 @@ describe('resendActivationInviteCore (ACQ-2b2)', () => {
     expect(hoisted.sendMemberActivationInvite).toHaveBeenCalledWith({
       email: 'member@example.test',
       tenantId: 'tenant-1',
+      delivery: expect.objectContaining({ subject: 'member-1', id: expect.any(String) }),
     });
     expect(hoisted.audits).toEqual([
       expect.objectContaining({
@@ -216,6 +230,23 @@ describe('resendActivationInviteCore (ACQ-2b2)', () => {
     expect(hoisted.audits).toHaveLength(0);
     expect(hoisted.sendMemberActivationInvite).not.toHaveBeenCalled();
   });
+
+  it.each(['reserved', 'dispatching', 'unconfirmed', undefined])(
+    'holds the conversion or an audited resend after cooldown (conversion state %s)',
+    async state => {
+      queue([{ id: 'att-1' }], [unverified], [], state ? [] : [{ id: 'previous-admission' }]);
+      if (state)
+        hoisted.readOutcome.mockResolvedValue({ state, kind: 'activation', channel: 'email' });
+      await expect(resendActivationInviteCore(ctxFor('tenant_admin'), input)).resolves.toEqual({
+        success: false,
+        error: 'delivery_failed',
+      });
+      expect(hoisted.readOutcome).toHaveBeenCalledOnce();
+      expect(hoisted.reserveOutcome).not.toHaveBeenCalled();
+      expect(hoisted.audits).toHaveLength(0);
+      expect(hoisted.sendMemberActivationInvite).not.toHaveBeenCalled();
+    }
+  );
 
   it('reports a delivery failure and logs no email', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);

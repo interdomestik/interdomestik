@@ -1,4 +1,5 @@
 import { resetMailWaitsForAnswer } from '@/lib/auth/reset-mail-timing';
+import type { MailAccount } from '@/lib/auth/mail-delivery-binding';
 import { sendPasswordResetEmail as sendResetMailNow } from '@interdomestik/domain-communications/email';
 import { reportServerError } from '@interdomestik/domain-communications/server-error';
 import { after } from 'next/server';
@@ -12,13 +13,33 @@ export * from '@interdomestik/domain-communications/email';
  * request alive on the platform until the send ends, and a failed send is recorded without its
  * content. The callback checks before this call that the mailbox is current (ACQ-2c).
  */
-export async function sendPasswordResetEmail(to: string, resetUrl: string): Promise<void> {
+export async function sendPasswordResetEmail(
+  to: string,
+  resetUrl: string,
+  issuance?: {
+    account: MailAccount | null;
+    event: string;
+  }
+): Promise<void> {
   if (!resetMailWaitsForAnswer()) {
     await sendResetMailNow(to, resetUrl);
     return;
   }
+  const expiresAt = Date.now() + 60 * 60_000;
   after(async () => {
     try {
+      if (issuance) {
+        if (!issuance.account || issuance.account.email !== to) {
+          console.error('Auth mail delivery incident', {
+            kind: 'password_reset',
+            reason: 'binding_missing',
+          });
+          return;
+        }
+        const { sendBoundResetMail } = await import('@/lib/auth/mail-delivery');
+        await sendBoundResetMail(issuance.account, issuance.event, resetUrl, expiresAt);
+        return;
+      }
       const result = await sendResetMailNow(to, resetUrl);
       if (!result.success && !result.suppressed)
         reportServerError('Password reset mail not sent', { name: 'DeliveryRefused' });

@@ -37,6 +37,8 @@ token together before enrolling credentials and opening access. A role change in
 
 ## Tenant boundary
 
+WP-11 binds mail delivery to the exact released reset account, the admitted sign-in dispatch, or the committed activation account and event. The registered delivery capability expires after five minutes and gives communications access to one saved language and one outcome. Public issuance keeps its existing waits. Unbound callbacks outside these admissions retain their existing mail path.
+
 The tenant enters from the host (`lib/proxy-resolve.ts` into `proxy-logic.ts:9`) for pages, and from the session's authority for data (`lib/tenant-authority.server.ts:27-47`). R1 ruled the proxy out as a tenant source: it sets no trusted tenant header and does not see `/api` (`A/modules/tenancy.md:150`; `proxy.ts:8-10`). Header hardening therefore does not apply to `/api` either (**SEC-07**, `A/modules/security.md:147`). Identity lookups by e-mail use the privileged pool (`lib/auth/tenant-lookup.ts:7-16`, ruled out as a leak, `A/modules/tenancy.md:152`).
 
 ## Live and not live
@@ -45,7 +47,7 @@ Live: password sign-in, e-mailed code sign-in, password reset as the activation 
 
 Public password-reset issuance awaits the current-mailbox release before registering the deferred mail task. The neutral sign-in code reply follows Better Auth issuance, including code rotation. The delivery task can run after the reply. The two different-email recovery actions await delivery and proof activation or cleanup before replying.
 
-The internal activation invite awaits the reset request. Its `sent` result represents a completed request for a reset link. The resend action uses the audited per-attempt cooldown.
+The cash-member activation invite awaits the exact reset callback's recorded provider acceptance. The resend action uses the audited per-attempt cooldown and holds pending or unconfirmed delivery under the attempt lock. Sponsor and Paddle invitations still use their existing request acknowledgement.
 
 ## Tests to run
 

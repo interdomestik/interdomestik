@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   emailOTP: vi.fn((config: unknown) => config),
   send: vi.fn(),
   normalize: vi.fn(() => 'sq'),
+  deliver: vi.fn(),
 }));
 
 vi.mock('next/server', () => ({
@@ -17,8 +18,13 @@ vi.mock('../email', () => ({
   sendPasswordResetEmail: vi.fn(),
   sendSignInOtpEmail: mocks.send,
 }));
+vi.mock('@interdomestik/domain-communications/auth-delivery', () => ({
+  deliverAuthMail: mocks.deliver,
+  renderSignInOtpEmail: vi.fn(),
+}));
 
 import { buildAuthProviders } from './providers';
+import { withSignInMailBinding } from './mail-delivery-binding';
 
 type OtpPluginConfig = {
   allowedAttempts?: number;
@@ -131,6 +137,53 @@ describe('IDA-UI03a0b2 deferred OTP provider', () => {
     ).resolves.toBeUndefined();
     expect(mocks.after).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it.each(['member-1', null])(
+    'forwards the admitted subject %s only from the deferred task',
+    async subject => {
+      const email = 'registered@example.com';
+      const config = plugin();
+      await withSignInMailBinding({ tenantId: 'tenant_mk', subject, email }, async () => {
+        await config.sendVerificationOTP({ email, otp: '123456', type: 'sign-in' });
+        await config.sendVerificationOTP({ email, otp: '123456', type: 'sign-in' });
+      });
+      expect(mocks.deliver).not.toHaveBeenCalled();
+      await mocks.callbacks[1]?.();
+      await mocks.callbacks[0]?.();
+      const scope = {
+        tenantId: 'tenant_mk',
+        subject,
+        kind: 'sign_in_code',
+        id: expect.any(String),
+      };
+      expect(mocks.deliver).toHaveBeenNthCalledWith(1, expect.objectContaining({ email, scope }));
+      expect(mocks.deliver.mock.calls[1]?.[0].scope).toEqual(
+        mocks.deliver.mock.calls[0]?.[0].scope
+      );
+      expect(mocks.send).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not reserve or send if the callback mailbox differs from the admission', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await withSignInMailBinding(
+        { tenantId: 'tenant_mk', subject: 'member-1', email: 'registered@example.com' },
+        () =>
+          plugin().sendVerificationOTP({
+            email: 'other@example.com',
+            otp: '123456',
+            type: 'sign-in',
+          })
+      );
+      await mocks.callbacks[0]?.();
+      expect(mocks.deliver).not.toHaveBeenCalled();
+      expect(mocks.send).not.toHaveBeenCalled();
+      expect(log).toHaveBeenCalledOnce();
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('captures only the locale scalar before after, then normalizes it during delivery', async () => {

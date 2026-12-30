@@ -121,3 +121,64 @@ export function readTenantAuthority(
   if (nowMs >= descriptor.expiresAtMs) throw new Error('Expired tenant authority');
   return descriptor;
 }
+
+export type AuthDeliveryScope = Readonly<
+  { tenantId: string; id: string } & (
+    | { kind: 'password_reset' | 'activation'; subject: string }
+    | { kind: 'sign_in_code'; subject: string | null }
+  )
+>;
+
+declare const AUTH_DELIVERY_AUTHORITY: unique symbol;
+export type AuthDeliveryAuthority = Readonly<{ [AUTH_DELIVERY_AUTHORITY]: true }>;
+
+const authDeliveries = new WeakMap<
+  AuthDeliveryAuthority,
+  {
+    scope: AuthDeliveryScope;
+    purpose: 'auth-delivery';
+    expiresAtMs: number;
+  }
+>();
+
+export function mintAuthDeliveryAuthority(scope: AuthDeliveryScope, nowMs = Date.now()) {
+  requireIdentifier(scope.tenantId, 'tenantId');
+  requireIdentifier(scope.id, 'delivery id');
+  if (
+    scope.kind !== 'password_reset' &&
+    scope.kind !== 'activation' &&
+    scope.kind !== 'sign_in_code'
+  ) {
+    throw new Error('Invalid auth delivery operation');
+  }
+  if (scope.kind !== 'sign_in_code' || scope.subject !== null) {
+    requireIdentifier(scope.subject, 'delivery subject');
+  }
+  const token = Object.freeze(Object.create(null)) as AuthDeliveryAuthority;
+  authDeliveries.set(token, {
+    scope: Object.freeze({ ...scope }),
+    purpose: 'auth-delivery',
+    expiresAtMs: nowMs + 5 * 60_000,
+  });
+  return token;
+}
+
+export function requireAuthDeliveryBinding(
+  authority: AuthDeliveryAuthority,
+  binding: AuthDeliveryScope
+) {
+  const delivery = authDeliveries.get(authority);
+  if (delivery?.purpose !== 'auth-delivery')
+    throw new Error('Unrecognized auth delivery authority');
+  if (Date.now() >= delivery.expiresAtMs) throw new Error('Expired auth delivery authority');
+  const { scope } = delivery;
+  if (
+    scope.tenantId !== binding.tenantId ||
+    scope.subject !== binding.subject ||
+    scope.kind !== binding.kind ||
+    scope.id !== binding.id
+  ) {
+    throw new Error('Auth delivery binding mismatch');
+  }
+  return scope;
+}

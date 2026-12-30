@@ -1,8 +1,10 @@
 import { compare, hash } from 'bcryptjs';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { after } from 'next/server';
+import { readActivationMailBinding, readSignInMailBinding } from './mail-delivery-binding';
 import { memberFencePlugin } from './member-sign-in-fence';
 import { resetCompletionPlugin } from './reset-completion';
+import { resetMailWaitsForAnswer } from './reset-mail-timing';
 import { getGitHubSocialProvider } from './social-providers';
 
 type AuthProviderEnv = {
@@ -23,8 +25,15 @@ function scheduleSignInOtpDelivery(
   otp: string,
   localeHeader: string | null | undefined
 ): void {
+  const binding = readSignInMailBinding();
+  const expiresAt = Date.now() + 300_000;
   after(async () => {
     try {
+      if (binding) {
+        const { boundOtpTask } = await import('./mail-delivery');
+        await boundOtpTask(binding, email, otp, localeHeader, expiresAt)();
+        return;
+      }
       const { normalizeSignInOtpLocale, sendSignInOtpEmail } = await import('../email');
       const locale = normalizeSignInOtpLocale(localeHeader);
       const result = await sendSignInOtpEmail(email, otp, locale);
@@ -69,7 +78,32 @@ export function buildAuthProviders(env: AuthProviderEnv = process.env as AuthPro
         const { releaseResetMailIfCurrent } = await import('./different-email-recovery-store');
         if (!(await releaseResetMailIfCurrent(user.id, token, user.email))) return;
         const { sendPasswordResetEmail } = await import('../email');
-        await sendPasswordResetEmail(user.email, url);
+        const account =
+          typeof user.tenantId === 'string' &&
+          user.tenantId &&
+          typeof user.id === 'string' &&
+          user.id
+            ? { tenantId: user.tenantId, subject: user.id, email: user.email }
+            : null;
+        const activation = readActivationMailBinding();
+        if (activation) {
+          const { binding } = activation;
+          if (
+            account?.tenantId !== binding.tenantId ||
+            account.subject !== binding.subject ||
+            account.email !== binding.email
+          )
+            return;
+          const { sendBoundActivationMail } = await import('./mail-delivery');
+          activation.result ??= sendBoundActivationMail(binding, url, Date.now() + 60 * 60_000);
+          await activation.result;
+          return;
+        }
+        if (resetMailWaitsForAnswer()) {
+          await sendPasswordResetEmail(user.email, url, { account, event: token });
+        } else {
+          await sendPasswordResetEmail(user.email, url);
+        }
       },
     },
     plugins: [

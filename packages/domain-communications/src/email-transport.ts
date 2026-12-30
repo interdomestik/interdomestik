@@ -57,9 +57,17 @@ export async function sendEmailOutcome(
   transport: EmailTransport,
   recipient: string,
   rendered: EmailTemplate,
-  { idempotencyKey, timeoutMs }: { idempotencyKey: string; timeoutMs: number }
+  {
+    idempotencyKey,
+    timeoutMs,
+    automatedCatcher,
+  }: {
+    idempotencyKey: string;
+    timeoutMs: number;
+    automatedCatcher?: boolean;
+  }
 ): Promise<DeliveryOutcome<EmailTransport>> {
-  const to = selectMailRecipients(recipient, rendered);
+  const to = selectMailRecipients(recipient, rendered, automatedCatcher);
   if (!to || typeof to !== 'string') {
     return {
       ok: false,
