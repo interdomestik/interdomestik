@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 
-import { insertRateLinkedSale } from './exchange-rates-sale.fixture';
 import { assertNoReceipt } from './privacy-request-approval.proofs';
 import { finishClearedCommand } from './privacy-request-challenge.proofs';
 import { reviewDigestOf } from './privacy-request-digest.proofs';
+import { addPayment, lead, seedLateSale, seedSales } from './privacy-request-sale.fixture';
 import {
   digest,
   openAndReview,
@@ -12,76 +12,7 @@ import {
   withPrivacyBench,
   type Bench,
 } from './privacy-request.fixture';
-import { branch, neighbour, staff, subject, tenant } from './privacy-rights-persons.fixture';
-import { sharedPrefix } from './privacy-rights-shared.fixture';
-
-const lead = 'privacy-sale-candidate';
-const book = 'privacy-sale-rate-book';
-
-async function addPayment({ admin }: Bench, sale: string, number: string) {
-  await admin.begin(async tx => {
-    await tx`select set_config('app.current_tenant_id', ${tenant}, true),
-      set_config('app.current_access_tenant_id', ${tenant}, true)`;
-    const result = await tx`insert into public.membership_payments
-      (id, tenant_id, legal_entity_id, sale_id, channel, amount_mkd_minor, issuer_id,
-       document_type, document_version, document_series, document_number, office_id, fiscal_series, fiscal_number)
-      select ${'privacy-sale-payment-' + number}, tenant_id, legal_entity_id, id, 'cash',
-        amount_mkd_minor, ${staff}, 'internal_receipt', 1, 'OFFICE', ${number}, ${branch}, 'REG-01', ${number}
-      from public.membership_sales where id = ${sale}`;
-    assert.equal(result.count, 1);
-  });
-}
-
-async function cloneLead({ admin }: Bench, id: string) {
-  await admin`insert into public.member_leads
-    (id, tenant_id, branch_id, agent_id, first_name, last_name, email, phone, status,
-     consent_notice_version, consent_captured_at, capture_channel, updated_at)
-    select ${id}, tenant_id, branch_id, agent_id, first_name, last_name,
-      upper(${subject.email}), phone, 'paid', consent_notice_version, consent_captured_at, capture_channel, updated_at
-    from public.member_leads where id = ${subject.user + '-lead'}`;
-}
-
-async function seedSales(bench: Bench) {
-  const { admin } = bench;
-  await cloneLead(bench, lead);
-  const day = await admin.begin(async tx => {
-    await tx`select set_config('app.current_tenant_id', ${tenant}, true),
-      set_config('app.current_access_tenant_id', ${tenant}, true)`;
-    await tx`insert into public.exchange_rate_books (id, tenant_id, base, quote)
-      values (${book}, ${tenant}, 'EUR', 'MKD')`;
-    await tx`insert into public.exchange_rate_verification_limits (tenant_id, max_age_seconds)
-      values (${tenant}, 3600)`;
-    const [{ effective_on }] = await tx<
-      { effective_on: string }[]
-    >`insert into public.exchange_rate_check_windows
-      (id, tenant_id, book_id, effective_on, opens_at, deadline_at, approval_ref)
-      select 'privacy-sale-rate-window', ${tenant}, ${book}, day,
-        day::timestamp at time zone 'Europe/Skopje',
-        (day + 1)::timestamp at time zone 'Europe/Skopje', 'privacy-fixture'
-      from (select (clock_timestamp() at time zone 'Europe/Skopje')::date as day) calendar
-      returning effective_on::text`;
-    return effective_on;
-  });
-  const fixture = { admin, tenantId: tenant, actor: { id: staff } };
-  const own = await insertRateLinkedSale(fixture, book, day, 'cash', branch, {
-    kind: 'lead',
-    id: lead,
-  });
-  const competing = await insertRateLinkedSale(fixture, book, day, 'cash', branch, {
-    kind: 'lead',
-    id: sharedPrefix + 'lead',
-  });
-  const [{ owner_branch }] = await admin<{ owner_branch: string | null }[]>`
-    select branch_id as owner_branch from public."user" where id = ${neighbour.user}`;
-  const owned = await insertRateLinkedSale(fixture, book, day, 'cash', owner_branch, {
-    kind: 'member',
-    id: neighbour.user,
-  });
-  await addPayment(bench, own.id, '0001');
-  await addPayment(bench, competing.id, '0002');
-  await addPayment(bench, owned.id, '0003');
-  return day;
-}
+import { subject, tenant } from './privacy-rights-persons.fixture';
 
 function confirmLead(id: string, reviewDigest: string) {
   const key = JSON.stringify(['member_leads', [id]]).replace(',', ', ');
@@ -143,15 +74,7 @@ async function copySale(bench: Bench, confirm: boolean) {
 
 async function refusesNewPayment(bench: Bench, day: string, step: 'approve' | 'export') {
   const lateLead = `privacy-sale-late-${step}`;
-  await cloneLead(bench, lateLead);
-  const { id: sale } = await insertRateLinkedSale(
-    { admin: bench.admin, tenantId: tenant, actor: { id: staff } },
-    book,
-    day,
-    'cash',
-    branch,
-    { kind: 'lead', id: lateLead }
-  );
+  const sale = await seedLateSale(bench, day, lateLead);
   const { request } = await saleRequest(bench, true);
   if (step === 'export') {
     assert.deepEqual(await finishClearedCommand(bench, 'approve', request), { ok: true, rows: [] });

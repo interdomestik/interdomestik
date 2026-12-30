@@ -21,12 +21,9 @@ export async function setSalePilotSwitchFixture(
     on conflict (tenant_id, category, key) do update set value = excluded.value`;
 }
 
-type SaleFixture = Pick<ExchangeRateFixture, 'admin' | 'tenantId'> & { actor: { id: string } };
-type Buyer = { kind: 'lead' | 'member'; id: string };
-
 export async function seedSalePlan(
   tx: postgres.TransactionSql,
-  { tenantId, actor }: SaleFixture,
+  { tenantId, actor }: ExchangeRateFixture,
   branchId: string | null = null
 ) {
   const entityId = randomUUID();
@@ -63,7 +60,9 @@ export async function seedRateLinkedSale(
   channel: 'cash' | 'bank_transfer' = 'cash',
   branchId: string | null = null
 ) {
-  const { admin, tenantId } = fixture;
+  const { admin, tenantId, actor } = fixture;
+  const operationKey = randomUUID();
+  const saleId = randomUUID();
   const [{ day }] = await admin<{ day: string }[]>`
     select (clock_timestamp() at time zone 'Europe/Skopje')::date::text as day`;
   await provisionRateWindow(admin, tenantId, bookId, day);
@@ -77,29 +76,9 @@ export async function seedRateLinkedSale(
     })
   );
 
-  return insertRateLinkedSale(fixture, bookId, day, channel, branchId);
-}
-
-export function insertRateLinkedSale(
-  fixture: SaleFixture,
-  bookId: string,
-  day: string,
-  channel: 'cash' | 'bank_transfer',
-  branchId: string | null,
-  buyer?: Buyer
-) {
-  const { admin, tenantId, actor } = fixture;
-  const operationKey = randomUUID();
-  const saleId = randomUUID();
   return admin.begin('isolation level read committed', async tx => {
     const { entityId, buyerId, planVersionId, planId, termsVersion, priceMinor } =
       await seedSalePlan(tx, fixture, branchId);
-    const selectedBuyer = buyer ?? { kind: 'member', id: buyerId };
-    const [attribution] =
-      selectedBuyer.kind === 'lead'
-        ? await tx<{ agent_id: string | null }[]>`
-          select agent_id from public.member_leads where tenant_id = ${tenantId} and id = ${selectedBuyer.id}`
-        : [];
     const [existing] = await tx`select id from exchange_rates
       where tenant_id = ${tenantId} and book_id = ${bookId} and effective_on = ${day}::date`;
     if (!existing) await insertRate(tx, firstRate(tenantId, bookId, day));
@@ -127,7 +106,7 @@ export function insertRateLinkedSale(
     const [{ request_hash }] = await tx<{ request_hash: string }[]>`
       insert into public.membership_sale_claims (tenant_id, operation_key, request_hash, claimed_at)
       values (${tenantId}, ${operationKey}, public.membership_individual_sale_hash(
-        ${selectedBuyer.kind}, ${selectedBuyer.id}, ${planVersionId}, ${termsVersion}, ${rate.id},
+        'member', ${buyerId}, ${planVersionId}, ${termsVersion}, ${rate.id},
         ${rate.amount_mkd_minor}::bigint, ${channel}), clock_timestamp())
       returning request_hash`;
     const [sale] = await tx<{ id: string; rate_id: string }[]>`
@@ -135,13 +114,11 @@ export function insertRateLinkedSale(
         (id, tenant_id, kind, plan_version_id, plan_id, legal_entity_id, governing_law, terms_version,
           price_currency, price_minor, list_price_minor, plan_tier, plan_members_included,
           rate_id, rate_book_id, rate, rate_base, rate_quote, rate_effective_on, amount_mkd_minor,
-          channel, sold_by, operation_key, request_hash, buyer_kind, lead_id, member_user_id, agent_id, branch_id)
+          channel, sold_by, operation_key, request_hash, buyer_kind, member_user_id, branch_id)
       select ${saleId}, r.tenant_id, 'individual', ${planVersionId}, ${planId}, ${entityId}, 'MK',
         ${termsVersion}, 'EUR', ${priceMinor}::bigint, ${priceMinor}::bigint, 'basic', 1,
         r.id, r.book_id, r.rate, r.base, r.quote, r.effective_on, ${rate.amount_mkd_minor}::bigint,
-        ${channel}, ${actor.id}, ${operationKey}, ${request_hash}, ${selectedBuyer.kind},
-        ${selectedBuyer.kind === 'lead' ? selectedBuyer.id : null},
-        ${selectedBuyer.kind === 'member' ? selectedBuyer.id : null}, ${attribution?.agent_id ?? null}, ${branchId}
+        ${channel}, ${actor.id}, ${operationKey}, ${request_hash}, 'member', ${buyerId}, ${branchId}
       from public.exchange_rates r where r.tenant_id = ${tenantId} and r.id = ${rate.id}
       returning id, rate_id`;
     assert.ok(sale, 'the fixture must insert a rate-linked sale');
