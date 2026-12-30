@@ -116,12 +116,12 @@ if (managedRun) {
       await check(page, syntheticSheet(tenant, 1));
       await region(page).getByTestId('staff-import-eligible').waitFor();
       const before = await committedEffects();
+      const unknown = region(page).getByTestId('staff-import-result-unknown');
       await dropWriteAnswer(page, info, 'Record the submission and drop its answer', {
         matches: route => isAction(route.request()),
         submit: () => confirm(page),
+        expectMessage: () => expect(unknown).toBeVisible(),
       });
-      const unknown = region(page).getByTestId('staff-import-result-unknown');
-      await expect(unknown).toBeVisible();
       await expect(region(page).locator('input[type="file"]')).toHaveCount(0);
       // The lost answer belongs to exactly one committed submission.
       const committed = await committedEffects();

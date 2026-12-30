@@ -180,8 +180,8 @@ test.describe('Member sends a document', () => {
           return true;
         },
         submit: () => uploadStep(page, 'check').getByTestId('member-upload-send').click(),
+        expectMessage: () => expect(seen(page, 'member-upload-unknown')).toBeVisible(),
       });
-      await expect(seen(page, 'member-upload-unknown')).toBeVisible();
       expect(lost).toBe(1);
       const [document, ...others] = await stored(fixture);
       expect(others).toEqual([]);

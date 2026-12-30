@@ -78,6 +78,7 @@ export function dropWriteAnswer(
   options: {
     matches: (route: Route) => boolean;
     submit: () => Promise<void>;
+    expectMessage: () => Promise<void>;
     committed?: () => Promise<boolean>;
   }
 ) {
@@ -101,6 +102,7 @@ export function dropWriteAnswer(
       release();
       await options.submit();
       await waitForTestSignal(info, phase, finished);
+      await options.expectMessage();
     }
   );
 }

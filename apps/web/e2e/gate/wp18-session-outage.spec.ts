@@ -68,16 +68,19 @@ async function loseThroughOutage(
   await check(page, row);
   await region(page).getByTestId('staff-import-eligible').waitFor();
   const before = await committedEffects();
+  const expectMessage = () =>
+    expect(region(page).getByTestId('staff-import-result-unknown')).toBeVisible();
   if (recorded) {
     await dropWriteAnswer(page, info, 'Record the submission and drop its answer', {
       matches: route => isAction(route.request()),
       submit: () => confirm(page),
+      expectMessage,
     });
   } else {
     await loseUnsentAction(page);
     await confirm(page);
+    await expectMessage();
   }
-  await expect(region(page).getByTestId('staff-import-result-unknown')).toBeVisible();
   const sent = await committedEffects();
   const opened = await page.evaluate(() => performance.timeOrigin);
   const screen = page.getByTestId('staff-member-import-page').filter({ visible: true });

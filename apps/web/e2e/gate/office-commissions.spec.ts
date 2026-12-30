@@ -119,6 +119,9 @@ for (const failure of ['returned error', 'lost connection'] as const) {
       }
       await expect(bulk).toBeEnabled();
 
+      const alerts = page
+        .getByRole('alert')
+        .filter({ hasText: texts.common.officeList.readFailed });
       await withHeldAnswer(
         page,
         '**/admin/commissions**',
@@ -139,13 +142,10 @@ for (const failure of ['returned error', 'lost connection'] as const) {
           await expect(bulk).toBeDisabled();
           release();
           await waitForTestSignal(info, `Finish the reload as a ${failure}`, finished);
+          await expect(alerts).toHaveCount(1);
         }
       );
 
-      const alerts = page
-        .getByRole('alert')
-        .filter({ hasText: texts.common.officeList.readFailed });
-      await expect(alerts).toHaveCount(1);
       await expect(bulk).toBeDisabled();
       await expect.poll(() => statusOf(ids[2])).toBe('void');
       if (failure === 'returned error') {
@@ -223,11 +223,11 @@ test('case 6: on a phone a change far down does not move the page', async ({
         const position = { top: await top(), settings: await height() };
         release();
         await waitForTestSignal(info, 'Return the reloaded commissions', finished);
+        await expect.poll(() => statusOf(target)).toBe('void');
+        await expect(row.getByRole('combobox')).toBeEnabled();
         return position;
       }
     );
-    await expect.poll(() => statusOf(target)).toBe('void');
-    await expect(row.getByRole('combobox')).toBeEnabled();
     const after = { top: await top(), settings: await height() };
     note(
       `case6 ${tenantOf(info)} before=${JSON.stringify(before)} during=${JSON.stringify(during)} after=${JSON.stringify(after)}`

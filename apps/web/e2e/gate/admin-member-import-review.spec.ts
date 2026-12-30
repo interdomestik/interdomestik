@@ -117,14 +117,14 @@ if (managedRun) {
       await detail.getByTestId('import-review-approve').click();
       const dialog = page.getByTestId('import-review-dialog');
       const before = await committedEffects();
+      const unknown = region(page).getByTestId('import-review-unknown');
       // Confirming asks for a proof first and then decides: the lost answer is the one that commits.
       await dropWriteAnswer(page, info, 'Record the decision and drop its answer', {
         matches: route => isAction(route.request()),
         committed: async () => (await committedEffects()).receipts !== before.receipts,
         submit: () => dialog.getByTestId('import-review-confirm').click(),
+        expectMessage: () => expect(unknown).toBeVisible(),
       });
-      const unknown = region(page).getByTestId('import-review-unknown');
-      await expect(unknown).toBeVisible();
       const committed = await committedEffects();
       expect(committed).toEqual({
         ...before,
