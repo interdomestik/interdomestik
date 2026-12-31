@@ -83,7 +83,9 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
       end: sql<string>`coalesce(${sponsorTerms.terminatedEffectiveAt}, ${sponsorTerms.termEnd})`,
       attempts: outbox.attempts,
       lastErrorCode: outbox.lastErrorCode,
-      at: outbox.terminalAt,
+      state: sql<string>`${outbox.state}::text`,
+      at: sql<string | null>`case when ${outbox.state} = 'failed' then ${outbox.terminalAt}
+        else coalesce(${outbox.terminalAt}, ${outbox.leaseUntil}) end`,
       createdAt: outbox.createdAt,
     })
     .from(outbox)
@@ -105,20 +107,30 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
       and(
         eq(outbox.tenantId, tenantId),
         eq(outbox.kind, 'renewal_notice'),
-        eq(outbox.state, 'failed')
+        or(
+          eq(outbox.state, 'failed'),
+          sql`${outbox.state}::text = 'unconfirmed'`,
+          sql`(${outbox.state}::text = 'dispatching' and ${outbox.leaseUntil} <= statement_timestamp())`
+        )
       )
     )
     .orderBy(desc(outbox.createdAt))
     .limit(limit);
-  return rows.map(({ end, createdAt, ...row }): Listed => ({
+  return rows.map(({ end, state, lastErrorCode, createdAt, ...row }): Listed => ({
     createdAt: parseTimestamp(createdAt).getTime(),
     notice: {
       ...row,
       source: 'company',
-      kind: 'failed',
+      kind: state === 'failed' ? 'failed' : 'needs_reconciliation',
+      lastErrorCode: companyAttentionCode(state, lastErrorCode),
       periodEnd: lastCoveredDay(parseTimestamp(end)),
     },
   }));
+}
+
+function companyAttentionCode(state: string, legacyCode: string | null) {
+  if (state === 'failed') return legacyCode;
+  return state === 'dispatching' ? 'finish_missing' : 'acceptance_unknown';
 }
 
 /**
