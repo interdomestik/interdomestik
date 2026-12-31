@@ -26,7 +26,7 @@ vi.mock('@sentry/nextjs', () => ({
 const BOTH = ['legacy', 'shared'];
 type Reads = {
   /** The case details that open the case. */
-  claim: ('member' | 'staff' | 'office')[];
+  claim: ('memberPage' | 'staffPage' | 'officePage')[];
   /** The documents that open. */
   documents: string[];
   /** The documents that the case details name themselves, apart from the download. */
@@ -46,21 +46,21 @@ const nothing: Reads = {
 };
 const owner: Reads = {
   ...nothing,
-  claim: ['member'],
+  claim: ['memberPage'],
   documents: BOTH,
   listed: ['legacy'],
   messages: ['public'],
 };
 const caseStaff: Reads = {
   ...nothing,
-  claim: ['staff'],
+  claim: ['staffPage'],
   documents: BOTH,
   messages: ['public', 'internal'],
 };
 // Answer 27 c: a branch manager reads the case facts of the own branch, never its content.
-const manager: Reads = { ...nothing, claim: ['staff', 'office'], counted: 1 };
+const manager: Reads = { ...nothing, claim: ['staffPage', 'officePage'], counted: 1 };
 // No office administration screen shows the allowance.
-const admin: Reads = { ...caseStaff, claim: ['office'], listed: ['legacy'] };
+const admin: Reads = { ...caseStaff, claim: ['officePage'], listed: ['legacy'] };
 type ActorKey = keyof PilotRoles['actors'];
 
 const EXPECTED: Record<CaseKey, Partial<Record<ActorKey, Partial<Reads>>>> = {
@@ -164,9 +164,9 @@ async function openReaders(f: PilotRoles) {
     ]);
     const nameOf = ({ id }: { id: string }) => names.get(id) ?? id;
     const files = office?.documents;
-    const opened = { member, staff, office };
+    const opened = { memberPage: member, staffPage: staff, officePage: office };
     return {
-      claim: (['member', 'staff', 'office'] as const).filter(detail => opened[detail]),
+      claim: (['memberPage', 'staffPage', 'officePage'] as const).filter(detail => opened[detail]),
       documents,
       listed: [...(member?.documents ?? []), ...(files?.kind === 'page' ? files.items : [])].map(
         nameOf
