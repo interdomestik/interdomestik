@@ -9,12 +9,10 @@ import { z } from 'zod';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { UnauthorizedError } from '@interdomestik/shared-auth/errors';
 import { assertLeadSalesOpen } from './sales-admission';
-// We might need to import paddle helper if we generate a transaction server-side
-// import { getPaddle } from '@interdomestik/domain-membership-billing/paddle-server';
 
 export const startPaymentSchema = z.strictObject({
   leadId: z.string(),
-  method: z.enum(['card', 'cash']),
+  method: z.literal('cash'),
   priceId: z.string(), // The membership price ID (Paddle or internal)
   amountCents: z.number().int().positive(), // For cash references or cross-check
 });
@@ -66,7 +64,7 @@ async function markLeadPaymentPending(
   ctx: StartPaymentContext,
   input: StartPaymentInput,
   attemptId: string,
-  makerId: string | null,
+  makerId: string,
   scopedWhere: NonNullable<ReturnType<typeof buildLeadPaymentScope>>
 ) {
   const { tenantId } = readTenantAuthority(ctx.authority);
@@ -96,28 +94,27 @@ async function markLeadPaymentPending(
       currency: 'EUR',
     });
 
-    if (makerId !== null) {
-      const evidenceId = `${CASH_MAKER_EVENT}:${attemptId}`;
-      const [evidence] = await tx
-        .insert(auditLog)
-        .values({
-          id: evidenceId,
-          tenantId,
-          actorId: makerId,
-          actorRole: 'agent',
-          action: CASH_MAKER_EVENT,
-          entityType: 'payment_attempt',
-          entityId: attemptId,
-        })
-        .returning({ id: auditLog.id });
-      if (evidence?.id !== evidenceId) throw new Error('Cash payment audit was not recorded');
-    }
+    const evidenceId = `${CASH_MAKER_EVENT}:${attemptId}`;
+    const [evidence] = await tx
+      .insert(auditLog)
+      .values({
+        id: evidenceId,
+        tenantId,
+        actorId: makerId,
+        actorRole: 'agent',
+        action: CASH_MAKER_EVENT,
+        entityType: 'payment_attempt',
+        entityId: attemptId,
+      })
+      .returning({ id: auditLog.id });
+    if (evidence?.id !== evidenceId) throw new Error('Cash payment audit was not recorded');
   });
 }
 
-export async function startPayment(ctx: StartPaymentContext, input: StartPaymentInput) {
+export async function startPayment(ctx: StartPaymentContext, raw: unknown) {
+  const input = startPaymentSchema.parse(raw);
   const { leadId, method } = input;
-  const makerId = method === 'cash' ? requireCashMaker(ctx) : null;
+  const makerId = requireCashMaker(ctx);
   const scopedWhere = buildLeadPaymentScope(ctx, leadId);
 
   // 1. Validate Lead

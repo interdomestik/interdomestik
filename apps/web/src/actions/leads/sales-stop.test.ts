@@ -56,18 +56,6 @@ const saleActions = [
     revalidates: false,
   },
   {
-    name: 'updateLeadStatusAction for payment',
-    call: () => updateLeadStatusAction({ leadId: payment.leadId, status: 'payment_pending' }),
-    status: 'payment_pending',
-    revalidates: false,
-  },
-  {
-    name: 'agent updateLeadStatus for payment',
-    call: () => updateLeadStatus(payment.leadId, 'payment_pending'),
-    status: 'payment_pending',
-    revalidates: true,
-  },
-  {
     name: 'updateLeadStatusAction for conversion',
     call: () => updateLeadStatusAction({ leadId: payment.leadId, status: 'converted' }),
     status: 'converted',
@@ -86,6 +74,17 @@ const saleActions = [
     revalidates: true,
   },
 ] as const;
+
+const statusOnlyPaymentActions = [
+  {
+    name: 'updateLeadStatusAction',
+    call: () => updateLeadStatusAction({ leadId: payment.leadId, status: 'payment_pending' }),
+  },
+  {
+    name: 'agent updateLeadStatus',
+    call: () => updateLeadStatus(payment.leadId, 'payment_pending'),
+  },
+];
 
 describe('member lead sales actions', () => {
   beforeEach(() => {
@@ -169,10 +168,27 @@ describe('member lead sales actions', () => {
     expect(mocks.revalidate).toHaveBeenCalledTimes(revalidates ? 1 : 0);
   });
 
+  it.each(statusOnlyPaymentActions)(
+    '$name refuses status-only payment for either switch state',
+    async ({ call }) => {
+      for (const enabled of [true, false]) {
+        mocks.lockSwitch.mockResolvedValue([{ value: { enabled, revision: 2 } }]);
+        expect(await call()).toMatchObject({ success: false, code: 'VALIDATION_ERROR' });
+      }
+      expect(mocks.transaction).not.toHaveBeenCalled();
+      expect(mocks.update).not.toHaveBeenCalled();
+      expect(mocks.insert).not.toHaveBeenCalled();
+      expect(mocks.audit).not.toHaveBeenCalled();
+      expect(mocks.revalidate).not.toHaveBeenCalled();
+    }
+  );
+
   it('denies a non-agent before opening any lead transaction', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession(STAFF_A));
 
-    const responses = await Promise.allSettled(saleActions.map(({ call }) => call()));
+    const responses = await Promise.allSettled(
+      [...saleActions, ...statusOnlyPaymentActions].map(({ call }) => call())
+    );
 
     for (const response of responses) {
       if (response.status === 'fulfilled') {

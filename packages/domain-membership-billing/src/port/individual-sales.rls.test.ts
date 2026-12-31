@@ -77,6 +77,58 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     registerOfficeCashCases(fixture);
     registerOfficeBankCases(fixture);
 
+    it('requires one immutable sale link in the same tenant and lead for each new attempt', async () => {
+      const f = await fixture();
+      const leadId = await f.lead();
+      const otherLeadId = await f.lead();
+      const { sale } = success(await f.sale(accepted(await f.sellable(), { leadId }), f.agent));
+      const insertAttempt = (tenant: string, lead: string, saleId: string | null) =>
+        restricted(
+          database.admin,
+          tenant,
+          tx => tx<{ id: string }[]>`
+          insert into public.lead_payment_attempts
+            (id, tenant_id, lead_id, sale_id, method, status, amount, currency, updated_at)
+          values (${randomUUID()}, ${tenant}, ${lead}, ${saleId}, 'cash', 'pending', 100, 'EUR', now())
+          returning id`
+        );
+
+      await expect(insertAttempt(f.tenantId, leadId, null)).rejects.toMatchObject({
+        code: '23514',
+        constraint_name: 'lead_payment_attempts_sale_required',
+      });
+      await expect(insertAttempt(f.tenantId, otherLeadId, sale.id)).rejects.toMatchObject({
+        code: '23503',
+        constraint_name: 'lead_payment_attempts_sale_fk',
+      });
+      await expect(insertAttempt(f.otherTenantId, leadId, sale.id)).rejects.toMatchObject({
+        code: '23503',
+        constraint_name: 'lead_payment_attempts_sale_fk',
+      });
+
+      const [{ id }] = await insertAttempt(f.tenantId, leadId, sale.id);
+      await expect(insertAttempt(f.tenantId, leadId, sale.id)).rejects.toMatchObject({
+        code: '23505',
+        constraint_name: 'lead_payment_attempts_tenant_sale_uq',
+      });
+      await expect(database.admin`
+        update public.lead_payment_attempts set sale_id = null where tenant_id = ${f.tenantId} and id = ${id}
+      `).rejects.toMatchObject({
+        code: '23514',
+        constraint_name: 'lead_payment_attempts_sale_immutable',
+      });
+      expect(
+        await restricted(
+          database.admin,
+          f.tenantId,
+          tx => tx`
+        update public.lead_payment_attempts set verification_note = 'synthetic note'
+        where tenant_id = ${f.tenantId} and id = ${id} returning sale_id
+      `
+        )
+      ).toEqual([{ sale_id: sale.id }]);
+    });
+
     it('publishes only eligible catalogue values and keeps the exact stored price per plan', async () => {
       const f = await fixture();
       await runSequentially(

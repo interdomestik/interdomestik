@@ -185,15 +185,14 @@ describe('startPayment', () => {
     expect(mocks.auditValues).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves card behavior without cash maker evidence', async () => {
+  it('refuses card before opening a transaction or writing an attempt', async () => {
     const cardAuthority = mintTestTenantAuthority('tenant-1');
     await expect(
       startPayment({ authority: cardAuthority }, { ...cash, method: 'card' })
-    ).resolves.toMatchObject({
-      method: 'card',
-      status: 'pending',
-    });
-    expect(mocks.insertValues).toHaveBeenCalledTimes(1);
+    ).rejects.toThrow();
+    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.insertValues).not.toHaveBeenCalled();
     expect(mocks.auditValues).not.toHaveBeenCalled();
   });
 

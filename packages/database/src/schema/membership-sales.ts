@@ -123,6 +123,7 @@ export const membershipSales = pgTable(
   table => [
     unique('membership_sales_charge_uq').on(table.tenantId, table.id, table.amountMkdMinor),
     unique('membership_sales_operation_uq').on(table.tenantId, table.operationKey),
+    unique('membership_sales_tenant_lead_id_uq').on(table.tenantId, table.leadId, table.id),
     foreignKey({
       name: 'membership_sales_channel_fk',
       columns: [table.kind, table.channel],

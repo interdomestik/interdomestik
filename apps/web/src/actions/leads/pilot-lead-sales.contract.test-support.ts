@@ -1,6 +1,6 @@
 import { readPilotSwitch } from '@interdomestik/database/pilot-switch';
 import { auditLog, leadPaymentAttempts, memberLeads } from '@interdomestik/database/schema';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, vi } from 'vitest';
 import {
@@ -44,7 +44,7 @@ export function pilotLeadCases() {
         can_delete: false,
       });
     },
-    recordMaker: async (entry: string) => {
+    recordMaker: async () => {
       const { dbAdmin } = contract!;
       const tenantId = `pilot-cash-maker-${randomUUID()}`;
       try {
@@ -52,23 +52,14 @@ export function pilotLeadCases() {
         const leadId = await seedLead(dbAdmin, fixture, 'open');
         useSession(fixture);
         const { startPaymentAction } = await import('./payment');
-        const { updateLeadStatusAction } = await import('./update');
-        if (entry === 'payment action') {
-          expect(
-            await startPaymentAction({
-              leadId,
-              amountCents: 2000,
-              method: 'cash',
-              priceId: 'standard',
-            })
-          ).toMatchObject({ success: true });
-        } else {
-          expect(await updateLeadStatusAction({ leadId, status: 'payment_pending' })).toMatchObject(
-            {
-              success: true,
-            }
-          );
-        }
+        expect(
+          await startPaymentAction({
+            leadId,
+            amountCents: 2000,
+            method: 'cash',
+            priceId: 'standard',
+          })
+        ).toMatchObject({ success: true });
         const attempts = await dbAdmin
           .select({ id: leadPaymentAttempts.id })
           .from(leadPaymentAttempts)
@@ -87,6 +78,42 @@ export function pilotLeadCases() {
             entityId: attemptId,
           },
         ]);
+      } finally {
+        await cleanupPilotSalesTenants(dbAdmin, [tenantId]);
+      }
+    },
+    refuseStatusOnly: async () => {
+      const { dbAdmin } = contract!;
+      const tenantId = `pilot-cash-status-only-${randomUUID()}`;
+      try {
+        const fixture = await seedPilotSalesTenant(dbAdmin, tenantId, true);
+        const leadId = await seedLead(dbAdmin, fixture, 'open');
+        useSession(fixture);
+        const { updateLeadStatusAction } = await import('./update');
+        expect(await updateLeadStatusAction({ leadId, status: 'payment_pending' })).toMatchObject({
+          success: false,
+          code: 'VALIDATION_ERROR',
+        });
+        expect(
+          await dbAdmin
+            .select({ status: memberLeads.status })
+            .from(memberLeads)
+            .where(eq(memberLeads.id, leadId))
+        ).toEqual([{ status: 'new' }]);
+        expect(
+          await dbAdmin
+            .select()
+            .from(leadPaymentAttempts)
+            .where(eq(leadPaymentAttempts.leadId, leadId))
+        ).toEqual([]);
+        expect(
+          await dbAdmin
+            .select()
+            .from(auditLog)
+            .where(
+              and(eq(auditLog.tenantId, tenantId), eq(auditLog.action, 'lead.cash_attempt_created'))
+            )
+        ).toEqual([]);
       } finally {
         await cleanupPilotSalesTenants(dbAdmin, [tenantId]);
       }
@@ -182,7 +209,7 @@ export function pilotLeadCases() {
         expect(await start(aLead)).toMatchObject({ success: false, code: 'CLOSED' });
         expect(await updateLeadStatus(aLead, 'payment_pending')).toMatchObject({
           success: false,
-          code: 'CLOSED',
+          code: 'VALIDATION_ERROR',
         });
         expect(await updateLeadStatusAction({ leadId: aLead, status: 'converted' })).toMatchObject({
           success: false,

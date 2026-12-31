@@ -7,14 +7,13 @@ const hoisted = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/safe-action', () => ({
+  actionFailure: vi.fn((code: string) => ({ success: false, code })),
   runAuthenticatedAction: hoisted.runAuthenticatedAction,
 }));
 
-vi.mock('@interdomestik/domain-leads', () => ({
+vi.mock('@interdomestik/domain-leads', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/domain-leads')>()),
   startPayment: hoisted.startPayment,
-  startPaymentSchema: {
-    parse: (input: unknown) => input,
-  },
 }));
 
 import { startPaymentAction } from './payment';
@@ -56,6 +55,18 @@ beforeEach(() => {
 });
 
 describe('startPaymentAction', () => {
+  it('refuses a card request before payment creation', async () => {
+    await expect(
+      startPaymentAction({
+        amountCents: 15000,
+        leadId: 'lead-1',
+        method: 'card',
+        priceId: 'default_membership',
+      })
+    ).resolves.toMatchObject({ success: false, code: 'VALIDATION_ERROR' });
+    expect(hoisted.startPayment).not.toHaveBeenCalled();
+  });
+
   it('passes tenant, agent, and branch scope into payment creation', async () => {
     await expect(
       startPaymentAction({
