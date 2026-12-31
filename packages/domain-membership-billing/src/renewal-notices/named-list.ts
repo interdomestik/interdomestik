@@ -43,6 +43,7 @@ function readCompanyNames(tx: TenantTransaction, tenantId: string, noticeIds: st
       id: sponsorMailOutbox.id,
       firstName: sponsorRosterEntries.firstName,
       lastName: sponsorRosterEntries.lastName,
+      revokedAt: sponsorRosterEntries.revokedAt,
       company: sponsors.legalName,
       memberUserId: sponsorRosterEntries.userId,
     })
@@ -89,7 +90,10 @@ async function nameNotices(
       return { ...basics, person, company: null, memberUserId: person ? memberUserId : null };
     }
     const row = namesByNotice.get(id);
-    const person = [row?.firstName, row?.lastName].filter(Boolean).join(' ').trim() || null;
+    const person =
+      row?.revokedAt === null
+        ? [row.firstName, row.lastName].filter(Boolean).join(' ').trim() || null
+        : null;
     return {
       ...basics,
       person,

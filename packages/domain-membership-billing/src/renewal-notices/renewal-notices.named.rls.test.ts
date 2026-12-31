@@ -1,11 +1,22 @@
 import { randomUUID } from 'node:crypto';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   paymentPortTestScheduledAuthority,
   paymentPortTestSession,
+  withPaymentPortTestTransaction,
 } from '../../../database/test/exchange-rates.fixture';
-import { insert, row, seedSponsorScope } from '../../../database/test/sponsor-seed.test-support';
+import {
+  insert,
+  MID,
+  row,
+  seedSponsorScope,
+} from '../../../database/test/sponsor-seed.test-support';
 import { rlsRun, seedMember, type Admin } from './__tests__/renewal-notices.test-support';
+
+vi.mock(import('@interdomestik/database/tenant-authority-context'), async importOriginal => {
+  const actual = await importOriginal();
+  return { ...actual, withTenantAuthority: vi.fn(actual.withTenantAuthority) };
+});
 
 const day = '2040-12-31';
 
@@ -40,7 +51,8 @@ async function seedNamedNotices(admin: Admin) {
     await seedMember(admin, tenant, id, null);
     await admin`update "user" set name = ${id} where id = ${id}`;
   }
-  await admin`update "user" set name = 'Synthetic name retained in the account' where id = ${scope.user}`;
+  await admin`update "user" set name = 'Synthetic name retained in the account', role = 'member'
+    where id = ${scope.user}`;
   await seedFailedMember(admin, tenant, omitted, `sub-${omitted}`);
   const memberNotice = await seedFailedMember(admin, tenant, member, `sub-${member}`);
   await seedFailedMember(admin, foreign.tenant, foreign.user, foreign.subscription);
@@ -85,8 +97,56 @@ async function expectDeniedReaders(
   await expect(read(crossTenant)).rejects.toThrow('own-tenant administrator');
 }
 
+async function expectForeignNameReadsDenied(
+  read: typeof import('./named-list').listNamedRenewalNotices,
+  authority: Parameters<typeof read>[0],
+  foreign: Awaited<ReturnType<typeof seedNamedNotices>>['foreign']
+) {
+  const path = '@interdomestik/database/tenant-authority-context';
+  const transactions = await import('@interdomestik/database/tenant-authority-context');
+  const actual = await vi.importActual<typeof transactions>(path);
+  const foreignMember = paymentPortTestSession(foreign.tenant, foreign.user, 'member');
+  const openTransaction = vi.mocked(transactions.withTenantAuthority);
+  openTransaction.mockClear();
+  // Select real own-tenant notices first. Change only the transaction that reads their names.
+  openTransaction
+    .mockImplementationOnce(actual.withTenantAuthority)
+    .mockImplementationOnce((_authority, readNames) =>
+      withPaymentPortTestTransaction(foreignMember, readNames, 'repeatable read')
+    );
+
+  const rows = await read(authority, 3);
+  expect(openTransaction).toHaveBeenCalledTimes(2);
+  expect(
+    rows.map(({ person, company, memberUserId }) => ({ person, company, memberUserId }))
+  ).toEqual(Array.from({ length: 3 }, () => ({ person: null, company: null, memberUserId: null })));
+}
+
+async function leaveWithStoredName(
+  admin: Admin,
+  scope: Awaited<ReturnType<typeof seedSponsorScope>>
+) {
+  const { leaveSponsorship } = await import('../sponsors/opt-out');
+  const memberSession = paymentPortTestSession(scope.tenant, scope.user, 'member');
+  const departure = await leaveSponsorship(
+    memberSession,
+    { userId: scope.user },
+    { entryId: scope.sponsor_roster_entries, now: new Date(MID) }
+  );
+  expect(departure).toEqual({ ok: true, value: { revoked: 1 } });
+  const [stored] = await admin`select first_name, last_name, user_id, revoked_at, revoked_reason
+    from sponsor_roster_entries where tenant_id = ${scope.tenant} and id = ${scope.sponsor_roster_entries}`;
+  expect(stored).toMatchObject({
+    first_name: 'Test',
+    last_name: 'Person',
+    user_id: scope.user,
+    revoked_reason: 'left',
+  });
+  expect(stored.revoked_at).toBeTruthy();
+}
+
 it(
-  'names only the rows selected for the own tenant and never recovers a removed roster name',
+  'isolates named notice reads and removes a departed member with a retained roster name',
   rlsRun(async ({ admin }) => {
     const fixture = await seedNamedNotices(admin);
     const { scope, foreign, member, memberNotice } = fixture;
@@ -133,15 +193,20 @@ it(
       },
     ]);
 
-    await admin`update sponsor_roster_entries set first_name = null, last_name = null,
-      email_normalized = null, revoked_at = now(), revoked_reason = 'left'
-      where tenant_id = ${scope.tenant} and id = ${scope.sponsor_roster_entries}`;
-    expect(await listNamedRenewalNotices(authority, 3)).toEqual([
+    await expectDeniedReaders(listNamedRenewalNotices, fixture);
+    await expectForeignNameReadsDenied(listNamedRenewalNotices, authority, foreign);
+
+    await leaveWithStoredName(admin, scope);
+    const companyOnlyRows = [
       { ...company, person: null, memberUserId: null },
       ownRows[1],
       ownRows[2],
-    ]);
-    await expectDeniedReaders(listNamedRenewalNotices, fixture);
+    ];
+    expect(await listNamedRenewalNotices(authority, 3)).toEqual(companyOnlyRows);
+
+    await admin`update sponsor_roster_entries set first_name = null, last_name = null,
+      email_normalized = null where tenant_id = ${scope.tenant} and id = ${scope.sponsor_roster_entries}`;
+    expect(await listNamedRenewalNotices(authority, 3)).toEqual(companyOnlyRows);
   }),
   120_000
 );

@@ -14,7 +14,7 @@ import {
   CircleX,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useId, useRef, useState, useTransition } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   readRenewalNoticePanel,
   type NoticePanelData,
@@ -24,6 +24,11 @@ import styles from './renewal-notice-attention.module.css';
 
 type Notice = NoticePanelData['rows'][number];
 type DeliveryCopy = ReturnType<typeof useTranslations<'admin.failedDeliveries'>>;
+type ServerNoticeSnapshot = Readonly<{ result: NoticePanelResult }>;
+type PanelSnapshot = {
+  initial: ServerNoticeSnapshot;
+  retry: null | 'pending' | { result: NoticePanelResult };
+};
 
 const signs = {
   office: BriefcaseBusiness,
@@ -140,23 +145,31 @@ export function RenewalNoticeAttentionPanel({
   initial,
   readAction,
 }: Readonly<{
-  initial: NoticePanelResult;
+  initial: ServerNoticeSnapshot;
   readAction: typeof readRenewalNoticeAttention;
 }>) {
   const t = useTranslations('admin.failedDeliveries');
   const common = useTranslations('common');
-  const [result, setResult] = useState(initial);
-  const [pending, startTransition] = useTransition();
+  const [snapshot, setSnapshot] = useState<PanelSnapshot>({ initial, retry: null });
+  // A new server snapshot invalidates both a retry's answer and its pending state.
+  const current = snapshot.initial === initial ? snapshot : { initial, retry: null };
+  if (current !== snapshot) setSnapshot(current);
+  const pending = current.retry === 'pending';
+  const answer = typeof current.retry === 'object' ? current.retry?.result : undefined;
+  const result = answer ?? initial.result;
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
 
-  function retry() {
+  useEffect(() => {
+    if (typeof answer === 'object') heading.current?.focus();
+  }, [answer]);
+
+  async function retry() {
     if (pending) return;
-    startTransition(async () => {
-      const read = await readRenewalNoticePanel(readAction);
-      if (read !== 'error') heading.current?.focus();
-      setResult(read);
-    });
+    const request: PanelSnapshot = { initial, retry: 'pending' };
+    setSnapshot(request);
+    const read = await readRenewalNoticePanel(readAction);
+    setSnapshot(latest => (latest === request ? { initial, retry: { result: read } } : latest));
   }
 
   if (result === 'denied') return null;
@@ -186,7 +199,7 @@ export function RenewalNoticeAttentionPanel({
                 className={styles.retry}
                 type="button"
                 aria-disabled={pending}
-                onClick={retry}
+                onClick={() => void retry()}
               >
                 {pending ? common('loading') : t('retry')}
               </Button>

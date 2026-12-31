@@ -68,7 +68,7 @@ export async function FailedDeliveriesPage({
       <PageHead title={t('title')} description={t('subtitle')} />
       {renewalNotices !== 'denied' && (
         <RenewalNoticeAttentionPanel
-          initial={renewalNotices}
+          initial={{ result: renewalNotices }}
           readAction={readRenewalNoticeAttention}
         />
       )}

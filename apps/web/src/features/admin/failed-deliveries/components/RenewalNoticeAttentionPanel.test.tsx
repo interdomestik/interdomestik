@@ -18,6 +18,7 @@ vi.mock('@/i18n/routing', () => ({
 }));
 
 type Props = ComponentProps<typeof RenewalNoticeAttentionPanel>;
+type Result = Props['initial']['result'];
 
 const held = {
   kind: 'held',
@@ -36,6 +37,8 @@ const failed = {
   profileHref: null,
 } as const;
 const empty = { rows: [], hasMore: false };
+const named = { rows: [held], hasMore: false };
+const companyOnly = { rows: [{ ...failed, name: null }], hasMore: false };
 
 const catalogues = {
   sq: { ...sqCommon, ...sqDashboard, admin: { ...sqUsers.admin, ...sqDeliveries.admin } },
@@ -78,7 +81,7 @@ const examples = [
 ] as const;
 
 it.each(examples)('shows only the company when a roster name was removed ($locale)', copy => {
-  mount(copy.locale, { rows: [{ ...failed, name: null }], hasMore: false });
+  mount(copy.locale, companyOnly);
   const row = within(screen.getByTestId('renewal-notice-row'));
   expect(row.getByText(failed.company)).toBeVisible();
   expect(row.queryByText(copy.noAccount)).toBeNull();
@@ -87,30 +90,34 @@ it.each(examples)('shows only the company when a roster name was removed ($local
 
 function mount(
   locale: keyof typeof catalogues,
-  initial: Props['initial'],
+  initial: Result,
   readAction = vi.fn<Props['readAction']>()
 ) {
   const messages = catalogues[locale];
   const onError = vi.fn();
-  render(
+  const panel = (result: Result) => (
     <NextIntlClientProvider
       locale={locale}
       messages={messages}
       timeZone="Europe/Skopje"
       onError={onError}
     >
-      <RenewalNoticeAttentionPanel initial={initial} readAction={readAction} />
+      <RenewalNoticeAttentionPanel initial={{ result }} readAction={readAction} />
     </NextIntlClientProvider>
   );
+  const { rerender } = render(panel(initial));
   expect(onError).not.toHaveBeenCalled();
-  return readAction;
+  return { rerenderPanel: (result: Result) => rerender(panel(result)), readAction };
 }
 
 describe.each(examples)('renewal notice panel in $locale', copy => {
   it('sorts held first and dates ascending and opens only the selected row', () => {
     const lir = { ...held, name: 'Lir Uka', periodEnd: '2027-01-31' };
     const nora = { ...failed, name: 'Nora Bleta', periodEnd: '2027-01-25' };
-    const read = mount(copy.locale, { rows: [failed, lir, nora, held], hasMore: false });
+    const { readAction } = mount(copy.locale, {
+      rows: [failed, lir, nora, held],
+      hasMore: false,
+    });
     expect(screen.getByRole('heading', { name: copy.title })).toBeVisible();
     const [first, second, third, fourth] = screen.getAllByTestId('renewal-notice-row');
     expect(first).toHaveTextContent(held.name);
@@ -138,7 +145,7 @@ describe.each(examples)('renewal notice panel in $locale', copy => {
     fireEvent.click(fourth.querySelector('summary')!);
     expect(within(fourth).getByText(copy.failedMeaning)).toBeVisible();
     expect(screen.queryByRole('button')).toBeNull();
-    expect(read).not.toHaveBeenCalled();
+    expect(readAction).not.toHaveBeenCalled();
   });
 
   it('renders empty and no row actions', () => {
@@ -158,6 +165,46 @@ describe.each(examples)('renewal notice panel in $locale', copy => {
     expect(screen.getAllByTestId('renewal-notice-row')).toHaveLength(50);
   });
 
+  it.each([
+    { state: 'company only', next: companyOnly, text: failed.company },
+    { state: 'empty', next: empty, text: copy.empty },
+    { state: 'error', next: 'error', text: copy.error },
+    { state: 'denied', next: 'denied', text: null },
+  ] as const)('replaces a visible person on refresh to $state', ({ next, text }) => {
+    const { rerenderPanel } = mount(copy.locale, named);
+    expect(screen.getByText(held.name)).toBeVisible();
+    expect(screen.getByRole('link')).toHaveAttribute('href', held.profileHref);
+
+    rerenderPanel(next);
+
+    expect(screen.queryByText(held.name)).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    if (text === null) expect(screen.queryByTestId('renewal-notice-panel')).toBeNull();
+    else expect(screen.getByText(text)).toBeVisible();
+  });
+
+  it('ignores a retry answer that arrives after a server refresh', async () => {
+    type Answer = Awaited<ReturnType<Props['readAction']>>;
+    let resolve: (answer: Answer) => void = () => {};
+    const response = new Promise<Answer>(done => {
+      resolve = done;
+    });
+    const read = vi.fn<Props['readAction']>().mockReturnValue(response);
+    const { rerenderPanel } = mount(copy.locale, 'error', read);
+    fireEvent.click(screen.getByRole('button', { name: copy.retry }));
+    expect(read).toHaveBeenCalledExactlyOnceWith({});
+
+    rerenderPanel(companyOnly);
+    await act(() => {
+      resolve({ success: true, data: named });
+      return response;
+    });
+
+    expect(screen.queryByText(held.name)).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText(failed.company)).toBeVisible();
+  });
+
   it('retries the read, waits for the answer, and returns focus to the heading', async () => {
     type Answer = Awaited<ReturnType<Props['readAction']>>;
     let resolve: (answer: Answer) => void = () => {};
@@ -165,7 +212,7 @@ describe.each(examples)('renewal notice panel in $locale', copy => {
       resolve = done;
     });
     const read = vi.fn<Props['readAction']>().mockReturnValue(response);
-    mount(copy.locale, 'error', read);
+    const { rerenderPanel } = mount(copy.locale, 'error', read);
     expect(screen.getByText(copy.error)).toBeVisible();
     const retry = screen.getByRole('button', { name: copy.retry });
     retry.focus();
@@ -181,6 +228,11 @@ describe.each(examples)('renewal notice panel in $locale', copy => {
     expect(screen.queryByText(copy.error)).toBeNull();
     expect(screen.getByText(held.name)).toBeVisible();
     expect(screen.getByRole('heading', { name: copy.title })).toHaveFocus();
+
+    rerenderPanel('error');
+    expect(screen.getByText(copy.error)).toBeVisible();
+    expect(screen.queryByText(held.name)).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('keeps an error retryable and hides the panel when the next read is denied', async () => {
