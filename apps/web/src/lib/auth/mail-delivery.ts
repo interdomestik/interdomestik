@@ -11,6 +11,7 @@ import { getTrustedOrigins } from './utils';
 import type {
   ActivationBinding,
   MailAccount,
+  readSponsorActivationScope,
   readSignInMailBinding,
 } from './mail-delivery-binding';
 import { readOtpIssuanceStart, SIGN_IN_CODE_TTL_MS } from './otp-issuance-clock';
@@ -50,6 +51,30 @@ function resetLinkForLocale(resetUrl: string, locale: RecipientLocale): string {
     relative ? `${target.pathname}${target.search}${target.hash}` : target.href
   );
   return link.href;
+}
+
+export function sendSponsorActivationMail(
+  scope: NonNullable<ReturnType<typeof readSponsorActivationScope>>,
+  resetUrl: string
+): 'unsent' | ReturnType<NonNullable<ReturnType<typeof readSponsorActivationScope>>['deliver']> {
+  const canSend = () => !scope.closed && performance.now() < scope.sendBy;
+  if (!canSend() || !scope.redirectTo) return 'unsent';
+  const link = URL.parse(resetUrl);
+  const redirect = link?.searchParams.get('callbackURL');
+  if (link?.origin !== scope.authOrigin || !redirect) return 'unsent';
+  if (
+    link.username ||
+    link.password ||
+    URL.parse(redirect, link.origin)?.href !== scope.redirectTo
+  ) {
+    return 'unsent';
+  }
+  const mail = renderPasswordResetEmail({
+    resetUrl: resetLinkForLocale(resetUrl, scope.locale),
+    locale: scope.locale,
+  });
+  if (!canSend()) return 'unsent';
+  return scope.deliver({ ...mail, to: scope.account.email, sendBy: scope.sendBy, canSend });
 }
 
 export function sendBoundResetMail(
