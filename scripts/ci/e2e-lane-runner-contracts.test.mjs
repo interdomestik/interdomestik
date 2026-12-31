@@ -41,6 +41,7 @@ test('smoke-ida replaces both database URLs for gatekeeper and Playwright', () =
     assert.equal(result.invocations.length, 2);
     assert.equal(gatekeeper.command, 'bash');
     assert.deepEqual(gatekeeper.args, ['scripts/m4-gatekeeper.sh']);
+    assert.equal(gatekeeper.SMOKE_IDA_DATABASE_URL, url);
     assert.equal(playwright.command, 'pnpm');
     assert.ok(playwright.args.includes('--project=smoke-ida'));
     for (const invocation of result.invocations) {
@@ -64,6 +65,8 @@ test('every other runner lane retains its database with SMOKE_IDA_DATABASE_URL s
     for (const invocation of result.invocations) {
       assert.equal(invocation.E2E_DATABASE_URL, sharedDatabaseEnv.E2E_DATABASE_URL, lane);
       assert.equal(invocation.E2E_DATABASE_URL_RLS, sharedDatabaseEnv.E2E_DATABASE_URL_RLS, lane);
+      if (invocation.command === 'bash')
+        assert.equal(invocation.SMOKE_IDA_DATABASE_URL, undefined, lane);
     }
   }
 });

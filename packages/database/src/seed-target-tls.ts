@@ -13,6 +13,11 @@ const seedGlobal = globalThis as typeof globalThis & {
 const ownedClients = new Set<postgres.Sql>();
 let installed: { admin: postgres.Sql; rls: postgres.Sql } | undefined;
 
+export function isSeedPostgresError(error: unknown): error is postgres.PostgresError {
+  // postgres.js constructs this class for server ErrorResponse messages, not socket errors.
+  return error instanceof postgres.PostgresError;
+}
+
 /** Repeated seed steps may use only the exact pair this module installed. */
 export function hasInstalledSeedTlsClients(): boolean {
   return (

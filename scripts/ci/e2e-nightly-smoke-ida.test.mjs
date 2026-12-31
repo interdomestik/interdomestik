@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -95,11 +96,62 @@ test('Nightly smoke-ida rejects a lost URL, shared port, or URL in another scope
   assert.throws(() => assertSmokeIda(workflow), /5433:5432/u);
 });
 
-test('Real Playwright config binds the smoke-ida worker and managed server to the selected cluster', () => {
+function copyDatabaseProbe(copy, script, stopBefore, output) {
+  const source = readText(script);
+  const end = source.indexOf(stopBefore);
+  assert.ok(end > 0, `missing safe probe boundary in ${script}`);
+  fs.writeFileSync(path.join(copy, script), source.slice(0, end) + output);
+}
+
+function prepareDatabaseProbe(copy) {
+  fs.mkdirSync(path.join(copy, 'scripts'));
+  fs.mkdirSync(path.join(copy, 'apps/web'), { recursive: true });
+  for (const file of [
+    'scripts/node-guard.sh',
+    'scripts/e2e-port-guard.sh',
+    'scripts/e2e-load-env.sh',
+    'apps/web/playwright.config.ts',
+    'apps/web/playwright-database-env.ts',
+    'apps/web/playwright-network.ts',
+  ]) {
+    fs.copyFileSync(path.join(root, file), path.join(copy, file));
+  }
+  for (const dir of ['node_modules', 'apps/web/e2e', 'apps/web/node_modules']) {
+    fs.symlinkSync(path.join(root, dir), path.join(copy, dir), 'dir');
+  }
+  const envFile = ['E2E_DATABASE_URL', 'E2E_DATABASE_URL_RLS', 'DATABASE_URL', 'DATABASE_URL_RLS']
+    .map(key => `${key}=${SHARED_URL}\n`)
+    .join('');
+  for (const file of ['.env', '.env.local', 'apps/web/.env.local']) {
+    fs.writeFileSync(path.join(copy, file), envFile);
+  }
+  // Run real shell resolution and URL validation, stopping before any DB or server operation.
+  const runtimeUrlModule = path.join(root, 'packages/database/src/testing/e2e-runtime-url.cjs');
+  fs.writeFileSync(
+    path.join(copy, 'scripts/e2e-runtime-role-cli.mjs'),
+    `
+    import { assertE2eRuntimeTarget, resolveE2eRuntimeUrl } from ${JSON.stringify(runtimeUrlModule)};
+    const url = process.env.E2E_DATABASE_URL;
+    assertE2eRuntimeTarget(url);
+    if (process.argv.includes('--print-url')) {
+      process.stdout.write(resolveE2eRuntimeUrl(url, process.env.E2E_SERVER_DATABASE_URL_RLS));
+    }
+  `
+  );
+  const printDatabase = `printf '%s\\n' "$DATABASE_URL" "$DATABASE_URL_RLS"\n`;
+  copyDatabaseProbe(copy, 'scripts/m4-gatekeeper.sh', 'ensure_disk_space() {', printDatabase);
+  copyDatabaseProbe(copy, 'scripts/e2e-webserver.sh', 'echo "E2E webserver env:"', printDatabase);
+}
+
+test('Gatekeeper, Playwright and the managed web server keep smoke-ida on its selected cluster with a conflicting .env.local', t => {
   const job = nightlyWorkflow().jobs.e2e;
   const { SMOKE_IDA_DATABASE_URL } = smokeStep(job).env;
+  const copy = fs.mkdtempSync(path.join(tmpdir(), 'smoke-ida-env-'));
+  t.after(() => fs.rmSync(copy, { recursive: true, force: true }));
+  prepareDatabaseProbe(copy);
   const probe = `
     const assert = require('node:assert/strict');
+    const { execSync } = require('node:child_process');
     const env = process.env;
     const probePort = env.TEST_DATABASE_PORT;
     const config = require('./playwright.config.ts').default;
@@ -119,6 +171,8 @@ test('Real Playwright config binds the smoke-ida worker and managed server to th
       assert.equal(url.pathname, '/interdomestik_test');
       assert.equal(url.username, name.startsWith('E2E_SERVER') ? 'interdomestik_e2e_runtime' : 'postgres');
     }
+    const serverUrls = execSync(config.webServer.command, { encoding: 'utf8' }).trim().split('\\n');
+    assert.deepEqual(serverUrls, [env.DATABASE_URL, env.E2E_SERVER_DATABASE_URL_RLS]);
   `;
   for (const [override, port] of [
     [SMOKE_IDA_DATABASE_URL, '5433'],
@@ -135,22 +189,43 @@ test('Real Playwright config binds the smoke-ida worker and managed server to th
       },
     });
     assert.equal(lane.status, 0, lane.stderr);
-    const { E2E_DATABASE_URL, E2E_DATABASE_URL_RLS } = lane.invocations.at(-1);
+    const [gatekeeper, playwright] = lane.invocations;
+    const env = {
+      PATH: process.env.PATH,
+      CI: '1',
+      PLAYWRIGHT: '1',
+      SKIP_NODE_GUARD: '1',
+      BETTER_AUTH_SECRET: 'fixture-value-for-lane-contract-tests-only',
+      DATABASE_URL: SHARED_URL,
+      DATABASE_URL_RLS: SHARED_URL,
+    };
     const run = spawnSync(process.execPath, ['--import', 'tsx', '-e', probe], {
-      cwd: path.join(root, 'apps/web'),
+      cwd: path.join(copy, 'apps/web'),
       env: {
-        PATH: process.env.PATH,
-        CI: '1',
-        PLAYWRIGHT: '1',
-        DATABASE_URL: SHARED_URL,
-        DATABASE_URL_RLS: SHARED_URL,
-        E2E_DATABASE_URL,
-        E2E_DATABASE_URL_RLS,
+        ...env,
+        E2E_DATABASE_URL: playwright.E2E_DATABASE_URL,
+        E2E_DATABASE_URL_RLS: playwright.E2E_DATABASE_URL_RLS,
         TEST_DATABASE_PORT: port,
       },
       encoding: 'utf8',
     });
     assert.equal(run.status, 0, run.stderr);
+    const reset = spawnSync('/bin/bash', gatekeeper.args, {
+      cwd: copy,
+      env: {
+        ...env,
+        SMOKE_IDA_DATABASE_URL: gatekeeper.SMOKE_IDA_DATABASE_URL,
+        E2E_DATABASE_URL: gatekeeper.E2E_DATABASE_URL,
+        E2E_DATABASE_URL_RLS: gatekeeper.E2E_DATABASE_URL_RLS,
+      },
+      encoding: 'utf8',
+    });
+    assert.equal(reset.status, 0, reset.stderr);
+    assert.deepEqual(
+      reset.stdout.trim().split('\n').slice(-2),
+      [playwright.E2E_DATABASE_URL, playwright.E2E_DATABASE_URL_RLS],
+      'gatekeeper must reset the cluster Playwright uses'
+    );
   }
 });
 

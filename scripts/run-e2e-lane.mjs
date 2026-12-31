@@ -244,6 +244,7 @@ if (lane.pnpmArgs) {
     envSecret === undefined ? loadSecret() : assertSecret(envSecret, 'environment');
   const baseEnv = {
     ...process.env,
+    SMOKE_IDA_DATABASE_URL: smokeDatabaseUrl,
     E2E_DATABASE_URL: smokeDatabaseUrl ?? (process.env.E2E_DATABASE_URL || dbUrl),
     E2E_DATABASE_URL_RLS:
       smokeDatabaseUrl ??
