@@ -135,6 +135,49 @@ describe('content payload capture lifecycle', () => {
       expect(visit.events.eventNames()).toEqual([]);
     }
   );
+  it.each(['requestfinished', 'requestfailed'] as const)(
+    'keeps the page mounted until %s after action fulfillment',
+    async event => {
+      vi.useFakeTimers();
+      const visit = visitPayload('metadata', true);
+      const terminal = vi.fn();
+      visit.events.once(event, terminal);
+
+      const result = visit.capture(async capture => {
+        await visit.intercept();
+        // Chromium can lose the terminal event if cleanup has already left the page.
+        setTimeout(() => {
+          if (visit.goto.mock.calls.length === 0) visit.events.emit(event, visit.request);
+        }, 1);
+        return capture.checkedPayload(visit.request);
+      });
+
+      await Promise.all([expect(result).resolves.toBe('metadata'), vi.runAllTimersAsync()]);
+      expect(visit.routed.fulfill.mock.invocationCallOrder[0]).toBeLessThan(
+        terminal.mock.invocationCallOrder[0]
+      );
+      expect(terminal.mock.invocationCallOrder[0]).toBeLessThan(
+        visit.goto.mock.invocationCallOrder[0]
+      );
+      expect(visit.goto).toHaveBeenCalledExactlyOnceWith('about:blank');
+      expect(visit.events.eventNames()).toEqual([]);
+    }
+  );
+  it('refuses an action fulfilled during the visit without a browser terminal event', async () => {
+    vi.useFakeTimers();
+    const visit = visitPayload('metadata', true);
+    const result = visit.capture(() => visit.intercept());
+
+    await Promise.all([
+      expect(result).rejects.toMatchObject({
+        actual: [`${visit.request.url()}: action request never completed in the browser`],
+      }),
+      vi.runAllTimersAsync(),
+    ]);
+    expect(visit.routed.fulfill).toHaveBeenCalledOnce();
+    expect(visit.goto).toHaveBeenCalledExactlyOnceWith('about:blank');
+    expect(visit.events.eventNames()).toEqual([]);
+  });
   it.each([
     ['net::ERR_ABORTED', 'before', true],
     ['net::ERR_ABORTED', 'after', true],
