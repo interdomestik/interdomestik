@@ -720,6 +720,12 @@
     "removeWhen": "A CI lane provides an exclusive disposable PostgreSQL 16 service."
   },
   {
+    "file": "packages/database/test/pg/privacy-request-log.test.ts",
+    "reason": "The standalone privacy proof must read the PostgreSQL server log on a disposable cluster with logging_collector=on. The lead runs it explicitly on that cluster.",
+    "owner": "Privacy",
+    "removeWhen": "A hosted database lane runs the proof with the log collector enabled and grants the fixture access to read its log."
+  },
+  {
     "file": "packages/domain-claims/src/support-handoffs/queue.detail.test.ts",
     "reason": "CI's Coverage Gate executes the four mocked detail cases through the domain-claims unit runner. The suite also reports the deferred branchless-manager denial as a TODO, which the advisory PG lane rejects.",
     "owner": "Branches",

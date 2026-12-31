@@ -6,6 +6,7 @@ import test from 'node:test';
 import type postgres from 'postgres';
 
 import { runSequentially } from './in-order';
+import { bindPrivacyInputs, fixedPrivacyQuery } from './privacy-request-call.fixture';
 import {
   add,
   changed,
@@ -15,13 +16,19 @@ import {
   other,
   requestOf,
   review,
-  reviewText,
   withPrivacyBench,
   type Bench,
   type Line,
   type Request,
 } from './privacy-request.fixture';
 import { neighbour, subject, tenant } from './privacy-rights.fixture';
+import {
+  matchesTheFixedExportPartNames,
+  ownerLocksStayScoped,
+  protectedGrantSourcesStayClosed,
+  rejectsTheSamePerson,
+  rejectsUnapprovedLogins,
+} from './privacy-request-approval.proofs';
 
 const refused = (work: Promise<unknown>, code: string, message?: string) =>
   assert.rejects(work, (error: postgres.PostgresError) => {
@@ -43,8 +50,11 @@ async function refusesOtherPeople({ admin, operator, approver }: Bench) {
       and not r.rolsuper and p.proowner <> r.oid and r.rolname !~ '^privacy_(operator|approver)_'
       and has_function_privilege(r.oid, p.oid, 'EXECUTE')`;
   assert.deepEqual(callable, [
+    'interdomestik_privacy_approver privacy_approve',
+    'interdomestik_privacy_approver privacy_record_role_check',
     'interdomestik_privacy_approver privacy_record_role_check',
     'interdomestik_privacy_approver privacy_review',
+    'interdomestik_privacy_operator privacy_export',
     'interdomestik_privacy_operator privacy_open',
     'interdomestik_privacy_operator privacy_review',
     'interdomestik_privacy_owner privacy_file_holders',
@@ -79,7 +89,7 @@ async function refusesWrongRequests(bench: Bench) {
     refused(operator.unsafe(openText(requestOf(values))), code, message)
   );
   assert.equal(await requests(admin), before);
-  await refused(operator.unsafe(reviewText('no-such-request')), 'P1301', 'REQUEST_STATE');
+  await refused(review(operator, 'no-such-request'), 'P1301', 'REQUEST_STATE');
   const { number } = await openAndReview(bench);
   await refused(operator.unsafe(openText(requestOf({ number }))), 'P1301', 'REQUEST_STATE');
 }
@@ -99,7 +109,7 @@ async function openCaseIsForACopyOnly(bench: Bench) {
       const erasure = requestOf({ kind: 'erase', cases: [subject.case] });
       await refused(bench.operator.unsafe(openText(erasure)), 'P1309');
       // Opened while the case was closed, looked at after it was opened again.
-      await refused(bench.operator.unsafe(reviewText(named.number)), 'P1309');
+      await refused(review(bench.operator, named.number), 'P1309');
     }
   );
 }
@@ -124,19 +134,26 @@ async function refusesTheWrongSession({ operator }: Bench) {
 
 async function ignoresTheCallersSettings(bench: Bench) {
   const plain = await openAndReview(bench);
-  await bench.operator.unsafe(`
-    set privacy.tenant = '${other.tenant}'; set privacy.request = 'another';
-    set app.current_tenant_id = '${other.tenant}'; set app.current_access_tenant_id = '${other.tenant}';
-    set app.current_actor_role = 'tenant_admin';
-    create temp table privacy_requests (id text, tenant_id text);
-    create temp table "user" (id text, tenant_id text, email text, role text);
-    set search_path = pg_temp, public`);
-  // The open point carries the number of the scope, and this is the next one.
-  const rows = (lines: readonly Line[]) => lines.filter(({ item }) => item !== 'open_point');
-  assert.deepEqual(rows(await review(bench.operator, plain.number)), rows(plain.lines));
-  assert.deepEqual(
-    [...(await bench.operator`select current_setting('privacy.tenant') as value`)],
-    [{ value: other.tenant }]
+  await bench.commandConnection.operator(
+    () => {},
+    async client => {
+      await client.unsafe(`
+      set privacy.tenant = '${other.tenant}'; set privacy.request = 'another';
+      set app.current_tenant_id = '${other.tenant}'; set app.current_access_tenant_id = '${other.tenant}';
+      set app.current_actor_role = 'tenant_admin';
+      create temp table privacy_requests (id text, tenant_id text);
+      create temp table "user" (id text, tenant_id text, email text, role text);
+      set search_path = pg_temp, public`);
+      // The open point carries the number of the scope, and this is the next one.
+      const rows = (lines: readonly Line[]) => lines.filter(({ item }) => item !== 'open_point');
+      await bindPrivacyInputs(client, { request: plain.number });
+      const result = await client.unsafe<Line[]>(fixedPrivacyQuery('review')).simple();
+      assert.deepEqual(rows(result), rows(plain.lines));
+      assert.deepEqual(
+        [...(await client`select current_setting('privacy.tenant') as value`)],
+        [{ value: other.tenant }]
+      );
+    }
   );
 }
 
@@ -204,6 +221,26 @@ test('two people with a privacy role may ask, under conditions', async t => {
       await t.test(name, () => step(bench));
     });
   });
+});
+
+test('approval and export are callable only by the designated roles', async t => {
+  await withPrivacyBench(t, 'privacy_entry_grants', rejectsUnapprovedLogins);
+});
+
+test('the same personal login cannot approve its request or export its approval', async t => {
+  await withPrivacyBench(t, 'privacy_same_login', rejectsTheSamePerson);
+});
+
+test('the approval lock reaches its own account and admits no product mutation', async t => {
+  await withPrivacyBench(t, 'privacy_lock_rights', ownerLocksStayScoped);
+});
+
+test('the explicit grant key is enforced and protected sources stay closed', async t => {
+  await withPrivacyBench(t, 'privacy_grant_sources', protectedGrantSourcesStayClosed);
+});
+
+test('the copy names the fixed runbook parts, files and notices', async t => {
+  await withPrivacyBench(t, 'privacy_copy_parts', matchesTheFixedExportPartNames);
 });
 
 test('at migration 0130, the command reads no product table', async t => {

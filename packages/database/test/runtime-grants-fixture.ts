@@ -21,11 +21,11 @@ import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 import { installationCapabilityRoles } from './runtime-grants-installation-roles';
 import { asTenant } from './runtime-grants-restricted.proof';
 import { sortColumnAcls, withPrivacyColumnReads } from './runtime-grants-privacy-acl.fixture';
+import { retained, withPrivacyCopyColumnGrants } from './runtime-grants-privacy-copy-acl.fixture';
 const folder = fileURLToPath(new URL('../drizzle/', import.meta.url));
 export const runtime = sponsorRuntimeRole;
 export const provision = (sql: postgres.Sql | postgres.TransactionSql, role: string = runtime) =>
   sql`select public.interdomestik_apply_runtime_grants(${role})`;
-
 export function credential(url: URL, role: string, password: string) {
   const copy = new URL(url);
   copy.username = role;
@@ -56,46 +56,6 @@ async function checkpoint(sql: postgres.Sql) {
     await sql`grant update (${sql(column)}) on public.${sql(relation)} to ${sql(runtime)}`;
   });
 }
-
-const retained = new Set([
-  'claim_authorities',
-  'claim_case_fields',
-  'claim_correspondence',
-  'claim_correspondence_documents',
-  'claim_correspondence_received_documents',
-  'claim_correspondence_received_seals',
-  'claim_inbound_pilot_cases',
-  'claim_inbound_upload_decisions',
-  'claim_inbound_object_verifications',
-  'claim_response_requests',
-  'exchange_rate_books',
-  'exchange_rate_check_events',
-  'exchange_rate_check_windows',
-  'exchange_rate_verification_limits',
-  'exchange_rate_verifications',
-  'exchange_rates',
-  'legal_acceptances',
-  'legal_document_versions',
-  'membership_ledger_entries',
-  'membership_plan_versions',
-  'membership_sale_channels',
-  'membership_sale_claims',
-  'membership_sale_kinds',
-  'membership_sales',
-  'notification_deliveries',
-  'notification_preview_restrictions',
-  'sponsor_handover_cancel_attempts',
-  'sponsor_handover_charges',
-  'sponsor_handover_intents',
-  'sponsor_mail_outbox',
-  'sponsor_revision_decisions',
-  'sponsor_roster_entries',
-  'sponsor_term_revisions',
-  'sponsor_terms',
-  'sponsors',
-  'support_handoff_first_responses',
-  'user_locale_preferences',
-]);
 
 type MigrationOrder =
   'present' | 'late' | 'late-unprovisioned' | 'legacy' | 'populated' | 'outcomes-predecessor';
@@ -175,7 +135,10 @@ async function proveMigrationOwner<T>(
           }
     );
     if (order === 'present')
-      assert.deepEqual(privileges(after), expected.map(withPrivacyColumnReads));
+      assert.deepEqual(
+        privileges(after),
+        expected.map(withPrivacyColumnReads).map(withPrivacyCopyColumnGrants)
+      );
   } else {
     if (order === 'populated') {
       // N-1 -> N: the journal stops before the vehicle writer, `populate` fills the database

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { registerStaffQueueDraftProof } from './pilot-queue-drafts.proof';
 import {
   CASE_MARKER,
   describePilotRoles,
@@ -134,7 +135,7 @@ async function openReaders() {
   };
 
   /** What the actor gets from every reader that its portal serves; a refusal reads as nothing. */
-  return async function read(actor: Actor, key: CaseKey) {
+  async function read(actor: Actor, key: CaseKey) {
     const ids = f.cases[key];
     const { authority, session } = signIn(actor);
     const { claimId } = ids;
@@ -180,11 +181,13 @@ async function openReaders() {
       usage: (member?.matterAllowance ?? staff?.matterAllowance)?.consumedCount ?? null,
       refused: { documents: refusedDocuments, messages: messages.error ?? null },
     };
-  };
+  }
+
+  return { read, signIn };
 }
 
 describe.skipIf(!enabled)('pilot role matrix under the restricted role', () => {
-  let read: Awaited<ReturnType<typeof openReaders>>;
+  let readers: Awaited<ReturnType<typeof openReaders>>;
   let database: typeof import('@interdomestik/database');
 
   beforeAll(async () => {
@@ -196,7 +199,7 @@ describe.skipIf(!enabled)('pilot role matrix under the restricted role', () => {
     await assertRlsConnectionRoleReady();
     database = await import('@interdomestik/database');
     await seedPilotRoles(database.dbAdmin, database, f);
-    read = await openReaders();
+    readers = await openReaders();
   }, 120_000);
 
   afterAll(async () => {
@@ -208,7 +211,7 @@ describe.skipIf(!enabled)('pilot role matrix under the restricted role', () => {
     it.each(Object.keys(f.actors) as ActorKey[])('%s', async name => {
       const expected = EXPECTED[key][name] ?? nothing;
       const refusal = refusalOf(f.actors[name], key);
-      expect(await read(f.actors[name], key)).toMatchObject({
+      expect(await readers.read(f.actors[name], key)).toMatchObject({
         ...expected,
         refused: {
           documents: expected.documents?.length ? [] : [refusal.document, refusal.document],
@@ -217,6 +220,8 @@ describe.skipIf(!enabled)('pilot role matrix under the restricted role', () => {
       });
     });
   });
+
+  registerStaffQueueDraftProof(f, () => ({ readers, database }));
 
   it("shows a company's contact no roster, and no case content in the company's own list", async () => {
     const { mintTestTenantAuthority } =

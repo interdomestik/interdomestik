@@ -5,11 +5,14 @@ import {
 } from '../src/release-privacy-owner-admission';
 import {
   deliveryOutcomesAnchor,
+  privacyCopyAnchor,
   privacyOwnerRoutines,
+  privacyOwnerRoutinesAfter0134,
   privacyReadRightsAnchor,
   privacyRequestsAnchor,
   privacyRightsAfter0132,
   privacyRightsAfter0133,
+  privacyRightsAfter0134,
   recipientProofAnchor,
 } from '../src/release-privacy-owner-pins';
 import { readReleaseJournal as readStagingJournal } from '../src/release-migration-journal';
@@ -61,7 +64,9 @@ test('privacy rights admission refuses unexpected roles, fingerprints and later 
   await assert.rejects(verify(133, 4), unadmitted);
   await verify(134, 4, privacyRightsAfter0133);
   await assert.rejects(verify(134, 4), unadmitted);
-  await assert.rejects(verify(135, 4, privacyRightsAfter0133), inconsistent);
+  await verify(135, 4, privacyRightsAfter0134);
+  await assert.rejects(verify(135, 4, privacyRightsAfter0133), unadmitted);
+  await assert.rejects(verify(136, 4, privacyRightsAfter0134), inconsistent);
 });
 // Inject the combined catalog row at the SQL seam. Live catalog predicate proofs run in the PG lane.
 function observeWith(patch: Readonly<Record<string, unknown>> = {}) {
@@ -132,12 +137,18 @@ test('release admission still refuses legacy journal anchor and prefix drift', (
     wp08: wp08OwnerRoutines.length,
     k1: k1Routines.length + k1OfficeRoutines.length,
     office: officeOwnerRoutines.length,
-    privacy: privacyOwnerRoutines.length,
-    privacyMapRevision: 133,
+    privacy: privacyOwnerRoutinesAfter0134.length,
+    privacyMapRevision: 134,
   };
   assert.doesNotThrow(() => checkReleaseOwnerAnchors(entries));
   assert.doesNotThrow(() => checkReleaseOwnerPrefixes(identities, entries.length));
-  for (const anchor of [wp08OwnerAnchor, k1Anchor, officeOwnerAnchor, deliveryOutcomesAnchor]) {
+  for (const anchor of [
+    wp08OwnerAnchor,
+    k1Anchor,
+    officeOwnerAnchor,
+    deliveryOutcomesAnchor,
+    privacyCopyAnchor,
+  ]) {
     const divergent = entries.map(entry =>
       entry.idx === anchor.idx ? { ...entry, when: entry.when + 1 } : entry
     );
