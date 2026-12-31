@@ -172,6 +172,8 @@ describe('outbox and term purge', () => {
       },
       { id: 'queued', rosterEntryId: 'entry', state: 'queued', terminalAt: old },
       { id: 'claimed', rosterEntryId: 'entry', state: 'claimed', terminalAt: null },
+      { id: 'unconfirmed', rosterEntryId: 'entry', state: 'unconfirmed', terminalAt: old },
+      { id: 'dispatching', rosterEntryId: 'entry', state: 'dispatching', terminalAt: null },
       { id: 'missing', rosterEntryId: 'entry', state: 'sent', terminalAt: null },
     ];
     expect(planOutboxDeletion(mail, now)).toEqual(['sent', 'skipped', 'failed', 'intent']);
@@ -186,7 +188,11 @@ describe('outbox and term purge', () => {
   });
   it('defers the whole term for surviving mail, including freshly skipped work', () => {
     const input = rows({
-      outbox: [{ id: 'pending', rosterEntryId: 'entry', state: 'claimed', terminalAt: null }],
+      outbox: [
+        { id: 'pending', rosterEntryId: 'entry', state: 'claimed', terminalAt: null },
+        { id: 'dispatching', rosterEntryId: 'entry', state: 'dispatching', terminalAt: null },
+        { id: 'unconfirmed', rosterEntryId: 'entry', state: 'unconfirmed', terminalAt: null },
+      ],
     });
     const now = date('2035-01-01T00:00:00Z');
     const plan = planRetention(input, now);
