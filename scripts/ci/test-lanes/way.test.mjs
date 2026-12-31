@@ -164,7 +164,9 @@ test('rounds 2–5 and the replay inputs name the edited workflow or action', ()
   const validation = w => w.jobs['validation-surface'];
   const policy = a => byId(a.runs.steps, 'gate_policy');
   const pg = w =>
-    w.jobs['database-lanes-advisory'].steps.find(step => step.name === LANE_STEPS.databasePg.name);
+    w.jobs['database-lanes-advisory'].steps.find(
+      step => step.name === LANE_STEPS.databasePg.names[0]
+    );
   const answer = (id, ...lines) => ({
     id,
     shell: 'bash',

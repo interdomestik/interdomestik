@@ -156,74 +156,110 @@ test('Nightly requests no reuse and derives the managed server login for office 
   assert.equal(run.status, 0, run.stderr);
 });
 
-function nightlySmokeStep() {
-  const workflow = yaml.load(readText('.github/workflows/e2e-nightly.yml'));
-  const step = workflow.jobs.e2e.steps.find(step => step.name === 'E2E Smoke');
-  assert.equal(step?.if, '${{ !cancelled() && matrix.shardIndex == 1 }}');
-  return step;
-}
-
-function runNightlySmoke({ external = 'false', earlierStatus = '0', createStatus = '0' } = {}) {
-  return spawnSync('/bin/bash', ['-e', '-s'], {
-    input: `
-      trace_lane() {
-        printf '%s|%s|%s|%s|%s\n' "$*" "$DATABASE_URL" "$DATABASE_URL_RLS" "$E2E_DATABASE_URL" "$E2E_DATABASE_URL_RLS"
-      }
-      pnpm() { trace_lane pnpm "$@"; return "$EARLIER_STATUS"; }
-      node() { trace_lane node "$@"; }
-      docker() { printf 'docker %s\n' "$*"; return "$CREATE_STATUS"; }
-      ${nightlySmokeStep().run}
-    `,
-    env: {
-      PATH: '',
-      DATABASE_URL: 'shared-admin',
-      DATABASE_URL_RLS: 'shared-rls',
-      E2E_DATABASE_URL: 'shared-e2e-admin',
-      E2E_DATABASE_URL_RLS: 'shared-e2e-rls',
-      SMOKE_IDA_EXTERNAL_DATABASE: external,
-      SMOKE_IDA_POSTGRES_CONTAINER: 'job-postgres',
-      EARLIER_STATUS: earlierStatus,
-      CREATE_STATUS: createStatus,
-    },
-    encoding: 'utf8',
-  });
-}
-
-const sharedUrls = '|shared-admin|shared-rls|shared-e2e-admin|shared-e2e-rls';
-const earlierSmokeCalls = [
-  `pnpm --filter @interdomestik/web run test:smoke${sharedUrls}`,
-  `node scripts/run-e2e-lane.mjs front-door${sharedUrls}`,
+const SMOKE_CONDITION = '${{ !cancelled() && matrix.shardIndex == 1 }}';
+const SMOKE_IDA_DB = 'interdomestik_test_smoke_ida';
+const SMOKE_IDA_URL = 'postgresql://postgres:postgres@127.0.0.1:5433/interdomestik_test_smoke_ida';
+const DB_URL_KEYS = [
+  'DATABASE_URL',
+  'DATABASE_URL_RLS',
+  'E2E_DATABASE_URL',
+  'E2E_DATABASE_URL_RLS',
 ];
-const createSmokeDb =
-  'docker exec job-postgres createdb --username=postgres --template=template0 interdomestik_test_smoke_ida';
 
-test('Nightly smoke-ida alone uses the newly created service database after either earlier result', () => {
-  const url = 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test_smoke_ida';
-  const smokeUrls = ('|' + url).repeat(4);
-  for (const earlierStatus of ['0', '1']) {
-    const run = runNightlySmoke({ earlierStatus });
-    assert.ifError(run.error);
-    assert.equal(run.status, Number(earlierStatus), run.stderr);
-    assert.deepEqual(run.stdout.trim().split('\n'), [
-      ...earlierSmokeCalls,
-      createSmokeDb,
-      `node scripts/run-e2e-lane.mjs smoke-ida${smokeUrls}`,
-    ]);
+function nightlyJob() {
+  return yaml.load(readText('.github/workflows/e2e-nightly.yml')).jobs.e2e;
+}
+
+function assertSmokeIda(job) {
+  const { steps, services } = job;
+  const smokeIndex = steps.findIndex(step => step.name === 'E2E Smoke');
+  assert.ok(smokeIndex >= 0, 'missing E2E Smoke');
+  const smokeIda = steps[smokeIndex + 1];
+  assert.equal(smokeIda?.name, 'E2E Smoke IDA', 'E2E Smoke IDA must follow E2E Smoke');
+  assert.equal(smokeIda.run, 'node scripts/run-e2e-lane.mjs smoke-ida');
+  assert.equal(smokeIda.if, SMOKE_CONDITION, 'E2E Smoke IDA must run after an earlier failure');
+  for (const key of DB_URL_KEYS) assert.ok(smokeIda.env?.[key] === SMOKE_IDA_URL, key);
+  assert.deepEqual(Object.keys(smokeIda.env).sort(), [...DB_URL_KEYS].sort());
+
+  const { postgres, postgres_smoke_ida: smokeDb } = services;
+  assert.ok(smokeDb, 'missing postgres_smoke_ida service');
+  assert.equal(smokeDb.image, postgres.image, 'smoke database image must match the primary image');
+  assert.deepEqual(smokeDb.env, {
+    POSTGRES_USER: 'postgres',
+    POSTGRES_PASSWORD: 'postgres',
+    POSTGRES_DB: SMOKE_IDA_DB,
+  });
+  assert.deepEqual(smokeDb.ports, ['5433:5432']);
+  assert.equal(smokeDb.options, postgres.options.replace('interdomestik_test', SMOKE_IDA_DB));
+}
+
+test('Nightly smoke-ida runs in its own step against its own PostgreSQL service', () => {
+  assertSmokeIda(nightlyJob());
+});
+
+test('Nightly smoke-ida rejects the shared database and each missing or misrouted URL', () => {
+  const job = nightlyJob();
+  const step = job.steps.find(step => step.name === 'E2E Smoke IDA');
+  assert.ok(step, 'missing E2E Smoke IDA');
+  const env = step.env;
+  const shared = 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test';
+  const wrongPort = SMOKE_IDA_URL.replace(':5433/', ':5432/');
+  step.env = Object.fromEntries(DB_URL_KEYS.map(key => [key, shared]));
+  assert.throws(() => assertSmokeIda(job), { message: /^DATABASE_URL$/u });
+  for (const key of DB_URL_KEYS) {
+    step.env = { ...env };
+    delete step.env[key];
+    const mismatch = { message: key };
+    assert.throws(() => assertSmokeIda(job), mismatch);
+    step.env[key] = wrongPort;
+    assert.throws(() => assertSmokeIda(job), mismatch);
   }
 });
 
-test('Nightly fails smoke-ida closed on an external target or failed database creation', () => {
-  const { env } = nightlySmokeStep();
-  assert.equal(env?.SMOKE_IDA_EXTERNAL_DATABASE, "${{ secrets.E2E_DATABASE_URL != '' }}");
-  assert.equal(env?.SMOKE_IDA_POSTGRES_CONTAINER, '${{ job.services.postgres.id }}');
-  const external = runNightlySmoke({ external: 'true' });
-  assert.equal(external.status, 1, external.stderr);
-  assert.deepEqual(external.stdout.trim().split('\n'), earlierSmokeCalls);
-  assert.equal(external.stderr.trim(), '::error::smoke-ida requires the job PostgreSQL service.');
+test('Nightly smoke-ida rejects a lost condition, missing service or different image', () => {
+  const job = nightlyJob();
+  const step = job.steps.find(step => step.name === 'E2E Smoke IDA');
+  assert.ok(step, 'missing E2E Smoke IDA');
+  delete step.if;
+  assert.throws(() => assertSmokeIda(job), /must run after an earlier failure/u);
+  step.if = SMOKE_CONDITION;
 
-  const failedCreate = runNightlySmoke({ createStatus: '1' });
-  assert.equal(failedCreate.status, 1, failedCreate.stderr);
-  assert.deepEqual(failedCreate.stdout.trim().split('\n'), [...earlierSmokeCalls, createSmokeDb]);
+  const service = job.services.postgres_smoke_ida;
+  delete job.services.postgres_smoke_ida;
+  assert.throws(() => assertSmokeIda(job), /missing postgres_smoke_ida service/u);
+  job.services.postgres_smoke_ida = { ...service, image: 'postgres:17' };
+  assert.throws(() => assertSmokeIda(job), /smoke database image must match/u);
+});
+
+test('Nightly smoke saves both earlier results and still runs front-door after a failure', () => {
+  const step = nightlyJob().steps.find(step => step.name === 'E2E Smoke');
+  assert.equal(step?.if, SMOKE_CONDITION);
+  assert.equal(step.env, undefined);
+  for (const [smokeStatus, frontDoorStatus] of [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+  ]) {
+    const run = spawnSync('/bin/bash', ['-e', '-s'], {
+      input: `
+        pnpm() { printf 'pnpm %s\\n' "$*"; return "$SMOKE_STATUS"; }
+        node() { printf 'node %s\\n' "$*"; return "$FRONT_DOOR_STATUS"; }
+        ${step.run}
+      `,
+      env: {
+        PATH: '',
+        SMOKE_STATUS: String(smokeStatus),
+        FRONT_DOOR_STATUS: String(frontDoorStatus),
+      },
+      encoding: 'utf8',
+    });
+    assert.ifError(run.error);
+    assert.equal(run.status, smokeStatus || frontDoorStatus, run.stderr);
+    assert.deepEqual(run.stdout.trim().split('\n'), [
+      'pnpm --filter @interdomestik/web run test:smoke',
+      'node scripts/run-e2e-lane.mjs front-door',
+    ]);
+  }
 });
 
 test('Nightly build order refuses a missing, partial, late or shard-limited build', () => {

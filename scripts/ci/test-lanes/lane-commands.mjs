@@ -1,13 +1,14 @@
 import { resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { readInvocations } from '../db-lanes/coverage-lane.mjs';
-import { LANE_STEPS, laneCommand } from './lane-steps.mjs';
+import { LANE_STEPS, readLaneRuns } from './lane-steps.mjs';
 import { checkWays } from './way.mjs';
 
 export const repoRoot = resolve(import.meta.dirname, '../../..');
 export const TEST_FILE = /\.(?:test|spec|evidence|witness|vitest)\.[cm]?[jt]sx?$|\.test\.sh$/u;
 export const NODE_GUARD = 'scripts/tests/node-guard.test.sh';
 
-// The one command that each step may hold. The others are read below.
+// Expected run text for each step. The others are read below.
 const COMMANDS = {
   releaseGate: 'pnpm test:release-gate',
   journalParity: [
@@ -31,22 +32,14 @@ const COMMANDS = {
   smoke: 'node scripts/run-e2e-lane.mjs pr-smoke',
   browser: 'node scripts/ci/test-lanes/run.mjs browser --shard="$SHARD"',
   oneDoor: [
-    'failed=0',
-    'pnpm --filter @interdomestik/web run test:smoke || failed=1',
-    'node scripts/run-e2e-lane.mjs front-door || failed=1',
-    'if [[ "$SMOKE_IDA_EXTERNAL_DATABASE" != "false" ]]; then',
-    '  echo "::error::smoke-ida requires the job PostgreSQL service." >&2',
-    '  failed=1',
-    'elif docker exec "$SMOKE_IDA_POSTGRES_CONTAINER" createdb --username=postgres --template=template0 interdomestik_test_smoke_ida; then',
-    "  smoke_ida_url='postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test_smoke_ida'",
-    '  DATABASE_URL="$smoke_ida_url" DATABASE_URL_RLS="$smoke_ida_url" \\',
-    '    E2E_DATABASE_URL="$smoke_ida_url" E2E_DATABASE_URL_RLS="$smoke_ida_url" \\',
-    '    node scripts/run-e2e-lane.mjs smoke-ida || failed=1',
-    'else',
-    '  failed=1',
-    'fi',
-    'exit "$failed"',
-  ].join('\n'),
+    [
+      'failed=0',
+      'pnpm --filter @interdomestik/web run test:smoke || failed=1',
+      'node scripts/run-e2e-lane.mjs front-door || failed=1',
+      'exit "$failed"',
+    ].join('\n'),
+    'node scripts/run-e2e-lane.mjs smoke-ida',
+  ],
   laneContracts: 'node --test scripts/ci/test-lanes/*.test.mjs',
   tools: 'node scripts/ci/test-lanes/run.mjs tools',
   nodeGuard: `bash ${NODE_GUARD}`,
@@ -107,10 +100,12 @@ export function readCommands(read, blocked) {
   const commands = {};
   for (const [lane, { file }] of Object.entries(LANE_STEPS)) {
     if (blocked.has(lane)) continue;
-    commands[lane] = laneCommand(read, lane);
+    commands[lane] = readLaneRuns(read, lane);
     const expected = COMMANDS[lane];
-    if (expected !== undefined && commands[lane] !== expected)
-      throw new Error(`.github/workflows/${file}: ${lane} no longer runs ${expected}`);
+    if (expected !== undefined && !isDeepStrictEqual(commands[lane], [expected].flat()))
+      throw new Error(
+        `.github/workflows/${file}: ${lane} no longer runs ${JSON.stringify(expected)}`
+      );
   }
 
   const { scripts } = JSON.parse(read('package.json'));
@@ -132,8 +127,9 @@ export function readCommands(read, blocked) {
     if (!runner.replace(/\s+/gu, ' ').includes(text))
       throw new Error(`run-e2e-lane.mjs no longer defines ${text}`);
 
-  const strict = readStrict(commands.strict);
-  const invocations = commands.coverage ? readInvocations({ run: commands.coverage }, scripts) : [];
+  const strict = readStrict(commands.strict?.[0]);
+  const coverage = commands.coverage?.[0];
+  const invocations = coverage ? readInvocations({ run: coverage }, scripts) : [];
   if (commands.coverage && !invocations.length)
     throw new Error('cannot read what the coverage gate runs');
   const [release, option, ...releaseGate] = scripts['test:release-gate'].split(' ');
