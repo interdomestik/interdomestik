@@ -24,6 +24,7 @@ import {
   insert,
   seedSponsorScope,
   uid,
+  type FixtureWrite,
   type Row,
   type Scope,
   type Tx,
@@ -118,16 +119,22 @@ type Fixture = {
   migratedPrivileges: { table: string; privilege: string }[];
 };
 
-export async function insertRecord(tx: Tx, table: Table, row: Row): Promise<void> {
+export async function insertRecord(
+  tx: Tx,
+  table: Table,
+  row: Row,
+  write?: FixtureWrite
+): Promise<void> {
   if (table === 'sponsor_contract_years') {
     // Use the same JSON value on newly migrated and cloned databases without driver inference.
     const fields = Object.entries(row).filter(([column]) => column !== 'benefits');
     const columns = [...fields.map(([column]) => column), 'benefits'];
     const parameters = [...fields.map(([, value]) => tx`${value},`), tx`'{}'::jsonb`];
-    await tx`insert into sponsor_contract_years (${tx(columns)}) values (${parameters})`;
+    const query = tx`insert into sponsor_contract_years (${tx(columns)}) values (${parameters})`;
+    await (write ? write(query) : query);
     return;
   }
-  await insert(tx, table, row);
+  await insert(tx, table, row, write);
 }
 
 async function insertRecords(db: postgres.Sql, scope: Scope, rows: Records) {

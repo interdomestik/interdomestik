@@ -1,6 +1,10 @@
 import type { DisposableClient } from '../../../../database/src/disposable-client';
 import { runSequentially } from '../../../../database/test/in-order';
-import { addActor, grant } from '../../../../database/test/wp18-import.fixture';
+import {
+  addActor,
+  grant,
+  type ImportSeedBatch,
+} from '../../../../database/test/wp18-import.fixture';
 import { portalFixture, session, value, type Portal } from './portal-lane.test-support';
 import type { ImportReview, ReviewItem } from '../review-contract.server';
 import type { ImportReviewPortal } from '../review.server';
@@ -21,7 +25,12 @@ export type ReviewWorld = Awaited<ReturnType<typeof portalFixture>> & {
     portal: ImportReviewPortal,
     target: Target
   ) => Promise<Extract<ImportReview, { status: 'pending' }>>;
-  choose: (portal: ImportReviewPortal, target: Target, choice: Choice) => Promise<Chosen>;
+  choose: (
+    portal: ImportReviewPortal,
+    target: Target,
+    choice: Choice,
+    view?: string
+  ) => Promise<Chosen>;
   lists: (
     portal: ImportReviewPortal
   ) => Promise<{ assigned: boolean; pending: string[]; history: readonly ReviewItem[] }>;
@@ -31,15 +40,17 @@ export type ReviewWorld = Awaited<ReturnType<typeof portalFixture>> & {
 export async function reviewFixture(
   db: DisposableClient,
   staff: Portal,
-  module: ReviewModule
+  module: ReviewModule,
+  batch?: ImportSeedBatch
 ): Promise<ReviewWorld> {
-  const base = await portalFixture(db, staff);
+  const { tx = db, write } = batch ?? {};
+  const base = await portalFixture(db, staff, batch);
   const { s, fixture, live, as, upload, prepare } = base;
   await runSequentially([s.decider, s.other], async id => {
-    await grant(db, s, id, 'decision', 'broker');
+    await grant(tx, s, id, 'decision', 'broker', undefined, write);
   });
-  const partial = await addActor(db, s, 'tenant_admin');
-  await grant(db, s, partial, 'decision', 'direct');
+  const partial = await addActor(tx, s, 'tenant_admin', write);
+  await grant(tx, s, partial, 'decision', 'direct', undefined, write);
   const reviewer = (actor: string, sessionId = `session-${actor}`) =>
     module.reviewPortal(
       { authority: session(s, actor, 'tenant_admin'), session: sessionId, live },
@@ -56,8 +67,13 @@ export async function reviewFixture(
     if (found.status !== 'pending') throw new Error(found.status);
     return found;
   };
-  const choose = async (portal: ImportReviewPortal, target: Target, choice: Choice) => {
-    const { view } = await load(portal, target);
+  const choose = async (
+    portal: ImportReviewPortal,
+    target: Target,
+    choice: Choice,
+    shown?: string
+  ) => {
+    const view = shown ?? (await load(portal, target)).view;
     const ready = readyOf(await portal.review({ mode: 'prepare', ...target, ...choice, view }));
     const { key, intent, proof } = ready;
     return { retained: { ...target, ...choice, key, intent }, proof };

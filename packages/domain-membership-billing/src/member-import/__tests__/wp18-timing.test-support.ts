@@ -4,11 +4,13 @@ import { sqlShape } from './wp18-sql-shape.test-support';
 
 type Metric = { count: number; ms: number };
 type Phase = 'fixture' | 'request' | 'replay' | 'readback' | 'lockWait' | 'lockProbe';
+type FixtureFingerprint = { fingerprint: string; tables: Record<string, number> };
 type Group = Metric & {
   kind: 'helper' | 'matrix' | 'probe';
   name: string;
   phases: Record<Phase, Metric>;
-  cases?: { completed: number; early: number; late: number };
+  cases?: { completed: number; early: number; late: number; faults: number; answers: number };
+  fixture?: FixtureFingerprint;
   sqlstates: Record<string, number>;
   waitEvents: Record<string, number>;
 };
@@ -44,7 +46,11 @@ export function startTimings() {
       active = undefined;
       const emit = (row: object) =>
         process.stdout.write(JSON.stringify({ wp18RlsTimings: 1, ...row }) + '\n');
-      for (const group of groups.values()) emit(group);
+      for (const group of groups.values()) {
+        if (group.cases)
+          emit({ ...group, cases: { cells: group.phases.fixture.count, ...group.cases } });
+        else emit(group);
+      }
       const topSql = [...sql]
         .map(([shape, stats]) => ({ shape, ...stats }))
         .sort((a, b) => b.ms - a.ms || a.shape.localeCompare(b.shape))
@@ -125,10 +131,32 @@ export function startSql() {
 }
 
 export function recordMatrix<
-  T extends { cells: number; early: readonly string[]; late: readonly string[] },
+  T extends {
+    cells: number;
+    early: readonly string[];
+    late: readonly string[];
+    faults: readonly string[];
+    answers: ReadonlySet<string>;
+  },
 >(result: T): T {
   const group = active && context.getStore();
   if (group?.kind === 'matrix')
-    group.cases = { completed: result.cells, early: result.early.length, late: result.late.length };
+    group.cases = {
+      completed: result.cells,
+      early: result.early.length,
+      late: result.late.length,
+      faults: result.faults.length,
+      answers: result.answers.size,
+    };
   return result;
+}
+
+export function wantsFixtureSample() {
+  const group = active && context.getStore();
+  return group?.kind === 'matrix' && !group.fixture;
+}
+
+export function recordFixture(fixture: FixtureFingerprint) {
+  const group = active && context.getStore();
+  if (group?.kind === 'matrix') group.fixture = fixture;
 }

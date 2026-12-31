@@ -18,7 +18,8 @@ import { DIRECT, session, type Portal } from './portal-lane.test-support';
 import { APPROVE, reviewFixture, type ReviewModule } from './portal-review-fixture.test-support';
 import { decisionMac, type Scope } from '../protocol.server';
 import type { MatrixCell, MatrixStep } from './recovery-matrix.test-support';
-import { timedPhase } from './wp18-timing.test-support';
+import { sampleFixture } from './wp18-fixture-evidence.test-support';
+import { timedPhase, wantsFixtureSample } from './wp18-timing.test-support';
 
 // One request on real PostgreSQL, with changes that commit on a second connection while it runs.
 export type World = {
@@ -62,19 +63,39 @@ export function openCell(world: World, portal: 'staff' | 'review', name: string)
   return timedPhase('fixture', () => prepareCell(world, portal, name));
 }
 
+// The owner writes on one socket in the original order. Queue every statement before awaiting
+// results so postgres.js can pipeline the batch. Restricted setup starts after COMMIT.
+function matrixFixture({ db, staff, review }: World, baseline: boolean) {
+  if (baseline) return reviewFixture(db, staff, review);
+  return db.begin(async tx => {
+    const writes: PromiseLike<unknown>[] = [];
+    const base = await reviewFixture(db, staff, review, {
+      tx,
+      write: query => {
+        writes.push(query);
+        return Promise.resolve();
+      },
+    });
+    await Promise.all(writes);
+    return base;
+  });
+}
+
 async function prepareCell(world: World, portal: 'staff' | 'review', name: string) {
-  const { db, observer } = world;
-  const base = await reviewFixture(db, world.staff, world.review);
+  const { observer } = world;
+  const baseline = process.env.WP18_RLS_FIXTURE_BASELINE === '1';
+  const sample = wantsFixtureSample() ? await sampleFixture(observer) : undefined;
+  const base = await matrixFixture(world, baseline);
   const { s, fixture, live, as, upload, prepare, reviewer, submitted, load, choose } = base;
   const staffSide = portal === 'staff';
   const [actor, other] = staffSide ? [s.staff, base.peer] : [s.decider, s.other];
   const role = staffSide ? ('staff' as const) : ('tenant_admin' as const);
-  const scopeOf = (by: string): Scope => ({
+  const scopeOf = (by: string, asRole: Scope['role'] = role): Scope => ({
     tenant: s.tenant,
     entity: s.entity,
     actor: by,
-    role,
-    authority: session(s, by, role),
+    role: asRole,
+    authority: session(s, by, asRole),
     provider: fixtureEvidence(fixture, live),
     mac: importMac(s.tenant)!,
   });
@@ -103,7 +124,7 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
     const [target] = await submitted(DIRECT);
     listId = target.listId;
     const { view } = await load(mine, target);
-    const { retained, proof } = await choose(mine, target, APPROVE);
+    const { retained, proof } = await choose(mine, target, APPROVE, baseline ? undefined : view);
     key = retained.key;
     operations = {
       list: () => mine.list({ pendingPage: 1, historyPage: 1 }),
@@ -114,6 +135,8 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
       outcome: () => mine.outcome(retained),
     };
   }
+
+  if (sample) await sample(base, scopeOf(s.staff, 'staff'), input.bytes, group);
 
   /** Why each scheduled write of this request did not commit where it was due. */
   let waited: string[] = [];
