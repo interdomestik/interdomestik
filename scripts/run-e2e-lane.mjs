@@ -10,6 +10,7 @@ import { ensureLocalTestHosts } from './ci/ensure-local-test-hosts.mjs';
 import { assertMkGateSkips } from './ci/mk-gate-skip-report.mjs';
 import { playwrightReportArgs, setupReportEvidence } from './ci/playwright-lane-evidence.mjs';
 import { runDetachedCommand } from './ci/run-detached-command.mjs';
+import { assertE2eRuntimeTarget } from '../packages/database/src/testing/e2e-runtime-url.cjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dbUrl = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
@@ -222,18 +223,32 @@ if (lane.pnpmArgs) {
   // Keep the package smoke command's environment and preparation steps.
   await runPlaywright(laneName, [...lane.pnpmArgs, ...extraPlaywrightArgs], process.env);
 } else {
+  const smokeDatabaseUrl =
+    laneName === 'smoke-ida' ? process.env.SMOKE_IDA_DATABASE_URL : undefined;
+  if (smokeDatabaseUrl !== undefined) {
+    try {
+      assertE2eRuntimeTarget(smokeDatabaseUrl);
+    } catch {
+      console.error('SMOKE_IDA_DATABASE_URL must be a valid loopback PostgreSQL URL');
+      process.exit(1);
+    }
+  }
   const shouldRunLocalDoctor =
     lane.gatekeeper &&
     process.env.SKIP_DOCKER_DOCTOR !== '1' &&
     process.env.CI !== 'true' &&
+    smokeDatabaseUrl === undefined &&
     !process.env.E2E_DATABASE_URL;
   const envSecret = process.env.BETTER_AUTH_SECRET;
   process.env.BETTER_AUTH_SECRET =
     envSecret === undefined ? loadSecret() : assertSecret(envSecret, 'environment');
   const baseEnv = {
     ...process.env,
-    E2E_DATABASE_URL: process.env.E2E_DATABASE_URL || dbUrl,
-    E2E_DATABASE_URL_RLS: process.env.E2E_DATABASE_URL_RLS || process.env.E2E_DATABASE_URL || dbUrl,
+    SMOKE_IDA_DATABASE_URL: smokeDatabaseUrl,
+    E2E_DATABASE_URL: smokeDatabaseUrl ?? (process.env.E2E_DATABASE_URL || dbUrl),
+    E2E_DATABASE_URL_RLS:
+      smokeDatabaseUrl ??
+      (process.env.E2E_DATABASE_URL_RLS || process.env.E2E_DATABASE_URL || dbUrl),
     NEXT_PUBLIC_BILLING_TEST_MODE: '1',
   };
   const laneEnv = lane.env ? { ...baseEnv, ...lane.env } : baseEnv;

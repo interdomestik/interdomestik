@@ -39,3 +39,36 @@ export class SeedRunFailure extends Error {
     super(`Seed failed at ${stage}`, { cause });
   }
 }
+
+function isSqlState(code: unknown): code is string {
+  return typeof code === 'string' && /^[A-Z0-9]{5}$/u.test(code) && /\d/u.test(code);
+}
+
+function checkedSqlState(error: unknown): string {
+  for (let depth = 0; depth <= 3 && error && typeof error === 'object'; depth++) {
+    // postgres.js sets the name and severity when parsing a server ErrorResponse.
+    // Socket errors pass through as native errors without these server fields.
+    if (
+      error instanceof Error &&
+      error.name === 'PostgresError' &&
+      'severity' in error &&
+      typeof error.severity === 'string' &&
+      'code' in error
+    ) {
+      // Read once: only the value that was checked may be printed.
+      const { code } = error;
+      if (isSqlState(code)) return ` sqlstate=${code}`;
+    }
+    error = 'cause' in error ? error.cause : undefined;
+  }
+  return '';
+}
+
+/** An error that refuses to be read still leaves the line with its stage. */
+export function seedDatabaseDiagnostic(error: unknown): string {
+  try {
+    return checkedSqlState(error);
+  } catch {
+    return '';
+  }
+}
