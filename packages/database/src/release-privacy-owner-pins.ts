@@ -154,6 +154,13 @@ export const privacyCopyAnchor = {
 } as const;
 export const privacyRightsAfter0134 = '1b1dca6b58dbf85fe6f715dc585c99f2';
 
+export const sponsorMailOutcomesAnchor = {
+  idx: 135,
+  tag: '0135_wp11_sponsor_mail_outcomes',
+  when: 1798715703706,
+  hash: 'fa2212bcd5fc4c857415111421c25e001b6d48277cc1b6777ff0d26f857c65ab',
+} as const;
+
 const privacyCopyReplacements = [
   {
     signature: 'public.privacy_entry_failure(text)',

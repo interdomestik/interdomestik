@@ -14,8 +14,9 @@ import {
   privacyRightsAfter0133,
   privacyRightsAfter0134,
   recipientProofAnchor,
+  sponsorMailOutcomesAnchor,
 } from '../src/release-privacy-owner-pins';
-import { readReleaseJournal as readStagingJournal } from '../src/release-migration-journal';
+import { readReleaseJournal as readStagingJournal, sha256 } from '../src/release-migration-journal';
 import { readReleaseJournal } from '../src/release-runtime-grants-migrations';
 import { validatePg17FreshJournal } from '../src/staging-pg17-fresh-release';
 import { folder, policy } from './pg/release-migration-journal.fixture';
@@ -35,6 +36,7 @@ import {
   k1OfficeRoutines,
   k1PolicyAndPrivilegeShape,
   k1PolicyAndPrivilegeShapeAfterOffice,
+  k1PolicyAndPrivilegeShapeAfterPrivacyCopy,
   k1PolicyAndPrivilegeShapeAfterPrivacyRights,
   k1Routines,
 } from '../src/release-k1-pins';
@@ -66,7 +68,10 @@ test('privacy rights admission refuses unexpected roles, fingerprints and later 
   await assert.rejects(verify(134, 4), unadmitted);
   await verify(135, 4, privacyRightsAfter0134);
   await assert.rejects(verify(135, 4, privacyRightsAfter0133), unadmitted);
-  await assert.rejects(verify(136, 4, privacyRightsAfter0134), inconsistent);
+  await verify(136, 4, privacyRightsAfter0134);
+  await assert.rejects(verify(136, 4, privacyRightsAfter0133), unadmitted);
+  await assert.rejects(verify(136, 3, privacyRightsAfter0134), unadmitted);
+  await assert.rejects(verify(137, 4, privacyRightsAfter0134), inconsistent);
 });
 // Inject the combined catalog row at the SQL seam. Live catalog predicate proofs run in the PG lane.
 function observeWith(patch: Readonly<Record<string, unknown>> = {}) {
@@ -140,20 +145,34 @@ test('release admission still refuses legacy journal anchor and prefix drift', (
     privacy: privacyOwnerRoutinesAfter0134.length,
     privacyMapRevision: 134,
   };
-  assert.doesNotThrow(() => checkReleaseOwnerAnchors(entries));
-  assert.doesNotThrow(() => checkReleaseOwnerPrefixes(identities, entries.length));
+  assert.equal(entries.length, 136);
+  for (const count of [135, 136]) {
+    assert.doesNotThrow(() => checkReleaseOwnerAnchors(entries.slice(0, count)));
+    assert.doesNotThrow(() => checkReleaseOwnerPrefixes(identities, count));
+    assert.throws(
+      () => checkReleaseOwnerPrefixes({ ...identities, privacyMapRevision: 135 }, count),
+      inconsistent
+    );
+  }
+  assert.throws(() => checkReleaseOwnerPrefixes(identities, 137), inconsistent);
   for (const anchor of [
     wp08OwnerAnchor,
     k1Anchor,
     officeOwnerAnchor,
     deliveryOutcomesAnchor,
     privacyCopyAnchor,
+    sponsorMailOutcomesAnchor,
   ]) {
     const divergent = entries.map(entry =>
       entry.idx === anchor.idx ? { ...entry, when: entry.when + 1 } : entry
     );
     assert.throws(() => checkReleaseOwnerAnchors(divergent), inconsistent);
   }
+  for (const patch of [{ idx: 134 }, { tag: '0135_not_sponsor_mail' }, { hash: '0'.repeat(64) }])
+    assert.throws(
+      () => checkReleaseOwnerAnchors(entries.with(-1, { ...sponsorMailOutcomesAnchor, ...patch })),
+      inconsistent
+    );
   for (const prefix of ['wp08', 'office'] as const) {
     const divergent = { ...identities, [prefix]: identities[prefix] - 1 };
     assert.throws(() => checkReleaseOwnerPrefixes(divergent, entries.length), inconsistent);
@@ -291,10 +310,41 @@ test('privacy admission requires exact journal anchors, identities and the recip
     assert.equal(matchesK1Catalog(catalog, recipientProofAnchor.idx + 1), false);
     assert.equal(matchesK1Catalog(afterPrivacyRights, deliveryOutcomesAnchor.idx + 1), true);
     assert.equal(matchesK1Catalog(afterPrivacyRights, deliveryOutcomesAnchor.idx + 2), false);
+    const afterPrivacyCopy = {
+      ...catalog,
+      policies: k1PolicyAndPrivilegeShapeAfterPrivacyCopy.policies[environment],
+      privileges: k1PolicyAndPrivilegeShapeAfterPrivacyCopy.privileges,
+    };
+    for (const count of [135, 136]) {
+      assert.equal(matchesK1Catalog(afterPrivacyCopy, count), true);
+      assert.equal(matchesK1Catalog(afterPrivacyRights, count), false);
+      assert.equal(
+        matchesK1Catalog({ ...afterPrivacyCopy, privileges: '0'.repeat(32) }, count),
+        false
+      );
+    }
+    assert.equal(matchesK1Catalog(afterPrivacyCopy, 137), false);
   }
 });
 
 test('the fresh-release journal passes the pinned preflight without connecting', () => {
   const journal = readStagingJournal(folder, policy, { candidateRoot: folder, policyRoot: folder });
   assert.doesNotThrow(() => validatePg17FreshJournal(journal));
+  const lastEntry = journal.entries.at(-1)!;
+  const lastMigration = journal.migrations.at(-1)!;
+  for (const candidate of [
+    { entries: journal.entries.slice(0, -1), migrations: journal.migrations.slice(0, -1) },
+    {
+      entries: [
+        ...journal.entries,
+        { ...lastEntry, idx: lastEntry.idx + 1, when: lastEntry.when + 1 },
+      ],
+      migrations: [...journal.migrations, lastMigration],
+    },
+  ]) {
+    const ledgerSha256 = sha256(JSON.stringify(candidate.entries));
+    assert.throws(() => validatePg17FreshJournal({ ...journal, ...candidate, ledgerSha256 }), {
+      message: 'STAGING_PG17_JOURNAL_REFUSED',
+    });
+  }
 });
