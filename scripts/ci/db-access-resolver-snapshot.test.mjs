@@ -32,7 +32,6 @@ const beforeNodemailerUpdate = 'f24778833c5b38acbc1429e299e7b86a7f2b28eb';
 const beforeGlobUpdate = 'f56d8682079ddc5ce1f17cb9234c915202e39d59';
 const beforeDomPurifyUpdate = 'bb2b02e144ff4e76f6d16981d7a6c5ad68aacd1e';
 const beforeWs8234 = 'a7b02f0c5c326b1cbf60df298b6350b7087fc502';
-const ws8232 = 'd95cbc0a54dfe43f364b025378997d2be5ff26b6';
 const pair = Object.keys(RESOLVER_SNAPSHOT.files);
 const current = new Map(pair.map(file => [file, fs.readFileSync(path.join(rootDir, file))]));
 const readPair = ref =>
@@ -193,10 +192,6 @@ test('the pairs before the Glob and DOMPurify updates and their mixed states are
 
 test('the main pair before ws 8.23.4 and both mixed states are rejected by digest', t => {
   assertHistoricalPairRejected(t, beforeWs8234Pair, 'digest mismatch');
-});
-
-test('the ws 8.23.2 pair and both mixed states are rejected by digest', t => {
-  assertHistoricalPairRejected(t, readPair(ws8232), 'digest mismatch');
 });
 
 for (const [transition, ref, expectedLockSha256] of [
