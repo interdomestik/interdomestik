@@ -60,7 +60,7 @@ function visitPayload(payload = 'metadata', action = false) {
   return {
     ...{ events, request, response, fetched, routed },
     ...{ failure, text, goto, body, route, unroute, status },
-    capture: (visit: Parameters<typeof withContentPayloadCapture>[2], matches = true) =>
+    capture: <T>(visit: Parameters<typeof withContentPayloadCapture<T>>[2], matches = true) =>
       withContentPayloadCapture(page, { matches: () => matches, sentinels: ['PRIVATE'] }, visit),
     intercept: () => {
       events.emit('request', request);
@@ -187,6 +187,23 @@ describe('content payload capture lifecycle', () => {
       expect(visit.unroute).toHaveBeenCalledWith('**/*', visit.route.mock.calls[0][1]);
     }
   });
+  it('accepts an action response followed only by ERR_ABORTED after fulfill', async () => {
+    const visit = visitPayload('metadata', true);
+    const response = deferred<Response>();
+    visit.events.once('response', response.resolve);
+    visit.routed.fulfill.mockImplementationOnce(() => {
+      visit.events.emit('response', visit.response);
+      return Promise.resolve();
+    });
+    const capture = await visit.capture(async capture => {
+      const intercepted = visit.intercept();
+      await expect(capture.checkedPayload(await response.promise)).resolves.toBe('metadata');
+      await intercepted;
+      visit.events.emit('requestfailed', visit.request);
+      return capture;
+    });
+    expect(capture.checkedPayloadCount).toBe(1);
+  });
   it.each([false, true])('drains original bytes before cleanup (explicit wait=%s)', async wait => {
     const visit = visitPayload();
     await visit.capture(async capture => {
@@ -273,13 +290,15 @@ describe('content payload capture lifecycle', () => {
   it.each([false, true])('keeps unfulfilled request failures fatal (action=%s)', async action => {
     const visit = visitPayload('metadata', action);
     await expect(
-      visit.capture(() => {
+      visit.capture(capture => {
         visit.receive('requestfailed');
+        expect(capture.checkedPayloadCount).toBe(0);
         return Promise.resolve();
       })
     ).rejects.toMatchObject({
       actual: expect.arrayContaining([expect.stringContaining('request failed: net::ERR_ABORTED')]),
     });
+    expect(visit.routed.fulfill).not.toHaveBeenCalled();
   });
   it.each([false, true])('fails bypassed actions (service worker=%s)', async serviceWorker => {
     const visit = visitPayload('metadata', true);
