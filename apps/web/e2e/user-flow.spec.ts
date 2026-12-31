@@ -50,19 +50,19 @@ test.describe('End-to-End User Journey', () => {
       .getByRole('link', { name: nav.nav.services, exact: true })
       .click();
     await expect(page).toHaveURL(url => url.pathname === routes.services('en'));
-    await expect(
-      page.getByRole('heading', {
-        level: 1,
-        name: services.servicesPage.hero.title,
-        exact: true,
-      })
-    ).toBeVisible();
-    // During the change of page both headers stand in the document for a moment.
-    const login = page
+    const servicesHeading = page.getByRole('heading', {
+      level: 1,
+      name: services.servicesPage.hero.title,
+      exact: true,
+    });
+    await expect(servicesHeading).toBeVisible();
+    const servicesFrame = page
+      .locator('div:has(> [data-testid="public-header"])')
+      .filter({ has: servicesHeading, visible: true });
+    const login = servicesFrame
       .getByTestId('public-header')
       .filter({ visible: true })
-      .getByTestId('public-auth-action')
-      .filter({ visible: true });
+      .getByTestId('public-auth-action');
     await expect(login).toHaveCount(1);
     await expect(login).toHaveAttribute('href', routes.login('en'));
     await login.click();
