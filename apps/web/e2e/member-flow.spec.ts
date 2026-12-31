@@ -1,3 +1,4 @@
+import enDashboard from '../src/messages/en/dashboard.json';
 /**
  * Member User Flow E2E Tests
  *
@@ -11,6 +12,7 @@ import type { Page } from '@playwright/test';
 import { expect, isLoggedIn, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
+import { settledRegion } from './utils/settled-region';
 
 async function isUserNavVisible(page: Page): Promise<boolean> {
   const userNav = page.locator('[data-testid="user-nav"]');
@@ -39,15 +41,15 @@ test.describe('Member User Flow', () => {
     test('Member can access dashboard after login', async ({
       authenticatedPage: page,
     }, testInfo) => {
-      await gotoApp(page, routes.member(), testInfo, { marker: 'domcontentloaded' });
-
-      // Should be on dashboard, not redirected
-      expect(page.url()).toContain('/member');
-
-      // Should see dashboard overview heading
-      await expect(
-        page.getByRole('heading', { name: /Overview|Dashboard|Përmbledhje/i })
-      ).toBeVisible();
+      const path = routes.member('en');
+      await gotoApp(page, path, testInfo, { marker: 'member-dashboard-ready' });
+      await expect(page).toHaveURL(url => url.pathname === path);
+      const portal = await settledRegion(page, 'member-dashboard-ready');
+      const heading = portal.getByTestId('member-home-view').getByRole('heading', { level: 1 });
+      await expect(heading).toBeVisible();
+      await expect(heading).toContainText(
+        enDashboard.dashboard.portal.home.greeting.split('{name}')[0]!.trim()
+      );
     });
 
     // TODO: Update for locale support - uses English text

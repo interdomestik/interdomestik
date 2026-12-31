@@ -2,6 +2,7 @@ import { E2E_PASSWORD, E2E_USERS, and, branches, db, eq } from '@interdomestik/d
 import { expect, test } from '../fixtures/auth.fixture';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
+import { settledRegion } from '../utils/settled-region';
 
 const PILOT_TENANT_ID = 'pilot-mk';
 const PILOT_LOCALE = 'en';
@@ -28,21 +29,28 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
       marker: 'branches-screen',
     });
 
-    await adminPage.getByTestId('create-branch-button').click();
-    await expect(adminPage.getByTestId('branch-name-input').filter({ visible: true })).toBeVisible({
+    const branchesScreen = await settledRegion(adminPage, 'branches-screen');
+    const create = branchesScreen.getByTestId('create-branch-button').filter({ visible: true });
+    await expect(create).toHaveCount(1);
+    await create.click();
+    const dialog = adminPage.getByRole('dialog').filter({ visible: true });
+    await expect(dialog).toHaveCount(1);
+    await expect(dialog.getByTestId('branch-name-input').filter({ visible: true })).toBeVisible({
       timeout: 10_000,
     });
-    await adminPage.getByTestId('branch-name-input').fill(branchName);
-    await adminPage.getByTestId('branch-code-input').fill(branchCode);
-    await adminPage.getByTestId('branch-submit-button').click();
+    await dialog.getByTestId('branch-name-input').fill(branchName);
+    await dialog.getByTestId('branch-code-input').fill(branchCode);
+    await dialog.getByTestId('branch-submit-button').click();
 
     // Verify branch created
     await expect(
-      adminPage.getByTestId(`branch-card-${branchCode}`).filter({ visible: true })
+      branchesScreen.getByTestId(`branch-card-${branchCode}`).filter({ visible: true })
     ).toBeVisible({
       timeout: 10000,
     });
-    await expect(adminPage.getByTestId(`branch-card-${branchCode}`)).toContainText(branchName);
+    await expect(
+      branchesScreen.getByTestId(`branch-card-${branchCode}`).filter({ visible: true })
+    ).toContainText(branchName);
     console.log(`[Test] Branch ${branchCode} created successfully.`);
 
     // 2. Assign Agent to Branch
@@ -50,12 +58,10 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
     console.log(`[Test] Assigning agent ${agentId} to branch ${branchName}`);
     await gotoApp(adminPage, `/admin/users/${agentId}`, testInfo, { marker: 'body' });
 
-    // Wait for data to load
-    await adminPage.waitForSelector('text=Roles');
-    await adminPage.waitForLoadState('networkidle');
+    const rolesTable = await settledRegion(adminPage, 'user-roles-table');
+    const userPage = rolesTable.locator('xpath=ancestor::*[@data-slot="card"][1]');
 
     // An agent belongs to one branch: the role in the seeded branch ends before the new one starts.
-    const rolesTable = adminPage.getByTestId('user-roles-table');
     await rolesTable.getByRole('button', { name: 'Remove' }).click();
     await expect(rolesTable.getByRole('button', { name: 'Remove' })).toHaveCount(0);
 
@@ -63,7 +69,7 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
 
     // 1. Role Selection
     // Click exact trigger
-    await adminPage.getByTestId('role-select-trigger').click();
+    await userPage.getByTestId('role-select-trigger').click();
 
     // Wait for portal content to be visible.
     await expect(
@@ -71,12 +77,16 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
     ).toBeVisible();
 
     // Click option by testid
-    await adminPage.getByTestId('role-option-agent').click();
+    await adminPage
+      .getByTestId('role-select-content')
+      .filter({ visible: true })
+      .getByTestId('role-option-agent')
+      .click();
     console.log(`[Test] Selected 'agent' role.`);
 
     // 2. Branch Selection
     // Click exact trigger
-    await adminPage.getByTestId('branch-select-trigger').click();
+    await userPage.getByTestId('branch-select-trigger').click();
 
     // Wait for portal content
     await expect(
@@ -106,12 +116,13 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
 
     const branchOption = adminPage
       .getByTestId('branch-select-content')
+      .filter({ visible: true })
       .getByTestId(`branch-option-${createdBranch.id}`);
     await expect(branchOption).toBeVisible();
     await branchOption.click();
     console.log(`[Test] Selected branch: ${branchName}`);
 
-    await adminPage.getByRole('button', { name: /Grant role/i }).click();
+    await userPage.getByRole('button', { name: /Grant role/i }).click();
 
     // Verify assignment in the table using the specific testid
     await expect(
@@ -143,12 +154,16 @@ test.describe('C1 Pilot: Branch + Agent Assignment', () => {
     console.log(`[Test] Agent logged in successfully. URL: ${agentPage.url()}`);
 
     // Verify they see the branch name in their context (using the data-testid I added)
-    await agentPage
+    const home = await settledRegion(agentPage, 'agent-home-view');
+    await home
       .getByTestId('agent-home-more')
       .filter({ visible: true })
       .locator('> summary')
       .click();
-    const branchContext = agentPage.getByTestId('agent-branch-context');
+    const branchContext = home
+      .getByTestId('agent-home-more')
+      .getByTestId('agent-branch-context')
+      .filter({ visible: true });
     await expect(branchContext).toBeVisible({ timeout: 10000 });
     await expect(branchContext).toHaveText(branchName);
 
