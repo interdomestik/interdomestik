@@ -1,10 +1,17 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, vi } from 'vitest';
 
+import { recipientScratchMissing } from '../../../database/test/wp11-verified-recipient-rls.fixture';
 import {
   mailTransports,
   stubAcceptedMail,
-} from '../renewal-notices/__tests__/renewal-notices.test-support';
-import { fixtureClock, expiryRun, recipientId } from './__tests__/expiry.test-support';
+} from '../renewal-notices/__tests__/renewal-mail.test-support';
+import { billingDatabaseCases } from '../renewal-notices/__tests__/renewal-notices.test-support';
+import { fixtureClock, withExpiryFixture, recipientId } from './__tests__/expiry.test-support';
+
+const expiryCase = billingDatabaseCases<Parameters<Parameters<typeof withExpiryFixture>[1]>[0]>(
+  run => withExpiryFixture(1, run),
+  recipientScratchMissing
+);
 
 vi.mock(import('./delivery-queries'), () => import('./__tests__/expiry.test-support'));
 
@@ -20,33 +27,36 @@ vi.mock('@interdomestik/domain-communications/email', async importOriginal => {
 afterEach(() => {
   fixtureClock.now = () => Date.now();
   fixtureClock.authorizationSample = null;
+  vi.resetAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
 
-function slowCommit(transport: (typeof mailTransports)[number]) {
-  return expiryRun(1, async ({ authority, enqueue, record }) => {
-    const transactions = await import('@interdomestik/database/tenant-authority-context');
-    const { createExpiryDeliveryWorker } = await import('./index');
-    const provider = stubAcceptedMail(transport);
-    const { sendEmailOutcome } = await import('@interdomestik/domain-communications/email');
-    const render = vi.fn(() => ({ subject: 'Late', text: 'Late', html: '<p>Late</p>' }));
-    const now = Date.now();
-    let elapsed = 0;
-    fixtureClock.now = () => now;
-    const timeoutMs = 500;
-    const worker = createExpiryDeliveryWorker({
-      transport,
-      timeoutMs,
-      finishReserveMs: 1000,
-      render,
-      monotonic: () => elapsed,
-    });
+describe.each(mailTransports)('expiry handoff via %s', transport => {
+  expiryCase(
+    'a commit response delayed past the stored deadline makes no provider call and holds the authorized notice',
+    async ({ fixture: { authority, enqueue, record } }) => {
+      const periodId = `slow-${transport}`;
+      const transactions = await import('@interdomestik/database/tenant-authority-context');
+      const { createExpiryDeliveryWorker } = await import('./index');
+      const provider = stubAcceptedMail(transport);
+      const { sendEmailOutcome } = await import('@interdomestik/domain-communications/email');
+      const render = vi.fn(() => ({ subject: 'Late', text: 'Late', html: '<p>Late</p>' }));
+      const now = Date.now();
+      let elapsed = 0;
+      fixtureClock.now = () => now;
+      const timeoutMs = 500;
+      const worker = createExpiryDeliveryWorker({
+        transport,
+        timeoutMs,
+        finishReserveMs: 1000,
+        render,
+        monotonic: () => elapsed,
+      });
 
-    try {
-      await enqueue('slow');
-      const claim = await worker.claim(authority, 'slow');
+      await enqueue(periodId);
+      const claim = await worker.claim(authority, periodId);
       if (!claim.ok) throw new Error(claim.code);
       // The response of the authorization commit arrives only after the whole budget passed.
       const transaction = vi.mocked(transactions.withTenantAuthority);
@@ -64,21 +74,12 @@ function slowCommit(transport: (typeof mailTransports)[number]) {
       expect(provider).not.toHaveBeenCalled();
       expect(render).not.toHaveBeenCalled();
       expect(sendEmailOutcome).not.toHaveBeenCalled();
-      expect(await record('slow')).toMatchObject({
+      expect(await record(periodId)).toMatchObject({
         state: 'claimed',
         code: 'transport_deadline_elapsed',
         authorization: expect.objectContaining({ leaseToken: claim.claim.leaseToken }),
       });
-    } finally {
-      vi.mocked(sendEmailOutcome).mockClear();
-    }
-  });
-}
-
-describe.each(mailTransports)('expiry handoff via %s', transport => {
-  it(
-    'a commit response delayed past the stored deadline makes no provider call and holds the authorized notice',
-    slowCommit(transport),
+    },
     120_000
   );
 
@@ -123,10 +124,11 @@ describe.each(mailTransports)('expiry handoff via %s', transport => {
     },
   ] as const;
 
-  for (const scenario of boundaries) {
-    it(
+  for (const [index, scenario] of boundaries.entries()) {
+    expiryCase(
       scenario.name,
-      expiryRun(1, async ({ authority, enqueue, record }) => {
+      async ({ fixture: { authority, enqueue, record } }) => {
+        const periodId = `boundary-${transport}-${index}`;
         const email = await import('@interdomestik/domain-communications/email');
         const { createExpiryDeliveryWorker } = await import('./index');
         const provider = stubAcceptedMail(transport);
@@ -157,8 +159,8 @@ describe.each(mailTransports)('expiry handoff via %s', transport => {
           render,
           monotonic: () => monotonic,
         });
-        await enqueue('boundary', recipientId, period.day);
-        const claim = await worker.claim(authority, 'boundary');
+        await enqueue(periodId, recipientId, period.day);
+        const claim = await worker.claim(authority, periodId);
         if (!claim.ok) throw new Error(claim.code);
         store = mark;
 
@@ -182,36 +184,33 @@ describe.each(mailTransports)('expiry handoff via %s', transport => {
             preparation.mockRestore();
           }
         });
-        try {
-          const result = await worker.dispatch(authority, claim.claim);
-          const sent = delta < 0;
-          expect(render).toHaveBeenCalledOnce();
-          expect(adapter).toHaveBeenCalledTimes(at === 'render' ? 0 : 1);
-          expect(setup).toHaveBeenCalledTimes(at === 'provider' ? 1 : 0);
-          expect(provider).toHaveBeenCalledTimes(sent ? 1 : 0);
-          expect(result).toEqual(sent ? { ok: true, state: 'sent' } : held);
-          const row = await record('boundary');
-          if (sent) {
-            expect(row).toMatchObject({ state: 'sent', authorization: null, code: null });
-          } else {
-            expect(row).toMatchObject({
-              state: 'claimed',
-              code: 'transport_deadline_elapsed',
-              authorization: { leaseToken: claim.claim.leaseToken, transportDeadline: deadline },
-            });
-          }
-        } finally {
-          adapter.mockReset();
+        const result = await worker.dispatch(authority, claim.claim);
+        const sent = delta < 0;
+        expect(render).toHaveBeenCalledOnce();
+        expect(adapter).toHaveBeenCalledTimes(at === 'render' ? 0 : 1);
+        expect(setup).toHaveBeenCalledTimes(at === 'provider' ? 1 : 0);
+        expect(provider).toHaveBeenCalledTimes(sent ? 1 : 0);
+        expect(result).toEqual(sent ? { ok: true, state: 'sent' } : held);
+        const row = await record(periodId);
+        if (sent) {
+          expect(row).toMatchObject({ state: 'sent', authorization: null, code: null });
+        } else {
+          expect(row).toMatchObject({
+            state: 'claimed',
+            code: 'transport_deadline_elapsed',
+            authorization: { leaseToken: claim.claim.leaseToken, transportDeadline: deadline },
+          });
         }
-      }),
+      },
       120_000
     );
   }
 
   for (const phase of ['lease expired before authorization', 'authorization reply lost'] as const) {
-    it(
+    expiryCase(
       phase,
-      expiryRun(1, async ({ authority, enqueue, record }) => {
+      async ({ fixture: { authority, enqueue, record } }) => {
+        const periodId = `${phase}-${transport}`;
         const transactions = await import('@interdomestik/database/tenant-authority-context');
         const { sendEmailOutcome } = await import('@interdomestik/domain-communications/email');
         const { createExpiryDeliveryWorker } = await import('./index');
@@ -228,10 +227,10 @@ describe.each(mailTransports)('expiry handoff via %s', transport => {
         adapter.mockClear();
         let store = winter.end - 700_000;
         fixtureClock.now = () => store;
-        await enqueue('interrupted', recipientId, winter.day);
-        const claim = await worker.claim(authority, 'interrupted');
+        await enqueue(periodId, recipientId, winter.day);
+        const claim = await worker.claim(authority, periodId);
         if (!claim.ok) throw new Error(claim.code);
-        const claimed = await record('interrupted');
+        const claimed = await record(periodId);
         const expired = phase === 'lease expired before authorization';
         const transaction = vi.mocked(transactions.withTenantAuthority);
         const real = transaction.getMockImplementation()!;
@@ -248,7 +247,7 @@ describe.each(mailTransports)('expiry handoff via %s', transport => {
         expect(render).not.toHaveBeenCalled();
         expect(adapter).not.toHaveBeenCalled();
         expect(provider).not.toHaveBeenCalled();
-        const row = await record('interrupted');
+        const row = await record(periodId);
         if (expired) {
           expect(row).toEqual(claimed);
         } else {
@@ -258,7 +257,7 @@ describe.each(mailTransports)('expiry handoff via %s', transport => {
             authorization: { leaseToken: claim.claim.leaseToken },
           });
         }
-      }),
+      },
       120_000
     );
   }
