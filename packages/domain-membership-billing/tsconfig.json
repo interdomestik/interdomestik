@@ -13,7 +13,12 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "declaration": true,
-    "declarationMap": true
+    "declarationMap": true,
+    "paths": {
+      "@interdomestik/domain-leads/payment": ["../domain-leads/src/payment.ts"],
+      "@interdomestik/domain-leads/cash-decision": ["../domain-leads/src/cash-decision.ts"],
+      "@interdomestik/domain-leads/convert": ["../domain-leads/src/convert.ts"]
+    }
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist"]

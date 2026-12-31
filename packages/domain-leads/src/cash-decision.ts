@@ -7,16 +7,13 @@ import {
   memberLeads as leads,
   user,
 } from '@interdomestik/database/schema';
-import {
-  readTenantAuthority,
-  type TenantAuthority,
-} from '@interdomestik/database/tenant-authority';
+import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import {
   enqueuePaymentNotice,
   type PaymentCopy,
 } from '@interdomestik/domain-communications/payment-notice';
-import { isStaffOrHigher } from '@interdomestik/shared-auth';
+import { lockLeadCashSaleInTx } from '@interdomestik/domain-membership-billing/payment-port/compose';
 import { and, eq, exists, inArray, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import {
@@ -28,6 +25,7 @@ import {
   type Decision,
 } from './cash-decision-state';
 import { assertLeadSalesOpen } from './sales-admission';
+import { cashOperator, requireCashOperatorAccess } from './cash-operator';
 import {
   cashMailIdentity,
   readCashMailOutcome,
@@ -49,20 +47,6 @@ function intentId(namespace: 'receipt' | 'inbox', tenant: string, id: string, ke
   return createHash('sha256')
     .update(JSON.stringify(['cash/v1', namespace, tenant, id, key]))
     .digest('hex');
-}
-
-function operator(authority: TenantAuthority) {
-  const { purpose, principal, tenantId, accessTenantId } = readTenantAuthority(authority);
-  if (
-    purpose !== 'session' ||
-    tenantId !== accessTenantId ||
-    !principal ||
-    !isStaffOrHigher(principal.role)
-  )
-    throw new CashDecisionError('FORBIDDEN');
-  const scoped = principal.role === 'staff' || principal.role === 'branch_manager';
-  if (scoped && !principal.branchId) throw new CashDecisionError('NOT_FOUND');
-  return { tenantId, actor: principal, branch: scoped ? principal.branchId : null };
 }
 
 async function lockCashRows(tx: TenantTransaction, tenantId: string, attemptId: string) {
@@ -141,15 +125,6 @@ async function matchingReceipt(
   return true;
 }
 
-function requireOperatorAccess(
-  branch: string | null | undefined,
-  actorId: string,
-  lead: { branchId: string; agentId: string }
-) {
-  if (branch && lead.branchId !== branch) throw new CashDecisionError('NOT_FOUND');
-  if (lead.agentId === actorId) throw new CashDecisionError('FORBIDDEN');
-}
-
 async function markLeadPaid(tx: TenantTransaction, tenantId: string, leadId: string) {
   const paid = await tx
     .update(leads)
@@ -171,14 +146,15 @@ export async function decideCash(
   copy: PaymentCopy,
   mailEnabled = true
 ) {
-  const { tenantId, actor, branch } = operator(authority);
+  const operator = cashOperator(authority);
+  const { tenantId, actor } = operator;
   const { attemptId, decision, observedVersion, note, key } = input;
   validateDecision(input);
   return withTenantAuthority(authority, async tx => {
     const sales =
       decision === 'approve' ? await salesAdmission(tx, tenantId, attemptId) : 'skipped';
     const { attempt, lead, versionToken } = await lockCashRows(tx, tenantId, attemptId);
-    requireOperatorAccess(branch, actor.userId, lead);
+    requireCashOperatorAccess(operator, lead);
     const receiptKey = key ?? (decision === 'reject' ? observedVersion : undefined);
     const id = receiptKey ? intentId('receipt', tenantId, attemptId, receiptKey) : nanoid();
     const mailIdentity = cashMailIdentity(tenantId, id, decision);
@@ -210,6 +186,7 @@ export async function decideCash(
       const mailOutcome = await readCashMailOutcome(tx, mailIdentity);
       return { ...outcome, ...current, ...settled, mailOutcome };
     }
+    if (decision === 'approve' && !(await lockLeadCashSaleInTx(tx, tenantId, attempt))) conflict();
     const target = { leadId: lead.id, agentId: lead.agentId, branchId: lead.branchId };
     if (key) await requireAgent(tx, tenantId, target);
     const status = states[decision];

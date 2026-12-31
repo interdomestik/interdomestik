@@ -1,4 +1,4 @@
-import { and, asc, eq, membershipPlans } from '@interdomestik/database';
+import { and, asc, eq, membershipPlans, type TenantTransaction } from '@interdomestik/database';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -28,15 +28,17 @@ export function createActiveAnnualMembershipState(now: Date): {
  * Resolves the canonical plan for a provider or tier identifier. Every lookup runs under the
  * caller's tenant authority and is scoped to its tenant.
  */
-export async function resolveCanonicalMembershipPlanState(params: {
-  authority: TenantAuthority;
-  planId: string;
-}): Promise<{
+export async function resolveCanonicalMembershipPlanState(
+  params: { authority: TenantAuthority; planId: string },
+  transaction?: TenantTransaction
+): Promise<{
   planId: string;
   planKey: string | null;
 }> {
   const { authority } = params;
   const { tenantId } = readTenantAuthority(authority);
+  const lookup = <T>(query: (tx: TenantTransaction) => Promise<T>) =>
+    transaction ? query(transaction) : withTenantAuthority(authority, query);
   const rawPlanId = params.planId.trim();
   if (!rawPlanId) {
     return {
@@ -48,7 +50,7 @@ export async function resolveCanonicalMembershipPlanState(params: {
     rawPlanId === 'standard' || rawPlanId === 'family' || rawPlanId === 'business'
       ? rawPlanId
       : null;
-  const [planById] = await withTenantAuthority(authority, tx =>
+  const [planById] = await lookup(tx =>
     tx
       .select({
         id: membershipPlans.id,
@@ -66,7 +68,7 @@ export async function resolveCanonicalMembershipPlanState(params: {
     };
   }
 
-  const [planByProviderId] = await withTenantAuthority(authority, tx =>
+  const [planByProviderId] = await lookup(tx =>
     tx
       .select({
         id: membershipPlans.id,
@@ -93,7 +95,7 @@ export async function resolveCanonicalMembershipPlanState(params: {
     };
   }
 
-  const [planByTier] = await withTenantAuthority(authority, tx =>
+  const [planByTier] = await lookup(tx =>
     tx
       .select({
         id: membershipPlans.id,

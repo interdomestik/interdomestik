@@ -257,6 +257,8 @@ PR-1b tests require the strict schemas to refuse injected `sold_by` in either sa
 - Restricted-role command and sale proofs run in Billing's `test:rls` lane. Database `test:rls` covers constraints and grants. The web action invocation covers wrapped authorization and audit receipts.
 - The billing lane uses `individual-sale-parties.test-support.ts` for tenant, actor and entity fixtures. `rate-verification-concurrency.test-support.ts` registers races and cross-table key reuse cases through the existing individual sales suite.
 - `listSaleOffers(authority, actor?)` uses the single-offer admission and quote rules. It lists active individual Basic and Standard offers in the session's home tenant, with the plan ID and tier. If pricing cannot be established for a saleable plan, it returns the same rate refusal as a single quote.
+- `lockLeadCashSaleInTx(tx, tenantId, attempt)` composes with the cash decision or conversion transaction after the lead and operator scope checks. It locks the individual cash sale with the attempt's sale ID, tenant, lead, amount in minor units and currency, and requires that the sale is live. Fresh lead fulfillment takes the plan and tier from that sale. Its subscription ID is `sub_sale_` plus the sale ID and resolves to the original price through the same-tenant sale. Prior-paid imports use their existing approval evidence and have no sale. Company and card sales remain open in 07.07.
+- `resolveCanonicalMembershipPlanState` can use the caller's existing tenant transaction. Historical lead fulfillment uses this form for its original plan lookup.
 
 ### Later slices
 

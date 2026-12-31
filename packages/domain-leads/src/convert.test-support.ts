@@ -5,7 +5,13 @@ const tableRefs = vi.hoisted(() => ({
     id: 'leadPaymentAttempts.id',
     tenantId: 'leadPaymentAttempts.tenantId',
   },
-  memberLeads: { table: 'memberLeads', id: 'memberLeads.id', tenantId: 'memberLeads.tenantId' },
+  memberLeads: {
+    table: 'memberLeads',
+    id: 'memberLeads.id',
+    tenantId: 'memberLeads.tenantId',
+    branchId: 'memberLeads.branchId',
+    agentId: 'memberLeads.agentId',
+  },
   membershipCards: { table: 'membershipCards' },
   subscriptions: { table: 'subscriptions' },
   user: { table: 'user' },
@@ -14,6 +20,7 @@ const tableRefs = vi.hoisted(() => ({
 
 const mocks = vi.hoisted(() => ({
   assertNewSalesOpen: vi.fn(),
+  lockLeadCashSaleInTx: vi.fn(),
   eq: vi.fn((left, right) => ({ left, right, op: 'eq' })),
   and: vi.fn((...clauses) => ({ clauses, op: 'and' })),
   asc: vi.fn(value => ({ op: 'asc', value })),
@@ -60,6 +67,10 @@ vi.mock('@interdomestik/database', () => ({
 
 vi.mock('@interdomestik/database/schema', () => tableRefs);
 
+vi.mock('@interdomestik/domain-membership-billing/payment-port/compose', () => ({
+  lockLeadCashSaleInTx: mocks.lockLeadCashSaleInTx,
+}));
+
 vi.mock('@interdomestik/database/pilot-switch', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database/pilot-switch')>()),
   assertNewSalesOpen: mocks.assertNewSalesOpen,
@@ -69,6 +80,18 @@ vi.mock('nanoid', () => ({
   nanoid: mocks.nanoid,
   customAlphabet: vi.fn(() => () => 'REFCODE01'),
 }));
+
+export const verifiedCashAdmission = { kind: 'verified_cash', attemptId: 'attempt-1' } as const;
+export const historicalCashAttempt = {
+  leadId: 'lead-1',
+  method: 'cash',
+  status: 'succeeded',
+  verifiedBy: 'verifier-1',
+  verifiedAt: new Date('2026-01-01T00:00:00Z'),
+  saleId: null,
+  amount: 100,
+  currency: 'EUR',
+};
 
 export type InsertRecord = {
   table: unknown;

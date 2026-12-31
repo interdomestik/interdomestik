@@ -8,6 +8,14 @@ export default defineConfig({
         __dirname,
         '../domain-leads/src/payment.ts'
       ),
+      '@interdomestik/domain-leads/cash-decision': path.resolve(
+        __dirname,
+        '../domain-leads/src/cash-decision.ts'
+      ),
+      '@interdomestik/domain-leads/convert': path.resolve(
+        __dirname,
+        '../domain-leads/src/convert.ts'
+      ),
       '@interdomestik/domain-referrals': path.resolve(__dirname, '../domain-referrals/src'),
     },
   },

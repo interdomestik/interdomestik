@@ -1,4 +1,10 @@
-import { createTransactionHarness, mocks, tableRefs } from './convert.test-support';
+import {
+  createTransactionHarness,
+  historicalCashAttempt,
+  mocks,
+  tableRefs,
+  verifiedCashAdmission,
+} from './convert.test-support';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueuedFrom } from '../../../scripts/tests/queued-select-mock';
@@ -9,7 +15,11 @@ import {
 } from './convert';
 
 // ACQ-2b1: one account per mailbox, whatever the letter case, and no account is ever attached.
-const authority = mintTestTenantAuthority('tenant-1');
+const authority = mintTestTenantAuthority('tenant-1', {
+  purpose: 'session',
+  userId: 'verifier-1',
+  role: 'tenant_admin',
+});
 const lead = {
   id: 'lead-1',
   tenantId: 'tenant-1',
@@ -47,7 +57,8 @@ describe('convertLeadToMember email identity', () => {
     vi.clearAllMocks();
     mocks.selectResults.length = 0;
     mocks.selectResults.push([], [], [{ id: 'tenant-standard-plan', tier: 'standard' }]);
-    mocks.lockedLead.splice(0, mocks.lockedLead.length, { status: 'paid', convertedUserId: null });
+    mocks.lockedLead.splice(0, mocks.lockedLead.length, { ...lead });
+    mocks.db.query.leadPaymentAttempts.findFirst.mockResolvedValue(historicalCashAttempt);
     mocks.db.select.mockImplementation(() => ({
       from: createQueuedFrom(vi.fn, mocks.selectResults, mocks.lockedLead),
     }));
@@ -62,7 +73,7 @@ describe('convertLeadToMember email identity', () => {
 
   it('writes the member unverified, with the email trimmed and lowercased', async () => {
     await expect(
-      convertLeadToMember(authority, { leadId: 'lead-1', admission: { kind: 'check' } })
+      convertLeadToMember(authority, { leadId: 'lead-1', admission: verifiedCashAdmission })
     ).resolves.toMatchObject({
       userId: 'usr_seed',
       email: 'arben.k@example.com',
@@ -79,7 +90,7 @@ describe('convertLeadToMember email identity', () => {
       failUserInsertWith(harness, uniqueViolation(constraint));
       const failure = await convertLeadToMember(authority, {
         leadId: 'lead-1',
-        admission: { kind: 'check' },
+        admission: verifiedCashAdmission,
       }).catch(e => e);
       expect(failure).toBeInstanceOf(MemberEmailConflictError);
       expect(isMemberEmailConflictError(failure)).toBe(true);
@@ -92,14 +103,14 @@ describe('convertLeadToMember email identity', () => {
     const error = uniqueViolation('membership_cards_card_number_unique');
     failUserInsertWith(harness, error);
     await expect(
-      convertLeadToMember(authority, { leadId: 'lead-1', admission: { kind: 'check' } })
+      convertLeadToMember(authority, { leadId: 'lead-1', admission: verifiedCashAdmission })
     ).rejects.toBe(error);
   });
 
   it('returns no result when a concurrent approval converted the lead first', async () => {
-    mocks.lockedLead.splice(0, 1, { status: 'converted', convertedUserId: 'usr_first' });
+    mocks.lockedLead.splice(0, 1, { ...lead, status: 'converted', convertedUserId: 'usr_first' });
     await expect(
-      convertLeadToMember(authority, { leadId: 'lead-1', admission: { kind: 'check' } })
+      convertLeadToMember(authority, { leadId: 'lead-1', admission: verifiedCashAdmission })
     ).resolves.toBeNull();
     expect(harness.insertRecords).toEqual([]);
     expect(mocks.issueTenantMemberNumber).not.toHaveBeenCalled();
