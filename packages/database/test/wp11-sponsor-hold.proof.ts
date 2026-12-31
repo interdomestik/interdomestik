@@ -113,10 +113,11 @@ async function proveAttemptsMutations(owner: Sql, admin: Sql, scope: Scope) {
     migration.slice(0, index) + migration.slice(index + arm.length);
   const withoutHold = withoutArmAt(migration.indexOf(arm));
   const withoutPolicy = withoutArmAt(migration.lastIndexOf(arm));
-  for (const [kind, code] of [
+  const mutations = [
     ['activation', 'email_suppressed'],
     ['renewal_notice', 'entry_revoked'],
-  ] as const) {
+  ] as const;
+  await serial(mutations, async ([kind, code]) => {
     const id = caseId(scope.tenant, kind, 'mutation');
     await seedCase(admin, scope, kind, ['mutation', 'skipped', 2, null, at, code, true]);
     await assert.rejects(
@@ -139,7 +140,7 @@ async function proveAttemptsMutations(owner: Sql, admin: Sql, scope: Scope) {
       /sponsor hold count mismatch/u
     );
     await admin`delete from sponsor_mail_outbox where id = ${id}`;
-  }
+  });
 }
 
 const readRows = (sql: Sql | TransactionSql) => sql<
