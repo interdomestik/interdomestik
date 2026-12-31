@@ -55,3 +55,10 @@ test('seed failures omit absent or malformed driver codes and ordinary error cod
     assert.deepEqual(captureFailure(cause), ['SEED_FAILED stage=seed']);
   }
 });
+
+test('seed failures print only the code value that was checked', () => {
+  let reads = 0;
+  const cause = Object.assign(new Error(marker), { name: 'PostgresError', severity: 'ERROR' });
+  Object.defineProperty(cause, 'code', { get: () => (reads++ === 0 ? '23503' : marker) });
+  assert.deepEqual(captureFailure(cause), ['SEED_FAILED stage=seed sqlstate=23503']);
+});

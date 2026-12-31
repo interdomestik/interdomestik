@@ -53,10 +53,11 @@ export function seedDatabaseDiagnostic(error: unknown): string {
       error.name === 'PostgresError' &&
       'severity' in error &&
       typeof error.severity === 'string' &&
-      'code' in error &&
-      isSqlState(error.code)
+      'code' in error
     ) {
-      return ` sqlstate=${error.code}`;
+      // Read once: only the value that was checked may be printed.
+      const { code } = error;
+      if (isSqlState(code)) return ` sqlstate=${code}`;
     }
     error = 'cause' in error ? error.cause : undefined;
   }
