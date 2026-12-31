@@ -92,20 +92,20 @@ export const RESOLVER_BASELINE = deepFreeze({
 
 export const RESOLVER_SUCCESSOR = deepFreeze({
   before: RESOLVER_BASELINE,
-  id: 'ws-8-23-2',
+  id: 'ws-8-23-4',
   after: {
-    state: 'sha256:1b9eedbd9573967e6942acc73f4d9eb15fc973f5cdd99c86cadf1bc58fae1461',
+    state: 'sha256:7a87d52158d064a37e53c02f945debc9393d5b8b480c3cdbd36a56b6d338fbc6',
     bundler: RESOLVER_BASELINE.bundler,
   },
   files: [
     {
       path: 'pnpm-workspace.yaml',
       before: 'sha256:5bfb021a65bf0c388b8e2cb20cf77febb836cea2fcca9ed70c11faa687868c82',
-      after: 'sha256:1a50ecee7974c79712eae551ef18b16af34182646e13a1b5ab0ffee5c8a1fe3e',
+      after: 'sha256:aa12c374083820101914fd30f654f7558180dc40f7e05f7cfa67b1b0c1dd5ada',
     },
   ],
   lock: {
     before: 'sha256:4a2cdec75c9fc05af010d5813877b28ae5a31a80dcf2c387e76de32eb8924f2b',
-    after: 'sha256:d28e35282e5a8bdb2626ee690645651a7af823006d3d6c19d35fa49f7c049de5',
+    after: 'sha256:39a71d6829eaac90ed84d3e694900371e076faad68c963a7e2070bbdb7b8c1ed',
   },
 });

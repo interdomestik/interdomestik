@@ -31,14 +31,15 @@ const beforeWsFix = 'b87f7d2c2945c6b83c2f434019d9279a6986e5a5';
 const beforeNodemailerUpdate = 'f24778833c5b38acbc1429e299e7b86a7f2b28eb';
 const beforeGlobUpdate = 'f56d8682079ddc5ce1f17cb9234c915202e39d59';
 const beforeDomPurifyUpdate = 'bb2b02e144ff4e76f6d16981d7a6c5ad68aacd1e';
-const beforeWs8232 = 'a7b02f0c5c326b1cbf60df298b6350b7087fc502';
+const beforeWs8234 = 'a7b02f0c5c326b1cbf60df298b6350b7087fc502';
+const ws8232 = 'd95cbc0a54dfe43f364b025378997d2be5ff26b6';
 const pair = Object.keys(RESOLVER_SNAPSHOT.files);
 const current = new Map(pair.map(file => [file, fs.readFileSync(path.join(rootDir, file))]));
 const readPair = ref =>
   new Map(pair.map(file => [file, runGit(['-C', rootDir, 'show', `${ref}:${file}`])]));
 const formerWsPair = readPair(beforeWsFix);
 const formerGlobPair = readPair(beforeGlobUpdate);
-const formerWs8232Pair = readPair(beforeWs8232);
+const beforeWs8234Pair = readPair(beforeWs8234);
 const previous = readPair(ADOPTION.commit);
 const formerlyAccepted = readPair(predecessor);
 function fixture(t, contents = current) {
@@ -66,7 +67,7 @@ function assertHistoricalPairRejected(t, before, workspaceMismatch = 'size misma
   }
 }
 
-test('production snapshot admits exactly the new pair without replacing historical adoption', t => {
+test('production snapshot admits exactly the ws 8.23.4 pair without replacing historical adoption', t => {
   const root = fixture(t);
   const accepted = verifyCurrentResolverSnapshot(root, ADOPTION);
   assert.deepEqual([...accepted.keys()], pair);
@@ -190,8 +191,12 @@ test('the pairs before the Glob and DOMPurify updates and their mixed states are
   assertHistoricalPairRejected(t, readPair(beforeDomPurifyUpdate));
 });
 
-test('the pair before ws 8.23.2 and both mixed states are rejected by digest', t => {
-  assertHistoricalPairRejected(t, formerWs8232Pair, 'digest mismatch');
+test('the main pair before ws 8.23.4 and both mixed states are rejected by digest', t => {
+  assertHistoricalPairRejected(t, beforeWs8234Pair, 'digest mismatch');
+});
+
+test('the ws 8.23.2 pair and both mixed states are rejected by digest', t => {
+  assertHistoricalPairRejected(t, readPair(ws8232), 'digest mismatch');
 });
 
 for (const [transition, ref, expectedLockSha256] of [
@@ -224,7 +229,7 @@ for (const [transition, ref, expectedLockSha256] of [
   test(`${transition} transition rejects the former lock and retains the identical workspace`, t => {
     const [workspace, lock] = pair;
     const before = readPair(ref);
-    assert.deepEqual(before.get(workspace), formerWs8232Pair.get(workspace));
+    assert.deepEqual(before.get(workspace), beforeWs8234Pair.get(workspace));
     assert.equal(createHash('sha256').update(before.get(lock)).digest('hex'), expectedLockSha256);
     assert.notDeepEqual(before.get(lock), current.get(lock));
 
