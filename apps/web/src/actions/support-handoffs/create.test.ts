@@ -1,7 +1,12 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ admit: vi.fn(), authorize: vi.fn(), create: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  admit: vi.fn(),
+  authorize: vi.fn(),
+  create: vi.fn(),
+  write: vi.fn(),
+}));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('@/lib/privacy/require-member-acceptance', () => ({
@@ -13,6 +18,7 @@ vi.mock('@/lib/privacy/require-member-acceptance', () => ({
       return admission.ok ? handler(admission.authorized, ...args) : admission.answer;
     },
 }));
+vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.write }));
 vi.mock('./create.core', () => ({ createMemberSupportHandoffCore: mocks.create }));
 
 import { createMemberSupportHandoff, type MemberSupportHandoffInput } from './create';
@@ -35,6 +41,7 @@ describe('createMemberSupportHandoff', () => {
     vi.resetAllMocks();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     mocks.authorize.mockResolvedValue({ authority, session });
+    mocks.write.mockResolvedValue({ ok: true });
     mocks.admit.mockResolvedValue({ ok: true, authorized: { authority, session } });
     mocks.create.mockResolvedValue({ success: true, data: { id: 'handoff-1' } });
   });
@@ -71,6 +78,49 @@ describe('createMemberSupportHandoff', () => {
       success: false,
       code,
     });
+  });
+
+  it('records a rejected case under the caller with the same validation answer', async () => {
+    const error = 'Claim not found or access denied';
+    mocks.create.mockResolvedValueOnce({ success: false, error, targetRefused: true });
+
+    await expect(
+      createMemberSupportHandoff({ ...input, claimId: 'foreign-case' })
+    ).resolves.toEqual({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      error,
+    });
+    expect(mocks.write).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        authority,
+        entityId: 'supportHandoffs.createOwn',
+        metadata: {
+          basis: 'self',
+          code: 'NOT_FOUND',
+          subject: { type: 'claim', id: 'foreign-case' },
+        },
+      })
+    );
+  });
+
+  it('does not record an ordinary validation failure on a message with a case', async () => {
+    const error = 'Message must include enough detail';
+    mocks.create.mockResolvedValueOnce({ success: false, error });
+    await expect(
+      createMemberSupportHandoff({ ...input, claimId: 'case-1', message: 'bad' })
+    ).resolves.toEqual({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      error,
+    });
+    const { subject: _missing, ...missingSubject } = input;
+    await expect(
+      createMemberSupportHandoff(missingSubject as MemberSupportHandoffInput)
+    ).resolves.toMatchObject({
+      code: 'VALIDATION_ERROR',
+    });
+    expect(mocks.write).not.toHaveBeenCalled();
   });
 
   it('keeps a fault of the server apart from a refusal', async () => {

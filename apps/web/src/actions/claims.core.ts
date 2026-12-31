@@ -1,6 +1,6 @@
 'use server';
 
-import { runAuthenticatedAction } from '@/lib/safe-action';
+import { markTargetRefused, runAuthenticatedAction } from '@/lib/safe-action';
 import { memberGuarded } from '@/lib/privacy/require-member-acceptance';
 
 import type { ClaimStartHandoffContext } from '@interdomestik/domain-claims/claims/types';
@@ -71,17 +71,30 @@ const guardedSubmitClaim = memberGuarded(
 
 const guardedUpdateDraftClaim = memberGuarded(
   async ({ session, authority }, claimId: string, data: CreateClaimValues) => {
-    return runAuthenticatedAction(async ({ requestHeaders }) => {
-      const limit = await enforceRateLimitForAction({
-        name: 'action:update-draft',
-        limit: 50,
-        windowSeconds: 600,
-        headers: requestHeaders,
-        productionSensitive: true,
-      });
-      if (limit.limited) return { success: false, error: 'Too many requests' };
-      return updateDraftClaimCore({ session, authority, requestHeaders, claimId, data });
-    });
+    return runAuthenticatedAction(
+      async ({ requestHeaders }) => {
+        const limit = await enforceRateLimitForAction({
+          name: 'action:update-draft',
+          limit: 50,
+          windowSeconds: 600,
+          headers: requestHeaders,
+          productionSensitive: true,
+        });
+        if (limit.limited) return { success: false, error: 'Too many requests' };
+        const result = await updateDraftClaimCore({
+          session,
+          authority,
+          requestHeaders,
+          claimId,
+          data,
+        });
+        if (!result.success && result.targetRefused) {
+          return markTargetRefused({ success: false, error: result.error });
+        }
+        return result;
+      },
+      { name: 'claims.updateDraft', target: { type: 'claim', from: 'claimId' }, input: { claimId } }
+    );
   }
 );
 

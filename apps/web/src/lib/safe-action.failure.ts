@@ -1,8 +1,21 @@
+import { ACCESSOR, ownValue } from './safe-action.check-def';
 import { isRefusalCode, type ActionError, type RefusalCode } from './safe-action.types';
 
 // A failure is recognised by this module-private brand, never by its shape: a plain object with
 // `success: false` returned by a handler is data (DUP-02), not a failure.
 const FAILURE_BRAND: unique symbol = Symbol('safe-action.failure');
+
+const refusedTargets = new WeakSet<object>();
+
+/** Identify a denied target without adding a property to either result shape. */
+export function markTargetRefused<T extends { error: string }>(failure: T): T {
+  refusedTargets.add(failure);
+  return failure;
+}
+
+export function isTargetRefused(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && refusedTargets.has(value);
+}
 
 export type ActionFailureOptions = {
   issues?: Record<string, string>;
@@ -40,6 +53,18 @@ const MESSAGE_ENTRIES = [
 export const FAILURE_CODES = Object.freeze(MESSAGE_ENTRIES.map(([code]) => code));
 export type FailureCode = (typeof FAILURE_CODES)[number] | RefusalCode;
 
+export function refusalCodeFor(
+  code: unknown,
+  outcome: unknown,
+  counted: boolean,
+  mandatory = false
+): FailureCode | undefined {
+  if (isRefusalCode(code)) return code;
+  if (counted && (code === 'NOT_FOUND' || isTargetRefused(outcome))) return 'NOT_FOUND';
+  if (mandatory) return FAILURE_CODES.find(key => key === code) ?? 'INTERNAL_SERVER_ERROR';
+  return undefined;
+}
+
 const DEFAULT_MESSAGES: Readonly<Record<string, string>> = Object.freeze(
   Object.fromEntries(MESSAGE_ENTRIES)
 );
@@ -74,6 +99,19 @@ export function isActionFailure(value: unknown): value is ActionFailure {
     value !== null &&
     (value as Record<symbol, unknown>)[FAILURE_BRAND] === true
   );
+}
+
+export function copyFailure(outcome: unknown, code: string, error: string): ActionFailure {
+  const options: ActionFailure = Object.assign(Object.create(null), {
+    code,
+    error,
+    [FAILURE_BRAND]: true,
+  });
+  for (const key of ['conceal', 'issues', 'retryAfter'] as const) {
+    const value = ownValue(outcome, key);
+    if (value !== undefined && value !== ACCESSOR) Object.assign(options, { [key]: value });
+  }
+  return options;
 }
 
 /** The answer the caller sees; a concealed refusal answers as NOT_FOUND. */

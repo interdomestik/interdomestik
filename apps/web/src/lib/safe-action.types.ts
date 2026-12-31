@@ -70,7 +70,9 @@ export function isRefusalCode(code: unknown): code is RefusalCode {
 /** Subjects whose refusals count toward trigger (a) of DIRECTION 6.4. */
 export const COUNTED_SUBJECT_TYPES = Object.freeze(['claim', 'document', 'share_pack'] as const);
 
-export function isCountedSubjectType(type: unknown): boolean {
+type CountedSubjectType = (typeof COUNTED_SUBJECT_TYPES)[number];
+
+export function isCountedSubjectType(type: unknown): type is CountedSubjectType {
   return (COUNTED_SUBJECT_TYPES as readonly unknown[]).includes(type);
 }
 
@@ -87,6 +89,8 @@ export type SubjectType = (typeof SUBJECT_TYPES)[number];
 /** What the refusal record names as the target; read from the raw input, never parsed. */
 export type ActionSubject =
   { type: SubjectType; from: string } | { type: 'self' } | { type: 'none' };
+
+export type RefusalTarget = { type: CountedSubjectType; from: string; optional?: true };
 
 export type RecordedSubject =
   | { type: SubjectType; id: string }

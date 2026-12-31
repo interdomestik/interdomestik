@@ -18,7 +18,7 @@ export async function createMemberSupportHandoffCore(
     session: SupportHandoffSession | null;
   },
   deps: SupportHandoffDeps = {}
-): Promise<SupportHandoffActionResult<{ id: string }>> {
+): Promise<SupportHandoffActionResult<{ id: string }> & { targetRefused?: true }> {
   const { authority } = params;
   if (
     !authority ||
@@ -48,7 +48,12 @@ export async function createMemberSupportHandoffCore(
   });
 
   if (!persisted.success) {
-    return { success: false, error: persisted.error, code: persisted.code };
+    return {
+      success: false,
+      error: persisted.error,
+      code: persisted.code,
+      ...('targetRefused' in persisted ? { targetRefused: persisted.targetRefused } : {}),
+    };
   }
   // The first sending has written the message and its audit record.
   if (persisted.replayed) return { success: true, data: { id: handoffId } };

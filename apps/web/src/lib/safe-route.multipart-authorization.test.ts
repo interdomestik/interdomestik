@@ -219,6 +219,10 @@ it.each(['preflight', 'validation', 'handler'])(
       '[SafeRoute] mandatory refusal audit unavailable',
       {
         operation: 'fixtures.multipart',
+        code: { preflight: 'NOT_FOUND', validation: 'VALIDATION_ERROR', handler: 'CONFLICT' }[
+          stage
+        ],
+        errorName: 'Error',
         correlationId: expect.any(String),
       }
     );

@@ -26,7 +26,7 @@ type UpdateDraftClaimCode = ClaimValidationError['code'] | 'CONFLICT';
 
 export type UpdateDraftClaimResult =
   | { success: true; error?: undefined; code?: undefined }
-  | { success: false; error: string; code?: UpdateDraftClaimCode };
+  | { success: false; error: string; code?: UpdateDraftClaimCode; targetRefused?: true };
 
 const DRAFT_CONFLICT: UpdateDraftClaimResult = {
   success: false,
@@ -81,11 +81,11 @@ export async function updateDraftClaimCore(
   );
 
   if (!claim) {
-    return { success: false, error: 'Claim not found' };
+    return { success: false, error: 'Claim not found', targetRefused: true };
   }
 
   if (claim.userId !== session.user.id) {
-    return { success: false, error: 'Access denied' };
+    return { success: false, error: 'Access denied', targetRefused: true };
   }
 
   if (claimStatusFromLifecycleFields(claim) !== 'draft') {

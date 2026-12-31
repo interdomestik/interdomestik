@@ -11,26 +11,25 @@ import {
 import { denseArray, isOwnReadable, ownValue } from './safe-action.check-def';
 import { buildInputGuard } from './safe-action.guard';
 import { assertPristineObjectPrototype } from './safe-action.recheck';
-import { isActionFailure, type ActionFailure } from './safe-action.failure';
-import { recordRefusal, type RefusalActor } from './safe-action.refusal';
+import type { ActionFailure } from './safe-action.failure';
+import type { RefusalActor } from './safe-action.refusal';
 import { ActionDefinitionError } from './safe-action.schema';
 import {
-  isRefusalCode,
+  isCountedSubjectType,
   SUBJECT_TYPES,
   type ActionBasis,
-  type ActionError,
   type ActionResult,
   type ActionSubject,
-  type ActionSuccess,
   type CtxFor,
   type PortalRole,
   type ProtectedActionContext,
+  type RefusalTarget,
   type SubjectType,
 } from './safe-action.types';
 import { readUpload, type UploadBound } from './safe-action.upload';
 
 export { actionNormalizers } from './safe-action.normalizers';
-export { actionFailure, isActionFailure } from './safe-action.failure';
+export { actionFailure, isActionFailure, markTargetRefused } from './safe-action.failure';
 export type { ActionFailure, ActionFailureOptions } from './safe-action.failure';
 export { ActionDefinitionError } from './safe-action.schema';
 export { REFUSAL_CODES, SUBJECT_TYPES } from './safe-action.types';
@@ -54,6 +53,7 @@ export type ActionDefinition<B extends ActionBasis, S extends z.ZodType, T> = {
   basis: B;
   input: S;
   subject: ActionSubject;
+  refusalTarget?: RefusalTarget;
   /** Form actions only: refuse a larger file from its metadata, before any byte is copied. */
   upload?: UploadBound;
   /** Read the session without renewing it, for an action whose replay may write nothing. */
@@ -108,6 +108,21 @@ function readSubject(name: string, value: unknown): ActionSubject {
   throw new ActionDefinitionError(name, SUBJECT_SHAPE);
 }
 
+function readRefusalTarget(name: string, value: unknown): RefusalTarget | undefined {
+  if (value === undefined) return undefined;
+  const type = ownValue(value, 'type');
+  const from = ownValue(value, 'from');
+  const optional = ownValue(value, 'optional');
+  if (
+    isCountedSubjectType(type) &&
+    typeof from === 'string' &&
+    (optional === undefined || optional === true)
+  ) {
+    return Object.freeze({ type, from, ...(optional === true ? { optional } : {}) });
+  }
+  throw new ActionDefinitionError(name, 'invalid refusalTarget');
+}
+
 // Reads each field of a definition once, validates what it read and returns a frozen definition
 // built from those values only; the action never reads the caller's objects again (B23).
 function readDefinition(definition: AnyDefinition, form: boolean) {
@@ -117,6 +132,11 @@ function readDefinition(definition: AnyDefinition, form: boolean) {
   if (!name || name === 'legacy') throw new ActionDefinitionError('<invalid>', 'invalid name');
   const basis = readBasis(name, ownValue(definition, 'basis'));
   const subject = readSubject(name, ownValue(definition, 'subject'));
+  const refusalTarget = readRefusalTarget(name, ownValue(definition, 'refusalTarget'));
+  if (refusalTarget && 'from' in subject) {
+    throw new ActionDefinitionError(name, 'refusalTarget needs a self or none subject');
+  }
+  const subjectFrom = refusalTarget?.from ?? ('from' in subject ? subject.from : null);
   const handler = ownValue(definition, 'handler');
   if (typeof handler !== 'function' || !isOwnReadable(handler)) {
     throw new ActionDefinitionError(name, 'handler missing');
@@ -131,7 +151,7 @@ function readDefinition(definition: AnyDefinition, form: boolean) {
       operation: name,
       basisKind: basis.kind,
       form,
-      subjectFrom: 'from' in subject ? [subject.from] : null,
+      subjectFrom: subjectFrom === null ? null : [subjectFrom],
     },
     readUpload(name, ownValue(definition, 'upload'))
   );
@@ -140,6 +160,7 @@ function readDefinition(definition: AnyDefinition, form: boolean) {
     basis,
     guard,
     subject,
+    refusalTarget,
     readOnlySession: readOnlySession === true,
     handler,
   });
@@ -165,55 +186,42 @@ export function defineFormAction<const B extends ActionBasis, S extends z.ZodTyp
 
 const LEGACY: Operation = { name: 'legacy', basis: { kind: 'legacy' }, subject: null, form: false };
 
-function isPassThrough(data: unknown): data is ActionSuccess<unknown> | ActionError {
-  return !!data && typeof data === 'object' && ('success' in data || 'error' in data);
-}
+type LegacyRefusalTarget = {
+  name: string;
+  target: RefusalTarget;
+  input: unknown;
+};
 
 /**
  * Legacy: build new actions with `defineAction` / `defineFormAction` (R-05). Kept for the unmigrated
- * actions, which CHK-04's baseline records; it shares authentication, the classifier and the refusal
- * record (operation `legacy`, subject unknown) and keeps its duck-typed pass-through of results.
+ * actions, which CHK-04's baseline records. It shares the refusal finalizer and keeps its
+ * duck-typed pass-through of results.
  */
 export async function runAuthenticatedAction<T>(
-  handler: (ctx: ProtectedActionContext) => Promise<T>
+  handler: (ctx: ProtectedActionContext) => Promise<T>,
+  refusal?: LegacyRefusalTarget
 ): ActionResult<T> {
   assertPristineObjectPrototype();
+  if (refusal && !OPERATION_NAME.test(refusal.name)) {
+    throw new ActionDefinitionError('<invalid>', 'invalid name');
+  }
+  const op: Operation = refusal
+    ? {
+        ...LEGACY,
+        name: refusal.name,
+        refusalTarget: readRefusalTarget(refusal.name, refusal.target),
+      }
+    : LEGACY;
   let actor: RefusalActor | null = null;
   let outcome: T | ActionFailure;
   try {
     const auth = await authenticate();
     assertPristineObjectPrototype();
     actor = auth.actor;
-    if (auth.kind === 'refused') {
-      outcome = auth.failure;
-    } else {
-      const data = await handler(auth.ctx);
-      assertPristineObjectPrototype();
-      // A branded failure takes the one finalize path (recorded once, concealment applied).
-      if (isActionFailure(data)) {
-        outcome = data;
-      } else if (isPassThrough(data)) {
-        if (data.success !== true && isRefusalCode(data.code)) {
-          const refusal = {
-            __proto__: null,
-            operation: LEGACY.name,
-            basis: LEGACY.basis.kind,
-            code: data.code,
-            subject: { type: 'unknown' },
-          } as const;
-          await recordRefusal(refusal, actor);
-          assertPristineObjectPrototype();
-        }
-        assertPristineObjectPrototype();
-        return data as ActionSuccess<T> | ActionError;
-      } else {
-        outcome = data;
-      }
-    }
+    outcome = auth.kind === 'refused' ? auth.failure : await handler(auth.ctx);
+    assertPristineObjectPrototype();
   } catch (error) {
-    outcome = failureOfThrown(error, LEGACY.name);
+    outcome = failureOfThrown(error, op.name);
   }
-  const result = await finalize<T>(LEGACY, undefined, outcome, actor);
-  assertPristineObjectPrototype();
-  return result;
+  return finalize<T>(op, refusal?.input, outcome, actor);
 }

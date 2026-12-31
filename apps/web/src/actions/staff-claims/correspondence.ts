@@ -17,7 +17,7 @@ import {
   receivedPickerInput,
 } from '@interdomestik/domain-claims/claims/received-document-picker';
 import { ROLES } from '@interdomestik/shared-auth';
-import { withoutParameters } from './register-failure';
+import { registerActionFailure, withoutParameters } from './register-failure';
 
 export const recordOutboundCorrespondence = defineAction({
   name: 'staffClaims.recordOutboundCorrespondence',
@@ -30,10 +30,7 @@ export const recordOutboundCorrespondence = defineAction({
       'correspondence insert'
     );
     if (result.ok) return { correspondenceId: result.correspondenceId };
-    if (result.code === 'forbidden') {
-      return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-    }
-    return actionFailure(result.code);
+    return registerActionFailure(result.code);
   },
 });
 
@@ -57,10 +54,7 @@ export const recordInboundCorrespondence = defineAction({
       'correspondence insert'
     );
     if (result.ok) return { correspondenceId: result.correspondenceId };
-    if (result.code === 'forbidden') {
-      return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-    }
-    return actionFailure(result.code);
+    return registerActionFailure(result.code);
   },
 });
 
@@ -75,10 +69,7 @@ export const setCorrespondenceFollowUp = defineAction({
       'correspondence follow-up'
     );
     if (result.ok) return { correspondenceId: result.correspondenceId };
-    if (result.code === 'forbidden') {
-      return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-    }
-    return actionFailure(result.code);
+    return registerActionFailure(result.code);
   },
 });
 

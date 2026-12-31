@@ -1,6 +1,6 @@
 'use server';
 
-import { actionFailure, defineAction } from '@/lib/safe-action';
+import { defineAction } from '@/lib/safe-action';
 import {
   recordCaseAuthority as recordAuthority,
   recordCaseAuthorityInputSchema,
@@ -12,7 +12,7 @@ import {
   updateGreenCardCaseFieldsInputSchema,
 } from '@interdomestik/domain-claims/claims/green-card-case-fields';
 import { ROLES } from '@interdomestik/shared-auth';
-import { withoutParameters } from './register-failure';
+import { registerActionFailure, withoutParameters } from './register-failure';
 
 export const recordCaseAuthority = defineAction({
   name: 'staffClaims.recordCaseAuthority',
@@ -25,10 +25,7 @@ export const recordCaseAuthority = defineAction({
       'case authority write'
     );
     if (result.ok) return { authorityId: result.authorityId };
-    if (result.code === 'forbidden') {
-      return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-    }
-    return actionFailure(result.code);
+    return registerActionFailure(result.code);
   },
 });
 
@@ -43,10 +40,7 @@ export const revokeCaseAuthority = defineAction({
       'case authority write'
     );
     if (result.ok) return { authorityId: result.authorityId };
-    if (result.code === 'forbidden') {
-      return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-    }
-    return actionFailure(result.code);
+    return registerActionFailure(result.code);
   },
 });
 
@@ -61,9 +55,6 @@ export const updateGreenCardCaseFields = defineAction({
       'case fields write'
     );
     if (result.ok) return result.fields;
-    if (result.code === 'forbidden') {
-      return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-    }
-    return actionFailure(result.code);
+    return registerActionFailure(result.code);
   },
 });

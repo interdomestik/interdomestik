@@ -1,3 +1,4 @@
+import { actionFailure, markTargetRefused } from '@/lib/safe-action';
 import { unstable_rethrow } from 'next/navigation';
 
 const SQLSTATE = /^[0-9A-Z]{5}$/;
@@ -29,4 +30,10 @@ export async function withoutParameters<T>(work: Promise<T>, operation: string):
   } catch (error) {
     throw parameterFreeFailure(error, operation);
   }
+}
+
+export function registerActionFailure(code: string) {
+  if (code === 'forbidden') return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
+  const failure = actionFailure(code);
+  return code === 'document_invalid' ? markTargetRefused(failure) : failure;
 }

@@ -9,11 +9,12 @@ import { headers as nextHeaders } from 'next/headers';
 import type { z } from 'zod';
 
 import { assertSessionContext, checkBasis } from './safe-action.basis';
-import { ACCESSOR, isOwnReadable, ownValue } from './safe-action.check-def';
+import { isOwnReadable, ownValue } from './safe-action.check-def';
 import { classifyThrown } from './safe-action.classify';
 import {
   actionFailure,
-  FAILURE_CODES,
+  copyFailure,
+  refusalCodeFor,
   toActionError,
   type ActionFailure,
 } from './safe-action.failure';
@@ -23,16 +24,21 @@ import {
   checkControlFlow,
   internalDefect,
 } from './safe-action.recheck';
-import { extractSubject, recordRefusal, type RefusalActor } from './safe-action.refusal';
+import {
+  extractSubject,
+  recordRefusal,
+  targetSubject,
+  type RefusalActor,
+} from './safe-action.refusal';
 import {
   isCountedSubjectType,
-  isRefusalCode,
   type ActionBasis,
   type ActionError,
   type ActionSubject,
   type ActionSuccess,
   type ProtectedActionContext,
   type RecordedSubject,
+  type RefusalTarget,
 } from './safe-action.types';
 
 type Authenticated =
@@ -102,6 +108,7 @@ export type Operation = {
   basis: ActionBasis | { kind: 'legacy' | 'officeOrSelf' };
   mandatoryRefusal?: boolean;
   subject: ActionSubject | null;
+  refusalTarget?: RefusalTarget;
   form: boolean;
 };
 // Read the private brand from a canonical failure so accessors and inherited brands can be rejected.
@@ -118,49 +125,57 @@ function failureState(outcome: unknown): 'data' | 'failure' | 'defect' {
   return 'data';
 }
 
-// "Not found" on a case or a document is also the answer for one that is not the caller's, so it is
-// recorded like a refusal (trigger (a) of DIRECTION 6.4). The caller's answer does not change.
-function isUnseenCase({ subject }: Operation, code: string): boolean {
-  return code === 'NOT_FOUND' && isCountedSubjectType(subject?.type);
-}
-
 function refusalForAudit(
   op: Operation,
   raw: unknown,
   outcome: unknown,
-  code: string,
+  code: unknown,
   actor: RefusalActor | null,
   snapshotted: boolean
 ) {
-  const reason = ownValue(outcome, 'reason');
-  const refusalCode = isRefusalCode(code) ? code : FAILURE_CODES.find(key => key === code);
-  if (!op.mandatoryRefusal && !isRefusalCode(code) && !isUnseenCase(op, code)) return null;
-  const subject =
-    actor && op.subject
-      ? extractSubject(op.subject, raw, { form: op.form, actorId: actor.actorId, snapshotted })
-      : ({ type: op.subject?.type ?? 'unknown' } as RecordedSubject);
+  const options = { form: op.form, actorId: actor?.actorId ?? null, snapshotted };
+  const target = targetSubject(op.refusalTarget, raw, options);
+  const subject = target ?? op.subject;
+  const counted = isCountedSubjectType(subject?.type);
+  const refusalCode = refusalCodeFor(code, outcome, counted, op.mandatoryRefusal);
+  if (!refusalCode) return null;
+  const recorded =
+    actor && subject
+      ? extractSubject(subject, raw, options)
+      : ({ type: subject?.type ?? 'unknown' } as RecordedSubject);
+  const reason = ownValue(outcome, failureBrand) === true ? ownValue(outcome, 'reason') : undefined;
   assertPristineObjectPrototype();
   return {
     __proto__: null,
     operation: op.name,
     basis: op.basis.kind,
-    code: refusalCode ?? 'INTERNAL_SERVER_ERROR',
-    subject,
+    code: refusalCode,
+    subject: recorded,
     ...(reason === 'cross_tenant' ? ({ reason } as const) : {}),
   } as const;
 }
 
-function copyFailure(outcome: unknown, code: string, error: string): ActionFailure {
-  const options: ActionFailure = Object.assign(Object.create(null), {
-    code,
-    error,
-    [failureBrand]: true,
-  });
-  for (const key of ['conceal', 'issues', 'retryAfter'] as const) {
-    const value = ownValue(outcome, key);
-    if (value !== undefined && value !== ACCESSOR) Object.assign(options, { [key]: value });
+function isLegacyResult<T>(op: Operation, value: unknown): value is ActionSuccess<T> | ActionError {
+  return (
+    op.basis.kind === 'legacy' &&
+    !!value &&
+    typeof value === 'object' &&
+    ('success' in value || 'error' in value)
+  );
+}
+
+async function finalizeLegacyResult<T>(
+  op: Operation,
+  raw: unknown,
+  result: ActionSuccess<T> | ActionError,
+  actor: RefusalActor | null
+) {
+  if (result.success !== true) {
+    const refusal = refusalForAudit(op, raw, result, ownValue(result, 'code'), actor, false);
+    if (refusal) await recordRefusal(refusal, actor);
   }
-  return options;
+  assertPristineObjectPrototype();
+  return result;
 }
 
 export async function finalize<T>(
@@ -173,6 +188,7 @@ export async function finalize<T>(
   assertPristineObjectPrototype();
   const state = failureState(outcome);
   if (state === 'data') {
+    if (isLegacyResult<T>(op, outcome)) return finalizeLegacyResult(op, raw, outcome, actor);
     const result: ActionSuccess<T> =
       outcome === undefined ? { success: true } : { success: true, data: outcome as T };
     assertPristineObjectPrototype();
@@ -211,6 +227,7 @@ export type ProtectedDefinition<S extends z.ZodType, T> = {
   basis: Exclude<ActionBasis, { kind: 'public' }>;
   guard: InputGuard;
   subject: ActionSubject;
+  refusalTarget?: RefusalTarget;
   readOnlySession: boolean;
   handler: (input: z.output<S>, ctx: ProtectedActionContext) => Promise<T | ActionFailure>;
 };
@@ -221,7 +238,8 @@ export async function runProtected<S extends z.ZodType, T>(
   form: boolean
 ): Promise<ActionSuccess<T> | ActionError> {
   assertPristineObjectPrototype();
-  const op: Operation = { name: def.name, basis: def.basis, subject: def.subject, form };
+  const { name, basis, subject, refusalTarget } = def;
+  const op: Operation = { name, basis, subject, refusalTarget, form };
   let actor: RefusalActor | null = null;
   let outcome: T | ActionFailure;
   let snapshotted = false;
@@ -231,8 +249,7 @@ export async function runProtected<S extends z.ZodType, T>(
     );
     assertPristineObjectPrototype();
     actor = auth.actor;
-    const failure =
-      auth.kind === 'refused' ? auth.failure : checkBasis(def.basis, auth.ctx.session);
+    const failure = auth.kind === 'refused' ? auth.failure : checkBasis(basis, auth.ctx.session);
     if (auth.kind === 'refused') {
       outcome = auth.failure;
     } else if (failure) {
