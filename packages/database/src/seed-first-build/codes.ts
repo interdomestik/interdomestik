@@ -41,7 +41,7 @@ export class SeedRunFailure extends Error {
 }
 
 function isSqlState(code: unknown): code is string {
-  return typeof code === 'string' && /^[A-Z0-9]{5}$/u.test(code) && /[0-9]/u.test(code);
+  return typeof code === 'string' && /^[A-Z0-9]{5}$/u.test(code) && /\d/u.test(code);
 }
 
 function checkedSqlState(error: unknown): string {
