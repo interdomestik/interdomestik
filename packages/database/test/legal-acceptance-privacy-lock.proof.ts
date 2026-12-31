@@ -4,18 +4,6 @@ import type postgres from 'postgres';
 import { privacyOwner } from '../src/release-privacy-owner-pins';
 import { quoteIdentifier } from './rls-test-connection';
 
-// PostgreSQL renders the scoped 0134 USING predicate identically for both lock policies.
-export const privacyOwnerLockPolicies = [
-  { name: 'privacy_owner_lock', permissive: 'PERMISSIVE' },
-  { name: 'privacy_owner_lock_only', permissive: 'RESTRICTIVE' },
-].map(policy => ({
-  ...policy,
-  cmd: 'UPDATE',
-  roles: [privacyOwner],
-  qual: "((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'legal_acceptances'::text) AND (s.row_key = ARRAY[legal_acceptances.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)))",
-  with_check: 'false',
-}));
-
 export type Context = readonly [tenant?: string, actor?: string, role?: string];
 
 export function restricted<T>(

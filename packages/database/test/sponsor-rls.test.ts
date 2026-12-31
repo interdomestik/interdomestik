@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { privacyOwnerTenantReadPolicies, readPublicPolicies } from './privacy-read-policy.fixture';
+import {
+  privacyOwnerLockPolicies,
+  privacyOwnerTenantReadPolicies,
+  readPublicPolicies,
+} from './privacy-read-policy.fixture';
 import {
   insert,
   rejected,
@@ -26,10 +30,11 @@ for (const table of TABLES) {
     await withFixture(t, async ({ admin, a, b }) => {
       const policies = await readPublicPolicies(admin, table);
       const tenantPolicy = policies.at(-1);
-      assert.deepEqual(
-        policies.slice(0, -1),
-        sponsorPrivacyReadTables.has(table) ? privacyOwnerTenantReadPolicies : []
-      );
+      assert.deepEqual(policies.slice(0, -1), [
+        // 0134 lets the privacy owner lock the listed rows of one request, on this table only.
+        ...(table === 'sponsor_roster_entries' ? privacyOwnerLockPolicies(table) : []),
+        ...(sponsorPrivacyReadTables.has(table) ? privacyOwnerTenantReadPolicies : []),
+      ]);
       assert.equal(tenantPolicy?.name, `${table}_tenant_policy`);
       assert.equal(tenantPolicy?.cmd, 'ALL');
       assert.equal(tenantPolicy?.permissive, 'PERMISSIVE');

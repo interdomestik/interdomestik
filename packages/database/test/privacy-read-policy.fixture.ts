@@ -29,3 +29,17 @@ export const privacyOwnerTenantReadPolicies = [
   qual: "(tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))",
   with_check: null,
 }));
+
+// PostgreSQL renders the scoped 0134 USING predicate identically for both lock policies.
+export function privacyOwnerLockPolicies(table: string) {
+  return [
+    { name: 'privacy_owner_lock', permissive: 'PERMISSIVE' },
+    { name: 'privacy_owner_lock_only', permissive: 'RESTRICTIVE' },
+  ].map(policy => ({
+    ...policy,
+    cmd: 'UPDATE',
+    roles: [privacyOwner],
+    qual: `((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = '${table}'::text) AND (s.row_key = ARRAY[${table}.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)))`,
+    with_check: 'false',
+  }));
+}

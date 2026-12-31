@@ -7,12 +7,15 @@ import registry from '../src/legal-document-versions.json';
 import { migrateLegalAcceptanceFixture } from './legal-acceptance-command.test-support';
 import {
   type Context,
-  privacyOwnerLockPolicies,
   provePrivacyOwnerLockOnly,
   restricted,
 } from './legal-acceptance-privacy-lock.proof';
 import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
-import { privacyOwnerTenantReadPolicies, readPublicPolicies } from './privacy-read-policy.fixture';
+import {
+  privacyOwnerLockPolicies,
+  privacyOwnerTenantReadPolicies,
+  readPublicPolicies,
+} from './privacy-read-policy.fixture';
 import { quoteIdentifier } from './rls-test-connection';
 
 const runtime = 'interdomestik_runtime_rls';
@@ -114,7 +117,10 @@ async function provePolicy(t: TestContext, admin: postgres.Sql) {
 
   const [insert, select, ...privacy] = await readPublicPolicies(admin, 'legal_acceptances');
   assert.ok(insert && select);
-  assert.deepEqual(privacy, [...privacyOwnerLockPolicies, ...privacyOwnerTenantReadPolicies]);
+  assert.deepEqual(privacy, [
+    ...privacyOwnerLockPolicies('legal_acceptances'),
+    ...privacyOwnerTenantReadPolicies,
+  ]);
   assert.equal(insert.qual, null);
   assert.equal(select.with_check, null);
   const legacy = [insert, select];
