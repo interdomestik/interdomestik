@@ -42,9 +42,11 @@ export async function sendSponsorActivationInvite(
       closed: false,
     };
     scope = binding;
-    const request = withSponsorActivationScope(binding, () =>
-      requestPasswordResetOnboarding({ email, tenantId })
-    ).catch(() => console.error('Sponsor activation reset request failed'));
+    const request = withSponsorActivationScope(binding, () => {
+      // The reset helper does only synchronous work before it calls auth.api.
+      if (performance.now() >= deadline) return Promise.resolve();
+      return requestPasswordResetOnboarding({ email, tenantId });
+    }).catch(() => console.error('Sponsor activation reset request failed'));
     const expiry = new Promise<undefined>(resolve => {
       timer = setTimeout(resolve, Math.max(0, Math.ceil(binding.sendBy - performance.now())));
     });

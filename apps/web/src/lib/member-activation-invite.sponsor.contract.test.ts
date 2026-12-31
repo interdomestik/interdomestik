@@ -150,6 +150,15 @@ it('denies a callback whose redirect differs from the preflight redirect', async
   await expect(invite()).resolves.toBe('unsent');
   expect(deliver).not.toHaveBeenCalled();
 });
+it('makes zero reset calls when the deadline passes before invocation', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const job = inviteInput(1);
+  vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(1);
+  request.mockResolvedValue({ status: true });
+
+  await expect(sendSponsorActivationInvite(job)).resolves.toBe('unsent');
+  expect(request).not.toHaveBeenCalled();
+});
 it('expires at the original credential deadline even if the callback arrives later', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
   await expect(Promise.all([invite(-1), invite(0)])).resolves.toEqual(['unsent', 'unsent']);

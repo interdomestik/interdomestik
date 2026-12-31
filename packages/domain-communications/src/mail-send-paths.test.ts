@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { sendResendOutcome, smtpDeliveryFailure } from './email-delivery-outcome';
 
 // WP-11: "an e-mail to a member whose locale is mk is in Macedonian, by a test per template".
 // The templates are found by the send path: every file that hands a message to the mail
@@ -132,5 +133,50 @@ describe('mail send paths', () => {
   it('declares no platform schedule for the campaign routes', () => {
     const vercel = JSON.parse(readFileSync(`${root}apps/web/vercel.json`, 'utf8'));
     expect(vercel.crons).toEqual([]);
+  });
+});
+
+describe('provider admission evidence used by the sponsor sender', () => {
+  it('recognizes bounded SMTP refusal and holds uncertain DATA', () => {
+    expect(
+      smtpDeliveryFailure({ code: 'EENVELOPE', command: 'RCPT TO', responseCode: 550 })
+    ).toMatchObject({ code: 'smtp_pre_acceptance', retryable: false });
+    expect(
+      smtpDeliveryFailure({ code: 'ECONNRESET', command: 'DATA', responseCode: 451 })
+    ).toMatchObject({ code: 'smtp_ambiguous' });
+  });
+
+  it.each([
+    [400, 'resend_rejected', false],
+    [429, 'resend_rejected', true],
+    [408, 'resend_ambiguous', true],
+    [409, 'resend_ambiguous', true],
+    [500, 'resend_ambiguous', true],
+    [200, 'resend_unknown', true],
+  ])('classifies Resend %s with one provider call', async (status, code, retryable) => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue({ ok: status === 200, status, json: () => Promise.resolve({}) });
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const mail = {
+        from: 'sender@example.test',
+        to: 'member@example.test',
+        subject: 'Test',
+        html: '<p>Test</p>',
+        text: 'Test',
+      };
+      const result = await sendResendOutcome(
+        'synthetic-key',
+        mail,
+        'outbox-id',
+        new AbortController().signal,
+        () => true
+      );
+      expect(result).toMatchObject({ ok: false, code, retryable });
+      expect(fetch).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

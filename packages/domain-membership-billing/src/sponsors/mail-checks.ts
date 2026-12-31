@@ -26,6 +26,9 @@ export type SponsorMailFacts = {
   nonSponsorCovered: boolean;
 };
 export type MailSkipReason =
+  | 'expired'
+  | 'recipient_changed'
+  | 'locale_unavailable'
   | 'aged_mail'
   | 'email_suppressed'
   | 'recipient_missing'
@@ -83,9 +86,11 @@ function checkMembershipEndOffer(facts: SponsorMailFacts, now: Date): SponsorMai
   return { send: true };
 }
 
-function checkRenewalNotice(facts: SponsorMailFacts): SponsorMailCheck {
+function checkRenewalNotice(facts: SponsorMailFacts, now: Date): SponsorMailCheck {
   const entry = facts.entry;
   if (facts.entryRevoked || entry?.revokedAt) return skip('entry_revoked');
+  if (facts.optedOut) return skip('entry_opted_out');
+  if (entry && now >= entryEnd(entry)) return skip('entry_ended');
   if (entry && hasContinuingSuccessor(entry, facts.entries)) return skip('successor_exists');
   return { send: true };
 }
@@ -105,6 +110,7 @@ function checkBoundEntry(
   now: Date
 ): SponsorMailCheck {
   const entry = facts.entry;
+  if (facts.optedOut) return skip('entry_opted_out');
   if (!entry || !facts.userId || !facts.userExists) return skip('entry_unbound');
   if (kind === 'handover_pending') {
     return checkPendingHandover(entry, facts.dispatchPeriodEndsAt, now);
@@ -132,6 +138,6 @@ export function checkSponsorMail(
     if (facts.optedOut) return skip('entry_opted_out');
     return facts.termEffective ? { send: true } : skip('term_ineffective');
   }
-  if (kind === 'renewal_notice') return checkRenewalNotice(facts);
+  if (kind === 'renewal_notice') return checkRenewalNotice(facts, now);
   return checkBoundEntry(kind, facts, now);
 }

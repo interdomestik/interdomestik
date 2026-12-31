@@ -1,138 +1,167 @@
-import {
-  readTenantAuthority,
-  type TenantAuthority,
-} from '@interdomestik/database/tenant-authority';
-import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { joinUrl } from '@interdomestik/domain-communications/email/templates';
+import { type TenantAuthority } from '@interdomestik/database/tenant-authority';
+import { type sendEmailOutcome } from '@interdomestik/domain-communications/email';
+import type { EmailTemplate } from '@interdomestik/domain-communications/email-templates';
+import { renderSponsorMail } from '@interdomestik/domain-communications/sponsor-mail';
+import { provesNotAccepted } from '@interdomestik/domain-communications/types';
 
-import { lastCoveredDay } from '../port/calendar';
-import type { SponsorMailInput } from './mail-input';
+import { inRecipientLanguage, sponsorMailInput, type SponsorMailInput } from './mail-input';
 import {
   claimDueMail,
   finishMail,
-  mailLeaseUntil,
-  readClaimedMail,
+  readMailFinish,
+  scheduledMailAuthority,
   type MailFinish,
   type MailLease,
+  type MailPhase,
 } from './mail-outbox';
-import { prepareMail, type PreparedMail } from './mail-preparation';
-import { optOutToken } from './roster-crypto';
+import {
+  approved,
+  authorize,
+  monotonicNow,
+  stopped,
+  type Approved,
+  type Stop,
+} from './mail-authorization';
 
 export type { PreparedMail } from './mail-preparation';
 
 type RecipientLocale = SponsorMailInput['locale'];
-type SendResult = { ok: boolean; code?: string };
-type DispatchBlock = 'aged_mail' | 'lease_lost';
+type SendResult = Awaited<ReturnType<typeof sendEmailOutcome>>;
+export type MailHandoff = { id: string; sendBy: number; canSend: () => boolean };
+type Activation = {
+  account: { tenantId: string; subject: string; email: string };
+  locale: RecipientLocale;
+  sendBy: number;
+  deliver: (mail: EmailTemplate & Omit<MailHandoff, 'id'> & { to: string }) => Promise<SendResult>;
+};
+type Incident =
+  | 'prepare_failed'
+  | 'locale_unavailable'
+  | 'send_failed'
+  | 'finish_write_failed'
+  | 'finish_read_failed';
+
 export type SponsorMailDeps = {
   secret: string;
-  /** The tenant's language, for a recipient without an account. */
   locale: RecipientLocale;
-  /** Writes a date in the given language, or in the tenant's when none is given. */
   formatDate(date: Date, locale?: RecipientLocale): string;
   appUrl: string;
   supportEmail: string;
   hasCredential(userId: string): Promise<boolean>;
   sendMail(
     to: string,
-    input: SponsorMailInput,
-    dispatchBlock: () => DispatchBlock | null
+    input: EmailTemplate,
+    handoff: MailHandoff,
+    activation?: boolean
   ): Promise<SendResult>;
-  sendActivation(email: string): Promise<SendResult>;
-  reportError(error: unknown, stage: 'prepare' | 'send' | 'finish'): void;
+  sendActivation(input: Activation): Promise<SendResult | 'unsent' | 'held'>;
+  reportError(incident: Incident): void;
 };
 
-function trimTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value[end - 1] === '/') end -= 1;
-  return value.slice(0, end);
+export { sponsorMailInput } from './mail-input';
+
+const RESERVE_MS = 5000;
+const noEntry = {
+  ok: false,
+  retryable: false,
+  code: 'transport_deadline_elapsed',
+  detail: 'transport_deadline_elapsed',
+} as const satisfies SendResult;
+
+export function sponsorMailOutcome(
+  result: SendResult | 'unsent' | 'held',
+  cutoff: 'aged_mail' | 'expired'
+): MailFinish {
+  if (result === 'held') return { state: 'unconfirmed' };
+  if (result === 'unsent') return stopped(cutoff);
+  if (result.ok) return { state: 'sent' };
+  if (result.code === 'email_suppressed') return stopped('email_suppressed');
+  if (result.code === 'transport_deadline_elapsed') return stopped(cutoff);
+  if (!provesNotAccepted(result.code)) return { state: 'unconfirmed' };
+  return { state: 'error', code: result.code, retryable: result.retryable };
 }
 
-/** The last covered day, as every screen names it: the stored end is the instant after it. */
-function endDate(end: Date, deps: SponsorMailDeps): string {
-  return deps.formatDate(new Date(`${lastCoveredDay(end)}T12:00:00.000Z`));
-}
-
-export function sponsorMailInput(mail: PreparedMail, deps: SponsorMailDeps): SponsorMailInput {
-  const common = {
-    locale: deps.locale,
-    firstName: mail.firstName,
-    supportEmail: deps.supportEmail,
-    companyName: mail.companyName,
-  };
-  const base = trimTrailingSlashes(deps.appUrl);
-  // Every page lives under a language; an address without it is a 404.
-  const pageUrl = (path: string): string => joinUrl(base, `/${deps.locale}/${path}`);
-  switch (mail.kind) {
-    case 'sponsor_notice':
-      if (!mail.entryId || !mail.start || !mail.end) throw new Error('mail_facts_missing');
-      return {
-        ...common,
-        kind: mail.kind,
-        entityName: mail.entityName,
-        startDate: deps.formatDate(mail.start),
-        termEnd: endDate(mail.end, deps),
-        loginUrl: pageUrl('login'),
-        optOutUrl: pageUrl(`sponsor/opt-out/${optOutToken(deps.secret, mail.entryId)}`),
-      };
-    case 'handover_confirmed':
-      if (!mail.start) throw new Error('mail_facts_missing');
-      return { ...common, kind: mail.kind, startDate: deps.formatDate(mail.start) };
-    case 'renewal_notice':
-      if (!mail.end) throw new Error('mail_facts_missing');
-      return { ...common, kind: mail.kind, termEnd: endDate(mail.end, deps) };
-    case 'membership_end_offer':
-      return { ...common, kind: mail.kind, offerUrl: pageUrl('pricing') };
-    case 'activation':
-      throw new Error('activation_requires_auth_helper');
-    default:
-      return { ...common, kind: mail.kind };
-  }
-}
-
-/** The texts, dates and links of one mail follow the language of its recipient. */
-function inRecipientLanguage(mail: PreparedMail, deps: SponsorMailDeps): SponsorMailDeps {
-  const { locale } = mail;
-  return { ...deps, locale, formatDate: date => deps.formatDate(date, locale) };
-}
-
-/** Called after the read transaction commits. No provider response text is persisted. */
-export async function deliverSponsorMail(
-  mail: PreparedMail,
+async function dispatchSponsorMail(
+  authority: TenantAuthority,
   deps: SponsorMailDeps,
-  leaseUntil?: string
-): Promise<MailFinish | 'lease_lost'> {
-  if (mail.retentionDeadline && mail.retentionDeadline <= new Date()) {
-    return { state: 'skipped', reason: 'aged_mail' };
+  lease: MailLease,
+  authorityEnd: number,
+  initial: Approved,
+  marked: () => void
+): Promise<Stop> {
+  if (monotonicNow() >= initial.sendBy) return stopped(initial.cutoff);
+  if (initial.mail.kind !== 'activation') {
+    const input = sponsorMailInput(initial.mail, inRecipientLanguage(initial.mail, deps));
+    const template = renderSponsorMail(input);
+    const auth = await authorize(authority, deps, lease, authorityEnd, initial.mail);
+    if (!approved(auth)) return auth;
+    marked();
+    if (monotonicNow() >= auth.sendBy) return stopped(auth.cutoff);
+    return sponsorMailOutcome(
+      await deps.sendMail(auth.mail.recipient, template, {
+        id: lease.id,
+        sendBy: auth.sendBy,
+        canSend: () => monotonicNow() < auth.sendBy,
+      }),
+      auth.cutoff
+    );
   }
-  if (!mail.check.send) return { state: 'skipped', reason: mail.check.reason };
-  if (!mail.recipient) return { state: 'skipped', reason: 'recipient_missing' };
-  const leaseExpiresAt = leaseUntil === undefined ? Infinity : Date.parse(leaseUntil);
-  const dispatchBlock = (): DispatchBlock | null => {
-    const now = Date.now();
-    if (now < leaseExpiresAt) {
-      return mail.retentionDeadline && now >= mail.retentionDeadline.getTime() ? 'aged_mail' : null;
-    }
-    return 'lease_lost';
-  };
+  const { tenantId } = scheduledMailAuthority(authority);
+  const { recipient: email, userId: subject, locale } = initial.mail;
+  if (!subject) return stopped('recipient_missing');
+  let callbackStop: Stop | undefined;
+  let cutoff = initial.cutoff;
+  const result = await deps.sendActivation({
+    account: { tenantId, email, subject },
+    locale,
+    sendBy: initial.sendBy,
+    deliver: async ({ to, sendBy, canSend, ...template }) => {
+      const auth = await authorize(
+        authority,
+        deps,
+        lease,
+        Math.min(initial.sendBy, sendBy),
+        initial.mail,
+        canSend
+      );
+      if (!approved(auth)) {
+        callbackStop = auth;
+        return noEntry;
+      }
+      marked();
+      cutoff = auth.cutoff;
+      if (!canSend() || monotonicNow() >= auth.sendBy) return noEntry;
+      return deps.sendMail(to, template, { id: lease.id, sendBy: auth.sendBy, canSend }, true);
+    },
+  });
+  if (callbackStop) return callbackStop;
+  if (result === 'unsent' && monotonicNow() < initial.sendBy) {
+    return { state: 'error', code: 'render_failed', retryable: true };
+  }
+  return sponsorMailOutcome(result, cutoff);
+}
+
+async function settle(
+  authority: TenantAuthority,
+  deps: SponsorMailDeps,
+  lease: MailLease,
+  phase: MailPhase,
+  result: Stop
+) {
+  if (typeof result === 'string') return result;
   try {
-    const input =
-      mail.kind === 'activation' ? null : sponsorMailInput(mail, inRecipientLanguage(mail, deps));
-    // Payload preparation can itself cross the deadline.
-    const blocked = dispatchBlock();
-    if (blocked === 'lease_lost') return blocked;
-    if (blocked === 'aged_mail') return { state: 'skipped', reason: blocked };
-    const result = input
-      ? await deps.sendMail(mail.recipient, input, dispatchBlock)
-      : await deps.sendActivation(mail.recipient);
-    if (result.code === 'lease_lost') return result.code;
-    if (result.code === 'aged_mail' || result.code === 'email_suppressed') {
-      return { state: 'skipped', reason: result.code };
-    }
-    // There is no durable success counter. §brief fallback: finish activation after one success.
-    return result.ok ? { state: 'sent' } : { state: 'error', code: 'send_failed' };
-  } catch (error) {
-    deps.reportError(error, 'send');
-    return { state: 'error', code: 'send_exception' };
+    const state = await finishMail(authority, lease, phase, result);
+    if (state !== 'lease_lost' || phase === 'claimed') return state;
+    deps.reportError('finish_write_failed');
+  } catch {
+    deps.reportError('finish_write_failed');
+  }
+  try {
+    const state = await readMailFinish(authority, lease);
+    return state ?? (phase === 'dispatching' ? 'unconfirmed' : 'lease_lost');
+  } catch {
+    deps.reportError('finish_read_failed');
+    return phase === 'dispatching' ? 'unconfirmed' : 'lease_lost';
   }
 }
 
@@ -140,25 +169,29 @@ async function runMail(
   authority: TenantAuthority,
   deps: SponsorMailDeps,
   lease: MailLease,
-  now: Date
-): Promise<string> {
-  const { tenantId } = readTenantAuthority(authority);
-  let prepared: PreparedMail | MailFinish | null;
+  authorityEnd: number
+) {
+  const attempt: { phase: MailPhase } = { phase: 'claimed' };
+  const initial = await authorize(authority, deps, lease, authorityEnd);
+  let result: Stop;
   try {
-    prepared = await withTenantAuthority(authority, async tx => {
-      const row = await readClaimedMail(tx, tenantId, lease);
-      if (!row || new Date().toISOString() >= lease.leaseUntil) return null;
-      return await prepareMail(tx, tenantId, row, deps, now);
-    });
-  } catch (error) {
-    deps.reportError(error, 'prepare');
-    return finishMail(authority, lease, { state: 'error', code: 'facts_unavailable' }, new Date());
+    result = approved(initial)
+      ? await dispatchSponsorMail(authority, deps, lease, authorityEnd, initial, () => {
+          attempt.phase = 'dispatching';
+        })
+      : initial;
+  } catch {
+    deps.reportError('send_failed');
+    result =
+      attempt.phase === 'dispatching'
+        ? { state: 'unconfirmed' }
+        : { state: 'error', code: 'render_failed', retryable: true };
   }
-  if (!prepared || new Date().toISOString() >= lease.leaseUntil) return 'lease_lost';
-  const result =
-    'state' in prepared ? prepared : await deliverSponsorMail(prepared, deps, lease.leaseUntil);
-  if (result === 'lease_lost') return result;
-  return finishMail(authority, lease, result, new Date());
+  // A callback can still be settling its marker when its scope closes.
+  if (typeof result === 'object' && result.state === 'unconfirmed' && attempt.phase === 'claimed') {
+    return 'unconfirmed';
+  }
+  return settle(authority, deps, lease, attempt.phase, result);
 }
 
 export type SponsorMailSummary = { claimed: number; outcomes: Record<string, number> };
@@ -168,26 +201,14 @@ export async function runSponsorMailOutbox(
   deps: SponsorMailDeps,
   options: { now: Date; limit: number }
 ): Promise<SponsorMailSummary> {
-  const ids = await claimDueMail(authority, options.now, options.limit);
-  const summary: SponsorMailSummary = { claimed: ids.length, outcomes: {} };
-  await ids.reduce<Promise<void>>(
-    (previous, id) =>
-      previous.then(async () => {
-        let outcome: string;
-        try {
-          outcome = await runMail(
-            authority,
-            deps,
-            { id, leaseUntil: mailLeaseUntil(options.now) },
-            options.now
-          );
-        } catch (error) {
-          deps.reportError(error, 'finish');
-          outcome = 'finish_failed'; // Lease recovery owns failures to persist a result.
-        }
-        summary.outcomes[outcome] = (summary.outcomes[outcome] ?? 0) + 1;
-      }),
-    Promise.resolve()
-  );
+  const m0 = monotonicNow();
+  const authorityEnd =
+    m0 + (scheduledMailAuthority(authority).expiresAtMs - Date.now()) - RESERVE_MS;
+  const leases = await claimDueMail(authority, options.limit);
+  const summary: SponsorMailSummary = { claimed: leases.length, outcomes: {} };
+  for (const lease of leases) {
+    const outcome = await runMail(authority, deps, lease, authorityEnd);
+    summary.outcomes[outcome] = (summary.outcomes[outcome] ?? 0) + 1;
+  }
   return summary;
 }

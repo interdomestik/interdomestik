@@ -110,7 +110,7 @@ export async function sendResendOutcome(
   mail: Mail,
   idempotencyKey: string,
   signal: AbortSignal,
-  deadlineMs?: number
+  mayEnter: () => boolean
 ): Promise<DeliveryOutcome<'resend'>> {
   // The SDK replaces connection failures with application_error, losing the cause.
   const request: RequestInit = {
@@ -126,7 +126,7 @@ export async function sendResendOutcome(
   };
   let response: Response;
   try {
-    if (deadlineMs !== undefined && Date.now() >= deadlineMs) return transportDeadlineElapsed;
+    if (!mayEnter()) return transportDeadlineElapsed;
     response = await fetch(RESEND_EMAILS_URL, request);
   } catch (error) {
     signal.throwIfAborted();

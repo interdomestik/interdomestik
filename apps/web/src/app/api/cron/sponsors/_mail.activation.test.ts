@@ -2,8 +2,7 @@ import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-
 import { getTestInstance } from 'better-auth/test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The outbox marks an activation "sent" on the answer of `deliverSponsorMail`. The chain from there
-// to the mail transport is real, Better Auth included; only its edges are replaced.
+// The prepared activation calls the Better Auth test adapter and waits for its matched callback.
 const h = vi.hoisted(() => ({
   after: vi.fn(),
   request: vi.fn(),
@@ -16,12 +15,16 @@ vi.mock('@/lib/auth/different-email-recovery-store', () => ({
 }));
 vi.mock('@/lib/email-link-origins', () => ({
   EmailLinkOriginError: Error,
-  resolveTenantEmailOrigins: () => ({ appOrigin: 'https://tenant.example' }),
+  resolveTenantEmailOrigins: () => ({
+    appOrigin: 'http://localhost:3000',
+    authOrigin: 'http://localhost:3000',
+  }),
 }));
 vi.mock('@interdomestik/domain-communications/email', () => ({
   isEmailSuppressed: () => false,
-  sendEmail: vi.fn(),
-  sendPasswordResetEmail: h.transport,
+  configuredEmailTransports: () => ['smtp'],
+  sendEmailOutcome: vi.fn(),
+  sendPasswordResetEmail: vi.fn(),
 }));
 vi.mock('@interdomestik/domain-membership-billing/sponsors/roster-crypto', () => ({
   readSponsorRosterSecret: () => 'x'.repeat(32),
@@ -31,23 +34,33 @@ vi.mock('@interdomestik/domain-membership-billing/sponsors/sponsor-jobs', () => 
 }));
 
 import { authProviders } from '@/lib/auth/providers';
-import { deliverSponsorMail } from '@interdomestik/domain-membership-billing/sponsors/mail-sender';
 import { sponsorMailDeps } from './_mail';
 
 const EMAIL = 'worker@example.test';
+const account = { tenantId: 'tenant_ks', subject: 'worker-id', email: EMAIL };
 
 describe('activation from the sponsor mail outbox', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     const { auth } = await getTestInstance(
-      { emailAndPassword: authProviders.emailAndPassword },
+      {
+        baseURL: 'http://localhost:3000',
+        emailAndPassword: authProviders.emailAndPassword,
+        user: { additionalFields: { tenantId: { type: 'string', required: false } } },
+      },
       { disableTestUser: true }
     );
     const context = await auth.$context;
     await context.adapter.create({
       model: 'user',
-      data: { email: EMAIL, name: 'Worker', emailVerified: false },
-      forceAllowId: false,
+      data: {
+        id: account.subject,
+        tenantId: account.tenantId,
+        email: EMAIL,
+        name: 'Worker',
+        emailVerified: false,
+      },
+      forceAllowId: true,
     });
     h.request.mockImplementation(auth.api.requestPasswordReset);
   });
@@ -56,26 +69,29 @@ describe('activation from the sponsor mail outbox', () => {
     let answer = () => {};
     h.transport.mockReturnValue(
       new Promise(resolve => {
-        answer = () => resolve({ success: true, id: 'mail' });
+        answer = () => resolve({ ok: true, transport: 'smtp' });
       })
     );
     const deps = sponsorMailDeps('tenant_ks', mintTestTenantAuthority('tenant_ks'));
     if (!deps) throw new Error('No sponsor mail dependencies');
-    const mail = { kind: 'activation', recipient: EMAIL, check: { send: true } } as Parameters<
-      typeof deliverSponsorMail
-    >[0];
     const settled = vi.fn();
-    const delivery = deliverSponsorMail(mail, deps).then(result => {
-      settled(result);
-      return result;
-    });
+    const delivery = deps
+      .sendActivation({
+        account,
+        locale: 'en',
+        sendBy: performance.now() + 2000,
+        deliver: h.transport,
+      })
+      .then(result => {
+        settled(result);
+        return result;
+      });
 
     await vi.waitFor(() => expect(h.transport).toHaveBeenCalledOnce());
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(settled).not.toHaveBeenCalled();
     expect(h.after).not.toHaveBeenCalled();
-
     answer();
-    await expect(delivery).resolves.toEqual({ state: 'sent' });
+    await expect(delivery).resolves.toEqual({ ok: true, transport: 'smtp' });
   });
 });
