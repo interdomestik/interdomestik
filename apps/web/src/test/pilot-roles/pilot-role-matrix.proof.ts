@@ -141,10 +141,8 @@ async function openReaders(f: PilotRoles) {
     const office = await readOpsClaimDetailData({ authority, claimId });
     const documents: string[] = [];
     const refusedDocuments: string[] = [];
-    for (const [name, documentId] of [
-      ['legacy', ids.legacyDocument],
-      ['shared', ids.sharedDocument],
-    ] as const) {
+    // One client pair: the second look starts when the first has ended.
+    const look = async (name: 'legacy' | 'shared', documentId: string) => {
       const access = await getDocumentAccessCore({
         authority,
         session,
@@ -154,7 +152,9 @@ async function openReaders(f: PilotRoles) {
       });
       if (access.ok) documents.push(name);
       else refusedDocuments.push(access.code);
-    }
+    };
+    await look('legacy', ids.legacyDocument);
+    await look('shared', ids.sharedDocument);
     const messages = await getClaimMessages(claimId);
     const names = new Map([
       [ids.publicMessage, 'public'],
