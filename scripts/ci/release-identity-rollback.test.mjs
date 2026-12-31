@@ -31,11 +31,11 @@ function restored({ input }, release, via = null) {
 test('B01 completed A1 verifies directly and refuses replay or divergent journals', async t => {
   const w = world(t);
   const { first, journal } = rollbackFixture();
-  assert.equal(journal.entries.length, 134);
-  assert.equal(journal.entries.at(-1).tag, '0133_wp11_delivery_outcomes');
+  assert.equal(journal.entries.length, 135);
+  assert.equal(journal.entries.at(-1).tag, '0134_wp13c_privacy_copy');
   assert.equal(
     first.expected.record.ledgerSha256,
-    '44b4074cfbd30a06798f4a8635684f555bfe3283976214a6243f2f46669a6aec'
+    'fb838d1d1be92f4f80269b1af5aaf6e67c3a47cda43de3751feeef43778341c7'
   );
   await step(w, 'fence');
   const request = (action, count) =>

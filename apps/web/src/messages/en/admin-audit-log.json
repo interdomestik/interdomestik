@@ -128,6 +128,7 @@
         "pilot_trigger_case_refusals_over_limit": "Case access denials exceeded the limit",
         "pilot_trigger_sale_while_closed": "Sale detected while sales were closed",
         "privacy_data_deletion_requested": "Data deletion requested",
+        "privacy_export_executed": "Data copy issued",
         "privacy_legal_document_accepted": "Legal document accepted",
         "push_sent": "Push notification sent",
         "push_subscription_delete": "Push notifications disabled",

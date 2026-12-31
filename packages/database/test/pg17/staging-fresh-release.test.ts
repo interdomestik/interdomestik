@@ -59,10 +59,10 @@ test(
         await client.end();
         const applied = await protectedRun(url);
         assert.equal(applied.status, 'migrated');
-        assert.equal(applied.journalCount, 134);
+        assert.equal(applied.journalCount, 135);
         assert.equal(
           applied.journalSha256,
-          '392514f68701142fb7f1f4554f09c2d7771614daa0c934763cb59498633ea849'
+          '1ca83f456df20d33e8924c38c5a8ac776f350eaab98168cb6c8c9174c529243b'
         );
         assert.equal(applied.schemaFingerprint, expectedFingerprint);
         await withDisposableClient(
@@ -71,7 +71,7 @@ test(
           async client => {
             const declared = journal();
             const ledger = await readVerifiedLedger(client, declared.migrations);
-            assert.equal(ledger.length, 134);
+            assert.equal(ledger.length, 135);
             const baseline = await checkJournalBaseline(client);
             assert.deepEqual(baseline, { baseline: true });
             const first = await state(client);
@@ -82,7 +82,7 @@ test(
               [],
               'migration-only runner does not provision runtime access'
             );
-            assert.equal(applied.forceFacts, 82);
+            assert.equal(applied.forceFacts, 83);
             await client.end();
             const again = await protectedRun(url);
             await withDisposableClient(

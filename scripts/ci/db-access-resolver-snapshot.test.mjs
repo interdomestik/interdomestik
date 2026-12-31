@@ -31,12 +31,14 @@ const beforeWsFix = 'b87f7d2c2945c6b83c2f434019d9279a6986e5a5';
 const beforeNodemailerUpdate = 'f24778833c5b38acbc1429e299e7b86a7f2b28eb';
 const beforeGlobUpdate = 'f56d8682079ddc5ce1f17cb9234c915202e39d59';
 const beforeDomPurifyUpdate = 'bb2b02e144ff4e76f6d16981d7a6c5ad68aacd1e';
+const beforeWs8234 = 'a7b02f0c5c326b1cbf60df298b6350b7087fc502';
 const pair = Object.keys(RESOLVER_SNAPSHOT.files);
 const current = new Map(pair.map(file => [file, fs.readFileSync(path.join(rootDir, file))]));
 const readPair = ref =>
   new Map(pair.map(file => [file, runGit(['-C', rootDir, 'show', `${ref}:${file}`])]));
 const formerWsPair = readPair(beforeWsFix);
 const formerGlobPair = readPair(beforeGlobUpdate);
+const beforeWs8234Pair = readPair(beforeWs8234);
 const previous = readPair(ADOPTION.commit);
 const formerlyAccepted = readPair(predecessor);
 function fixture(t, contents = current) {
@@ -46,13 +48,16 @@ function fixture(t, contents = current) {
   return root;
 }
 
-function assertHistoricalPairRejected(t, before) {
+function assertHistoricalPairRejected(t, before, workspaceMismatch = 'size mismatch') {
   const workspace = 'pnpm-workspace.yaml';
   const lock = 'pnpm-lock.yaml';
   for (const [contents, rejection] of [
-    [before, `size mismatch ${workspace}`],
+    [before, `${workspaceMismatch} ${workspace}`],
     [new Map([...current, [lock, before.get(lock)]]), `digest mismatch ${lock}`],
-    [new Map([...current, [workspace, before.get(workspace)]]), `size mismatch ${workspace}`],
+    [
+      new Map([...current, [workspace, before.get(workspace)]]),
+      `${workspaceMismatch} ${workspace}`,
+    ],
   ]) {
     const root = fixture(t, contents);
     assert.throws(() => verifyCurrentResolverSnapshot(root, ADOPTION), {
@@ -61,7 +66,7 @@ function assertHistoricalPairRejected(t, before) {
   }
 }
 
-test('production snapshot admits exactly the new pair without replacing historical adoption', t => {
+test('production snapshot admits exactly the ws 8.23.4 pair without replacing historical adoption', t => {
   const root = fixture(t);
   const accepted = verifyCurrentResolverSnapshot(root, ADOPTION);
   assert.deepEqual([...accepted.keys()], pair);
@@ -185,6 +190,10 @@ test('the pairs before the Glob and DOMPurify updates and their mixed states are
   assertHistoricalPairRejected(t, readPair(beforeDomPurifyUpdate));
 });
 
+test('the main pair before ws 8.23.4 and both mixed states are rejected by digest', t => {
+  assertHistoricalPairRejected(t, beforeWs8234Pair, 'digest mismatch');
+});
+
 for (const [transition, ref, expectedLockSha256] of [
   [
     'Terser',
@@ -215,23 +224,11 @@ for (const [transition, ref, expectedLockSha256] of [
   test(`${transition} transition rejects the former lock and retains the identical workspace`, t => {
     const [workspace, lock] = pair;
     const before = readPair(ref);
-    assert.deepEqual(before.get(workspace), current.get(workspace));
+    assert.deepEqual(before.get(workspace), beforeWs8234Pair.get(workspace));
     assert.equal(createHash('sha256').update(before.get(lock)).digest('hex'), expectedLockSha256);
     assert.notDeepEqual(before.get(lock), current.get(lock));
 
-    for (const contents of [before, new Map([...current, [lock, before.get(lock)]])]) {
-      assert.throws(() => verifyCurrentResolverSnapshot(fixture(t, contents), ADOPTION), {
-        message: 'incomplete: resolver snapshot digest mismatch pnpm-lock.yaml',
-      });
-    }
-    const unchangedWorkspace = fixture(
-      t,
-      new Map([...current, [workspace, before.get(workspace)]])
-    );
-    assert.equal(
-      verifyCurrentResolverSnapshot(unchangedWorkspace, ADOPTION).get(lock),
-      current.get(lock).toString()
-    );
+    assertHistoricalPairRejected(t, before, 'digest mismatch');
   });
 }
 
