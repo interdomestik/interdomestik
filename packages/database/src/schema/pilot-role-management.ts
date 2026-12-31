@@ -12,7 +12,14 @@ import {
 
 // The generate command reads this file beside the application barrel. Private relations that no
 // product code may import are declared through it, so they stay out of the barrel (0130).
-export * from './privacy-requests';
+export {
+  privacyConfirmations,
+  privacyMap,
+  privacyMapLinks,
+  privacyRequests,
+  privacyRequestCases,
+  privacyScopeRows,
+} from './privacy-requests';
 
 // Migration 0126 and journal parity manage the branch foreign keys in SQL.
 

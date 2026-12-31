@@ -5,8 +5,17 @@ import type postgres from 'postgres';
 
 import registry from '../src/legal-document-versions.json';
 import { migrateLegalAcceptanceFixture } from './legal-acceptance-command.test-support';
+import {
+  type Context,
+  provePrivacyOwnerLockOnly,
+  restricted,
+} from './legal-acceptance-privacy-lock.proof';
 import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
-import { privacyOwnerTenantReadPolicies, readPublicPolicies } from './privacy-read-policy.fixture';
+import {
+  privacyOwnerLockPolicies,
+  privacyOwnerTenantReadPolicies,
+  readPublicPolicies,
+} from './privacy-read-policy.fixture';
 import { quoteIdentifier } from './rls-test-connection';
 
 const runtime = 'interdomestik_runtime_rls';
@@ -16,26 +25,6 @@ const member = 'wp13_fixture_member_a';
 const peer = 'wp13_fixture_member_b';
 const foreign = 'wp13_fixture_member_c';
 const [version] = registry;
-
-type Context = readonly [tenant?: string, actor?: string, role?: string];
-
-function restricted<T>(
-  client: postgres.Sql,
-  databaseRole: string,
-  context: Context,
-  run: (tx: postgres.TransactionSql) => Promise<T>
-) {
-  return client.begin(async tx => {
-    await tx.unsafe(`set local role ${quoteIdentifier(databaseRole)}`);
-    const [tenantId, actor, role] = context;
-    if (tenantId !== undefined) {
-      await tx`select set_config('app.current_access_tenant_id', ${tenantId}, true)`;
-    }
-    if (actor) await tx`select set_config('app.current_actor_id', ${actor}, true)`;
-    if (role) await tx`select set_config('app.current_actor_role', ${role}, true)`;
-    return run(tx);
-  });
-}
 
 function append(
   tx: postgres.TransactionSql,
@@ -128,7 +117,10 @@ async function provePolicy(t: TestContext, admin: postgres.Sql) {
 
   const [insert, select, ...privacy] = await readPublicPolicies(admin, 'legal_acceptances');
   assert.ok(insert && select);
-  assert.deepEqual(privacy, privacyOwnerTenantReadPolicies);
+  assert.deepEqual(privacy, [
+    ...privacyOwnerLockPolicies('legal_acceptances'),
+    ...privacyOwnerTenantReadPolicies,
+  ]);
   assert.equal(insert.qual, null);
   assert.equal(select.with_check, null);
   const legacy = [insert, select];
@@ -257,6 +249,7 @@ test('WP-13a journal policies and append-only controls under restricted roles', 
       const roles = [runtime, e2e];
       await proveRegistryRead(admin, roles);
       await provePolicy(t, admin);
+      await provePrivacyOwnerLockOnly(admin, tenant, member);
       for (const role of roles) {
         await proveMutationDenials(t, admin, role);
       }
