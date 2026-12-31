@@ -30,7 +30,7 @@ export function billingDatabaseCases<Fixture>(
   open: (run: (fixture: Fixture) => Promise<void>) => Promise<void>,
   scratchMissing: () => string | undefined
 ) {
-  return it
+  const test = it
     .extend<{ $file: { database: { fixture: Fixture } | { skipReason: string } } }>({
       database: [
         ({}, use) => {
@@ -46,9 +46,15 @@ export function billingDatabaseCases<Fixture>(
     .extend('fixture', ({ database, skip }) =>
       'fixture' in database ? database.fixture : skip(database.skipReason)
     );
+
+  function run(body: (fixture: Fixture) => Promise<void>) {
+    return ({ fixture }: { fixture: Fixture }) => body(fixture);
+  }
+
+  return { it: test, run };
 }
 
-export const renewalDatabaseCase = billingDatabaseCases<Parameters<RlsBody>[0]>(
+export const renewalDatabaseCases = billingDatabaseCases<Parameters<RlsBody>[0]>(
   run => withPaymentPortDatabase(run, undefined, 1),
   () => scratchServerMissing('REQUIRE_RLS_INTEGRATION')
 );

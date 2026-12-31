@@ -8,7 +8,7 @@ import {
 import { billingDatabaseCases } from '../renewal-notices/__tests__/renewal-notices.test-support';
 import { fixtureClock, withExpiryFixture, recipientId } from './__tests__/expiry.test-support';
 
-const expiryCase = billingDatabaseCases<Parameters<Parameters<typeof withExpiryFixture>[1]>[0]>(
+const { it, run } = billingDatabaseCases<Parameters<Parameters<typeof withExpiryFixture>[1]>[0]>(
   run => withExpiryFixture(1, run),
   recipientScratchMissing
 );
@@ -34,9 +34,9 @@ afterEach(() => {
 });
 
 describe.each(mailTransports)('expiry handoff via %s', transport => {
-  expiryCase(
+  it(
     'a commit response delayed past the stored deadline makes no provider call and holds the authorized notice',
-    async ({ fixture: { authority, enqueue, record } }) => {
+    run(async ({ authority, enqueue, record }) => {
       const periodId = `slow-${transport}`;
       const transactions = await import('@interdomestik/database/tenant-authority-context');
       const { createExpiryDeliveryWorker } = await import('./index');
@@ -79,7 +79,7 @@ describe.each(mailTransports)('expiry handoff via %s', transport => {
         code: 'transport_deadline_elapsed',
         authorization: expect.objectContaining({ leaseToken: claim.claim.leaseToken }),
       });
-    },
+    }),
     120_000
   );
 
@@ -125,9 +125,9 @@ describe.each(mailTransports)('expiry handoff via %s', transport => {
   ] as const;
 
   for (const [index, scenario] of boundaries.entries()) {
-    expiryCase(
+    it(
       scenario.name,
-      async ({ fixture: { authority, enqueue, record } }) => {
+      run(async ({ authority, enqueue, record }) => {
         const periodId = `boundary-${transport}-${index}`;
         const email = await import('@interdomestik/domain-communications/email');
         const { createExpiryDeliveryWorker } = await import('./index');
@@ -201,15 +201,15 @@ describe.each(mailTransports)('expiry handoff via %s', transport => {
             authorization: { leaseToken: claim.claim.leaseToken, transportDeadline: deadline },
           });
         }
-      },
+      }),
       120_000
     );
   }
 
   for (const phase of ['lease expired before authorization', 'authorization reply lost'] as const) {
-    expiryCase(
+    it(
       phase,
-      async ({ fixture: { authority, enqueue, record } }) => {
+      run(async ({ authority, enqueue, record }) => {
         const periodId = `${phase}-${transport}`;
         const transactions = await import('@interdomestik/database/tenant-authority-context');
         const { sendEmailOutcome } = await import('@interdomestik/domain-communications/email');
@@ -257,7 +257,7 @@ describe.each(mailTransports)('expiry handoff via %s', transport => {
             authorization: { leaseToken: claim.claim.leaseToken },
           });
         }
-      },
+      }),
       120_000
     );
   }

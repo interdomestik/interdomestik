@@ -10,9 +10,11 @@ import {
   stageRow,
   tenantA,
   restoreStubsAfterEach,
-  renewalDatabaseCase,
+  renewalDatabaseCases,
 } from './__tests__/renewal-notices.test-support';
 import { transportHook } from './__tests__/transport-hook';
+
+const { it, run } = renewalDatabaseCases;
 
 vi.mock('@interdomestik/database/tenant-authority-context', async importOriginal =>
   (await import('../expiry-deliveries/__tests__/expiry.test-support')).spyOnTransactions(
@@ -54,9 +56,9 @@ restoreStubsAfterEach(() => {
 });
 
 describe.each(mailTransports)('renewal finish via %s', transport => {
-  renewalDatabaseCase(
+  it(
     'a provider acceptance whose finish is lost leaves the notice authorized, out of every later batch, with one handoff',
-    async ({ fixture: { admin } }) => {
+    run(async ({ admin }) => {
       const tenantId = `${tenantA}-accepted-${transport}`;
       const member = `accepted-${transport}`;
       const real = Date.now();
@@ -105,7 +107,7 @@ describe.each(mailTransports)('renewal finish via %s', transport => {
       expect(attempts.dispatch).toHaveBeenCalledOnce();
       expect(await read()).toEqual([row]);
       expect(provider).toHaveBeenCalledOnce();
-    },
+    }),
     120_000
   );
 
@@ -113,9 +115,9 @@ describe.each(mailTransports)('renewal finish via %s', transport => {
     'lease expired before provider entry',
     'committed finish reply lost',
   ] as const) {
-    renewalDatabaseCase(
+    it(
       failure,
-      async ({ fixture: { admin } }) => {
+      run(async ({ admin }) => {
         const expired = failure === 'lease expired before provider entry';
         const member = `${expired ? 'expired' : 'committed'}-${transport}`;
         const tenantId = `${tenantA}-${member}`;
@@ -174,7 +176,7 @@ describe.each(mailTransports)('renewal finish via %s', transport => {
         expect(attempts.dispatch).toHaveBeenCalledOnce();
         expect(await read()).toEqual([row]);
         expect(provider).toHaveBeenCalledTimes(expired ? 0 : 1);
-      },
+      }),
       120_000
     );
   }

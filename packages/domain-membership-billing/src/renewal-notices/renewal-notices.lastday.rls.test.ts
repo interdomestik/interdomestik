@@ -9,11 +9,13 @@ import {
   notices,
   openSwitch,
   restoreStubsAfterEach,
-  renewalDatabaseCase,
+  renewalDatabaseCases,
   seedMember,
   stageRow,
   tenantA,
 } from './__tests__/renewal-notices.test-support';
+
+const { it, run } = renewalDatabaseCases;
 
 restoreStubsAfterEach(() => vi.restoreAllMocks());
 
@@ -37,9 +39,9 @@ async function databaseDay(admin: Parameters<typeof openSwitch>[0]) {
 }
 
 describe.each(mailTransports)('renewal last covered day via %s', transport => {
-  renewalDatabaseCase(
+  it(
     'sends on the last covered day and never after it, although an older row still gives access',
-    async ({ fixture: { admin } }) => {
+    run(async ({ admin }) => {
       const tenantId = `${tenantA}-day-${transport}`;
       const pastQueued = `past-queued-${transport}`;
       const pastClaimed = `past-claimed-${transport}`;
@@ -146,13 +148,13 @@ describe.each(mailTransports)('renewal last covered day via %s', transport => {
       if (!live.ok) throw new Error('claim failed');
       expect(await worker.dispatch(authority, live.claim)).toEqual({ ok: true, state: 'sent' });
       expect(provider.sentTo()).toEqual([`${last}@example.test`]);
-    },
+    }),
     400_000
   );
 
-  renewalDatabaseCase(
+  it(
     'returns the real authorization statement clock with its fractional milliseconds',
-    async ({ fixture: { admin } }) => {
+    run(async ({ admin }) => {
       const tenantId = `${tenantA}-clock-${transport}`;
       // The clock proof can run across midnight: keep the notice eligible through tomorrow.
       const [{ lastDay }] = await admin<{ lastDay: string }[]>`
@@ -214,7 +216,7 @@ describe.each(mailTransports)('renewal last covered day via %s', transport => {
         });
       }
       expect(witnessedFraction).toBe(true);
-    },
+    }),
     400_000
   );
 });
