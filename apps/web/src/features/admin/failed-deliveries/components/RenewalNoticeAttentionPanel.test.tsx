@@ -1,0 +1,190 @@
+import mkDeliveries from '@/messages/mk/admin-failed-deliveries.json';
+import mkUsers from '@/messages/mk/admin-users.json';
+import mkCommon from '@/messages/mk/common.json';
+import mkDashboard from '@/messages/mk/dashboard.json';
+import sqDeliveries from '@/messages/sq/admin-failed-deliveries.json';
+import sqUsers from '@/messages/sq/admin-users.json';
+import sqCommon from '@/messages/sq/common.json';
+import sqDashboard from '@/messages/sq/dashboard.json';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ComponentProps, PropsWithChildren } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { RenewalNoticeAttentionPanel } from './RenewalNoticeAttentionPanel';
+
+vi.unmock('next-intl');
+vi.mock('@/i18n/routing', () => ({
+  Link: ({ href, children }: PropsWithChildren<{ href: string }>) => <a href={href}>{children}</a>,
+}));
+
+type Props = ComponentProps<typeof RenewalNoticeAttentionPanel>;
+
+const held = {
+  kind: 'held',
+  name: 'Ermira Valbona Dritëmalaj-Breglumi',
+  company: null,
+  periodEnd: '2027-01-29',
+  attempts: 2,
+  hasAccount: true,
+  profileHref: '/admin/users/demo-ermira',
+} as const;
+const failed = {
+  kind: 'failed',
+  name: 'Vesa Leka',
+  company: 'Filizi i Argjendtë',
+  periodEnd: '2027-02-12',
+  attempts: 3,
+  hasAccount: false,
+  profileHref: null,
+} as const;
+const empty = { rows: [], hasMore: false };
+
+const catalogues = {
+  sq: { ...sqCommon, ...sqDashboard, admin: { ...sqUsers.admin, ...sqDeliveries.admin } },
+  mk: { ...mkCommon, ...mkDashboard, admin: { ...mkUsers.admin, ...mkDeliveries.admin } },
+};
+
+const examples = [
+  {
+    locale: 'sq',
+    title: 'Njoftimet e rinovimit',
+    held: 'Pezull',
+    failed: 'Dështuar',
+    heldMeaning: 'Nuk dihet nëse emaili i ka mbërritur anëtarit.',
+    failedMeaning: 'Emaili nuk iu dërgua anëtarit.',
+    noAccount: 'Pa llogari ende',
+    attempts: 'Përpjekje',
+    profile: 'Shiko profilin',
+    empty: 'Nuk ka njoftime të hapura.',
+    error: 'Mesazhet nuk u ngarkuan.',
+    retry: 'Provo përsëri',
+    loading: 'Duke u ngarkuar...',
+    overflow: 'Ka edhe njoftime të tjera.',
+  },
+  {
+    locale: 'mk',
+    title: 'Известувања за обнова',
+    held: 'Задржано',
+    failed: 'Неуспешно',
+    heldMeaning: 'Не се знае дали е-поштата стигнала до членот.',
+    failedMeaning: 'Е-поштата не е испратена до членот.',
+    noAccount: 'Сè уште без сметка',
+    attempts: 'Обиди',
+    profile: 'Преглед на профил',
+    empty: 'Нема отворени известувања.',
+    error: 'Пораките не можеа да се вчитаат.',
+    retry: 'Обидете се повторно',
+    loading: 'Вчитување...',
+    overflow: 'Има уште известувања.',
+  },
+] as const;
+
+function mount(
+  locale: keyof typeof catalogues,
+  initial: Props['initial'],
+  readAction = vi.fn<Props['readAction']>()
+) {
+  const messages = catalogues[locale];
+  const onError = vi.fn();
+  render(
+    <NextIntlClientProvider
+      locale={locale}
+      messages={messages}
+      timeZone="Europe/Skopje"
+      onError={onError}
+    >
+      <RenewalNoticeAttentionPanel initial={initial} readAction={readAction} />
+    </NextIntlClientProvider>
+  );
+  expect(onError).not.toHaveBeenCalled();
+  return readAction;
+}
+
+describe.each(examples)('renewal notice panel in $locale', copy => {
+  it('sorts held first and dates ascending and opens only the selected row', () => {
+    const lir = { ...held, name: 'Lir Uka', periodEnd: '2027-01-31' };
+    const nora = { ...failed, name: 'Nora Bleta', periodEnd: '2027-01-25' };
+    const read = mount(copy.locale, { rows: [failed, lir, nora, held], hasMore: false });
+    expect(screen.getByRole('heading', { name: copy.title })).toBeVisible();
+    const [first, second, third, fourth] = screen.getAllByTestId('renewal-notice-row');
+    expect(first).toHaveTextContent(held.name);
+    expect(second).toHaveTextContent(lir.name);
+    expect(third).toHaveTextContent(nora.name);
+    expect(fourth).toHaveTextContent(failed.name);
+    expect(within(first).getByText(copy.held)).toBeVisible();
+    expect(within(first).getByText('29.01.2027')).toHaveAttribute('datetime', held.periodEnd);
+    expect(within(fourth).getByText(copy.failed)).toBeVisible();
+    expect(within(fourth).getByText(failed.company)).toBeVisible();
+    expect(within(fourth).getByText(copy.noAccount)).toBeVisible();
+    expect(within(fourth).queryByRole('link')).toBeNull();
+    expect(within(first).getByRole('link', { name: new RegExp(copy.profile) })).toHaveAttribute(
+      'href',
+      held.profileHref
+    );
+    const disclosure = first.querySelector('details')!;
+    expect(disclosure).not.toHaveAttribute('open');
+    fireEvent.click(disclosure.querySelector('summary')!);
+    expect(disclosure).toHaveAttribute('open');
+    expect(within(first).getByText(copy.heldMeaning)).toBeVisible();
+    expect(within(first).getByText(copy.attempts)).toBeVisible();
+    expect(within(first).getByText('2')).toBeVisible();
+    expect(fourth.querySelector('details')).not.toHaveAttribute('open');
+    fireEvent.click(fourth.querySelector('summary')!);
+    expect(within(fourth).getByText(copy.failedMeaning)).toBeVisible();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('renders empty and no row actions', () => {
+    mount(copy.locale, empty);
+    expect(screen.getByText(copy.empty)).toBeVisible();
+    expect(screen.queryByTestId('renewal-notice-row')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('says when more results exist and shows all supplied rows', () => {
+    const rows = Array.from({ length: 50 }, (_, index) => ({
+      ...failed,
+      name: `Vesa Leka ${index + 1}`,
+    }));
+    mount(copy.locale, { rows, hasMore: true });
+    expect(screen.getByText(copy.overflow)).toBeVisible();
+    expect(screen.getAllByTestId('renewal-notice-row')).toHaveLength(50);
+  });
+
+  it('retries the read, waits for the answer, and returns focus to the heading', async () => {
+    const response = Promise.withResolvers<Awaited<ReturnType<Props['readAction']>>>();
+    const read = vi.fn<Props['readAction']>().mockReturnValue(response.promise);
+    mount(copy.locale, 'error', read);
+    expect(screen.getByText(copy.error)).toBeVisible();
+    const retry = screen.getByRole('button', { name: copy.retry });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent(copy.loading);
+    fireEvent.click(retry);
+    expect(read).toHaveBeenCalledExactlyOnceWith();
+    await act(() => {
+      response.resolve({ rows: [held], hasMore: false });
+      return response.promise;
+    });
+    expect(screen.queryByText(copy.error)).toBeNull();
+    expect(screen.getByText(held.name)).toBeVisible();
+    expect(screen.getByRole('heading', { name: copy.title })).toHaveFocus();
+  });
+
+  it('keeps an error retryable and hides the panel when the next read is denied', async () => {
+    const read = vi
+      .fn<Props['readAction']>()
+      .mockRejectedValueOnce(new Error('internal'))
+      .mockResolvedValueOnce('denied');
+    mount(copy.locale, 'error', read);
+    const retry = screen.getByRole('button', { name: copy.retry });
+    fireEvent.click(retry);
+    await waitFor(() => expect(retry).toHaveAttribute('aria-disabled', 'false'));
+    expect(screen.getByText(copy.error)).toBeVisible();
+    expect(screen.queryByText('internal')).toBeNull();
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByTestId('renewal-notice-panel')).toBeNull());
+  });
+});

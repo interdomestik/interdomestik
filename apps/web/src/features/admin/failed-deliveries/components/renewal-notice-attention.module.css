@@ -1,0 +1,246 @@
+.panel {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1.35rem;
+  background-color: hsl(var(--card));
+  overflow-wrap: anywhere;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 25%);
+  gap: 0.6rem;
+  align-items: center;
+  padding: 1.05rem;
+  border: 1px solid hsl(var(--info-border));
+  border-radius: inherit;
+  background: linear-gradient(125deg, hsl(var(--primary-soft)), hsl(var(--primary-mark)));
+}
+
+.hero h2 {
+  margin-block: 0.5rem 0.55rem;
+  font-size: clamp(1.2rem, 3vw, 1.47rem);
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.art {
+  width: 100%;
+  max-width: 9rem;
+  justify-self: end;
+}
+
+.sign {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.28rem 0.62rem;
+  border-radius: 99px;
+  background-color: hsl(var(--primary-mark));
+  color: hsl(var(--primary-hover));
+  font-size: 0.85rem;
+  font-weight: 680;
+  line-height: 1.3;
+}
+
+.sign svg {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.sign[data-kind='held'] {
+  background-color: hsl(var(--warning-soft));
+  color: hsl(var(--warning-soft-foreground));
+}
+
+.sign:is([data-kind='failed'], [data-kind='error']) {
+  background-color: hsl(var(--destructive-soft));
+  color: hsl(var(--destructive-soft-foreground));
+}
+
+.sign[data-kind='empty'] {
+  background-color: hsl(var(--success-soft));
+  color: hsl(var(--success-soft-foreground));
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rows {
+  margin-block-start: 0.55rem;
+  padding: 0;
+  list-style: none;
+}
+
+.row + .row {
+  border-top: 1px solid hsl(var(--border));
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  min-height: 3rem;
+  padding: 0.65rem 0.55rem;
+  border-radius: 0.82rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.summary:hover {
+  background-color: hsl(var(--muted) / 0.55);
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.person {
+  grid-column: 1;
+  grid-row: 2;
+  font-weight: 700;
+}
+
+.person span,
+.coverage time {
+  display: block;
+}
+
+.person span,
+.coverage,
+.muted,
+.facts dt,
+.overflow {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.9rem;
+}
+
+.person span {
+  font-weight: 550;
+}
+
+.coverage {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+.coverage time {
+  color: hsl(var(--foreground));
+}
+
+.coverage time,
+.facts dd {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  grid-column: 2;
+  grid-row: 1;
+  color: hsl(var(--primary));
+}
+
+.row details[open] .more svg {
+  transform: rotate(90deg);
+}
+
+.facts {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0 0.55rem 0.65rem;
+  padding: 0.75rem;
+  border-radius: 0.85rem;
+  background-color: hsl(var(--muted) / 0.65);
+  font-size: 0.9rem;
+}
+
+.facts p {
+  border-top: 1px solid hsl(var(--border));
+  padding-block-start: 0.45rem;
+}
+
+.facts dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.7rem;
+}
+
+.profile {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 3rem;
+  margin: 0 0.55rem 0.35rem;
+  padding: 0.35rem 0.55rem;
+  color: hsl(var(--primary));
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.summary:focus-visible,
+.profile:focus-visible,
+.hero h2:focus-visible {
+  outline: 3px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.retry {
+  min-width: 44px;
+  min-height: 3rem;
+  max-width: 100%;
+  margin-block-start: 0.65rem;
+  white-space: normal;
+}
+
+.overflow {
+  margin: 0.65rem 0.55rem 0.35rem;
+}
+
+@media (min-width: 48rem) {
+  .panel {
+    padding: 1rem;
+  }
+
+  .hero {
+    padding: 1.38rem;
+  }
+
+  .summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.1fr) auto;
+    padding-inline: 0.85rem;
+  }
+
+  .person {
+    grid-area: 1 / 2;
+  }
+
+  .coverage {
+    grid-area: 1 / 3;
+  }
+
+  .more {
+    grid-column: 4;
+  }
+
+  .profile {
+    margin-inline-start: 0.85rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .sign {
+    outline: 1px solid ButtonText;
+  }
+}
