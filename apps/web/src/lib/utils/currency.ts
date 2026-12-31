@@ -1,3 +1,5 @@
+import { toIntlLocaleTag } from './intl-locale';
+
 export function formatClaimAmount(
   amount: string | null | undefined,
   currency: string | null | undefined,
@@ -32,4 +34,23 @@ export function formatEuro(value: number, locale: string, fractionDigits = 2): s
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(value);
+}
+/** Formats a payment snapshot in hundredths without rounding it through a JS number. */
+export function formatMinorCurrency(minor: bigint, currency: string, locale: string): string {
+  const language = toIntlLocaleTag(locale);
+  const whole = minor / 100n;
+  const remainder = minor % 100n;
+  const fraction = new Intl.NumberFormat(language, {
+    minimumIntegerDigits: 2,
+    useGrouping: false,
+  }).format(remainder < 0n ? -remainder : remainder);
+  return new Intl.NumberFormat(language, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+    .formatToParts(whole === 0n && minor < 0n ? -0 : whole)
+    .map(part => (part.type === 'fraction' ? fraction : part.value))
+    .join('');
 }

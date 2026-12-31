@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
 const updateLeadStatus = vi.fn();
+const cash = vi.hoisted(() => ({ start: vi.fn(), list: vi.fn() }));
 const usePathname = vi.fn(() => '/agent/leads');
 const readQuery = vi.fn(() => '');
 vi.mock('next/navigation', () => ({
@@ -65,6 +66,7 @@ vi.mock('next-intl', () => ({
       'toasts.payment_requested': 'Pagesa u kërkua',
       'toasts.marked_lost': 'Lead-i u shënua si i humbur',
       'toasts.action_failed': 'Veprimi dështoi',
+      CLOSED: 'Membership purchases are currently closed.',
     };
 
     return translations[key] || key;
@@ -88,6 +90,8 @@ vi.mock('../actions', () => ({
   convertLeadToClient: vi.fn(),
   updateLeadStatus: (...args: unknown[]) => updateLeadStatus(...args),
 }));
+vi.mock('@/actions/leads/payment', () => ({ startPaymentAction: cash.start }));
+vi.mock('@/actions/membership-billing/sale-offers', () => ({ listSaleOffers: cash.list }));
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -153,11 +157,14 @@ vi.mock('@/components/ops/OpsActionBar', () => ({
   OpsActionBar: ({
     primary,
     secondary,
+    children,
   }: {
     primary?: { label: string; onClick?: () => void };
     secondary?: Array<{ id: string; label: string; onClick?: () => void }>;
+    children?: ReactNode;
   }) => (
     <div>
+      {children}
       {primary ? <button onClick={primary.onClick}>{primary.label}</button> : null}
       {secondary?.map(action => (
         <button key={action.id} onClick={action.onClick}>
@@ -199,8 +206,25 @@ describe('AgentLeadsProPage', () => {
     expect(screen.getByText('Burimi: web_form')).toBeInTheDocument();
   });
 
-  it('routes the pay_cash action to payment_pending and displays a closed response', async () => {
-    updateLeadStatus.mockResolvedValueOnce({
+  it('confirms the accepted drawer quote and displays a closed response', async () => {
+    cash.list.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          planId: 'standard',
+          tier: 'standard',
+          offer: {
+            planVersionId: 'version-1',
+            termsVersion: 'terms-1',
+            rateId: 'rate-1',
+            amountMkdMinor: 123000n,
+            listPriceMinor: 2000n,
+            priceCurrency: 'EUR',
+          },
+        },
+      ],
+    });
+    cash.start.mockResolvedValueOnce({
       success: false,
       code: 'CLOSED',
       error: 'Membership purchases are currently closed.',
@@ -225,12 +249,22 @@ describe('AgentLeadsProPage', () => {
     );
 
     fireEvent.click(screen.getByText('Më shumë veprime'));
-    fireEvent.click(screen.getByText('Paguaj me para në dorë'));
+    fireEvent.click(screen.getByTestId('pay-cash-button'));
+    const dialog = within(screen.getByTestId('lead-cash-confirmation'));
+    fireEvent.change(await dialog.findByRole('combobox'), { target: { value: 'standard' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Paguaj me para në dorë' }));
 
-    expect(updateLeadStatus).toHaveBeenCalledWith('lead-1', 'payment_pending');
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith('Membership purchases are currently closed.')
-    );
+    expect(updateLeadStatus).not.toHaveBeenCalled();
+    expect(cash.start).toHaveBeenCalledExactlyOnceWith({
+      leadId: 'lead-1',
+      channel: 'cash',
+      planVersionId: 'version-1',
+      termsVersion: 'terms-1',
+      rateId: 'rate-1',
+      amountMkdMinor: 123000n,
+      operationKey: expect.any(String),
+    });
+    expect(await dialog.findByText('Membership purchases are currently closed.')).toBeVisible();
     expect(toast.success).not.toHaveBeenCalled();
   });
 });

@@ -26,6 +26,16 @@ const agentSession = {
   },
 };
 
+const accepted = {
+  leadId: 'lead-1',
+  planVersionId: 'version-1',
+  termsVersion: 'terms-1',
+  rateId: 'rate-1',
+  amountMkdMinor: 922500n,
+  channel: 'cash',
+  operationKey: 'purchase-1',
+} as const;
+
 const authority = mintTestTenantAuthority('tenant-1');
 
 function paymentContextWithBranch(branchId: string | null) {
@@ -48,6 +58,7 @@ beforeEach(() => {
     callback(paymentContextWithBranch('branch-1'))
   );
   hoisted.startPayment.mockResolvedValue({
+    ok: true,
     attemptId: 'pay_attempt_1',
     method: 'cash',
     status: 'pending',
@@ -56,26 +67,15 @@ beforeEach(() => {
 
 describe('startPaymentAction', () => {
   it('refuses a card request before payment creation', async () => {
-    await expect(
-      startPaymentAction({
-        amountCents: 15000,
-        leadId: 'lead-1',
-        method: 'card',
-        priceId: 'default_membership',
-      })
-    ).resolves.toMatchObject({ success: false, code: 'VALIDATION_ERROR' });
+    await expect(startPaymentAction({ ...accepted, channel: 'card' })).resolves.toMatchObject({
+      success: false,
+      code: 'VALIDATION_ERROR',
+    });
     expect(hoisted.startPayment).not.toHaveBeenCalled();
   });
 
   it('passes tenant, agent, and branch scope into payment creation', async () => {
-    await expect(
-      startPaymentAction({
-        amountCents: 15000,
-        leadId: 'lead-1',
-        method: 'cash',
-        priceId: 'default_membership',
-      })
-    ).resolves.toEqual({
+    await expect(startPaymentAction(accepted)).resolves.toEqual({
       attemptId: 'pay_attempt_1',
       method: 'cash',
       status: 'pending',
@@ -87,23 +87,27 @@ describe('startPaymentAction', () => {
         branchId: 'branch-1',
         authority,
       },
-      expect.objectContaining({ leadId: 'lead-1' })
+      accepted
     );
   });
+
+  it.each([{ amountCents: 15000 }, { tenantId: 'foreign' }, { agentId: 'forged' }])(
+    'rejects extra price or identity fields before payment creation (%j)',
+    async injected => {
+      await expect(startPaymentAction({ ...accepted, ...injected })).resolves.toMatchObject({
+        success: false,
+        code: 'VALIDATION_ERROR',
+      });
+      expect(hoisted.startPayment).not.toHaveBeenCalled();
+    }
+  );
 
   it('rejects callers without agent branch scope before payment creation', async () => {
     hoisted.runAuthenticatedAction.mockImplementationOnce(async callback =>
       callback(paymentContextWithBranch(null))
     );
 
-    await expect(
-      startPaymentAction({
-        amountCents: 15000,
-        leadId: 'lead-1',
-        method: 'cash',
-        priceId: 'default_membership',
-      })
-    ).rejects.toThrow(/unauthorized/i);
+    await expect(startPaymentAction(accepted)).rejects.toThrow(/unauthorized/i);
     expect(hoisted.startPayment).not.toHaveBeenCalled();
   });
 });

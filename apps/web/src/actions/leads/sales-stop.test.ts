@@ -8,6 +8,7 @@ import { updateLeadStatusAction } from './update';
 
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
+  recordSaleInTx: vi.fn(),
   transaction: vi.fn(),
   audit: vi.fn(),
   revalidate: vi.fn(),
@@ -24,6 +25,9 @@ vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.
 vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.audit }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: mocks.transaction,
+}));
+vi.mock('@interdomestik/domain-membership-billing/payment-port/compose', () => ({
+  recordSaleInTx: mocks.recordSaleInTx,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidate }));
 vi.mock('next-intl/server', () => ({
@@ -44,9 +48,12 @@ function agentSession() {
 }
 const payment = {
   leadId: 'lead-a',
-  method: 'cash',
-  priceId: 'default_membership',
-  amountCents: 15000,
+  channel: 'cash',
+  planVersionId: 'version-1',
+  termsVersion: 'v1',
+  rateId: 'rate-1',
+  amountMkdMinor: 922500n,
+  operationKey: 'key-1',
 };
 const saleActions = [
   {
@@ -93,6 +100,10 @@ describe('member lead sales actions', () => {
     mocks.audit.mockResolvedValue({ ok: true });
     mocks.findLead.mockResolvedValue({ id: payment.leadId, status: 'contacted', notes: null });
     mocks.lockSwitch.mockResolvedValue([{ value: { enabled: false, revision: 1 } }]);
+    mocks.recordSaleInTx.mockResolvedValue({
+      ok: true,
+      sale: { id: 'sale-a', amountMkdMinor: 922500n, rateQuote: 'MKD' },
+    });
     mocks.update.mockReturnValue({ set: mocks.updateValues });
     mocks.updateValues.mockReturnValue({
       where: () => ({ returning: async () => [{ id: payment.leadId }] }),
@@ -107,7 +118,10 @@ describe('member lead sales actions', () => {
       work({
         query: { memberLeads: { findFirst: mocks.findLead } },
         select: () => ({
-          from: () => ({ where: () => ({ limit: () => ({ for: mocks.lockSwitch }) }) }),
+          from: (table: unknown) => ({
+            where: () =>
+              table === leadPaymentAttempts ? [] : { limit: () => ({ for: mocks.lockSwitch }) },
+          }),
         }),
         update: mocks.update,
         insert: mocks.insert,
@@ -150,6 +164,7 @@ describe('member lead sales actions', () => {
           leadId: payment.leadId,
           tenantId: agent.tenantId,
           method: 'cash',
+          saleId: 'sale-a',
           status: 'pending',
         })
       );

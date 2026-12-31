@@ -33,7 +33,15 @@ export function importApplicationExport(name: string) {
 export async function withLegalAcceptanceApplication(
   t: TestContext,
   name: string,
-  { prepare, run }: Readonly<{ prepare: Phase; run: Phase }>
+  {
+    prepare,
+    seedHistoricalAttempts,
+    run,
+  }: Readonly<{
+    prepare?: Phase;
+    seedHistoricalAttempts?: Phase;
+    run: Phase;
+  }>
 ) {
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
@@ -65,9 +73,12 @@ export async function withLegalAcceptanceApplication(
     try {
       if (createdRuntime)
         await admin`create role interdomestik_runtime_rls nologin nosuperuser nobypassrls`;
-      await migrateLegalAcceptanceFixture(admin);
+      await migrateLegalAcceptanceFixture(
+        admin,
+        seedHistoricalAttempts && (() => seedHistoricalAttempts(admin, scratchUrl))
+      );
       await admin`grant usage on schema public to interdomestik_runtime_rls`;
-      await prepare(admin, scratchUrl);
+      await prepare?.(admin, scratchUrl);
       await withAcceptanceRuntime(admin, scratchUrl, async (client, url) => {
         process.env.DATABASE_URL_RLS = url;
         injectClients(

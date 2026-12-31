@@ -28,3 +28,5 @@ $$;
 CREATE TRIGGER lead_payment_attempt_sale_link_guard
   BEFORE INSERT OR UPDATE ON public.lead_payment_attempts
   FOR EACH ROW EXECUTE FUNCTION public.lead_payment_attempt_sale_link_guard();
+--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION public.lead_payment_attempt_sale_link_guard() FROM PUBLIC;

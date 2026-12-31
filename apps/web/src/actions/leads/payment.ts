@@ -19,7 +19,7 @@ export async function startPaymentAction(input: unknown) {
     }
 
     try {
-      return await startPayment(
+      const result = await startPayment(
         {
           agentId: actorAgentId,
           branchId,
@@ -27,6 +27,15 @@ export async function startPaymentAction(input: unknown) {
         },
         parsed.data
       );
+      if (!result.ok) {
+        if (result.code === 'not_found') {
+          return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
+        }
+        if (result.code === 'forbidden') return actionFailure('FORBIDDEN');
+        return actionFailure(result.code);
+      }
+      const { attemptId, status, method } = result;
+      return { attemptId, status, method };
     } catch (error) {
       return leadSalesClosedFailure(error);
     }

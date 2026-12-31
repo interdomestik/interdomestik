@@ -22,11 +22,11 @@ caller's tenant transaction or in the transaction opened with the supplied tenan
 
 ## Sales admission (WP-10 closed pilot)
 
-Lead commands use the tenant authority supplied by the caller. `startPayment` takes the tenant's `new_sales` share lock in the transaction that marks payment pending and writes the attempt. `updateScopedAgentLeadStatus` applies the same check in the agent-scoped write transaction when the requested status is `converted`. Both commands throw `SalesClosedError` when admission is closed.
+Lead commands use the tenant authority supplied by the caller. The sale port checks `new_sales` inside the payment transaction before recording a fresh sale. `updateScopedAgentLeadStatus` checks it in the agent-scoped write transaction when the requested status is `converted`.
 
-For cash, `startPayment` requires session authority for the same agent and branch used in the lead scope. It records `lead.cash_attempt_created` in `audit_log` with the tenant and maker from the authority and an event ID bound to the payment attempt. The audit record, payment attempt and lead status are written in one transaction. A status-only request for `payment_pending` and a payment request with method `card` are refused. Historical attempts created without the audit record have no maker proof.
+For cash, `startPayment` takes a lead ID and the accepted plan version, terms version, rate, MKD minor amount, cash channel and operation key. It requires session authority for the same agent and branch used in the lead scope. The sale port validates the accepted quote and freezes the sale. The linked attempt takes its amount in MKD and quote currency from the sale. The lead status, linked attempt and `lead.cash_attempt_created` maker audit commit with the sale. An identical replay returns the original attempt, even after the rate changes. A status-only request for `payment_pending` and a card request are refused. Historical attempts created without the audit record have no maker proof.
 
-WP-07 criterion 07.07 requires a frozen sale, its linked cash attempt and the maker audit to commit together. New attempts require an immutable sale link matching their tenant and lead. Historical attempts retain their null links. The accepted-offer payment path and linked approval and conversion are required before the migration can ship. Company and card sales remain open in 07.07.
+WP-07 criterion 07.07 requires an immutable sale link on new attempts matching their tenant and lead. Historical attempts retain their null links. Linked approval and conversion ship together with the accepted-offer payment path. Company and card sales remain open in 07.07.
 
 `@interdomestik/domain-leads/sales-admission` exports `assertLeadSalesOpen` for cash approval and resubmission to check admission in their own tenant transactions. The check takes the same share lock and records a failed switch read before throwing `SalesClosedError`.
 

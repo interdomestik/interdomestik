@@ -26,6 +26,10 @@ import { registerOfficeBankCases } from '../test/__tests__/individual-sales/offi
 import { registerRateAgeCases } from '../test/__tests__/individual-sales/rate-age.fixture';
 import { registerOfficeCashCases } from '../test/__tests__/individual-sales/office-cash.test-support';
 import { registerLimitReleaseCases } from '../test/__tests__/individual-sales/rate-limit-release.test-support';
+import {
+  registerLeadPaymentCases,
+  registerSaleOfferListCases,
+} from '../test/__tests__/individual-sales/lead-payment.test-support';
 import { registerVerificationCases } from '../test/__tests__/individual-sales/rate-verification.test-support';
 import {
   absent,
@@ -76,12 +80,24 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     const fixture = (maxAgeSeconds?: number | null) => saleFixture(database, maxAgeSeconds);
     registerOfficeCashCases(fixture);
     registerOfficeBankCases(fixture);
+    registerSaleOfferListCases(fixture);
+    registerLeadPaymentCases(fixture);
 
     it('requires one immutable sale link in the same tenant and lead for each new attempt', async () => {
       const f = await fixture();
       const leadId = await f.lead();
       const otherLeadId = await f.lead();
       const { sale } = success(await f.sale(accepted(await f.sellable(), { leadId }), f.agent));
+      expect(
+        await restricted(
+          database.admin,
+          f.tenantId,
+          tx => tx`
+        select has_function_privilege(current_user,
+          'public.lead_payment_attempt_sale_link_guard()', 'EXECUTE') as allowed
+      `
+        )
+      ).toEqual([{ allowed: false }]);
       const insertAttempt = (tenant: string, lead: string, saleId: string | null) =>
         restricted(
           database.admin,

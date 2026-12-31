@@ -4,6 +4,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     alias: {
+      '@interdomestik/domain-leads/payment': path.resolve(
+        __dirname,
+        '../domain-leads/src/payment.ts'
+      ),
       '@interdomestik/domain-referrals': path.resolve(__dirname, '../domain-referrals/src'),
     },
   },

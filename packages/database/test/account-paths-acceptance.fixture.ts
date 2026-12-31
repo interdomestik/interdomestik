@@ -14,6 +14,14 @@ const openSales = (admin: ScratchClient, tenant: string) =>
   admin`insert into tenant_settings (id, tenant_id, category, key, value)
     values (${randomUUID()}, ${tenant}, 'pilot', 'new_sales', '{"enabled":true,"revision":1}')`;
 
+const agentSale = {
+  path: 'agent sale',
+  tenant: sellingTenant,
+  email: 'paths-sale@example.invalid',
+};
+const saleLead = 'paths-lead-agent';
+const saleAttempt = `${saleLead}-cash`;
+
 export async function seedSellingTenant(admin: ScratchClient) {
   await openSales(admin, sellingTenant);
   await admin`insert into "user" (id, tenant_id, branch_id, role, name, email, "emailVerified", "createdAt", "updatedAt")
@@ -21,6 +29,14 @@ export async function seedSellingTenant(admin: ScratchClient) {
   await admin.unsafe(`grant select, insert, update, delete on "user", member_leads, lead_payment_attempts,
     subscriptions, membership_cards, membership_plans, agent_clients, tenant_settings, tenants,
     branches, audit_log to interdomestik_runtime_rls`);
+  await admin`insert into member_leads (id, tenant_id, branch_id, agent_id, first_name, last_name,
+      email, phone, status, consent_notice_version, consent_captured_at, capture_channel, updated_at)
+    values (${saleLead}, ${sellingTenant}, ${sellingBranch}, ${agent}, 'Synthetic', 'Sale', ${agentSale.email},
+      '+38970000002', 'paid', 'v1', now(), 'public_form', now())`;
+  await admin`insert into lead_payment_attempts (id, tenant_id, lead_id, method, status, amount,
+      verified_by, verified_at, updated_at)
+    values (${saleAttempt}, ${sellingTenant}, ${saleLead}, 'cash', 'succeeded', 1,
+      ${ids.operator}, now(), now())`;
 }
 
 /** Company roster: the provisioning command binds an entry whose address has no account yet. */
@@ -77,20 +93,14 @@ export async function createSoldAccounts(admin: ScratchClient): Promise<CreatedA
   });
   if (!registered.ok) throw new Error('Expected the agent list row to register');
 
-  const sale = { path: 'agent sale', tenant: sellingTenant, email: 'paths-sale@example.invalid' };
-  const lead = 'paths-lead-agent';
-  await admin`insert into member_leads (id, tenant_id, branch_id, agent_id, first_name, last_name,
-      email, phone, status, consent_notice_version, consent_captured_at, capture_channel, updated_at)
-    values (${lead}, ${sellingTenant}, ${sellingBranch}, ${agent}, 'Synthetic', 'Sale', ${sale.email},
-      '+38970000002', 'paid', 'v1', now(), 'public_form', now())`;
-  await admin`insert into lead_payment_attempts (id, tenant_id, lead_id, method, status, amount,
-      verified_by, verified_at, updated_at)
-    values (${lead + '-cash'}, ${sellingTenant}, ${lead}, 'cash', 'succeeded', 1,
-      ${ids.operator}, now(), now())`;
+  const [historical] = await admin<{ sale_id: string | null }[]>`
+    select sale_id from lead_payment_attempts
+    where tenant_id = ${sellingTenant} and lead_id = ${saleLead} and id = ${saleAttempt}`;
+  if (historical?.sale_id !== null) throw new Error('Expected an unlinked historical attempt');
   const converted = await convertLeadToMember(authority, {
-    leadId: lead,
-    admission: { kind: 'verified_cash', attemptId: `${lead}-cash` },
+    leadId: saleLead,
+    admission: { kind: 'verified_cash', attemptId: saleAttempt },
   });
   if (!converted) throw new Error('Expected the paid lead to become a member');
-  return [list, sale];
+  return [list, agentSale];
 }

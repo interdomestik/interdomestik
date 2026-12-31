@@ -256,6 +256,7 @@ PR-1b tests require the strict schemas to refuse injected `sold_by` in either sa
 - Fresh individual pricing requires the exact sale-day head and the newest start in the open window to have a positive verification of that head. Missing or overdue evidence, pending checks and disputed rates close sales. The age limit is inclusive and the window deadline is exclusive. One invoker predicate serves quote, locked preflight and the PostgreSQL-stamped insert guard. A stale-rate refusal leaves no claim, sale or charge. Authorized replay returns the original sale before fresh pricing. A successful composed sale holds its book lock through outer commit.
 - Restricted-role command and sale proofs run in Billing's `test:rls` lane. Database `test:rls` covers constraints and grants. The web action invocation covers wrapped authorization and audit receipts.
 - The billing lane uses `individual-sale-parties.test-support.ts` for tenant, actor and entity fixtures. `rate-verification-concurrency.test-support.ts` registers races and cross-table key reuse cases through the existing individual sales suite.
+- `listSaleOffers(authority, actor?)` uses the single-offer admission and quote rules. It lists active individual Basic and Standard offers in the session's home tenant, with the plan ID and tier. If pricing cannot be established for a saleable plan, it returns the same rate refusal as a single quote.
 
 ### Later slices
 
