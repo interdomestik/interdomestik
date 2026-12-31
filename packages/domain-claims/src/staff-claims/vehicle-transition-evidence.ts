@@ -28,7 +28,6 @@ import {
 } from './vehicle-transition-evidence-scope';
 
 const denied = { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' } as const;
-const evidenceDenied = withRefusalDetail({ ...denied }, 'caseAdmitted', true as const);
 
 export type VehicleEvidenceItem = {
   id: string;
@@ -43,7 +42,7 @@ export type VehicleEvidenceItem = {
 
 type CommandOutcome =
   | { success: true; data: { evidenceId: string; claimId: string } }
-  | (typeof denied & { caseAdmitted?: true; refusedDocumentId?: string })
+  | (typeof denied & { refusedDocumentId?: string })
   | { success: false; error: 'VEHICLE_EVIDENCE_WRITE_FAILED' };
 
 function vehicleEvidenceScope(tenantId: string, claimId: string) {
@@ -106,7 +105,7 @@ async function recordEvidence(
     .limit(1)
     .for('share');
   if (!document) return withRefusalDetail({ ...denied }, 'refusedDocumentId', input.documentId);
-  if (document.version !== input.documentVersion) return evidenceDenied;
+  if (document.version !== input.documentVersion) return denied;
   const [prior] = await tx
     .select({
       id: claimTransitionEvidence.id,
@@ -129,7 +128,7 @@ async function recordEvidence(
   if (prior) {
     return prior.documentId === document.id && prior.current
       ? { id: prior.id, replay: true }
-      : evidenceDenied;
+      : denied;
   }
   const status = input.kind === 'service_consent' ? 'signed' : 'reviewed';
   // The runtime role is allowed to name only these columns, including when other columns default.
@@ -187,7 +186,7 @@ export async function writeVehicleTransitionEvidence(
         command.action === 'record'
           ? await recordEvidence(tx, tenantId, principal.userId, command)
           : await invalidateEvidence(tx, tenantId, command.claimId, command.evidenceId);
-      if (!result) return evidenceDenied;
+      if (!result) return denied;
       if ('success' in result) return result;
       return { success: true, data: { evidenceId: result.id, claimId: command.claimId } };
     });

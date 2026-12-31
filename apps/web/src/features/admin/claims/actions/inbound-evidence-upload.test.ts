@@ -4,6 +4,7 @@ import { authorizedSession, STAFF_A } from '@/test/safe-action-harness';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  audit: vi.fn(),
   authorize: vi.fn(),
   load: vi.fn(),
   upload: vi.fn(),
@@ -13,11 +14,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('@/lib/audit.core', () => ({
-  writeAuditEvent: vi.fn(() => Promise.resolve({ ok: true })),
+  writeAuditEvent: mocks.audit,
 }));
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), setUser: vi.fn(), setTag: vi.fn() }));
 vi.mock('@/features/claims/upload/server/claim-upload-cutover', () => ({
-  readClaimUploadCutover: () => Promise.resolve('open'),
+  isClaimUploadPaused: () => Promise.resolve(false),
 }));
 vi.mock('@/features/claims/upload/server/shared-upload', () => ({
   revalidatePathForAllLocales: vi.fn(),
@@ -35,7 +36,7 @@ vi.mock('@interdomestik/database/free-start-drafts', () => ({
 }));
 vi.mock('@interdomestik/domain-claims/claims/inbound-upload', async original => ({
   ...(await original<object>()),
-  loadInboundUploadDecisionForAction: mocks.load,
+  loadInboundUploadDecision: mocks.load,
 }));
 
 import { issueInboundEvidenceIntent, uploadInboundEvidence } from './inbound-evidence-upload';
@@ -95,6 +96,7 @@ describe('inbound PDF publication', () => {
     // The fixture's stored path names this bucket; pin it against a configured override.
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_EVIDENCE_BUCKET', 'claim-evidence');
     mocks.authorize.mockResolvedValue(authorizedSession(STAFF_A));
+    mocks.audit.mockResolvedValue({ ok: true });
     mocks.confirm.mockResolvedValue('created');
     mocks.upload.mockResolvedValue({ error: null });
   });
@@ -110,6 +112,23 @@ describe('inbound PDF publication', () => {
     });
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(mocks.confirm).not.toHaveBeenCalled();
+  });
+
+  it('records one case refusal for a forged intent token before storage', async () => {
+    const { form } = await issue();
+    form.set('intentToken', 'forged-token');
+    expect(JSON.stringify(await uploadInboundEvidence(undefined, form))).toBe(
+      '{"success":false,"error":"Forbidden","code":"FORBIDDEN"}'
+    );
+    expect(mocks.audit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        action: 'action.refused',
+        actorId: STAFF_A.id,
+        entityId: 'claims.inboundEvidence.upload',
+        metadata: { code: 'FORBIDDEN', basis: 'role', subject: { type: 'claim', id: claimId } },
+      })
+    );
+    expect(mocks.upload).not.toHaveBeenCalled();
   });
 
   it('refuses publication when a successful storage write reads back different bytes', async () => {
@@ -187,7 +206,7 @@ describe('inbound PDF publication', () => {
     const { decision, form } = await issue();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(decision.expiresAt);
-    mocks.load.mockResolvedValue('closed');
+    mocks.load.mockResolvedValue(null);
     expect(await issueInboundEvidenceIntent({ claimId, decisionId })).toMatchObject({
       success: false,
       code: 'FORBIDDEN',
@@ -196,6 +215,16 @@ describe('inbound PDF publication', () => {
       success: false,
       code: 'FORBIDDEN',
     });
+    expect(mocks.audit.mock.calls.map(([row]) => [row.entityId, row.metadata])).toEqual([
+      [
+        'claims.inboundEvidence.issueIntent',
+        { code: 'FORBIDDEN', basis: 'role', subject: { type: 'claim', id: claimId } },
+      ],
+      [
+        'claims.inboundEvidence.upload',
+        { code: 'FORBIDDEN', basis: 'role', subject: { type: 'claim', id: claimId } },
+      ],
+    ]);
     expect(mocks.upload).not.toHaveBeenCalled();
     expect(mocks.confirm).not.toHaveBeenCalled();
   });

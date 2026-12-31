@@ -1,6 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { MissingTenantError } from '@interdomestik/shared-auth';
 import { expect, vi, type MockedFunction } from 'vitest';
 
+import {
+  documentInput,
+  insertDocument,
+} from '../../../../../../packages/database/test/claim-correspondence.fixture';
 import {
   mintPaymentPortTestIngress,
   runtimeRole,
@@ -166,19 +171,20 @@ export async function proveWrappedRefusals(admin: Admin) {
   }
 }
 
+const input = {
+  claimId: 'case-mk',
+  correlationId: 'a6657b30-439c-418e-925e-6c45aadcf952',
+  partyKind: 'insurer',
+  partyOrganisation: 'Synthetic insurer',
+  channel: 'email',
+  occurredAt: '2026-01-02T12:30:00Z',
+  body: 'Synthetic correspondence',
+};
+
 async function proveRegisterDocumentRefusals(admin: Admin, auth: MockedFunction<Authorize>) {
   const { recordInboundCorrespondence, recordOutboundCorrespondence } =
     await import('@/actions/staff-claims/correspondence');
   const { runCaseAccessWeeklyReview } = await import('../weekly-review');
-  const input = {
-    claimId: 'case-mk',
-    correlationId: 'a6657b30-439c-418e-925e-6c45aadcf952',
-    partyKind: 'insurer',
-    partyOrganisation: 'Synthetic insurer',
-    channel: 'email',
-    occurredAt: '2026-01-02T12:30:00Z',
-    body: 'Synthetic correspondence',
-  };
   auth.mockResolvedValue(caller('staff-mk', 'staff'));
   await requestWithOneRow(
     admin,
@@ -200,19 +206,91 @@ async function proveRegisterDocumentRefusals(admin: Admin, auth: MockedFunction<
       }),
     { success: false, code: 'document_invalid', error: 'Request failed' }
   );
+  await proveObservationDocumentRefusal(admin);
   await admin`insert into claim_inbound_pilot_cases (tenant_id, claim_id, paused)
     values (${MK}, 'case-mk', true)`;
-  const before = await auditRows(admin, 'action.refused');
-  expect(
-    await recordInboundCorrespondence({ ...input, receivedDocumentIds: ['document-ks'] })
-  ).toEqual({ success: false, code: 'NOT_FOUND', error: 'Not found' });
-  expect(await auditRows(admin, 'action.refused')).toEqual(before);
+  await requestWithOneRow(
+    admin,
+    {
+      actorId: 'staff-mk',
+      operation: 'staffClaims.recordInboundCorrespondence',
+      claimId: input.claimId,
+      code: 'FORBIDDEN',
+    },
+    () => recordInboundCorrespondence({ ...input, receivedDocumentIds: ['document-ks'] }),
+    { success: false, code: 'NOT_FOUND', error: 'Not found' }
+  );
   const report = await runCaseAccessWeeklyReview(
     mintPaymentPortTestIngress('cron'),
     new Date(Date.now() + 7 * 86_400_000)
   );
-  // Two seeded crossings, the admin refusal, the original and padded handoffs, and the document.
+  // The two document refusals add to the five existing crossings.
   expect(report.ok).toBe(true);
-  expect(report.tenants.find(row => row.tenantId === MK)?.crossTenant).toBe(6);
+  expect(report.tenants.find(row => row.tenantId === MK)?.crossTenant).toBe(7);
   auth.mockResolvedValue(caller('other-mk', 'member'));
+}
+
+async function proveObservationDocumentRefusal(admin: Admin) {
+  const { recordCaseAuthority } = await import('@/actions/staff-claims/case-authorities');
+  const { recordCorrespondenceObservation, recordOutboundCorrespondenceWithProof } =
+    await import('@/actions/staff-claims/recipient-proof');
+  const evidence = await insertDocument(
+    admin,
+    documentInput({ id: input.claimId, tenant: MK, user: 'owner-mk' })
+  );
+  const grant = {
+    claimId: input.claimId,
+    evidenceDocumentId: evidence.id,
+    version: 'v1',
+    grantedAt: input.occurredAt,
+  };
+  const recovery = await recordCaseAuthority({
+    ...grant,
+    correlationId: randomUUID(),
+    kind: 'recovery_agreement',
+  });
+  const representation = await recordCaseAuthority({
+    ...grant,
+    correlationId: randomUUID(),
+    kind: 'power_of_attorney',
+    jurisdictionCountryCode: 'MK',
+    jurisdictionAppropriateConfirmed: true,
+  });
+  if (!recovery.success || !recovery.data || !representation.success || !representation.data) {
+    throw new Error('Expected fixture case authorities');
+  }
+  const dispatch = await recordOutboundCorrespondenceWithProof({
+    ...input,
+    correlationId: randomUUID(),
+    recoveryAuthorityId: recovery.data.authorityId,
+    representationAuthorityId: representation.data.authorityId,
+    recipientProof: {
+      destination: 'claims@example.test',
+      addressSource: 'official_register',
+      sourceReference: 'Directory',
+    },
+  });
+  if (!dispatch.success || !dispatch.data) throw new Error('Expected fixture dispatch proof');
+  const { correspondenceId } = dispatch.data;
+  await requestWithOneRow(
+    admin,
+    {
+      actorId: 'staff-mk',
+      operation: 'staffClaims.recordCorrespondenceObservation',
+      claimId: 'document-ks',
+      type: 'document',
+      code: 'NOT_FOUND',
+    },
+    () =>
+      recordCorrespondenceObservation({
+        claimId: input.claimId,
+        correspondenceId,
+        correlationId: randomUUID(),
+        kind: 'delivered',
+        eventAt: input.occurredAt,
+        attestation: 'Synthetic receipt',
+        evidence: { kind: 'document', documentId: 'document-ks' },
+      }),
+    { success: false, code: 'document_invalid', error: 'Request failed' }
+  );
 }

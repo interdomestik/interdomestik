@@ -1,4 +1,3 @@
-import { withRefusalDetail } from '../refusal-detail';
 import { z } from 'zod';
 
 export const contactRequestSchema = z.strictObject({
@@ -26,11 +25,6 @@ export type OfficeContactListInput = z.input<typeof officeContactListSchema>;
 export type AgentContactListInput = z.input<typeof agentContactListSchema>;
 
 export const deniedContact = { success: false, error: 'not_found' } as const;
-export const deniedContactContext = withRefusalDetail(
-  { ...deniedContact },
-  'caseAdmitted',
-  true as const
-);
 export const failedContact = { success: false, error: 'failed' } as const;
 
 export function agentContactRequestDto(row: { id: string; name: string; email: string }) {

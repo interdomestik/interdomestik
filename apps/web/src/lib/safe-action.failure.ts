@@ -11,23 +11,16 @@ import {
 // `success: false` returned by a handler is data (DUP-02), not a failure.
 const FAILURE_BRAND: unique symbol = Symbol('safe-action.failure');
 
-type RefusalMark = RecordedSubject | true | false;
+type LookupSubject = Extract<RecordedSubject, { id: string }>;
+type RefusalMark = LookupSubject | true;
 const refusalMarks = new WeakMap<object, RefusalMark>();
 
 /** Carry the lookup subject privately on either result shape. */
 export function markTargetRefused<T extends { error: string }>(
   failure: T,
-  subject?: Extract<RecordedSubject, { id: string }> | { type: 'none' }
+  subject?: LookupSubject
 ): T {
-  const mark =
-    subject && 'id' in subject ? { type: subject.type, id: opaqueId(subject.id) } : subject;
-  refusalMarks.set(failure, mark ?? true);
-  return failure;
-}
-
-/** Preserve the answer for a known state rejection that did not refuse a target. */
-export function withoutRefusalRecord<T extends ActionFailure>(failure: T): T {
-  refusalMarks.set(failure, false);
+  refusalMarks.set(failure, subject ? { type: subject.type, id: opaqueId(subject.id) } : true);
   return failure;
 }
 
@@ -78,7 +71,6 @@ export function refusalCodeFor(
   counted: boolean,
   mandatory = false
 ): FailureCode | undefined {
-  if (mark === false && !mandatory) return undefined;
   if (isRefusalCode(code)) return code;
   if (counted && (code === 'NOT_FOUND' || mark)) return 'NOT_FOUND';
   if (mandatory) return FAILURE_CODES.find(key => key === code) ?? 'INTERNAL_SERVER_ERROR';

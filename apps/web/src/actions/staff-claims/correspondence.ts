@@ -1,8 +1,8 @@
 'use server';
 
-import { readClaimUploadCutover } from '@/features/claims/upload/server/claim-upload-cutover';
+import { isClaimUploadPaused } from '@/features/claims/upload/server/claim-upload-cutover';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
-import { actionFailure, defineAction, withoutRefusalRecord } from '@/lib/safe-action';
+import { actionFailure, defineAction } from '@/lib/safe-action';
 import {
   hasUniqueReceivedDocumentIds,
   recordInboundCorrespondence as recordInbound,
@@ -42,13 +42,12 @@ export const recordInboundCorrespondence = defineAction({
   async handler(input, { authority, session }) {
     if (!hasUniqueReceivedDocumentIds(input)) return actionFailure('VALIDATION_ERROR');
 
-    if (input.receivedDocumentIds?.length) {
-      const { tenantId } = readTenantAuthority(authority);
-      const cutover = await readClaimUploadCutover(authority, tenantId, input.claimId);
-      if (cutover !== 'open') {
-        const denied = actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-        return cutover === 'case_unavailable' ? denied : withoutRefusalRecord(denied);
-      }
+    const { tenantId } = readTenantAuthority(authority);
+    if (
+      input.receivedDocumentIds?.length &&
+      (await isClaimUploadPaused(authority, tenantId, input.claimId))
+    ) {
+      return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
     }
     const result = await withoutParameters(
       recordInbound(session, authority, input),

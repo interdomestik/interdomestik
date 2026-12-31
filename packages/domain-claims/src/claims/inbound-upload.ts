@@ -17,7 +17,6 @@ import {
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { z } from 'zod';
 
-import { withRefusalDetail } from '../refusal-detail';
 import { registerId, registerUuid } from './case-register-input';
 import { claimLifecycleStatusNotIn } from './lifecycle-read-sql';
 import { buildStaffClaimReadScope } from '../staff-claims/scope';
@@ -77,7 +76,7 @@ export function isInboundPilotCase(authority: TenantAuthority, claimId: string) 
   });
 }
 
-export function readClaimUploadCutoverState(
+export function readClaimUploadPaused(
   authority: TenantAuthority,
   homeTenantId: string,
   claimId: string,
@@ -98,15 +97,8 @@ export function readClaimUploadCutoverState(
         )
       )
       .where(and(eq(claims.tenantId, homeTenantId), eq(claims.id, claimId)));
-    if (!status) return 'case_unavailable';
-    return status.paused === true && (mode === 'staff' || !status.enrolledAt) ? 'paused' : 'open';
+    return !status || (status.paused === true && (mode === 'staff' || !status.enrolledAt));
   });
-}
-
-export async function readClaimUploadPaused(
-  ...args: Parameters<typeof readClaimUploadCutoverState>
-) {
-  return (await readClaimUploadCutoverState(...args)) !== 'open';
 }
 
 async function readInboundPilotScope(
@@ -137,9 +129,9 @@ async function readInboundPilotScope(
       )
     );
   const [row] = await (lock ? query.for('update') : query);
-  if (!row?.recipientId || !row.uploaderId) return 'case_unavailable' as const;
+  if (!row?.recipientId || !row.uploaderId) return null;
   const enrollment = await readInboundPilotCase(tx, tenantId, claimId);
-  if (!enrollment?.enrolledAt || enrollment.paused) return 'closed' as const;
+  if (!enrollment?.enrolledAt || enrollment.paused) return null;
   return { recipientId: row.recipientId, uploaderId: row.uploaderId };
 }
 
@@ -173,10 +165,7 @@ export async function recordInboundUploadDecision(
   }
   return withPrincipalTenantContext(authority, async tx => {
     const scope = await readInboundPilotScope(tx, tenantId, input.claimId, principal, true);
-    if (typeof scope === 'string') {
-      return withRefusalDetail({ ok: false, code: 'forbidden' } as const, 'scope', scope);
-    }
-    if (role === 'staff' && principal.userId !== scope.uploaderId) {
+    if (!scope || (role === 'staff' && principal.userId !== scope.uploaderId)) {
       return { ok: false, code: 'forbidden' } as const;
     }
     const correlation = and(
@@ -221,7 +210,7 @@ function decisionResult(
     : ({ ok: false, code: 'conflict' } as const);
 }
 
-export async function loadInboundUploadDecisionForAction(
+export async function loadInboundUploadDecision(
   tx: TenantTransaction,
   authority: TenantAuthority,
   claimId: string,
@@ -229,10 +218,9 @@ export async function loadInboundUploadDecisionForAction(
   { forPublication = false } = {}
 ) {
   const { tenantId, accessTenantId, principal } = readTenantAuthority(authority);
-  if (tenantId !== accessTenantId || principal?.role !== 'staff') return 'case_unavailable';
+  if (tenantId !== accessTenantId || principal?.role !== 'staff') return null;
   const scope = await readInboundPilotScope(tx, tenantId, claimId, principal, forPublication);
-  if (typeof scope === 'string') return scope;
-  if (scope.uploaderId !== principal.userId) return 'case_unavailable';
+  if (scope?.uploaderId !== principal.userId) return null;
   const published = exists(
     tx
       .select({ id: claimDocuments.id })
@@ -267,13 +255,5 @@ export async function loadInboundUploadDecisionForAction(
         eq(claimInboundUploadDecisions.recipientId, scope.recipientId)
       )
     );
-  if (!decision) return 'decision_unavailable';
-  return decision.withinDeadline || decision.published ? decision : 'closed';
-}
-
-export async function loadInboundUploadDecision(
-  ...args: Parameters<typeof loadInboundUploadDecisionForAction>
-) {
-  const result = await loadInboundUploadDecisionForAction(...args);
-  return typeof result === 'string' ? null : result;
+  return decision && (decision.withinDeadline || decision.published) ? decision : null;
 }

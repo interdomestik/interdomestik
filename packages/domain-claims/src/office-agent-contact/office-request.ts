@@ -13,12 +13,7 @@ import {
   resolveOfficeCase,
   type ContactActor,
 } from './authority';
-import {
-  contactRequestSchema,
-  deniedContact,
-  deniedContactContext,
-  type RequestAgentContactInput,
-} from './contracts';
+import { contactRequestSchema, deniedContact, type RequestAgentContactInput } from './contracts';
 import { runContactTransaction, writeContactAudit } from './transaction';
 
 type RequestIdentity = {
@@ -51,14 +46,14 @@ async function lookupReplay(
         and(eq(requests.requestedByUserId, actor.userId), eq(requests.createKey, createKey))
       )
     );
-  if (!row) return deniedContactContext;
+  if (!row) return deniedContact;
   if (
     row.memberId !== identity.memberId ||
     row.officeBranchId !== identity.officeBranchId ||
     row.attributionId !== identity.attributionId ||
     row.agentId !== identity.agentId
   )
-    return deniedContactContext;
+    return deniedContact;
   return { success: true, requestId: row.id } as const;
 }
 
@@ -76,7 +71,7 @@ export async function requestAgentContact(
       const office = await resolveOfficeCase(tx, actor, caseId, 'no key update');
       if (!office) return deniedContact;
       const attribution = await readActiveAttribution(tx, actor.tenantId, office.memberId, true);
-      if (!attribution) return deniedContactContext;
+      if (!attribution) return deniedContact;
 
       const id = randomUUID();
       const agentNoticeId = randomUUID();

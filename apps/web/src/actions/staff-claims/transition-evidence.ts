@@ -18,7 +18,7 @@ async function applyVehicleTransitionEvidence(authority: TenantAuthority, input:
       if (result.refusedDocumentId !== undefined) {
         return markTargetRefused(failure, { type: 'document', id: result.refusedDocumentId });
       }
-      return result.caseAdmitted ? markTargetRefused(failure, { type: 'none' }) : failure;
+      return failure;
     }
     return actionFailure('INTERNAL_SERVER_ERROR');
   }
