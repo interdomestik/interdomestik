@@ -58,7 +58,9 @@ export async function sendPasswordResetEmail(
     ) {
       sponsor.result ??= Promise.resolve()
         .then(() => import('@/lib/auth/mail-delivery'))
-        .then(({ sendSponsorActivationMail }) => sendSponsorActivationMail(sponsor, resetUrl))
+        .then<NonNullable<typeof sponsor.outcome>>(({ sendSponsorActivationMail }) =>
+          sendSponsorActivationMail(sponsor, resetUrl)
+        )
         .catch(() => {
           console.error('Sponsor activation callback failed');
           return 'held' as const;

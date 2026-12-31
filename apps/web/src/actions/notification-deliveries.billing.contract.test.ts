@@ -57,7 +57,7 @@ const tx = {
     },
   }),
 };
-function session(role: string | null = 'tenant_admin', accessTenantId = home) {
+function session(role: string | null = 'tenant_admin', accessTenantId: string = home) {
   const branchId = 'branch-a';
   const { session } = authorizedSession({ ...STAFF_A, role, branchId });
   const authority = mintTestTenantAuthority(home, {

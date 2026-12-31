@@ -76,7 +76,6 @@ async function readMemberNotices(tx: TenantTransaction, tenantId: string, limit:
 
 /** The notice before the end of a company membership keeps its delivery in the company outbox. */
 async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit: number) {
-  const state = sql<string>`${outbox.state}::text`;
   const rows = await tx
     .select({
       id: outbox.id,
@@ -84,7 +83,7 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
       end: sql<string>`coalesce(${sponsorTerms.terminatedEffectiveAt}, ${sponsorTerms.termEnd})`,
       attempts: outbox.attempts,
       lastErrorCode: outbox.lastErrorCode,
-      state,
+      state: sql<string>`${outbox.state}::text`,
       at: sql<string | null>`case when ${outbox.state} = 'failed' then ${outbox.terminalAt}
         else coalesce(${outbox.terminalAt}, ${outbox.leaseUntil}) end`,
       createdAt: outbox.createdAt,
@@ -110,8 +109,8 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
         eq(outbox.kind, 'renewal_notice'),
         or(
           eq(outbox.state, 'failed'),
-          sql`${state} = 'unconfirmed'`,
-          and(sql`${state} = 'dispatching'`, sql`${outbox.leaseUntil} <= statement_timestamp()`)
+          sql`${outbox.state}::text = 'unconfirmed'`,
+          sql`(${outbox.state}::text = 'dispatching' and ${outbox.leaseUntil} <= statement_timestamp())`
         )
       )
     )

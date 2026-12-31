@@ -1,5 +1,8 @@
 import { isEmailSuppressed } from '@interdomestik/domain-communications/email';
-import { requestPasswordResetOnboarding } from '@/app/api/webhooks/paddle/paddle-onboarding';
+import {
+  requestPasswordResetOnboarding,
+  SponsorResetDeadlineElapsed,
+} from '@/app/api/webhooks/paddle/paddle-onboarding';
 import { resolveTenantEmailOrigins } from '@/lib/email-link-origins';
 import { coerceTenantId } from '@/lib/tenant/tenant-hosts';
 import {
@@ -11,7 +14,6 @@ import {
 import { closeUnsentActivation } from './auth/mail-delivery';
 
 type SponsorScope = Parameters<typeof withSponsorActivationScope>[0];
-const resetLifetimeMs = 60 * 60_000; // Better Auth's configured reset credential lifetime.
 
 // Prepared for the sponsor outbox. The port owns authorization and checks canSend at handoff.
 export async function sendSponsorActivationInvite(
@@ -24,33 +26,23 @@ export async function sendSponsorActivationInvite(
   if (!tenant || tenant !== tenantId || !email || !subject || !Number.isFinite(sendBy))
     return 'unsent';
   let scope: SponsorScope | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | number | undefined;
   try {
     const { authOrigin } = resolveTenantEmailOrigins(tenant);
     scope = { ...params, account, authOrigin, closed: false };
     const binding = scope;
     const request = withSponsorActivationScope(binding, () =>
-      requestPasswordResetOnboarding({ email, tenantId }, redirectTo => {
-        const startedAt = performance.now();
-        binding.sendBy = Math.min(sendBy, startedAt + resetLifetimeMs);
-        binding.redirectTo = redirectTo;
-        return startedAt < binding.sendBy;
-      })
-    );
+      requestPasswordResetOnboarding({ email, tenantId })
+    ).catch(error => {
+      if (!(error instanceof SponsorResetDeadlineElapsed))
+        console.error('Sponsor activation reset request failed');
+    });
     const expiry = new Promise<undefined>(resolve => {
       timer = setTimeout(resolve, Math.max(0, Math.ceil(binding.sendBy - performance.now())));
     });
-    const callback = request
-      .catch(() => {
-        console.error('Sponsor activation reset request failed');
-      })
-      .then(() => binding.result);
+    const outcome = await Promise.race([request.then(() => binding.result), expiry]);
     // A generic acknowledgement only proves no delivery once the callback scope is closed.
-    return (
-      (await Promise.race([callback, expiry])) ??
-      binding.outcome ??
-      (binding.result ? 'held' : 'unsent')
-    );
+    return outcome ?? binding.outcome ?? (binding.result ? 'held' : 'unsent');
   } catch {
     console.error('Sponsor activation reset setup failed');
     return scope?.result ? 'held' : 'unsent';

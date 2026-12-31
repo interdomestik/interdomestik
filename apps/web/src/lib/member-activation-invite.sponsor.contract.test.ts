@@ -15,6 +15,13 @@ const origin = 'http://ida.localhost:3000';
 const account = { id: 'member-1', tenantId: 'tenant_mk', email: 'member@example.test' };
 const delivered = { ok: true, transport: 'smtp' } as const;
 const deliver = vi.fn().mockResolvedValue(delivered);
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(settle => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
 const callback = (redirectTo: string, user = account, base = origin) =>
   authProviders.emailAndPassword.sendResetPassword({
     user,
@@ -43,7 +50,7 @@ afterEach(() => {
 });
 
 it('uses one localized callback outcome even with overlapping callbacks', async () => {
-  const reachedFence = Promise.withResolvers<boolean>();
+  const reachedFence = deferred<boolean>();
   vi.mocked(releaseResetMailIfCurrent).mockImplementation(() => {
     reachedFence.resolve(true);
     return reachedFence.promise;
@@ -61,14 +68,14 @@ it('uses one localized callback outcome even with overlapping callbacks', async 
     })
   );
 });
-it.each([
+it.each<[Partial<typeof account>, string, boolean?]>([
   [{ tenantId: 'tenant_ks' }, origin],
   [{ id: 'other-member' }, origin],
   [{ email: 'other@example.test' }, origin],
   [{}, 'invalid-origin'],
   [{}, 'https://foreign.example.test'],
   [{}, origin, false],
-] as const)('denies an inadmissible callback %j from %s', async (changes, base, current = true) => {
+])('denies an inadmissible callback %j from %s', async (changes, base, current = true) => {
   vi.mocked(releaseResetMailIfCurrent).mockResolvedValue(current);
   request.mockImplementation(({ body }) =>
     callback(body.redirectTo, { ...account, ...changes }, base)
@@ -77,7 +84,7 @@ it.each([
   expect(deliver).not.toHaveBeenCalled();
 });
 it('closes on generic acknowledgement and ignores a callback still in that scope', async () => {
-  const afterResponse = Promise.withResolvers<void>();
+  const afterResponse = deferred<void>();
   let late: Promise<void> | undefined;
   request.mockImplementation(({ body }) => {
     late = afterResponse.promise.then(() => callback(body.redirectTo));
@@ -90,7 +97,9 @@ it('closes on generic acknowledgement and ignores a callback still in that scope
 });
 it('expires at the original credential deadline even if the callback arrives later', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-  const issuance = Promise.withResolvers<void>();
+  await expect(invite(0)).resolves.toBe('unsent');
+  expect(request).not.toHaveBeenCalled();
+  const issuance = deferred<void>();
   request.mockImplementation(({ body }) => issuance.promise.then(() => callback(body.redirectTo)));
   const pending = invite(61 * 60_000);
   await vi.advanceTimersByTimeAsync(60 * 60_000);
@@ -101,8 +110,8 @@ it('expires at the original credential deadline even if the callback arrives lat
 });
 it('holds an unresolved handoff at expiry and revokes its permission to send', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-  const entered = Promise.withResolvers<() => boolean>();
-  const outcome = Promise.withResolvers<typeof delivered>();
+  const entered = deferred<() => boolean>();
+  const outcome = deferred<typeof delivered>();
   request.mockImplementation(({ body }) => callback(body.redirectTo));
   deliver.mockImplementation(({ canSend }) => {
     entered.resolve(canSend);

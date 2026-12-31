@@ -59,13 +59,11 @@ async function readOutboxDeliveries(
   kindFilter: SQL
 ) {
   const { cursor } = page;
-  const state = sql<string>`${outbox.state}::text`;
-  const expired = sql`${outbox.leaseUntil} <= statement_timestamp()`;
   const rows = await tx
     .select({
       id: outbox.id,
       kind: outbox.kind,
-      state,
+      state: sql<string>`${outbox.state}::text`,
       attempts: outbox.attempts,
       createdAt: sql<string>`to_char(${outbox.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       terminalAt: sql<string | null>`coalesce(${outbox.terminalAt}, ${outbox.leaseUntil})`,
@@ -77,9 +75,9 @@ async function readOutboxDeliveries(
         kindFilter,
         or(
           eq(outbox.state, 'failed'),
-          and(eq(outbox.state, 'claimed'), expired),
-          sql`${state} = 'unconfirmed'`,
-          and(sql`${state} = 'dispatching'`, expired)
+          and(eq(outbox.state, 'claimed'), sql`${outbox.leaseUntil} <= statement_timestamp()`),
+          sql`${outbox.state}::text = 'unconfirmed'`,
+          sql`(${outbox.state}::text = 'dispatching' and ${outbox.leaseUntil} <= statement_timestamp())`
         ),
         cursor &&
           or(
