@@ -1,12 +1,10 @@
-// WP-13c slice 1 on a real database: the three gaps of the sixth review of the design. Each case
-// also takes its line out of the command and shows that the answer is then wrong.
+// WP-13c slice 1 on a real database: alternate file and row paths and scope traversal limits.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { runSequentially } from './in-order';
 import {
   add,
-  changed,
   countOf,
   digest,
   holdersOf,
@@ -69,35 +67,6 @@ async function analysisRunsHoldFiles(bench: Bench) {
       assert.deepEqual(found, ['documents six-one-read scope']);
     }
   );
-}
-
-async function packDocumentsAreKept(bench: Bench) {
-  const folder = `pii/tenants/${tenant}/share-packs`;
-  await add(
-    bench.admin,
-    pack('pack-own', subject.user),
-    pack('pack-neighbour', neighbour.user),
-    attachment('pack-own-file', 'share_pack', 'pack-own', `${folder}/pack-own/a.pdf`),
-    attachment(
-      'pack-neighbour-file',
-      'share_pack',
-      'pack-neighbour',
-      `${folder}/pack-neighbour/a.pdf`
-    )
-  );
-  const { number, lines } = await openAndReview(bench);
-  const documents = await scopeRows(bench.admin, number, 'documents');
-  assert.ok(documents.includes('pack-own-file keep'), String(documents));
-  assert.ok(!documents.some(row => row.includes('pack-neighbour')));
-  // The case fixture's pack also stays because this request approves no case.
-  assert.equal(countOf(lines, 'keep', 'share_packs'), 2);
-  const name = (names: string) =>
-    `update privacy_map set entity_names = '{${names}}' where table_name = 'share_packs'`;
-  await changed(bench.admin, name(''), name('share_pack'), async () => {
-    await review(bench.operator, number);
-    const without = await scopeRows(bench.admin, number, 'documents');
-    assert.ok(!without.includes('pack-own-file keep'), String(without));
-  });
 }
 
 async function packsFollowProvenDocuments(bench: Bench) {
@@ -170,19 +139,32 @@ async function rowsWithoutTenantAreKept(bench: Bench) {
   assert.deepEqual(await scopeRows(bench.admin, number, 'commercial_action_idempotency'), [
     'ci-731 keep',
   ]);
-  assert.equal(countOf(lines, 'keep', 'commercial_action_idempotency'), 1);
+  assert.deepEqual(
+    lines.find(line => line.item === 'keep' && line.name === 'commercial_action_idempotency'),
+    {
+      item: 'keep',
+      name: 'commercial_action_idempotency',
+      n: 1,
+      facts: null,
+    }
+  );
+  assert.doesNotMatch(JSON.stringify(lines), /ci-73[123]/u);
   const unassigned = 'public.privacy_unassigned(text)';
   await withoutText(bench.admin, unassigned, 'i.actor_user_id = p_user', 'false', async () => {
     const without = await review(bench.operator, number);
     assert.equal(countOf(without, 'keep', 'commercial_action_idempotency'), 0);
+    assert.deepEqual(await scopeRows(bench.admin, number, 'commercial_action_idempotency'), []);
   });
+  assert.equal(
+    countOf(await review(bench.operator, number), 'keep', 'commercial_action_idempotency'),
+    1
+  );
 }
 
 test('the review names each way to a file or a row of the person', async t => {
   await withPrivacyBench(t, 'privacy_ways', async bench => {
     const steps: [string, (bench: Bench) => Promise<void>][] = [
       ['68: a run holds a file by its storage path and by its document', analysisRunsHoldFiles],
-      ['69: documents of a pack the member made are kept', packDocumentsAreKept],
       ['70: a row without a tenant that names the account is kept', rowsWithoutTenantAreKept],
     ];
     await runSequentially(steps, async ([name, step]) => {

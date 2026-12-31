@@ -128,6 +128,7 @@
         "pilot_trigger_case_refusals_over_limit": "Grenze für verweigerte Fallzugriffe überschritten",
         "pilot_trigger_sale_while_closed": "Verkauf bei gesperrtem Verkauf erkannt",
         "privacy_data_deletion_requested": "Datenlöschung angefordert",
+        "privacy_export_executed": "Datenkopie erstellt",
         "privacy_legal_document_accepted": "Rechtsdokument angenommen",
         "push_sent": "Push-Mitteilung gesendet",
         "push_subscription_delete": "Push-Mitteilungen deaktiviert",

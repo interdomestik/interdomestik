@@ -124,7 +124,7 @@ export function checkReleaseOwnerPrefixes(
   checkPrivacyOwnerPrefix(identities.privacy, ledgerCount, identities.privacyMapRevision);
 }
 const ownerPrefixes = ['wp08', 'k1', 'office', 'privacy'] as const;
-const privacyMapRevisions = new Set([0, 132, 133]);
+const privacyMapRevisions = new Set([0, 132, 133, 134]);
 type OwnerPrefix = (typeof ownerPrefixes)[number];
 type ReleasePublicProbe = PublicProbe & {
   identity_count: number;

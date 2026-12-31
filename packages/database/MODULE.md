@@ -35,6 +35,20 @@ The command does not read `user_roles`, so a member account with an explicit sta
 Migration 0130 installs the routines and private tables. Migration 0131 grants the two no-login owners the approved column-level product reads with row policies. Four policy dependency tables remain hidden by restrictive policies. The operator and approver use the routines, and role membership is unchanged by the migration.
 `privacy_map` lists every public table and its text-like columns. The command checks that list and the foreign keys of unread product tables against the catalogue. Unclassified entries stop the run with `MAP_INCOMPLETE`. Unread account references appear under `not_read` without querying the tables. Scope traversal repeats until no proof or action changes and raises `SCOPE_LIMIT` if it reaches the pass limit.
 
+### WP-13c slice 1 approval and copy
+
+`privacy_requests` stores the approval state, expiry, scope generation, approved digest and export receipt. `privacy_confirmations` records individual row confirmations by tenant, request, generation, kind and item key. It uses forced RLS and remains private to the command owner.
+
+Review publishes the candidate digest in the existing open point. Approval verifies that digest under locks and stores a separate digest of the approved rows and confirmations for export. A row confirmation binds its full key to the reviewed generation through the review digest.
+
+For review, approval, export and either recorder form, open a dedicated READ COMMITTED connection and verify its logging settings before sending values. Bind each input through `set_config` in the `privacy_input` namespace, then issue the one fixed simple-protocol autocommit SELECT using `current_setting`. Close the connection on success, refusal, cancellation or timeout. The settings carry inputs only.
+
+Approval and export require separate clearances. Each call locks the subject account before presenting a challenge to the independent custodian. A separate approver connection records the result against that request, scope generation and step. The command consumes the challenge binding once. An unbound legacy finding cannot clear either step.
+
+The opener cannot approve and the approver cannot export. An approval lasts at most seven days. A successful copy returns the fixed member projection and notices to the data protection officer for redaction and signing. The export receipt and request transition commit together. The client releases the result after confirming that commit.
+
+Slice 1 withholds filenames, paths and policy values and reports separate counts for files and policy values. No approved column identifies the stored object version, and the complete run paths are unavailable to the command owner. File and policy-value confirmations are refused with `MAP_INCOMPLETE`. The confirmed-copy branches of case 51 (file alone or file and values) and case 55 (staff upload) are deferred to slice 2.
+
 ## Responsibility
 
 The auth-delivery registrar admits one communications caller through the private `auth-delivery-authority.ts` module. Its five-minute capability binds the tenant, subject, operation and outcome ID and cannot enter a general tenant transaction. The admitted store uses the existing runtime RLS connection for a saved-language read and the bound outcome only. The immutable token carries its registered deadline so the caller can reserve time for finishing after dispatch authorization commits.

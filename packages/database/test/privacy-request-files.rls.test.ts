@@ -4,13 +4,29 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { runSequentially } from './in-order';
-import { attachment, run } from './privacy-request-rows.fixture';
+import {
+  provesConfirmedLeadPayments,
+  provesWithheldCopy,
+  refusesUnavailableConfirmations,
+} from './privacy-request-copy.proofs';
+import { provePrivacyDigests } from './privacy-request-digest.proofs';
+import { provesEditStamps } from './privacy-request-edit-stamps.proof';
+import { provesReviewFiles } from './privacy-request-review-files.proofs';
+import { provesReviewRaces } from './privacy-request-review-race.proofs';
+import { attachment, pack, run } from './privacy-request-rows.fixture';
+import { provesConfirmedSale } from './privacy-request-sale.proof';
+import { proveCopyShape } from './privacy-request-shape.proof';
 import {
   add,
+  changed,
+  countOf,
   digest,
   holdersOf,
   openAndReview,
   other,
+  review,
+  scopeRows,
+  withoutText,
   withPrivacyBench,
   type Bench,
   type Line,
@@ -151,6 +167,15 @@ async function runsThatReadAnotherFile(bench: Bench) {
   assert.deepEqual(holdersOf(after.lines, lent), ['ai_runs run-of-neighbour']);
   assert.equal(factsOf(after.lines, lent)?.folderOf, 'account');
   assertNoContent(after.lines);
+  await withoutText(
+    bench.admin,
+    'public.privacy_file_holders(text)',
+    "(a.request_json ->> 'fileUrl')",
+    '(NULL)',
+    async () => {
+      assert.deepEqual(holdersOf(await review(bench.operator, after.number), lent), []);
+    }
+  );
 }
 
 async function analysisPathDoesNotNameTheFamily(bench: Bench) {
@@ -168,6 +193,56 @@ async function analysisPathDoesNotNameTheFamily(bench: Bench) {
   assertNoContent(lines);
 }
 
+async function packDocumentsAreKept(bench: Bench) {
+  const { admin, operator } = bench;
+  const user = 'member-without-a-case';
+  const email = 'member-without-a-case@example.invalid';
+  const now = new Date().toISOString();
+  const folder = `${files}/share-packs`;
+  const path = `${folder}/pack-own/a.pdf`;
+  await add(
+    admin,
+    [
+      'user',
+      {
+        id: user,
+        email,
+        tenant_id: tenant,
+        name: 'Synthetic',
+        role: 'member',
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+    pack('pack-own', user),
+    pack('pack-neighbour', neighbour.user),
+    attachment('pack-own-file', 'share_pack', 'pack-own', path),
+    attachment(
+      'pack-neighbour-file',
+      'share_pack',
+      'pack-neighbour',
+      `${folder}/pack-neighbour/a.pdf`
+    )
+  );
+  const { number, lines } = await openAndReview(bench, { user, email, kind: 'erase' });
+  assert.deepEqual(await scopeRows(admin, number, 'claim'), []);
+  assert.deepEqual(await scopeRows(admin, number, 'share_packs'), ['pack-own keep']);
+  assert.deepEqual(await scopeRows(admin, number, 'documents'), ['pack-own-file keep']);
+  assert.equal(countOf(lines, 'keep', 'share_packs'), 1);
+  assert.equal(countOf(lines, 'keep', 'documents'), 1);
+  assert.deepEqual(holdersOf(lines, path), ['documents pack-own-file scope']);
+  const setPackEntityNames = (names: string) =>
+    `update privacy_map set entity_names = '{${names}}' where table_name = 'share_packs'`;
+  await changed(admin, setPackEntityNames(''), setPackEntityNames('share_pack'), async () => {
+    const without = await review(operator, number);
+    assert.equal(countOf(without, 'keep', 'share_packs'), 1);
+    assert.equal(countOf(without, 'keep', 'documents'), 0);
+    assert.deepEqual(await scopeRows(admin, number, 'documents'), []);
+  });
+  assert.equal(countOf(await review(operator, number), 'keep', 'documents'), 1);
+}
+
 test('a review lists files and their holders and decides nothing', async t => {
   await withPrivacyBench(t, 'privacy_files', async bench => {
     const steps: [string, (bench: Bench) => Promise<void>][] = [
@@ -176,9 +251,31 @@ test('a review lists files and their holders and decides nothing', async t => {
       ['9: a folder with the same id is not the same folder', foldersWithTheSameId],
       ['64: the run says which file the values came from', runsThatReadAnotherFile],
       ['A: an analysis path cannot supply the family label', analysisPathDoesNotNameTheFamily],
+      ['69: a creator without a case keeps a document uploaded by staff', packDocumentsAreKept],
     ];
     await runSequentially(steps, async ([name, step]) => {
       await t.test(name, () => step(bench));
     });
   });
 });
+
+test(
+  'approval refuses unavailable file and policy value confirmations',
+  refusesUnavailableConfirmations
+);
+test('the copy withholds files and policy values and counts them separately', provesWithheldCopy);
+test('review, approval and export bind the keyed projection', provePrivacyDigests);
+
+test('all 53 copy parts have their exact approved fields', proveCopyShape);
+
+test(
+  'a confirmed lead brings its same-tenant payments and verification notes',
+  provesConfirmedLeadPayments
+);
+
+test('both decisions bind the approved edit stamps', provesEditStamps);
+
+test('a confirmed lead brings its own sale and payments', provesConfirmedSale);
+
+test('review binds candidate file holders and checks their live scope', provesReviewFiles);
+test('review counts live children and refuses changes to stored ownership', provesReviewRaces);

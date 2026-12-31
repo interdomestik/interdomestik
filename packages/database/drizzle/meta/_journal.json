@@ -939,6 +939,13 @@
       "when": 1798471630261,
       "tag": "0133_wp11_delivery_outcomes",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1798581600000,
+      "tag": "0134_wp13c_privacy_copy",
+      "breakpoints": true
     }
   ]
 }

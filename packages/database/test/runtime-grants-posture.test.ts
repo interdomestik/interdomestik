@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { withDisposableClient } from '../src/disposable-client';
 import { withDomainPools } from './claim-correspondence-domain.fixture';
+import { proveFreshRuntimeLogin } from './runtime-grants-fresh-login.proof';
 import { scratchServerMissing } from './pg/scratch-database';
 import {
   credential,
@@ -31,6 +32,8 @@ import { proveRoleGuards } from './runtime-grants-role-guards.proof';
 import { proveAuthenticatedRuntimeEntries } from './runtime-grants-auth.proof';
 import { proveRuntimeIndividualSale } from './runtime-grants-sale.proof';
 import { proveServiceLevelReport } from './runtime-grants-service-level-report.proof';
+
+const extraRelations = [...dormantMembershipRelations, 'privacy_confirmations'];
 
 const effectiveOnly = ({ relations, routines }: RuntimeAcl) => ({
   relations: relations.map(({ relation, effectiveTable, columns }) => ({
@@ -135,7 +138,7 @@ test('direct provisioning refuses drift before granting to a late role', async t
           to ${tx(runtime)}`;
         await provision(tx);
       });
-      assertCurrentRuntimeAcl(await readRuntimeAcl(sql), runtime, dormantMembershipRelations);
+      assertCurrentRuntimeAcl(await readRuntimeAcl(sql), runtime, extraRelations);
       await withDisposableClient(
         credential(url, runtime, password),
         { applicationName: 'runtime_grants_attestation_reader' },
@@ -157,12 +160,12 @@ test('the integrated role-present and role-after journal converge with stock pub
   const present = await withMigrationOwner('present', async sql => {
     await t.test('0128 restricts fence reads to its owner', () => assertFenceOwner(sql));
     const acl = await readRuntimeAcl(sql);
-    assertCurrentRuntimeAcl(acl, runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(acl, runtime, extraRelations);
     return effectiveOnly(acl);
   });
   await withMigrationOwner('late', async (sql, admin, url, password) => {
     const acl = await readRuntimeAcl(sql);
-    assertCurrentRuntimeAcl(acl, runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(acl, runtime, extraRelations);
     assert.deepEqual(effectiveOnly(acl), present);
     await sql.unsafe(`
       alter role ${runtime} set statement_timeout = '15s';
@@ -170,39 +173,11 @@ test('the integrated role-present and role-after journal converge with stock pub
       alter role ${runtime} set idle_in_transaction_session_timeout = '15s';
     `);
     await provision(sql);
-    assertCurrentRuntimeAcl(await readRuntimeAcl(sql), runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(await readRuntimeAcl(sql), runtime, extraRelations);
     await withDisposableClient(
       credential(url, runtime, password),
       { applicationName: 'runtime_grants_fresh_login' },
-      async restricted => {
-        assert.deepEqual(
-          [
-            ...(await restricted`select session_user as session, current_user as role,
-        current_setting('session_replication_role') as replication,
-        concat(current_setting('app.current_tenant_id', true), current_setting('app.current_access_tenant_id', true),
-          current_setting('app.user_role', true), current_setting('app.current_actor_id', true),
-          current_setting('app.current_actor_role', true), current_setting('app.current_actor_branch_id', true)) as scope`),
-          ],
-          [{ session: runtime, role: runtime, replication: 'origin', scope: '' }]
-        );
-        for (const statement of [
-          'truncate public.claim',
-          'delete from public.claim where false',
-          'delete from public.branches where false',
-          'update public.claim set id = id where false',
-          'update public.claim set tenant_id = tenant_id where false',
-          'update public.subscriptions set user_id = user_id where false',
-          'select billing_contact_email from public.sponsors',
-          `select public.interdomestik_apply_runtime_grants('${runtime}')`,
-        ])
-          await assert.rejects(restricted.unsafe(statement), { code: '42501' }, statement);
-        await sql`alter table public.claim add column future_b1_probe text`;
-        await assert.rejects(
-          restricted`update public.claim set future_b1_probe = null where false`,
-          { code: '42501' }
-        );
-        await sql`alter table public.claim drop column future_b1_probe`;
-      }
+      restricted => proveFreshRuntimeLogin(sql, restricted, runtime)
     );
     await proveRoleGuards(t, admin, sql, url.pathname.slice(1));
   });
@@ -213,7 +188,7 @@ test('post-0105 legacy grants converge and a replacement provides forward recove
   if (missing) return t.skip(missing);
   await withMigrationOwner('legacy', async (sql, admin, url, password) => {
     const acl = await readRuntimeAcl(sql);
-    assertCurrentRuntimeAcl(acl, runtime, dormantMembershipRelations);
+    assertCurrentRuntimeAcl(acl, runtime, extraRelations);
     const before = effectiveOnly(acl);
     await withDisposableClient(
       credential(url, runtime, password),
