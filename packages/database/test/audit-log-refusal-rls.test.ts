@@ -86,7 +86,7 @@ async function verifyHomeDocumentAudit({ adminDb, fixture }: S8RestrictedSession
           inspect(error, { depth: null, showHidden: true }),
           /audit_canary|insert into/u
         );
-        assert.deepEqual(Reflect.ownKeys(error).sort(), ['code', 'message', 'name']);
+        assert.deepEqual(new Set(Reflect.ownKeys(error)), new Set(['code', 'message', 'name']));
         assert.equal(error.name, 'PostgresError');
         assert.equal(error.message, 'Case-grant document audit failed');
         assert.equal(Reflect.get(error, 'code'), '22P05');

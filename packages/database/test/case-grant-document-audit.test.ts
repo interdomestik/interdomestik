@@ -156,8 +156,8 @@ function assertSafeFailure(error: unknown, name: string, code?: string): boolean
   assert.equal(error.message, 'Case-grant document audit failed');
   assert.equal(error.name, name);
   assert.deepEqual(
-    Reflect.ownKeys(error).sort(),
-    code ? ['code', 'message', 'name'] : ['message', 'name']
+    new Set(Reflect.ownKeys(error)),
+    new Set(code ? ['code', 'message', 'name'] : ['message', 'name'])
   );
   if (code) assert.equal(Reflect.get(error, 'code'), code);
   return true;

@@ -21,80 +21,24 @@ const CASE_GRANT_DOCUMENT_ACTIONS = new Set([
 const CASE_GRANT_DOCUMENT_ENTITY_TYPES = new Set(['claim_document', 'policy_document']);
 const MAX_METADATA_BYTES = 2_048;
 
-const CONNECTION_CODES = new Set([
-  'CONNECTION_CLOSED',
-  'CONNECTION_DESTROYED',
-  'CONNECTION_ENDED',
-  'CONNECT_TIMEOUT',
-  'EADDRNOTAVAIL',
-  'EAI_AGAIN',
-  'ECONNABORTED',
-  'ECONNREFUSED',
-  'ECONNRESET',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-  'ENOENT',
-  'ENOTFOUND',
-  'EPIPE',
-  'ETIMEDOUT',
-]);
+const CONNECTION_CODES = new Set(
+  (
+    'CONNECTION_CLOSED CONNECTION_DESTROYED CONNECTION_ENDED CONNECT_TIMEOUT ' +
+    'EADDRNOTAVAIL EAI_AGAIN ECONNABORTED ECONNREFUSED ECONNRESET EHOSTUNREACH ' +
+    'ENETUNREACH ENOENT ENOTFOUND EPIPE ETIMEDOUT'
+  ).split(' ')
+);
 
 // PostgreSQL diagnostic codes, including 22P05 from jsonb input. Accepting arbitrary
 // five-character strings would let a custom driver error pass data through as a code.
-const POSTGRES_CODES = new Set([
-  '08000',
-  '08001',
-  '08003',
-  '08004',
-  '08006',
-  '08007',
-  '08P01',
-  '22001',
-  '22003',
-  '22007',
-  '22008',
-  '22012',
-  '22023',
-  '22P02',
-  '22P05',
-  '23000',
-  '23502',
-  '23503',
-  '23505',
-  '23514',
-  '23P01',
-  '25000',
-  '25006',
-  '25P02',
-  '28000',
-  '28P01',
-  '40001',
-  '40P01',
-  '42501',
-  '42601',
-  '42703',
-  '42704',
-  '42804',
-  '42883',
-  '42P01',
-  '53000',
-  '53100',
-  '53200',
-  '53300',
-  '53400',
-  '55P03',
-  '57014',
-  '57P01',
-  '57P02',
-  '57P03',
-  'P0001',
-  'P0002',
-  'P0003',
-  'P0004',
-  'XX000',
-  'XX001',
-  'XX002',
-]);
+const POSTGRES_CODES = new Set(
+  (
+    '08000 08001 08003 08004 08006 08007 08P01 22001 22003 22007 22008 22012 22023 22P02 ' +
+    '22P05 23000 23502 23503 23505 23514 23P01 25000 25006 25P02 28000 28P01 40001 40P01 ' +
+    '42501 42601 42703 42704 42804 42883 42P01 53000 53100 53200 53300 53400 55P03 57014 ' +
+    '57P01 57P02 57P03 P0001 P0002 P0003 P0004 XX000 XX001 XX002'
+  ).split(' ')
+);
 
 type AuditFailureLabels = { name: string; code?: string };
 
