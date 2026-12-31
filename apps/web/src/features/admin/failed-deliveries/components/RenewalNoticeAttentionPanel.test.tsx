@@ -161,8 +161,12 @@ describe.each(examples)('renewal notice panel in $locale', copy => {
   });
 
   it('retries the read, waits for the answer, and returns focus to the heading', async () => {
-    const response = Promise.withResolvers<Awaited<ReturnType<Props['readAction']>>>();
-    const read = vi.fn<Props['readAction']>().mockReturnValue(response.promise);
+    type Answer = Awaited<ReturnType<Props['readAction']>>;
+    let resolve: (answer: Answer) => void = () => {};
+    const response = new Promise<Answer>(done => {
+      resolve = done;
+    });
+    const read = vi.fn<Props['readAction']>().mockReturnValue(response);
     mount(copy.locale, 'error', read);
     expect(screen.getByText(copy.error)).toBeVisible();
     const retry = screen.getByRole('button', { name: copy.retry });
@@ -173,8 +177,8 @@ describe.each(examples)('renewal notice panel in $locale', copy => {
     fireEvent.click(retry);
     expect(read).toHaveBeenCalledExactlyOnceWith();
     await act(() => {
-      response.resolve({ rows: [held], hasMore: false });
-      return response.promise;
+      resolve({ rows: [held], hasMore: false });
+      return response;
     });
     expect(screen.queryByText(copy.error)).toBeNull();
     expect(screen.getByText(held.name)).toBeVisible();
