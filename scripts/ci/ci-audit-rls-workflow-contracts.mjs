@@ -119,6 +119,8 @@ test('CI RLS integration requires both integration and coverage guards', () => {
       'src/period-eligibility/eligibility.rls.test.ts',
       'src/period-eligibility/eligibility-concurrency.rls.test.ts',
       'src/period-eligibility/eligibility-isolation.rls.test.ts',
+      'src/period-eligibility/eligibility-last-day.rls.test.ts',
+      'src/sponsor-coverage/coverage-entitlement.rls.test.ts',
       'src/prior-paid-import/authority.rls.test.ts',
       'src/prior-paid-import/commands.rls.test.ts',
       'src/prior-paid-import/company-proof.rls.test.ts',
