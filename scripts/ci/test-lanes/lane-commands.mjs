@@ -1,14 +1,13 @@
 import { resolve } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 import { readInvocations } from '../db-lanes/coverage-lane.mjs';
-import { LANE_STEPS, readLaneRuns } from './lane-steps.mjs';
+import { LANE_STEPS, laneCommand } from './lane-steps.mjs';
 import { checkWays } from './way.mjs';
 
 export const repoRoot = resolve(import.meta.dirname, '../../..');
 export const TEST_FILE = /\.(?:test|spec|evidence|witness|vitest)\.[cm]?[jt]sx?$|\.test\.sh$/u;
 export const NODE_GUARD = 'scripts/tests/node-guard.test.sh';
 
-// Expected run text for each step. The others are read below.
+// The one command that each step may hold. The others are read below.
 const COMMANDS = {
   releaseGate: 'pnpm test:release-gate',
   journalParity: [
@@ -32,14 +31,12 @@ const COMMANDS = {
   smoke: 'node scripts/run-e2e-lane.mjs pr-smoke',
   browser: 'node scripts/ci/test-lanes/run.mjs browser --shard="$SHARD"',
   oneDoor: [
-    [
-      'failed=0',
-      'pnpm --filter @interdomestik/web run test:smoke || failed=1',
-      'node scripts/run-e2e-lane.mjs front-door || failed=1',
-      'exit "$failed"',
-    ].join('\n'),
-    'node scripts/run-e2e-lane.mjs smoke-ida',
-  ],
+    'failed=0',
+    'pnpm --filter @interdomestik/web run test:smoke || failed=1',
+    'node scripts/run-e2e-lane.mjs front-door || failed=1',
+    'node scripts/run-e2e-lane.mjs smoke-ida || failed=1',
+    'exit "$failed"',
+  ].join('\n'),
   laneContracts: 'node --test scripts/ci/test-lanes/*.test.mjs',
   tools: 'node scripts/ci/test-lanes/run.mjs tools',
   nodeGuard: `bash ${NODE_GUARD}`,
@@ -100,12 +97,9 @@ export function readCommands(read, blocked) {
   const commands = {};
   for (const [lane, { file }] of Object.entries(LANE_STEPS)) {
     if (blocked.has(lane)) continue;
-    commands[lane] = readLaneRuns(read, lane);
-    const expected = COMMANDS[lane];
-    if (expected !== undefined && !isDeepStrictEqual(commands[lane], [expected].flat()))
-      throw new Error(
-        `.github/workflows/${file}: ${lane} no longer runs ${JSON.stringify(expected)}`
-      );
+    commands[lane] = laneCommand(read, lane);
+    if (COMMANDS[lane] && commands[lane] !== COMMANDS[lane])
+      throw new Error(`.github/workflows/${file}: ${lane} no longer runs ${COMMANDS[lane]}`);
   }
 
   const { scripts } = JSON.parse(read('package.json'));
@@ -127,9 +121,8 @@ export function readCommands(read, blocked) {
     if (!runner.replace(/\s+/gu, ' ').includes(text))
       throw new Error(`run-e2e-lane.mjs no longer defines ${text}`);
 
-  const strict = readStrict(commands.strict?.[0]);
-  const coverage = commands.coverage?.[0];
-  const invocations = coverage ? readInvocations({ run: coverage }, scripts) : [];
+  const strict = readStrict(commands.strict);
+  const invocations = commands.coverage ? readInvocations({ run: commands.coverage }, scripts) : [];
   if (commands.coverage && !invocations.length)
     throw new Error('cannot read what the coverage gate runs');
   const [release, option, ...releaseGate] = scripts['test:release-gate'].split(' ');

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import { probeLane } from './e2e-lane-runner-test-fixture.mjs';
 import { playwrightReportArgs } from './playwright-lane-evidence.mjs';
 
 const runnerUrl = new URL('../run-e2e-lane.mjs', import.meta.url);
@@ -15,6 +16,67 @@ const playwrightConfig = readFileSync(
 const packageJson = JSON.parse(
   readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
 );
+const smokeDatabase = 'postgresql://postgres:postgres@127.0.0.1:5433/interdomestik_test';
+const sharedDatabaseEnv = {
+  E2E_DATABASE_URL: 'postgresql://admin@127.0.0.1:5432/interdomestik_test',
+  E2E_DATABASE_URL_RLS: 'postgresql://worker@127.0.0.1:5432/interdomestik_test',
+};
+
+function probeDatabaseLane(lane, url) {
+  return probeLane(lane, {
+    platform: 'linux',
+    env: {
+      TEST_CAPTURE_DATABASE: '1',
+      ...sharedDatabaseEnv,
+      SMOKE_IDA_DATABASE_URL: url,
+    },
+  });
+}
+
+test('smoke-ida replaces both database URLs for gatekeeper and Playwright', () => {
+  for (const url of [smokeDatabase, undefined]) {
+    const result = probeDatabaseLane('smoke-ida', url);
+    assert.equal(result.status, 0, result.stderr);
+    const [gatekeeper, playwright] = result.invocations;
+    assert.equal(result.invocations.length, 2);
+    assert.equal(gatekeeper.command, 'bash');
+    assert.deepEqual(gatekeeper.args, ['scripts/m4-gatekeeper.sh']);
+    assert.equal(playwright.command, 'pnpm');
+    assert.ok(playwright.args.includes('--project=smoke-ida'));
+    for (const invocation of result.invocations) {
+      assert.equal(invocation.E2E_DATABASE_URL, url ?? sharedDatabaseEnv.E2E_DATABASE_URL);
+      assert.equal(invocation.E2E_DATABASE_URL_RLS, url ?? sharedDatabaseEnv.E2E_DATABASE_URL_RLS);
+    }
+  }
+});
+
+test('every other runner lane retains its database with SMOKE_IDA_DATABASE_URL set', () => {
+  const help = spawnSync(process.execPath, [runnerUrl.pathname, '--help'], { encoding: 'utf8' });
+  assert.equal(help.status, 0, help.stderr);
+  const lanes = /^Lanes: (.+)$/mu.exec(help.stderr)?.[1].split(', ');
+  assert.ok(
+    lanes?.includes('smoke-ida') && lanes.includes('front-door') && lanes.includes('smoke')
+  );
+  for (const lane of lanes.filter(name => name !== 'smoke-ida')) {
+    const result = probeDatabaseLane(lane, smokeDatabase);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.invocations.length > 0, lane);
+    for (const invocation of result.invocations) {
+      assert.equal(invocation.E2E_DATABASE_URL, sharedDatabaseEnv.E2E_DATABASE_URL, lane);
+      assert.equal(invocation.E2E_DATABASE_URL_RLS, sharedDatabaseEnv.E2E_DATABASE_URL_RLS, lane);
+    }
+  }
+});
+
+test('smoke-ida refuses an empty or non-loopback database before any subprocess', () => {
+  for (const url of ['', 'postgresql://fixture-password@db.example.test:5433/interdomestik_test']) {
+    const result = probeDatabaseLane('smoke-ida', url);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /SMOKE_IDA_DATABASE_URL must be a valid loopback PostgreSQL URL/u);
+    assert.doesNotMatch(result.stderr, /fixture-password/u);
+    assert.deepEqual(result.invocations, []);
+  }
+});
 
 test('E2E lane runner delegates subprocess cleanup to the detached command helper', () => {
   assert.match(runner, /ensureLocalTestHosts/);

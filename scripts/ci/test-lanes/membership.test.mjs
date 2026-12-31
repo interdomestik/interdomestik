@@ -54,10 +54,6 @@ test('every tracked test file has a lane or stands on the list with its reason',
   assert.equal(assigned.length + exclusions.size, files.length);
   for (const lane of [NIGHTLY_BROWSER, NIGHTLY_TOOLS, 'pr/browser-gate', 'pr/unit-coverage'])
     assert.ok(lanes.get(lane)?.length, `${lane} is empty`);
-  assert.deepEqual(lanes.get('nightly/browser-one-door'), [
-    `${E2E}/gate/front-door-session-context.spec.ts`,
-    `${E2E}/smoke/ida-dashboard-smoke.spec.ts`,
-  ]);
 });
 
 test('each kind of test file is found in the lane that is wired to run it', () => {

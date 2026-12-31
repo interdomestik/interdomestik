@@ -1,6 +1,6 @@
 import yaml from 'js-yaml';
 
-const step = (file, job, ...names) => ({ file, job, names });
+const step = (file, job, name) => ({ file, job, name });
 export const LANE_STEPS = {
   coverage: step('ci.yml', 'unit', 'Coverage Gate'),
   releaseGate: step('ci.yml', 'unit', 'Release Gate Unit Tests'),
@@ -28,21 +28,19 @@ export const LANE_STEPS = {
   smoke: step('e2e-pr.yml', 'e2e-runner', 'Run PR Smoke E2E'),
   strict: step('e2e-nightly.yml', 'e2e', 'E2E Subscription Lifecycle (KS+MK)'),
   browser: step('e2e-nightly.yml', 'e2e', 'E2E Phase 5 Deterministic Batch'),
-  oneDoor: step('e2e-nightly.yml', 'e2e', 'E2E Smoke', 'E2E Smoke IDA'),
+  oneDoor: step('e2e-nightly.yml', 'e2e', 'E2E Smoke'),
   laneContracts: step('test-lanes.yml', 'membership', 'Every test file has a lane or a reason'),
   tools: step('test-lanes.yml', 'tools', 'Repository tool tests'),
   nodeGuard: step('test-lanes.yml', 'tools', 'Node guard'),
   helpers: step('test-lanes.yml', 'tools', 'Browser helper units'),
 };
 
-export function readLaneRuns(read, lane) {
-  const { file, job, names } = LANE_STEPS[lane];
+export function laneCommand(read, lane) {
+  const { file, job, name } = LANE_STEPS[lane];
   const path = `.github/workflows/${file}`;
   const steps = yaml.load(read(path))?.jobs?.[job]?.steps ?? [];
-  return names.map(name => {
-    const found = steps.filter(step => step?.name === name);
-    if (found.length !== 1 || typeof found[0].run !== 'string' || !found[0].run.trim())
-      throw new Error(`${path}, ${lane}: expected exactly one runnable "${name}" in ${job}`);
-    return found[0].run.trim();
-  });
+  const found = steps.filter(step => step?.name === name);
+  if (found.length !== 1 || typeof found[0].run !== 'string' || !found[0].run.trim())
+    throw new Error(`${path}, ${lane}: expected exactly one runnable "${name}" in ${job}`);
+  return found[0].run.trim();
 }

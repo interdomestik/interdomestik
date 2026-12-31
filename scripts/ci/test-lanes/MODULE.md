@@ -13,7 +13,7 @@ Run `node --test scripts/ci/test-lanes/way.test.mjs` for the fast comparison. SH
 A file that no earlier lane selects goes to a nightly lane by itself:
 
 - `nightly/browser-regression`: every other browser spec, in the projects `ks-sq`, `mk-mk` and `pilot-mk`, as a step of `e2e-nightly.yml`. The pilot tenant's own specs (`pilot/c1-*`) run only in `pilot-mk`. A describe block that closes a switch of a whole tenant carries the tag `@closes-switch` and runs in a pass of its own, one test at a time. `pnpm --filter @interdomestik/web run e2e:regression` runs the same passes by hand over all specs.
-- `nightly/browser-one-door`: the two specs whose cases skip themselves on every tenant host. In `e2e-nightly.yml`, `E2E Smoke` runs the `front-door` lane and `E2E Smoke IDA` runs the `smoke-ida` lane with its own PostgreSQL service.
+- `nightly/browser-one-door`: the two specs whose cases skip themselves on every tenant host, in the lanes `front-door` and `smoke-ida` of `run-e2e-lane.mjs`, in the smoke step of `e2e-nightly.yml`.
 - `nightly/repository-tools`: the tests of `scripts/`, `tools/`, `packages/qa` and `apps/web/scripts`, in `test-lanes.yml`. Only the `.ts` files get the TypeScript loader.
 
 Also not seen: a single skipped case inside a selected file, and a case that skips itself while it runs. For the last, `OPT_IN` looks in the text of a browser spec for the settings known today, and the one-door specs count only in their own lane.

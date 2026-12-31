@@ -43,11 +43,11 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: interdomestik_test_smoke_ida
+          POSTGRES_DB: interdomestik_test
         ports:
           - 5433:5432
         options: >-
-          --health-cmd="pg_isready -U postgres -d interdomestik_test_smoke_ida"
+          --health-cmd="pg_isready -U postgres -d interdomestik_test"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
@@ -129,20 +129,14 @@ jobs:
       # on the tenant hosts. A red spec above does not hide them, and each lane runs in any case.
       - name: E2E Smoke
         if: ${{ !cancelled() && matrix.shardIndex == 1 }}
+        env:
+          SMOKE_IDA_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5433/interdomestik_test
         run: |
           failed=0
           pnpm --filter @interdomestik/web run test:smoke || failed=1
           node scripts/run-e2e-lane.mjs front-door || failed=1
+          node scripts/run-e2e-lane.mjs smoke-ida || failed=1
           exit "$failed"
-
-      - name: E2E Smoke IDA
-        if: ${{ !cancelled() && matrix.shardIndex == 1 }}
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5433/interdomestik_test_smoke_ida
-          DATABASE_URL_RLS: postgresql://postgres:postgres@127.0.0.1:5433/interdomestik_test_smoke_ida
-          E2E_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5433/interdomestik_test_smoke_ida
-          E2E_DATABASE_URL_RLS: postgresql://postgres:postgres@127.0.0.1:5433/interdomestik_test_smoke_ida
-        run: node scripts/run-e2e-lane.mjs smoke-ida
 
       # ---- Artifacts (always on failure; never fail pipeline on quota issues) ----
       - name: Upload Playwright Report

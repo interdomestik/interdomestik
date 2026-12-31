@@ -19,26 +19,22 @@ test('unchanged commands select the coverage, release and strict lists', () => {
   assert.ok(strict.flat().includes('e2e/golden/subscription-entry.spec.ts'));
 });
 
-test('even after recording, each lane requires exactly one copy of each named step and its command', () => {
-  for (const { file, job, names } of Object.values(LANE_STEPS)) {
+test('even after recording, each lane requires one named step and its command', () => {
+  for (const { file, job, name } of Object.values(LANE_STEPS)) {
     const path = `.github/workflows/${file}`;
     const workflow = yaml.load(read(path));
     const steps = workflow.jobs[job].steps;
+    const step = steps.find(item => item.name === name);
     const altered = file => (file === path ? yaml.dump(workflow) : read(file));
-    for (const name of names) {
-      const step = steps.find(item => item.name === name);
-      const refused = () => assert.throws(() => laneCommands(altered, control), Error, name);
-      steps.push(step);
-      refused();
-      steps.pop();
-      step.name = 'other';
-      refused();
-      step.name = name;
-      const run = step.run;
-      step.run = 'echo changed';
-      refused();
-      step.run = run;
-    }
+    const refused = () => assert.throws(() => laneCommands(altered, control), Error, name);
+    steps.push(step);
+    refused();
+    steps.pop();
+    step.name = 'other';
+    refused();
+    step.name = name;
+    step.run = 'echo changed';
+    refused();
   }
 });
 
