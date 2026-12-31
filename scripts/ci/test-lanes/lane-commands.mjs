@@ -30,18 +30,12 @@ const COMMANDS = {
   gate: 'node scripts/run-e2e-lane.mjs "$E2E_LANE"',
   smoke: 'node scripts/run-e2e-lane.mjs pr-smoke',
   browser: 'node scripts/ci/test-lanes/run.mjs browser --shard="$SHARD"',
-  oneDoor: [
-    'failed=0',
-    'pnpm --filter @interdomestik/web run test:smoke || failed=1',
-    'node scripts/run-e2e-lane.mjs front-door || failed=1',
-    'node scripts/run-e2e-lane.mjs smoke-ida || failed=1',
-    'exit "$failed"',
-  ].join('\n'),
   laneContracts: 'node --test scripts/ci/test-lanes/*.test.mjs',
   tools: 'node scripts/ci/test-lanes/run.mjs tools',
   nodeGuard: `bash ${NODE_GUARD}`,
   helpers: 'pnpm --filter @interdomestik/web exec vitest run --config vitest.e2e.config.ts',
 };
+const ONE_DOOR_COMMAND = 'scripts/ci/test-lanes/nightly-smoke-command.txt';
 const PLAYWRIGHT = 'pnpm --filter @interdomestik/web exec playwright test ';
 // Anything else, such as --list, could end the command without a case.
 const PLAYWRIGHT_WORD = /^(?:e2e\/[\w./-]+\.spec\.ts|--(?:project|workers)=[\w-]+)$/u;
@@ -98,8 +92,9 @@ export function readCommands(read, blocked) {
   for (const [lane, { file }] of Object.entries(LANE_STEPS)) {
     if (blocked.has(lane)) continue;
     commands[lane] = laneCommand(read, lane);
-    if (COMMANDS[lane] && commands[lane] !== COMMANDS[lane])
-      throw new Error(`.github/workflows/${file}: ${lane} no longer runs ${COMMANDS[lane]}`);
+    const expected = lane === 'oneDoor' ? read(ONE_DOOR_COMMAND).toString().trim() : COMMANDS[lane];
+    if (expected !== undefined && commands[lane] !== expected)
+      throw new Error(`.github/workflows/${file}: ${lane} no longer runs ${expected}`);
   }
 
   const { scripts } = JSON.parse(read('package.json'));

@@ -156,6 +156,76 @@ test('Nightly requests no reuse and derives the managed server login for office 
   assert.equal(run.status, 0, run.stderr);
 });
 
+function nightlySmokeStep() {
+  const workflow = yaml.load(readText('.github/workflows/e2e-nightly.yml'));
+  const step = workflow.jobs.e2e.steps.find(step => step.name === 'E2E Smoke');
+  assert.equal(step?.if, '${{ !cancelled() && matrix.shardIndex == 1 }}');
+  return step;
+}
+
+function runNightlySmoke({ external = 'false', earlierStatus = '0', createStatus = '0' } = {}) {
+  return spawnSync('/bin/bash', ['-e', '-s'], {
+    input: `
+      trace_lane() {
+        printf '%s|%s|%s|%s|%s\n' "$*" "$DATABASE_URL" "$DATABASE_URL_RLS" "$E2E_DATABASE_URL" "$E2E_DATABASE_URL_RLS"
+      }
+      pnpm() { trace_lane pnpm "$@"; return "$EARLIER_STATUS"; }
+      node() { trace_lane node "$@"; }
+      docker() { printf 'docker %s\n' "$*"; return "$CREATE_STATUS"; }
+      ${nightlySmokeStep().run}
+    `,
+    env: {
+      PATH: '',
+      DATABASE_URL: 'shared-admin',
+      DATABASE_URL_RLS: 'shared-rls',
+      E2E_DATABASE_URL: 'shared-e2e-admin',
+      E2E_DATABASE_URL_RLS: 'shared-e2e-rls',
+      SMOKE_IDA_EXTERNAL_DATABASE: external,
+      SMOKE_IDA_POSTGRES_CONTAINER: 'job-postgres',
+      EARLIER_STATUS: earlierStatus,
+      CREATE_STATUS: createStatus,
+    },
+    encoding: 'utf8',
+  });
+}
+
+const sharedUrls = '|shared-admin|shared-rls|shared-e2e-admin|shared-e2e-rls';
+const earlierSmokeCalls = [
+  `pnpm --filter @interdomestik/web run test:smoke${sharedUrls}`,
+  `node scripts/run-e2e-lane.mjs front-door${sharedUrls}`,
+];
+const createSmokeDb =
+  'docker exec job-postgres createdb --username=postgres --template=template0 interdomestik_test_smoke_ida';
+
+test('Nightly smoke-ida alone uses the newly created service database after either earlier result', () => {
+  const url = 'postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test_smoke_ida';
+  const smokeUrls = ('|' + url).repeat(4);
+  for (const earlierStatus of ['0', '1']) {
+    const run = runNightlySmoke({ earlierStatus });
+    assert.ifError(run.error);
+    assert.equal(run.status, Number(earlierStatus), run.stderr);
+    assert.deepEqual(run.stdout.trim().split('\n'), [
+      ...earlierSmokeCalls,
+      createSmokeDb,
+      `node scripts/run-e2e-lane.mjs smoke-ida${smokeUrls}`,
+    ]);
+  }
+});
+
+test('Nightly fails smoke-ida closed on an external target or failed database creation', () => {
+  const { env } = nightlySmokeStep();
+  assert.equal(env?.SMOKE_IDA_EXTERNAL_DATABASE, "${{ secrets.E2E_DATABASE_URL != '' }}");
+  assert.equal(env?.SMOKE_IDA_POSTGRES_CONTAINER, '${{ job.services.postgres.id }}');
+  const external = runNightlySmoke({ external: 'true' });
+  assert.equal(external.status, 1, external.stderr);
+  assert.deepEqual(external.stdout.trim().split('\n'), earlierSmokeCalls);
+  assert.equal(external.stderr.trim(), '::error::smoke-ida requires the job PostgreSQL service.');
+
+  const failedCreate = runNightlySmoke({ createStatus: '1' });
+  assert.equal(failedCreate.status, 1, failedCreate.stderr);
+  assert.deepEqual(failedCreate.stdout.trim().split('\n'), [...earlierSmokeCalls, createSmokeDb]);
+});
+
 test('Nightly build order refuses a missing, partial, late or shard-limited build', () => {
   assert.equal(buildOrderViolation(undefined, BUILD_LINE), 'missing-build-step');
   assert.equal(violation([gate]), 'missing-build-step');

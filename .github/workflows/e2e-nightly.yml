@@ -116,11 +116,24 @@ jobs:
       # on the tenant hosts. A red spec above does not hide them, and each lane runs in any case.
       - name: E2E Smoke
         if: ${{ !cancelled() && matrix.shardIndex == 1 }}
+        env:
+          SMOKE_IDA_EXTERNAL_DATABASE: ${{ secrets.E2E_DATABASE_URL != '' }}
+          SMOKE_IDA_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           failed=0
           pnpm --filter @interdomestik/web run test:smoke || failed=1
           node scripts/run-e2e-lane.mjs front-door || failed=1
-          node scripts/run-e2e-lane.mjs smoke-ida || failed=1
+          if [[ "$SMOKE_IDA_EXTERNAL_DATABASE" != "false" ]]; then
+            echo "::error::smoke-ida requires the job PostgreSQL service." >&2
+            failed=1
+          elif docker exec "$SMOKE_IDA_POSTGRES_CONTAINER" createdb --username=postgres --template=template0 interdomestik_test_smoke_ida; then
+            smoke_ida_url='postgresql://postgres:postgres@127.0.0.1:5432/interdomestik_test_smoke_ida'
+            DATABASE_URL="$smoke_ida_url" DATABASE_URL_RLS="$smoke_ida_url" \
+              E2E_DATABASE_URL="$smoke_ida_url" E2E_DATABASE_URL_RLS="$smoke_ida_url" \
+              node scripts/run-e2e-lane.mjs smoke-ida || failed=1
+          else
+            failed=1
+          fi
           exit "$failed"
 
       # ---- Artifacts (always on failure; never fail pipeline on quota issues) ----
