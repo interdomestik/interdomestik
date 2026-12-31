@@ -112,6 +112,8 @@ export type Operation = {
   refusalTarget?: RefusalTarget;
   lookupSubject?: RecordedSubject;
   form: boolean;
+  /** Only runAuthenticatedAction hands a handler's own result through; every other caller wraps it. */
+  passThrough?: true;
 };
 // Read the private brand from a canonical failure so accessors and inherited brands can be rejected.
 const failureBrand = Object.getOwnPropertySymbols(actionFailure('INTERNAL_SERVER_ERROR'))[0];
@@ -159,7 +161,7 @@ function refusalForAudit(
 
 function isLegacyResult<T>(op: Operation, value: unknown): value is ActionSuccess<T> | ActionError {
   return (
-    op.basis.kind === 'legacy' &&
+    op.passThrough === true &&
     !!value &&
     typeof value === 'object' &&
     ('success' in value || 'error' in value)

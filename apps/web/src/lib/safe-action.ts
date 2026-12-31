@@ -184,7 +184,13 @@ export function defineFormAction<const B extends ActionBasis, S extends z.ZodTyp
   return (_prevState, formData) => runProtected(def, formData, true);
 }
 
-const LEGACY: Operation = { name: 'legacy', basis: { kind: 'legacy' }, subject: null, form: false };
+const LEGACY: Operation = {
+  name: 'legacy',
+  basis: { kind: 'legacy' },
+  subject: null,
+  form: false,
+  passThrough: true,
+};
 
 type LegacyRefusalTarget = {
   name: string;
