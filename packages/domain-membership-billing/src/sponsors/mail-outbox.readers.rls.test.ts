@@ -9,7 +9,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     vi.resetModules();
     await withPaymentPortDatabase(async fixture => {
       await grantSponsorProofAccess(fixture.admin);
-      const { proveSponsorReaders } = await import('./__tests__/mail-readers.proof');
+      const { proveSponsorReaders } = await import('./__tests__/mail-readers.test-support');
       await proveSponsorReaders(fixture);
     });
   },
