@@ -24,6 +24,13 @@ type LegacyOutcome = readonly [
   boolean,
 ];
 const codes = ['send_failed', 'send_exception', 'facts_unavailable'] as const;
+const firstAgeSkipHeld = new Set<Kind>([
+  'foreign_account',
+  'not_eligible',
+  'renewal_notice',
+  'membership_end_offer',
+  'opt_out_confirmation',
+]);
 const skipChecks = {
   sponsor_notice: [
     'entry_unbound',
@@ -79,7 +86,7 @@ function legacyOutcomes(kind: Kind): LegacyOutcome[] {
       [`first_${code}`, 'skipped', 1, null, at, code, false],
       [`retried_${code}`, 'skipped', 2, null, at, code, true],
     ]),
-    ['first_aged_mail', 'skipped', 1, null, at, 'aged_mail', !activation],
+    ['first_aged_mail', 'skipped', 1, null, at, 'aged_mail', firstAgeSkipHeld.has(kind)],
     ['first_email_suppressed', 'skipped', 1, null, at, 'email_suppressed', !activation],
     ['retried_aged_mail', 'skipped', 2, null, at, 'aged_mail', true],
     ['retried_email_suppressed', 'skipped', 2, null, at, 'email_suppressed', true],
