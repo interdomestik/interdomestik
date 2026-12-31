@@ -1,7 +1,7 @@
 import { isEmailSuppressed } from '@interdomestik/domain-communications/email';
 import {
+  buildTenantPasswordResetRedirectUrl,
   requestPasswordResetOnboarding,
-  SponsorResetDeadlineElapsed,
 } from '@/app/api/webhooks/paddle/paddle-onboarding';
 import { resolveTenantEmailOrigins } from '@/lib/email-link-origins';
 import { coerceTenantId } from '@/lib/tenant/tenant-hosts';
@@ -28,15 +28,16 @@ export async function sendSponsorActivationInvite(
   let scope: SponsorScope | undefined;
   let timer: ReturnType<typeof setTimeout> | number | undefined;
   try {
+    const redirectTo = buildTenantPasswordResetRedirectUrl(tenant);
     const { authOrigin } = resolveTenantEmailOrigins(tenant);
-    scope = { ...params, account, authOrigin, closed: false };
+    scope = { ...params, account, authOrigin, redirectTo, closed: false };
     const binding = scope;
+    const startedAt = performance.now();
+    binding.sendBy = Math.min(sendBy, startedAt + 60 * 60_000);
+    if (startedAt >= binding.sendBy) return 'unsent';
     const request = withSponsorActivationScope(binding, () =>
       requestPasswordResetOnboarding({ email, tenantId })
-    ).catch(error => {
-      if (!(error instanceof SponsorResetDeadlineElapsed))
-        console.error('Sponsor activation reset request failed');
-    });
+    ).catch(() => console.error('Sponsor activation reset request failed'));
     const expiry = new Promise<undefined>(resolve => {
       timer = setTimeout(resolve, Math.max(0, Math.ceil(binding.sendBy - performance.now())));
     });

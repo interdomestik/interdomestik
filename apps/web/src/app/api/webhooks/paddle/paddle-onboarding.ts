@@ -1,10 +1,6 @@
 import { auth } from '@/lib/auth';
-import { readSponsorActivationScope } from '@/lib/auth/mail-delivery-binding';
 import { EmailLinkOriginError, resolveTenantEmailOrigins } from '@/lib/email-link-origins';
 import { coerceTenantId, preferredLocaleForTenant } from '@/lib/tenant/tenant-hosts';
-
-const resetLifetimeMs = 60 * 60_000; // Better Auth's configured reset credential lifetime.
-export class SponsorResetDeadlineElapsed extends Error {}
 
 /**
  * The reset page an emailed link returns to. It stays on this deployment: the canonical tenant
@@ -18,16 +14,7 @@ export function buildTenantPasswordResetRedirectUrl(tenantId: string): string {
   if (!tenant) throw new EmailLinkOriginError('unknown_tenant');
   const { appOrigin } = resolveTenantEmailOrigins(tenant);
   const locale = preferredLocaleForTenant(tenant);
-  const redirectTo = new URL(`/${locale}/reset-password`, appOrigin).toString();
-  const sponsor = readSponsorActivationScope();
-  if (sponsor?.account.tenantId === tenantId && sponsor.redirectTo === undefined) {
-    // The redirect is the last argument value evaluated before Better Auth issues the reset.
-    const startedAt = performance.now();
-    sponsor.sendBy = Math.min(sponsor.sendBy, startedAt + resetLifetimeMs);
-    sponsor.redirectTo = redirectTo;
-    if (startedAt >= sponsor.sendBy) throw new SponsorResetDeadlineElapsed();
-  }
-  return redirectTo;
+  return new URL(`/${locale}/reset-password`, appOrigin).toString();
 }
 
 export async function requestPasswordResetOnboarding(params: {

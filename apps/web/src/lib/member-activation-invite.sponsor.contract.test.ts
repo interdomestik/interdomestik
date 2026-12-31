@@ -1,6 +1,7 @@
 import { authProviders } from './auth/providers';
 import { releaseResetMailIfCurrent } from './auth/different-email-recovery-store';
 import { sendSponsorActivationInvite } from './member-activation-invite';
+import * as onboarding from '@/app/api/webhooks/paddle/paddle-onboarding';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const [request, generic] = vi.hoisted(() => [vi.fn(), vi.fn()]);
@@ -44,6 +45,7 @@ beforeEach(() => {
   deliver.mockResolvedValue(delivered);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllEnvs();
   expect(generic).not.toHaveBeenCalled();
@@ -95,9 +97,15 @@ it('closes on generic acknowledgement and ignores a callback still in that scope
   await late;
   expect(deliver).not.toHaveBeenCalled();
 });
+it('denies a callback whose redirect differs from the preflight redirect', async () => {
+  vi.spyOn(onboarding, 'buildTenantPasswordResetRedirectUrl').mockReturnValue(origin + '/');
+  request.mockImplementation(({ body }) => callback(body.redirectTo));
+  await expect(invite()).resolves.toBe('unsent');
+  expect(deliver).not.toHaveBeenCalled();
+});
 it('expires at the original credential deadline even if the callback arrives later', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-  await expect(invite(0)).resolves.toBe('unsent');
+  await expect(Promise.all([invite(-1), invite(0)])).resolves.toEqual(['unsent', 'unsent']);
   expect(request).not.toHaveBeenCalled();
   const issuance = deferred<void>();
   request.mockImplementation(({ body }) => issuance.promise.then(() => callback(body.redirectTo)));
@@ -108,7 +116,7 @@ it('expires at the original credential deadline even if the callback arrives lat
   await request.mock.results[0].value;
   expect(deliver).not.toHaveBeenCalled();
 });
-it('holds an unresolved handoff at expiry and revokes its permission to send', async () => {
+it('starts 1 ms before expiry and revokes a pending handoff at expiry', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
   const entered = deferred<() => boolean>();
   const outcome = deferred<typeof delivered>();
@@ -117,10 +125,11 @@ it('holds an unresolved handoff at expiry and revokes its permission to send', a
     entered.resolve(canSend);
     return outcome.promise;
   });
-  const pending = invite();
+  const pending = invite(1);
   const canSend = await entered.promise;
+  expect(request).toHaveBeenCalledOnce();
   expect(canSend()).toBe(true);
-  await vi.advanceTimersByTimeAsync(2000);
+  await vi.advanceTimersByTimeAsync(1);
   await expect(pending).resolves.toBe('held');
   expect(canSend()).toBe(false);
   outcome.resolve(delivered);
