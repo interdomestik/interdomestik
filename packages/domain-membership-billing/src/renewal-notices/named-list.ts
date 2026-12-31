@@ -48,8 +48,7 @@ export function nameRenewalNoticeRecipient(
   row: RecipientRow | undefined
 ): Pick<NamedRenewalNotice, 'person' | 'memberUserId'> {
   if (
-    row &&
-    row.name?.trim() &&
+    row?.name?.trim() &&
     (row.memberUserId === null || row.accountName !== null) &&
     row.accountName !== ERASURE_REDACTED_VALUE &&
     !row.revokedAt &&
