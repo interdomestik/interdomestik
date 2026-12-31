@@ -107,8 +107,8 @@ describe('createMemberSupportHandoffCore', () => {
       error: 'Claim not found or access denied',
       success: false,
       code: undefined,
-      targetRefused: 'claim-foreign',
     });
+    expect(result).toHaveProperty('targetRefused', 'claim-foreign');
     expect(mocks.eq).toHaveBeenCalledWith('claims.user_id', 'member-1');
     expect(mocks.withTenant).toHaveBeenCalledWith(
       'tenant-1',

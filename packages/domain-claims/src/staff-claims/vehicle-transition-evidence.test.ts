@@ -1,4 +1,4 @@
-import { claimTransitionEvidence } from '@interdomestik/database';
+import { claimDocuments, claimTransitionEvidence } from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -82,24 +82,38 @@ describe('vehicle transition evidence lifecycle', () => {
   });
 
   it('refuses an unavailable document without reading or writing proof rows', async () => {
-    rowsFor(mocks.select, []);
+    rowsFor(mocks.select, [], []);
     const result = await writeVehicleTransitionEvidence(authority, record);
     expect(result).toEqual({ success: false, error: 'VEHICLE_EVIDENCE_REFUSED' });
     expect(result).toHaveProperty('refusedDocumentId', record.documentId);
-    expect(mocks.select).toHaveBeenCalledTimes(1);
+    expect(mocks.select).toHaveBeenCalledTimes(2);
+    expect(mocks.select).toHaveBeenNthCalledWith(2, { id: claimDocuments.id });
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
   it('refuses a document whose version differs from the one reviewed and writes nothing', async () => {
-    const [document] = rowsFor(mocks.select, [
-      { id: 'document-1', version: `document-sha256:${'d'.repeat(64)}` },
-    ]);
-    expect(await writeVehicleTransitionEvidence(authority, record)).toEqual({
-      success: false,
-      error: 'VEHICLE_EVIDENCE_REFUSED',
-    });
+    const [document] = rowsFor(
+      mocks.select,
+      [{ id: 'document-1', version: `document-sha256:${'d'.repeat(64)}` }],
+      [{ id: 'document-1' }]
+    );
+    const result = await writeVehicleTransitionEvidence(authority, record);
+    expect(result).toEqual({ success: false, error: 'VEHICLE_EVIDENCE_REFUSED' });
+    expect(result).not.toHaveProperty('refusedDocumentId');
     expect(document.lock).toHaveBeenCalledWith('share');
-    expect(mocks.select).toHaveBeenCalledTimes(1);
+    expect(mocks.select).toHaveBeenCalledTimes(2);
+    expect(mocks.select).toHaveBeenNthCalledWith(2, { id: claimDocuments.id });
+    expect(mocks.execute).not.toHaveBeenCalled();
+  });
+
+  it('keeps the refusal when the document lookup fails', async () => {
+    rowsFor(mocks.select, []);
+    mocks.select.mockImplementationOnce(() => {
+      throw new Error('document lookup unavailable');
+    });
+    const result = await writeVehicleTransitionEvidence(authority, record);
+    expect(result).toEqual({ success: false, error: 'VEHICLE_EVIDENCE_REFUSED' });
+    expect(result).not.toHaveProperty('refusedDocumentId');
     expect(mocks.execute).not.toHaveBeenCalled();
   });
 
@@ -145,7 +159,8 @@ describe('vehicle transition evidence lifecycle', () => {
     rowsFor(
       mocks.select,
       [{ id: 'document-1', version }],
-      [{ id: 'proof-1', documentId: 'document-2', current: true }]
+      [{ id: 'proof-1', documentId: 'document-2', current: true }],
+      [{ id: 'document-1' }]
     );
     expect((await writeVehicleTransitionEvidence(authority, record)).success).toBe(false);
     expect(mocks.execute).not.toHaveBeenCalled();
@@ -155,7 +170,8 @@ describe('vehicle transition evidence lifecycle', () => {
     rowsFor(
       mocks.select,
       [{ id: 'document-1', version }],
-      [{ id: 'proof-1', documentId: 'document-1', current: false }]
+      [{ id: 'proof-1', documentId: 'document-1', current: false }],
+      [{ id: 'document-1' }]
     );
     expect(await writeVehicleTransitionEvidence(authority, record)).toEqual({
       success: false,

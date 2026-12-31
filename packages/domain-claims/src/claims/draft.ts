@@ -7,6 +7,7 @@ import {
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { ensureTenantId } from '@interdomestik/shared-auth';
 
+import { withRefusalDetail } from '../refusal-detail';
 import { createClaimSchema, type CreateClaimValues } from '../validators/claims';
 import { ClaimValidationError } from './claim-validation-error';
 import { buildClaimDocumentRows } from './documents';
@@ -81,11 +82,19 @@ export async function updateDraftClaimCore(
   );
 
   if (!claim) {
-    return { success: false, error: 'Claim not found', targetRefused: true };
+    return withRefusalDetail(
+      { success: false, error: 'Claim not found' } as const,
+      'targetRefused',
+      true as const
+    );
   }
 
   if (claim.userId !== session.user.id) {
-    return { success: false, error: 'Access denied', targetRefused: true };
+    return withRefusalDetail(
+      { success: false, error: 'Access denied' } as const,
+      'targetRefused',
+      true as const
+    );
   }
 
   if (claimStatusFromLifecycleFields(claim) !== 'draft') {

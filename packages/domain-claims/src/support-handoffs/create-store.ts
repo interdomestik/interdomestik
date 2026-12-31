@@ -5,6 +5,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 
+import { withRefusalDetail } from '../refusal-detail';
 import { deriveSupportHandoffSignals } from './derivation';
 import {
   type ClaimContext,
@@ -89,12 +90,11 @@ export async function persistMemberSupportHandoff(params: {
       : null;
 
     if (params.requestedClaimId && claimContext == null) {
-      return {
-        success: false as const,
-        error: 'Claim not found or access denied',
-        targetRefused: params.requestedClaimId,
-        code: undefined,
-      };
+      return withRefusalDetail(
+        { success: false as const, error: 'Claim not found or access denied', code: undefined },
+        'targetRefused',
+        params.requestedClaimId
+      );
     }
 
     const branchId =

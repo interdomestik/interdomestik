@@ -1,5 +1,6 @@
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 
+import { withRefusalDetail } from '../refusal-detail';
 import { parseMemberSupportHandoffInput } from './create-input';
 import { persistMemberSupportHandoff } from './create-store';
 import { supportHandoffIdOf } from './operation-id';
@@ -48,12 +49,10 @@ export async function createMemberSupportHandoffCore(
   });
 
   if (!persisted.success) {
-    return {
-      success: false,
-      error: persisted.error,
-      code: persisted.code,
-      ...('targetRefused' in persisted ? { targetRefused: persisted.targetRefused } : {}),
-    };
+    const failure = { success: false as const, error: persisted.error, code: persisted.code };
+    return 'targetRefused' in persisted
+      ? withRefusalDetail(failure, 'targetRefused', persisted.targetRefused)
+      : failure;
   }
   // The first sending has written the message and its audit record.
   if (persisted.replayed) return { success: true, data: { id: handoffId } };

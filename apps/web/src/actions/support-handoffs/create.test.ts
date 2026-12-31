@@ -147,7 +147,8 @@ describe('createMemberSupportHandoff', () => {
       code: 'VALIDATION_ERROR',
       error,
     });
-    const { subject: _missing, ...missingSubject } = input;
+    const missingSubject: Partial<MemberSupportHandoffInput> = { ...input };
+    delete missingSubject.subject;
     await expect(
       createMemberSupportHandoff(missingSubject as MemberSupportHandoffInput)
     ).resolves.toMatchObject({
