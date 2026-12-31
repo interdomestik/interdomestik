@@ -76,6 +76,7 @@ export const routes = {
   stats: (l?: RouteLocaleInput) => withLocale('/stats', l || 'en'),
   partners: (l?: RouteLocaleInput) => withLocale('/partners', l || 'en'),
   pricing: (l?: RouteLocaleInput) => withLocale('/pricing', l || 'en'),
+  services: (l?: RouteLocaleInput) => withLocale('/services', l || 'en'),
   helpNow: (l?: RouteLocaleInput) => withLocale('/help-now', l || 'en'),
   businessMembership: (l?: RouteLocaleInput) => withLocale('/business-membership', l || 'en'),
   publicMembershipEntry: (l?: RouteLocaleInput) => withLocale('/pricing', l || 'en'),
