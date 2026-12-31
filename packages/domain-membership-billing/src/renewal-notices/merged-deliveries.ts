@@ -59,11 +59,13 @@ async function readOutboxDeliveries(
   kindFilter: SQL
 ) {
   const { cursor } = page;
-  // PR 5 gives the sender a fenced record. Today the last code can overwrite an uncertain attempt.
+  const state = sql<string>`${outbox.state}::text`;
+  const expired = sql`${outbox.leaseUntil} <= statement_timestamp()`;
   const rows = await tx
     .select({
       id: outbox.id,
       kind: outbox.kind,
+      state,
       attempts: outbox.attempts,
       createdAt: sql<string>`to_char(${outbox.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       terminalAt: sql<string | null>`coalesce(${outbox.terminalAt}, ${outbox.leaseUntil})`,
@@ -75,7 +77,9 @@ async function readOutboxDeliveries(
         kindFilter,
         or(
           eq(outbox.state, 'failed'),
-          and(eq(outbox.state, 'claimed'), sql`${outbox.leaseUntil} <= statement_timestamp()`)
+          and(eq(outbox.state, 'claimed'), expired),
+          sql`${state} = 'unconfirmed'`,
+          and(sql`${state} = 'dispatching'`, expired)
         ),
         cursor &&
           or(
@@ -92,14 +96,14 @@ async function readOutboxDeliveries(
     )
     .orderBy(desc(outbox.createdAt), desc(sql`(${outbox.id}::text) COLLATE "C"`))
     .limit(page.limit + 1);
-  return rows.map(({ kind, ...row }) => ({
+  return rows.map(({ kind, state, ...row }) => ({
     ...row,
     kind: kind === 'renewal_notice' ? ('company_renewal' as const) : kind,
     rank,
     channel: 'email' as const,
     claimId: null,
     redrive: false,
-    cause: 'acceptance_unknown' as const,
+    cause: state === 'dispatching' ? ('finish_missing' as const) : ('acceptance_unknown' as const),
   }));
 }
 

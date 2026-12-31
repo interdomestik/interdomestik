@@ -17,14 +17,16 @@ export function buildTenantPasswordResetRedirectUrl(tenantId: string): string {
   return new URL(`/${locale}/reset-password`, appOrigin).toString();
 }
 
-export async function requestPasswordResetOnboarding(params: {
-  email: string;
-  tenantId: string;
-}): Promise<void> {
+export async function requestPasswordResetOnboarding(
+  params: { email: string; tenantId: string },
+  beforeRequest?: (redirectTo: string) => boolean
+): Promise<void> {
+  const redirectTo = buildTenantPasswordResetRedirectUrl(params.tenantId);
+  if (beforeRequest && !beforeRequest(redirectTo)) return;
   await auth.api.requestPasswordReset({
     body: {
       email: params.email,
-      redirectTo: buildTenantPasswordResetRedirectUrl(params.tenantId),
+      redirectTo,
     },
   });
 }

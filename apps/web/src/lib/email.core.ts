@@ -1,5 +1,9 @@
 import { resetMailWaitsForAnswer } from '@/lib/auth/reset-mail-timing';
-import { readActivationMailBinding, type MailAccount } from '@/lib/auth/mail-delivery-binding';
+import {
+  readActivationMailBinding,
+  readSponsorActivationScope,
+  type MailAccount,
+} from '@/lib/auth/mail-delivery-binding';
 import { sendPasswordResetEmail as sendResetMailNow } from '@interdomestik/domain-communications/email';
 import { reportServerError } from '@interdomestik/domain-communications/server-error';
 import { after } from 'next/server';
@@ -41,6 +45,29 @@ export async function sendPasswordResetEmail(
     event: string;
   }
 ): Promise<void> {
+  const sponsor = readSponsorActivationScope();
+  if (sponsor) {
+    const account = issuance?.account;
+    if (
+      !sponsor.closed &&
+      performance.now() < sponsor.sendBy &&
+      account?.tenantId === sponsor.account.tenantId &&
+      account.subject === sponsor.account.subject &&
+      account.email === sponsor.account.email &&
+      to === account.email
+    ) {
+      sponsor.result ??= Promise.resolve()
+        .then(() => import('@/lib/auth/mail-delivery'))
+        .then(({ sendSponsorActivationMail }) => sendSponsorActivationMail(sponsor, resetUrl))
+        .catch(() => {
+          console.error('Sponsor activation callback failed');
+          return 'held' as const;
+        })
+        .then(outcome => (sponsor.outcome = outcome));
+      await sponsor.result;
+    }
+    return;
+  }
   const activation = readActivationMailBinding();
   if (activation) {
     await sendActivationReset(activation, issuance?.account, resetUrl);

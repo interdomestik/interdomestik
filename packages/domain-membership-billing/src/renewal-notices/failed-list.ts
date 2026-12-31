@@ -76,6 +76,7 @@ async function readMemberNotices(tx: TenantTransaction, tenantId: string, limit:
 
 /** The notice before the end of a company membership keeps its delivery in the company outbox. */
 async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit: number) {
+  const state = sql<string>`${outbox.state}::text`;
   const rows = await tx
     .select({
       id: outbox.id,
@@ -83,7 +84,9 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
       end: sql<string>`coalesce(${sponsorTerms.terminatedEffectiveAt}, ${sponsorTerms.termEnd})`,
       attempts: outbox.attempts,
       lastErrorCode: outbox.lastErrorCode,
-      at: outbox.terminalAt,
+      state,
+      at: sql<string | null>`case when ${outbox.state} = 'failed' then ${outbox.terminalAt}
+        else coalesce(${outbox.terminalAt}, ${outbox.leaseUntil}) end`,
       createdAt: outbox.createdAt,
     })
     .from(outbox)
@@ -105,20 +108,30 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
       and(
         eq(outbox.tenantId, tenantId),
         eq(outbox.kind, 'renewal_notice'),
-        eq(outbox.state, 'failed')
+        or(
+          eq(outbox.state, 'failed'),
+          sql`${state} = 'unconfirmed'`,
+          and(sql`${state} = 'dispatching'`, sql`${outbox.leaseUntil} <= statement_timestamp()`)
+        )
       )
     )
     .orderBy(desc(outbox.createdAt))
     .limit(limit);
-  return rows.map(({ end, createdAt, ...row }): Listed => ({
+  return rows.map(({ end, state, lastErrorCode, createdAt, ...row }): Listed => ({
     createdAt: parseTimestamp(createdAt).getTime(),
     notice: {
       ...row,
       source: 'company',
-      kind: 'failed',
+      kind: state === 'failed' ? 'failed' : 'needs_reconciliation',
+      lastErrorCode: companyAttentionCode(state, lastErrorCode),
       periodEnd: lastCoveredDay(parseTimestamp(end)),
     },
   }));
+}
+
+function companyAttentionCode(state: string, legacyCode: string | null) {
+  if (state === 'failed') return legacyCode;
+  return state === 'dispatching' ? 'finish_missing' : 'acceptance_unknown';
 }
 
 /**

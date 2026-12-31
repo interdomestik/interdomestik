@@ -199,3 +199,30 @@ it.each([
   ).rejects.toThrow();
   expect(query).not.toHaveBeenCalled();
 });
+
+it('projects held and expired dispatching sponsor rows without exposing their codes', async () => {
+  const authority = mintTestTenantAuthority('home', {
+    userId: 'operator',
+    role: 'tenant_admin',
+    purpose: 'session',
+  });
+  const { tx, query, limit } = reader();
+  limit.mockResolvedValueOnce([
+    { id: 'held', kind: 'activation', state: 'unconfirmed' },
+    { id: 'expired', kind: 'activation', state: 'dispatching' },
+  ]);
+  const rows = await projectBillingDeliveries(tx, authority, { status: 'unconfirmed', limit: 1 });
+  expect(rows).toMatchObject([
+    { id: 'held', rank: 3, cause: 'acceptance_unknown', redrive: false },
+    { id: 'expired', rank: 3, cause: 'finish_missing', redrive: false },
+  ]);
+  for (const index of [0, 2]) {
+    const [, predicate] = query.mock.calls[index];
+    expect(predicate.sql).toContain('"state"::text = \'unconfirmed\'');
+    expect(predicate.sql).toContain(
+      '"state"::text = \'dispatching\' and "sponsor_mail_outbox"."lease_until" <= statement_timestamp()'
+    );
+    expect(predicate.params[0]).toBe('home');
+  }
+  expect(limit.mock.calls).toEqual([[2], [2], [2]]);
+});
