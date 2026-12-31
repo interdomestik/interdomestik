@@ -50,7 +50,6 @@ function paymentFailure(code: string | undefined, accepted: Accepted): PaymentSt
 
 function CashPaymentFeedback({ state }: Readonly<{ state: PaymentState }>) {
   const common = useTranslations('common');
-  const request = useTranslations('agent-claims.claims.informationRequest');
   const pricing = useTranslations('pricing');
   const lead = useTranslations('agent.leads_pro');
   switch (state.kind) {
@@ -61,13 +60,13 @@ function CashPaymentFeedback({ state }: Readonly<{ state: PaymentState }>) {
     case 'offer_stale':
       return (
         <p role="status" data-state="offer_stale">
-          {common('errors.generic')}
+          {lead('cash_payment.offer_stale')}
         </p>
       );
     case 'result_unconfirmed':
       return (
         <p role="status" data-state="result_unconfirmed">
-          {request('failed')}
+          {lead('cash_payment.result_unconfirmed')}
         </p>
       );
     case 'read_failed':

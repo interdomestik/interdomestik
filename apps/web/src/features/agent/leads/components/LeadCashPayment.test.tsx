@@ -91,7 +91,7 @@ describe('lead cash acceptance', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.getByRole('dialog')).toBeVisible();
     rejectResponse(new Error('lost response'));
-    expect(await confirmation().findByText('failed')).toHaveAttribute(
+    expect(await confirmation().findByText('cash_payment.result_unconfirmed')).toHaveAttribute(
       'data-state',
       'result_unconfirmed'
     );
@@ -107,7 +107,7 @@ describe('lead cash acceptance', () => {
     open();
     await select(basic.planId);
     confirm();
-    expect(await confirmation().findByText('errors.generic')).toHaveAttribute(
+    expect(await confirmation().findByText('cash_payment.offer_stale')).toHaveAttribute(
       'data-state',
       'offer_stale'
     );
