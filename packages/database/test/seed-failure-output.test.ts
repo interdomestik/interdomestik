@@ -62,3 +62,15 @@ test('seed failures print only the code value that was checked', () => {
   Object.defineProperty(cause, 'code', { get: () => (reads++ === 0 ? '23503' : marker) });
   assert.deepEqual(captureFailure(cause), ['SEED_FAILED stage=seed sqlstate=23503']);
 });
+
+test('seed failures keep the stage when an error refuses to be read', () => {
+  for (const field of ['name', 'severity', 'code', 'cause']) {
+    const cause = Object.assign(new Error(marker), { name: 'PostgresError', severity: 'ERROR' });
+    Object.defineProperty(cause, field, {
+      get: () => {
+        throw new Error(marker);
+      },
+    });
+    assert.deepEqual(captureFailure(cause), ['SEED_FAILED stage=seed']);
+  }
+});

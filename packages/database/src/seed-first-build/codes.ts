@@ -44,7 +44,7 @@ function isSqlState(code: unknown): code is string {
   return typeof code === 'string' && /^[A-Z0-9]{5}$/u.test(code) && /[0-9]/u.test(code);
 }
 
-export function seedDatabaseDiagnostic(error: unknown): string {
+function checkedSqlState(error: unknown): string {
   for (let depth = 0; depth <= 3 && error && typeof error === 'object'; depth++) {
     // postgres.js sets the name and severity when parsing a server ErrorResponse.
     // Socket errors pass through as native errors without these server fields.
@@ -62,4 +62,13 @@ export function seedDatabaseDiagnostic(error: unknown): string {
     error = 'cause' in error ? error.cause : undefined;
   }
   return '';
+}
+
+/** An error that refuses to be read still leaves the line with its stage. */
+export function seedDatabaseDiagnostic(error: unknown): string {
+  try {
+    return checkedSqlState(error);
+  } catch {
+    return '';
+  }
 }
