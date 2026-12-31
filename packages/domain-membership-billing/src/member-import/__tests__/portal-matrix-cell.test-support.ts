@@ -18,6 +18,7 @@ import { DIRECT, session, type Portal } from './portal-lane.test-support';
 import { APPROVE, reviewFixture, type ReviewModule } from './portal-review-fixture.test-support';
 import { decisionMac, type Scope } from '../protocol.server';
 import type { MatrixCell, MatrixStep } from './recovery-matrix.test-support';
+import { timedPhase } from './wp18-timing.test-support';
 
 // One request on real PostgreSQL, with changes that commit on a second connection while it runs.
 export type World = {
@@ -57,7 +58,11 @@ export function watchStatements() {
 }
 
 /** A new tenant for every cell, one prepared request, and changes on a second connection. */
-export async function openCell(world: World, portal: 'staff' | 'review', name: string) {
+export function openCell(world: World, portal: 'staff' | 'review', name: string) {
+  return timedPhase('fixture', () => prepareCell(world, portal, name));
+}
+
+async function prepareCell(world: World, portal: 'staff' | 'review', name: string) {
   const { db, observer } = world;
   const base = await reviewFixture(db, world.staff, world.review);
   const { s, fixture, live, as, upload, prepare, reviewer, submitted, load, choose } = base;
@@ -186,27 +191,28 @@ export async function openCell(world: World, portal: 'staff' | 'review', name: s
   let events: readonly Event[] = [];
   let fired = 0;
   const cell: MatrixCell = {
-    ask: async () => {
-      Object.assign(gate, { follow: follow(marks), refused: [] });
-      let next = 0;
-      gate.before = async text => {
-        if (events[next]?.before.text.test(text)) {
-          const { run } = events[next];
-          next += 1;
-          fired += 1;
-          await run();
+    ask: (phase = 'request') =>
+      timedPhase(phase, async () => {
+        Object.assign(gate, { follow: follow(marks), refused: [] });
+        let next = 0;
+        gate.before = async text => {
+          if (events[next]?.before.text.test(text)) {
+            const { run } = events[next];
+            next += 1;
+            fired += 1;
+            await run();
+          }
+          await runSequentially(gate.follow.before(text), async step => {
+            fired += 1;
+            await change(step);
+          });
+        };
+        try {
+          return await operations[name]();
+        } finally {
+          gate.before = null;
         }
-        await runSequentially(gate.follow.before(text), async step => {
-          fired += 1;
-          await change(step);
-        });
-      };
-      try {
-        return await operations[name]();
-      } finally {
-        gate.before = null;
-      }
-    },
+      }),
     change,
     schedule: next => {
       marks = next;
@@ -216,8 +222,9 @@ export async function openCell(world: World, portal: 'staff' | 'review', name: s
     },
     fired: () => fired,
     late: () => waited.length,
-    receipts: async () => {
-      const [found] = await observer`select count(*)::int as all,
+    receipts: () =>
+      timedPhase('readback', async () => {
+        const [found] = await observer`select count(*)::int as all,
         count(*) filter (where actor_id=${actor})::int as own,
         (select count(*)::int from membership_import_lists
           where tenant_id=${s.tenant} and digest=${digest}) as lists,
@@ -228,9 +235,9 @@ export async function openCell(world: World, portal: 'staff' | 'review', name: s
         (select count(*)::int from membership_import_receipts where tenant_id=${s.tenant}) as every
         from membership_import_receipts
         where tenant_id=${s.tenant} and digest=${digest} and operation=${column}`;
-      const twice = found.all > 1 || found.lists > 1 || found.audits !== found.every;
-      return { own: found.own, all: found.all, twice, state: found.state };
-    },
+        const twice = found.all > 1 || found.lists > 1 || found.audits !== found.every;
+        return { own: found.own, all: found.all, twice, state: found.state };
+      }),
     faults: () => [],
   };
   const on = (...next: Event[]) => {

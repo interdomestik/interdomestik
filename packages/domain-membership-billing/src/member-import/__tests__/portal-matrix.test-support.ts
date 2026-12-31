@@ -26,6 +26,10 @@ import {
   type MatrixStep,
   type Operation,
 } from './recovery-matrix.test-support';
+import { installTimingHooks } from './wp18-timing-hooks.test-support';
+import { timedGroup, timedPhase } from './wp18-timing.test-support';
+
+installTimingHooks();
 
 /** Every named boundary is one statement of an attempt that succeeds, in the order of its name. */
 async function boundaries(world: World) {
@@ -82,7 +86,7 @@ async function refusals(world: World) {
       const nothing = { own: 0, all: 0, twice: false, state: 'pending' };
       expect(await cell.receipts(), label).toEqual(nothing);
       cell.on();
-      expect(await cell.ask(), `${label} retry`).toEqual({ ok: false, code: 'conflict' });
+      expect(await cell.ask('replay'), `${label} retry`).toEqual({ ok: false, code: 'conflict' });
       expect(await cell.receipts(), `${label} retry`).toEqual(nothing);
     })
   );
@@ -121,16 +125,18 @@ async function livePredicate(world: World) {
   await cell.change('own');
   await cell.change('replace');
   const { tenant, actor, role } = cell;
-  await asPrincipal(world.observer, { tenant, actor, role }, async tx => {
-    const [{ exact, weakened }] = await tx`select
+  await timedPhase('readback', () =>
+    asPrincipal(world.observer, { tenant, actor, role }, async tx => {
+      const [{ exact, weakened }] = await tx`select
       count(*) filter (where revoked_at is null and valid_until > statement_timestamp())::int
         as exact,
       count(*) filter (where revoked_at is null or valid_until > statement_timestamp())::int
         as weakened
       from membership_import_assignments
       where staff_user_id=${actor} and capacity='decision' and source_key='direct'`;
-    expect({ exact, weakened }).toEqual({ exact: 1, weakened: 2 });
-  });
+      expect({ exact, weakened }).toEqual({ exact: 1, weakened: 2 });
+    })
+  );
   expect(await cell.ask()).toMatchObject({
     ok: true,
     value: { pending: [], history: [{ current: 'approved', own: null }] },
@@ -156,6 +162,10 @@ const OPERATIONS = [
 
 /** The recovery matrix over the real policies, locks and constraints. */
 export async function portalMatrix(world: World) {
+  return timedGroup('helper', 'portalMatrix', () => runPortalMatrix(world));
+}
+
+async function runPortalMatrix(world: World) {
   const watch = watchStatements();
   const faults: string[] = [];
   let cells = 0;
@@ -164,7 +174,11 @@ export async function portalMatrix(world: World) {
     await runSequentially(OPERATIONS, async ([portal, name, operation]) => {
       const run = async (from: MatrixStep[], during: [MatrixStep, MatrixStep?]) => {
         const open = () => openCell(world, portal, name);
-        const found = await runMatrix(open, operation, { from, during });
+        const found = await timedGroup(
+          'matrix',
+          `generated/${portal}/${name}/${from.join('+') || 'none'}/${during.join('+')}`,
+          () => runMatrix(open, operation, { from, during })
+        );
         expect(found.cells + found.late.length, `${portal} ${name}`).toBeGreaterThan(5);
         cells += found.cells;
         late += found.late.length;
@@ -180,15 +194,15 @@ export async function portalMatrix(world: World) {
       compare(await run([], ['own', 'replace']), await run([], ['peer', 'replace']));
       await run([], ['replace', 'own']);
     });
-    await boundaries(world);
+    await timedGroup('probe', 'boundaries', () => boundaries(world));
     const named = await namedPairs((portal, name) => openCell(world, portal, name));
     cells += named.cells;
     late += named.late;
     faults.push(...named.faults);
-    await operationKeys(world);
-    await refusals(world);
-    await outsideReservation(world);
-    await livePredicate(world);
+    await timedGroup('probe', 'operationKeys', () => operationKeys(world));
+    await timedGroup('probe', 'refusals', () => refusals(world));
+    await timedGroup('probe', 'outsideReservation', () => outsideReservation(world));
+    await timedGroup('probe', 'livePredicate', () => livePredicate(world));
   } finally {
     watch.mockRestore();
   }

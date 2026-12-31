@@ -1,5 +1,6 @@
 import { runSequentially } from '../../../../database/test/in-order';
 import { placeName, type Mark, type Place } from '../matrix-boundaries.test-support';
+import { recordMatrix } from './wp18-timing.test-support';
 
 // One matrix for both portals, in memory and on PostgreSQL: a change commits before every statement
 // of every operation. Statements are counted while an operation runs, so a new one adds its cells.
@@ -11,7 +12,7 @@ type Answer = Readonly<{ ok: boolean; code?: string; value?: unknown }>;
  */
 type Committed = Readonly<{ own: number; all: number; twice: boolean; state: string }>;
 export interface MatrixCell {
-  ask(): Promise<Answer>;
+  ask(phase?: 'request' | 'replay'): Promise<Answer>;
   /** Commits a change on another connection. */
   change(step: MatrixStep): Promise<void>;
   /** Commits each change before the statement of the next `ask` that its mark names. */
@@ -191,7 +192,7 @@ export async function runMatrix(
     const recorded = after.all > 0;
     if (recorded) answers.add(answer);
     cell.schedule([]);
-    const again = plain(await cell.ask());
+    const again = plain(await cell.ask('replay'));
     // Between two statements an attempt may leave its outcome open. Nothing else may be new.
     const explained =
       (recorded ? alone : unwritten).has(answer) || (operation.keyed && answer === UNKNOWN);
@@ -205,7 +206,7 @@ export async function runMatrix(
     await runSequentially(pairs, async ([i, j]) => {
       if ((await run(i, j)) === 0) faults.push(`a boundary was never reached | ${placeName(i)}`);
     });
-    return { faults, answers, cells, early, late };
+    return recordMatrix({ faults, answers, cells, early, late });
   }
   /** The second change at every later statement, until a request ends before it. */
   async function along(i: number, j: number, fired: number): Promise<void> {
@@ -219,7 +220,7 @@ export async function runMatrix(
     await walk(i + 1);
   }
   await walk(1);
-  return { faults, answers, cells, early, late };
+  return recordMatrix({ faults, answers, cells, early, late });
 }
 
 /** One example and the number of cells for each kind of fault. */

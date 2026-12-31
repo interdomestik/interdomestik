@@ -2,6 +2,7 @@ import { runSequentially } from '../../../../database/test/in-order';
 import { expect } from 'vitest';
 import { COMMAND } from '../matrix-boundaries.test-support';
 import { runMatrix, type MatrixCell, type MatrixStep } from './recovery-matrix.test-support';
+import { timedGroup } from './wp18-timing.test-support';
 
 // Two changes at two named boundaries of each command, the same in memory and on PostgreSQL. The
 // pairs that end before the second boundary, or whose write waits, are named here; the rest is real.
@@ -138,11 +139,11 @@ export async function namedPairs(open: OpenNamed) {
     );
     const label = `${operation} ${during.join(', ')}`;
     const command = { keyed: true, writes: true };
-    const found = await runMatrix(() => open(portal, operation), command, {
-      from: [],
-      during,
-      pairs,
-    });
+    const found = await timedGroup(
+      'matrix',
+      `named/${portal}/${operation}/${during.join('+')}`,
+      () => runMatrix(() => open(portal, operation), command, { from: [], during, pairs })
+    );
     const outcome = { real: found.cells, late: found.late, early: found.early };
     expect(outcome, label).toEqual({ real, late, early });
     waited += late.length;
