@@ -4,6 +4,7 @@ import sqNav from '../src/messages/sq/nav.json';
 import { declineCookies } from './fixtures/cookie-choice';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
+import { runSequentially } from './utils/run-sequentially';
 
 const codes = {
   pilot: ['s06'],
@@ -20,6 +21,7 @@ for (const javaScriptEnabled of [true, false]) {
     const context = await browser.newContext({
       baseURL: info.project.use.baseURL,
       extraHTTPHeaders: info.project.use.extraHTTPHeaders,
+      storageState: { cookies: [], origins: [] },
       javaScriptEnabled,
       hasTouch: true,
       viewport: { width: 390, height: 844 },
@@ -32,6 +34,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expect(page.getByTestId('public-home-accident')).toHaveAttribute('href', /\/help-now$/);
       if (!javaScriptEnabled) return;
+      await expect(page.getByTestId('public-mobile-nav')).toBeVisible();
       await declineCookies(page);
 
       await Promise.all(
@@ -77,13 +80,13 @@ for (const javaScriptEnabled of [true, false]) {
           exact: true,
         })
       ).toBeChecked();
-      for (const code of codes.outside) {
+      await runSequentially(codes.outside, async code => {
         const benefit = benefits.locator(`#benefit-${code}`);
         await expect(benefit.getByText(copy.services[code].description)).toBeVisible();
         await benefit.locator('summary').tap();
         await expect(benefit.getByText(copy.services[code].description)).toBeVisible();
         await expect(benefit.locator('a, button, form, input, textarea, select')).toHaveCount(0);
-      }
+      });
 
       await benefits.locator('label').filter({ hasText: copy.all }).tap();
       await expect(all).toBeChecked();
