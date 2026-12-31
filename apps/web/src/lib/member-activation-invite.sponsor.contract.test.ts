@@ -29,13 +29,13 @@ const callback = (redirectTo: string, user = account, base = origin) =>
     token: 'synthetic',
     url: base + '/api/auth/reset-password/synthetic?callbackURL=' + encodeURIComponent(redirectTo),
   });
-const invite = (ms = 2000) =>
-  sendSponsorActivationInvite({
-    account: { ...account, subject: account.id },
-    locale: 'de',
-    sendBy: performance.now() + ms,
-    deliver,
-  });
+const inviteInput = (ms = 2000) => ({
+  account: { tenantId: account.tenantId, email: account.email, subject: account.id },
+  locale: 'de' as const,
+  sendBy: performance.now() + ms,
+  deliver,
+});
+const invite = (ms?: number) => sendSponsorActivationInvite(inviteInput(ms));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -97,6 +97,53 @@ it('closes on generic acknowledgement and ignores a callback still in that scope
   await late;
   expect(deliver).not.toHaveBeenCalled();
 });
+it('returns unsent for an unknown account despite a caller-supplied resolved result', async () => {
+  const input = inviteInput();
+  const email = 'unknown@example.test';
+  const job = {
+    ...input,
+    account: { ...input.account, email },
+    result: Promise.resolve(delivered),
+  };
+  request.mockResolvedValue({ status: true });
+
+  await expect(sendSponsorActivationInvite(job)).resolves.toBe('unsent');
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ body: expect.objectContaining({ email }) })
+  );
+  expect(deliver).not.toHaveBeenCalled();
+});
+it('uses its own callback scope even when the job supplies extra scope and account fields', async () => {
+  const input = inviteInput();
+  const readExtra = vi.fn();
+  const job = {
+    ...input,
+    account: {
+      ...input.account,
+      get extra() {
+        readExtra();
+        return true;
+      },
+    },
+    get closed() {
+      readExtra();
+      return true;
+    },
+    get redirectTo() {
+      readExtra();
+      return 'https://foreign.example.test/reset';
+    },
+    get authOrigin() {
+      readExtra();
+      return 'https://foreign.example.test';
+    },
+  };
+  request.mockImplementation(({ body }) => callback(body.redirectTo));
+
+  await expect(sendSponsorActivationInvite(job)).resolves.toEqual(delivered);
+  expect(deliver).toHaveBeenCalledOnce();
+  expect(readExtra).not.toHaveBeenCalled();
+});
 it('denies a callback whose redirect differs from the preflight redirect', async () => {
   vi.spyOn(onboarding, 'buildTenantPasswordResetRedirectUrl').mockReturnValue(origin + '/');
   request.mockImplementation(({ body }) => callback(body.redirectTo));
@@ -116,21 +163,25 @@ it('expires at the original credential deadline even if the callback arrives lat
   await request.mock.results[0].value;
   expect(deliver).not.toHaveBeenCalled();
 });
-it('starts 1 ms before expiry and revokes a pending handoff at expiry', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-  const entered = deferred<() => boolean>();
-  const outcome = deferred<typeof delivered>();
-  request.mockImplementation(({ body }) => callback(body.redirectTo));
-  deliver.mockImplementation(({ canSend }) => {
-    entered.resolve(canSend);
-    return outcome.promise;
-  });
-  const pending = invite(1);
-  const canSend = await entered.promise;
-  expect(request).toHaveBeenCalledOnce();
-  expect(canSend()).toBe(true);
-  await vi.advanceTimersByTimeAsync(1);
-  await expect(pending).resolves.toBe('held');
-  expect(canSend()).toBe(false);
-  outcome.resolve(delivered);
-});
+it.each([{}, { outcome: 'unsent' as const }])(
+  'holds and revokes a pending handoff started 1 ms before expiry with extras %j',
+  async extra => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    const entered = deferred<() => boolean>();
+    const outcome = deferred<typeof delivered>();
+    request.mockImplementation(({ body }) => callback(body.redirectTo));
+    deliver.mockImplementation(({ canSend }) => {
+      entered.resolve(canSend);
+      return outcome.promise;
+    });
+    const job = { ...inviteInput(1), ...extra };
+    const pending = sendSponsorActivationInvite(job);
+    const canSend = await entered.promise;
+    expect(request).toHaveBeenCalledOnce();
+    expect(canSend()).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(pending).resolves.toBe('held');
+    expect(canSend()).toBe(false);
+    outcome.resolve(delivered);
+  }
+);

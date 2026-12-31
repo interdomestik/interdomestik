@@ -19,10 +19,9 @@ type SponsorScope = Parameters<typeof withSponsorActivationScope>[0];
 export async function sendSponsorActivationInvite(
   params: Pick<SponsorScope, 'account' | 'locale' | 'deliver' | 'sendBy'>
 ): Promise<NonNullable<SponsorScope['outcome']>> {
-  const account = { ...params.account };
+  const { account, locale, deliver, sendBy } = params;
   const { tenantId, email, subject } = account;
   const tenant = coerceTenantId(tenantId);
-  const { sendBy } = params;
   if (!tenant || tenant !== tenantId || !email || !subject || !Number.isFinite(sendBy))
     return 'unsent';
   let scope: SponsorScope | undefined;
@@ -30,11 +29,19 @@ export async function sendSponsorActivationInvite(
   try {
     const redirectTo = buildTenantPasswordResetRedirectUrl(tenant);
     const { authOrigin } = resolveTenantEmailOrigins(tenant);
-    scope = { ...params, account, authOrigin, redirectTo, closed: false };
-    const binding = scope;
     const startedAt = performance.now();
-    binding.sendBy = Math.min(sendBy, startedAt + 60 * 60_000);
-    if (startedAt >= binding.sendBy) return 'unsent';
+    const deadline = Math.min(sendBy, startedAt + 60 * 60_000);
+    if (startedAt >= deadline) return 'unsent';
+    const binding: SponsorScope = {
+      account: { tenantId, email, subject },
+      locale,
+      deliver,
+      sendBy: deadline,
+      authOrigin,
+      redirectTo,
+      closed: false,
+    };
+    scope = binding;
     const request = withSponsorActivationScope(binding, () =>
       requestPasswordResetOnboarding({ email, tenantId })
     ).catch(() => console.error('Sponsor activation reset request failed'));
