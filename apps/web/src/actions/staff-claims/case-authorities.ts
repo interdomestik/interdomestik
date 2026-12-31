@@ -25,7 +25,7 @@ export const recordCaseAuthority = defineAction({
       'case authority write'
     );
     if (result.ok) return { authorityId: result.authorityId };
-    return registerActionFailure(result.code);
+    return registerActionFailure(result);
   },
 });
 
@@ -40,7 +40,7 @@ export const revokeCaseAuthority = defineAction({
       'case authority write'
     );
     if (result.ok) return { authorityId: result.authorityId };
-    return registerActionFailure(result.code);
+    return registerActionFailure(result);
   },
 });
 
@@ -55,6 +55,6 @@ export const updateGreenCardCaseFields = defineAction({
       'case fields write'
     );
     if (result.ok) return result.fields;
-    return registerActionFailure(result.code);
+    return registerActionFailure(result);
   },
 });

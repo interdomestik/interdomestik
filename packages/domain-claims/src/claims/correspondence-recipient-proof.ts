@@ -14,6 +14,7 @@ import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
+import { withRefusalDetail } from '../refusal-detail';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import type { z } from 'zod';
 import {
@@ -45,11 +46,25 @@ export function resolveRecipientProofActor(
 
 class RecipientProofUnavailable extends Error {}
 
+const dispatchProofRefused = withRefusalDetail(
+  { ...registerForbidden },
+  'caseAdmitted',
+  true as const
+);
+
+function recipientProofAccessFailure(error: object) {
+  // The observation trigger shares P1206 between denied case access and a missing proof.
+  return 'message' in error &&
+    error.message === 'Assigned staff access to a dispatch proof is required'
+    ? dispatchProofRefused
+    : registerForbidden;
+}
+
 export function recipientProofFailure(error: unknown) {
   if (error instanceof RecipientProofUnavailable) return registerForbidden;
   for (let cause = error, depth = 0; cause && typeof cause === 'object' && depth < 4; depth += 1) {
     if ('code' in cause) {
-      if (cause.code === 'P1206') return registerForbidden;
+      if (cause.code === 'P1206') return recipientProofAccessFailure(cause);
       if (
         cause.code === '40001' ||
         (cause.code === '23505' &&
@@ -210,7 +225,7 @@ export async function readCorrespondenceRecipientProof(
             )
           )
         );
-      if (!entry) return registerForbidden;
+      if (!entry) return dispatchProofRefused;
       const proof = await readDispatchProof(
         { tx, tenantId, actorId: access.actor.userId },
         claimId,

@@ -14,6 +14,7 @@ import { classifyThrown } from './safe-action.classify';
 import {
   actionFailure,
   copyFailure,
+  readRefusalMark,
   refusalCodeFor,
   toActionError,
   type ActionFailure,
@@ -109,6 +110,7 @@ export type Operation = {
   mandatoryRefusal?: boolean;
   subject: ActionSubject | null;
   refusalTarget?: RefusalTarget;
+  lookupSubject?: RecordedSubject;
   form: boolean;
 };
 // Read the private brand from a canonical failure so accessors and inherited brands can be rejected.
@@ -134,15 +136,15 @@ function refusalForAudit(
   snapshotted: boolean
 ) {
   const options = { form: op.form, actorId: actor?.actorId ?? null, snapshotted };
-  const target = targetSubject(op.refusalTarget, raw, options);
-  const subject = target ?? op.subject;
-  const counted = isCountedSubjectType(subject?.type);
-  const refusalCode = refusalCodeFor(code, outcome, counted, op.mandatoryRefusal);
+  const mark = readRefusalMark(outcome);
+  const subject = targetSubject(op.refusalTarget, raw, options) ?? op.subject;
+  const lookup = typeof mark === 'object' ? mark : op.lookupSubject;
+  const counted = isCountedSubjectType((lookup ?? subject)?.type);
+  const refusalCode = refusalCodeFor(code, mark, counted, op.mandatoryRefusal);
   if (!refusalCode) return null;
-  const recorded =
-    actor && subject
-      ? extractSubject(subject, raw, options)
-      : ({ type: subject?.type ?? 'unknown' } as RecordedSubject);
+  let recorded = { type: (lookup ?? subject)?.type ?? 'unknown' } as RecordedSubject;
+  if (actor && subject && !lookup) recorded = extractSubject(subject, raw, options);
+  if (actor && lookup) recorded = lookup;
   const reason = ownValue(outcome, failureBrand) === true ? ownValue(outcome, 'reason') : undefined;
   assertPristineObjectPrototype();
   return {
@@ -272,6 +274,9 @@ export async function runProtected<S extends z.ZodType, T>(
           break;
         case 'value':
           assertPristineObjectPrototype();
+          const options = { form: false, actorId: auth.actor.actorId };
+          const selected = targetSubject(refusalTarget, guarded.value, options) ?? subject;
+          op.lookupSubject = extractSubject(selected, guarded.value, options);
           outcome = await def.handler(guarded.value as z.output<S>, auth.ctx);
           assertPristineObjectPrototype();
       }

@@ -1,4 +1,10 @@
-import { actionFailure, defineAction, type ActionResult } from '@/lib/safe-action';
+import {
+  actionFailure,
+  actionNormalizers,
+  defineAction,
+  markTargetRefused,
+  type ActionResult,
+} from '@/lib/safe-action';
 import { isRefusalCode } from '@/lib/safe-action.types';
 import {
   listOfficeAgentContactRequests,
@@ -14,14 +20,14 @@ import { projectAgentContactPage } from './office-agent-contact.projection';
 
 const officeBasis = { kind: 'role', roles: [ROLES.staff, ROLES.branch_manager] } as const;
 const agentBasis = { kind: 'role', roles: [ROLES.agent] } as const;
-const caseId = z.string().min(1).max(200);
+const caseId = z.string().min(1).max(200).check(actionNormalizers.trim);
 const cursor = z.uuid().optional();
 
 // A saved change refreshes the open route: both panels start from the server's list.
-function contactFailure(error: 'not_found' | 'failed') {
-  return error === 'not_found'
-    ? actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' })
-    : actionFailure('INTERNAL_SERVER_ERROR');
+function contactFailure(result: { error: 'not_found' | 'failed'; caseAdmitted?: true }) {
+  if (result.error === 'failed') return actionFailure('INTERNAL_SERVER_ERROR');
+  const failure = actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
+  return result.caseAdmitted ? markTargetRefused(failure, { type: 'none' }) : failure;
 }
 
 /** The safe action has already recorded the original refusal when it enters this projection. */
@@ -40,7 +46,7 @@ export const createContactCore = defineAction({
   subject: { type: 'claim', from: 'caseId' },
   async handler(input, { authority }) {
     const result = await requestAgentContact(authority, input);
-    if (!result.success) return contactFailure(result.error);
+    if (!result.success) return contactFailure(result);
     refresh();
     return { requestId: result.requestId };
   },
@@ -53,7 +59,7 @@ export const listOfficeContactsCore = defineAction({
   subject: { type: 'claim', from: 'caseId' },
   async handler(input, { authority }) {
     const result = await listOfficeAgentContactRequests(authority, input);
-    return result.success ? result.data : contactFailure(result.error);
+    return result.success ? result.data : contactFailure(result);
   },
 });
 
@@ -64,7 +70,7 @@ export const listAgentContactsCore = defineAction({
   subject: { type: 'none' },
   async handler(input, { authority }) {
     const result = await listOpenAgentContactRequests(authority, input);
-    return result.success ? projectAgentContactPage(result.data) : contactFailure(result.error);
+    return result.success ? projectAgentContactPage(result.data) : contactFailure(result);
   },
 });
 
@@ -79,7 +85,7 @@ export const recordContactCore = defineAction({
   subject: { type: 'none' },
   async handler(input, { authority }) {
     const result = await recordAgentContactOutcome(authority, input);
-    if (!result.success) return contactFailure(result.error);
+    if (!result.success) return contactFailure(result);
     refresh();
     return { requestId: result.requestId };
   },

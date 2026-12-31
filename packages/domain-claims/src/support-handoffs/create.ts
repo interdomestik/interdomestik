@@ -18,7 +18,7 @@ export async function createMemberSupportHandoffCore(
     session: SupportHandoffSession | null;
   },
   deps: SupportHandoffDeps = {}
-): Promise<SupportHandoffActionResult<{ id: string }> & { targetRefused?: true }> {
+): Promise<SupportHandoffActionResult<{ id: string }> & { targetRefused?: string }> {
   const { authority } = params;
   if (
     !authority ||

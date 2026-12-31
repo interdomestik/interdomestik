@@ -83,7 +83,9 @@ describe('vehicle transition evidence lifecycle', () => {
 
   it('refuses an unavailable document without reading or writing proof rows', async () => {
     rowsFor(mocks.select, []);
-    expect((await writeVehicleTransitionEvidence(authority, record)).success).toBe(false);
+    const result = await writeVehicleTransitionEvidence(authority, record);
+    expect(result).toEqual({ success: false, error: 'VEHICLE_EVIDENCE_REFUSED' });
+    expect(result).toHaveProperty('refusedDocumentId', record.documentId);
     expect(mocks.select).toHaveBeenCalledTimes(1);
     expect(mocks.execute).not.toHaveBeenCalled();
   });

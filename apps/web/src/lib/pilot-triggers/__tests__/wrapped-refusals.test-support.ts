@@ -1,7 +1,10 @@
 import { MissingTenantError } from '@interdomestik/shared-auth';
-import { expect, vi } from 'vitest';
+import { expect, vi, type MockedFunction } from 'vitest';
 
-import { runtimeRole } from '../../../../../../packages/database/test/exchange-rates.fixture';
+import {
+  mintPaymentPortTestIngress,
+  runtimeRole,
+} from '../../../../../../packages/database/test/exchange-rates.fixture';
 import { addUser, auditRows, MK, sessionOf, type Admin } from './seed.test-support';
 
 type Authorize = typeof import('@/lib/tenant-authority.server').authorizeSessionTenant;
@@ -20,7 +23,14 @@ async function requestWithOneRow(
     operation,
     claimId,
     code,
-  }: { actorId: string; operation: string; claimId: string; code: string },
+    type = 'claim',
+  }: {
+    actorId: string;
+    operation: string;
+    claimId: string;
+    code: string;
+    type?: 'claim' | 'document';
+  },
   request: () => Promise<unknown>,
   answer: unknown
 ) {
@@ -33,7 +43,7 @@ async function requestWithOneRow(
       tenant_id: MK,
       actor_id: actorId,
       entity_id: operation,
-      metadata: expect.objectContaining({ code, subject: { type: 'claim', id: claimId } }),
+      metadata: expect.objectContaining({ code, subject: { type, id: claimId } }),
     }),
   ]);
 }
@@ -115,6 +125,19 @@ export async function proveWrappedRefusals(admin: Admin) {
     { success: false, error: 'Access denied' }
   );
 
+  await requestWithOneRow(
+    admin,
+    {
+      actorId: 'other-mk',
+      operation: 'supportHandoffs.createOwn',
+      claimId: 'case-ks',
+      code: 'NOT_FOUND',
+    },
+    () => handoff(' case-ks '),
+    deniedHandoff
+  );
+  await proveRegisterDocumentRefusals(admin, auth);
+
   const before = await auditRows(admin, 'action.refused');
   await admin.unsafe(`revoke insert on audit_log from ${runtimeRole}`);
   try {
@@ -141,4 +164,55 @@ export async function proveWrappedRefusals(admin: Admin) {
   } finally {
     warn.mockRestore();
   }
+}
+
+async function proveRegisterDocumentRefusals(admin: Admin, auth: MockedFunction<Authorize>) {
+  const { recordInboundCorrespondence, recordOutboundCorrespondence } =
+    await import('@/actions/staff-claims/correspondence');
+  const { runCaseAccessWeeklyReview } = await import('../weekly-review');
+  const input = {
+    claimId: 'case-mk',
+    correlationId: 'a6657b30-439c-418e-925e-6c45aadcf952',
+    partyKind: 'insurer',
+    partyOrganisation: 'Synthetic insurer',
+    channel: 'email',
+    occurredAt: '2026-01-02T12:30:00Z',
+    body: 'Synthetic correspondence',
+  };
+  auth.mockResolvedValue(caller('staff-mk', 'staff'));
+  await requestWithOneRow(
+    admin,
+    {
+      actorId: 'staff-mk',
+      operation: 'staffClaims.recordOutboundCorrespondence',
+      claimId: 'document-ks',
+      type: 'document',
+      code: 'NOT_FOUND',
+    },
+    () =>
+      recordOutboundCorrespondence({
+        ...input,
+        recoveryAuthorityId: 'a3c0bb31-24dc-4a13-b774-663a8d619767',
+        representationAuthorityId: '2d9bf6dd-4a02-4a91-ad89-a6a2ecb6f44a',
+        sharingAuthorityId: '814d5646-e663-4a58-8d57-64670e3dd465',
+        sharedDocumentIds: ['document-ks', 'document-nowhere'],
+        sharingCoveredByConsentConfirmed: true,
+      }),
+    { success: false, code: 'document_invalid', error: 'Request failed' }
+  );
+  await admin`insert into claim_inbound_pilot_cases (tenant_id, claim_id, paused)
+    values (${MK}, 'case-mk', true)`;
+  const before = await auditRows(admin, 'action.refused');
+  expect(
+    await recordInboundCorrespondence({ ...input, receivedDocumentIds: ['document-ks'] })
+  ).toEqual({ success: false, code: 'NOT_FOUND', error: 'Not found' });
+  expect(await auditRows(admin, 'action.refused')).toEqual(before);
+  const report = await runCaseAccessWeeklyReview(
+    mintPaymentPortTestIngress('cron'),
+    new Date(Date.now() + 7 * 86_400_000)
+  );
+  // Two seeded crossings, the admin refusal, the original and padded handoffs, and the document.
+  expect(report.ok).toBe(true);
+  expect(report.tenants.find(row => row.tenantId === MK)?.crossTenant).toBe(6);
+  auth.mockResolvedValue(caller('other-mk', 'member'));
 }

@@ -6,18 +6,24 @@ import { withPrincipalTenantContext } from '@interdomestik/database/free-start-d
 import {
   INBOUND_PDF_MAX_BYTES,
   inboundUploadDecisionInput,
-  loadInboundUploadDecision,
+  loadInboundUploadDecisionForAction,
   recordInboundUploadDecision,
   type InboundUploadDecision,
 } from '@interdomestik/domain-claims/claims/inbound-upload';
 import { confirmClaimEvidence } from '@interdomestik/domain-documents/claim-evidence';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { ROLES } from '@interdomestik/shared-auth';
-import { actionFailure, defineAction, defineFormAction } from '@/lib/safe-action';
+import {
+  actionFailure,
+  defineAction,
+  defineFormAction,
+  markTargetRefused,
+  withoutRefusalRecord,
+} from '@/lib/safe-action';
 import { parameterFreeFailure } from '@/actions/staff-claims/register-failure';
 import { resolveEvidenceBucketName } from '@/lib/storage/evidence-bucket';
 import { downloadTenantObject, uploadTenantObject } from '@/lib/storage/service-role';
-import { isClaimUploadPaused } from '@/features/claims/upload/server/claim-upload-cutover';
+import { readClaimUploadCutover } from '@/features/claims/upload/server/claim-upload-cutover';
 import {
   createInboundUploadIntent,
   readInboundUploadIntent,
@@ -30,6 +36,13 @@ import {
 } from '@/features/claims/upload/evidence-file-policy';
 
 const claimIdInput = inboundUploadDecisionInput.shape.claimId;
+
+function inboundRefusal(reason: string) {
+  const failure = actionFailure('FORBIDDEN');
+  if (reason === 'case_unavailable') return failure;
+  if (reason === 'decision_unavailable') return markTargetRefused(failure, { type: 'none' });
+  return withoutRefusalRecord(failure);
+}
 
 function fingerprint(decision: InboundUploadDecision) {
   return createHash('sha256')
@@ -59,8 +72,8 @@ const recordDecision = defineAction({
   input: inboundUploadDecisionInput,
   async handler(input, { authority }) {
     const { tenantId } = readTenantAuthority(authority);
-    if (await isClaimUploadPaused(authority, tenantId, input.claimId))
-      return actionFailure('FORBIDDEN');
+    const cutover = await readClaimUploadCutover(authority, tenantId, input.claimId);
+    if (cutover !== 'open') return inboundRefusal(cutover);
     const bucket = resolveEvidenceBucketName();
     const result = await recordInboundUploadDecision(authority, input, {
       bucket,
@@ -74,7 +87,13 @@ const recordDecision = defineAction({
           shape: 'assigned',
         }),
     });
-    if (!result.ok) return actionFailure(result.code === 'forbidden' ? 'FORBIDDEN' : 'conflict');
+    if (!result.ok) {
+      if (result.code === 'forbidden') {
+        const closed = 'scope' in result && result.scope === 'closed';
+        return inboundRefusal(closed ? 'closed' : 'case_unavailable');
+      }
+      return actionFailure('conflict');
+    }
     return { decisionId: result.decisionId };
   },
 });
@@ -90,13 +109,13 @@ const issueIntent = defineAction({
   input: z.strictObject({ claimId: claimIdInput, decisionId: z.uuid() }),
   async handler({ claimId, decisionId }, { authority }) {
     const { tenantId } = readTenantAuthority(authority);
-    if (await isClaimUploadPaused(authority, tenantId, claimId)) return actionFailure('FORBIDDEN');
+    const cutover = await readClaimUploadCutover(authority, tenantId, claimId);
+    if (cutover !== 'open') return inboundRefusal(cutover);
     const decision = await withPrincipalTenantContext(authority, tx =>
-      loadInboundUploadDecision(tx, authority, claimId, decisionId)
+      loadInboundUploadDecisionForAction(tx, authority, claimId, decisionId)
     );
-    if (!decision || (!decision.published && Date.now() >= decision.expiresAt)) {
-      return actionFailure('FORBIDDEN');
-    }
+    if (typeof decision === 'string') return inboundRefusal(decision);
+    if (!decision.published && Date.now() >= decision.expiresAt) return inboundRefusal('closed');
     return {
       intentToken: createInboundUploadIntent({
         claimId,
@@ -147,15 +166,16 @@ const upload = defineFormAction({
   }),
   async handler({ claimId, intentToken, file }, { authority }) {
     const { tenantId } = readTenantAuthority(authority);
-    if (await isClaimUploadPaused(authority, tenantId, claimId)) return actionFailure('FORBIDDEN');
+    const cutover = await readClaimUploadCutover(authority, tenantId, claimId);
+    if (cutover !== 'open') return inboundRefusal(cutover);
     const intent = readInboundUploadIntent(intentToken, claimId);
-    if (!intent) return actionFailure('FORBIDDEN');
+    if (!intent) return inboundRefusal('invalid_intent');
 
     const decision = await withPrincipalTenantContext(authority, tx =>
-      loadInboundUploadDecision(tx, authority, claimId, intent.decisionId)
+      loadInboundUploadDecisionForAction(tx, authority, claimId, intent.decisionId)
     );
-    if (!decision || fingerprint(decision) !== intent.fingerprint)
-      return actionFailure('FORBIDDEN');
+    if (typeof decision === 'string') return inboundRefusal(decision);
+    if (fingerprint(decision) !== intent.fingerprint) return inboundRefusal('closed');
     const bytes = await file.arrayBuffer();
     const format = resolveEvidenceFormat(file.name, file.type);
     if (
@@ -168,15 +188,21 @@ const upload = defineFormAction({
       return actionFailure('document_invalid');
     }
     if (decision.published) return { documentId: decision.documentId };
-    if (Date.now() >= intent.expiresAt) return actionFailure('FORBIDDEN');
+    if (Date.now() >= intent.expiresAt) return inboundRefusal('closed');
 
     await saveApprovedObject(decision, file);
 
     const published = await withPrincipalTenantContext(authority, async tx => {
-      const current = await loadInboundUploadDecision(tx, authority, claimId, intent.decisionId, {
-        forPublication: true,
-      });
-      if (!current || fingerprint(current) !== intent.fingerprint) return false;
+      const current = await loadInboundUploadDecisionForAction(
+        tx,
+        authority,
+        claimId,
+        intent.decisionId,
+        {
+          forPublication: true,
+        }
+      );
+      if (typeof current === 'string' || fingerprint(current) !== intent.fingerprint) return false;
       if (current.published) return true;
       if (Date.now() >= intent.expiresAt) return false;
       const status = await confirmClaimEvidence(tx, {

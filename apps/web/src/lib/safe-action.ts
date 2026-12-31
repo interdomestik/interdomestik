@@ -29,7 +29,12 @@ import {
 import { readUpload, type UploadBound } from './safe-action.upload';
 
 export { actionNormalizers } from './safe-action.normalizers';
-export { actionFailure, isActionFailure, markTargetRefused } from './safe-action.failure';
+export {
+  actionFailure,
+  isActionFailure,
+  markTargetRefused,
+  withoutRefusalRecord,
+} from './safe-action.failure';
 export type { ActionFailure, ActionFailureOptions } from './safe-action.failure';
 export { ActionDefinitionError } from './safe-action.schema';
 export { REFUSAL_CODES, SUBJECT_TYPES } from './safe-action.types';

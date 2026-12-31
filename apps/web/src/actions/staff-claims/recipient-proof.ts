@@ -28,7 +28,7 @@ export const recordOutboundCorrespondenceWithProof = defineAction({
     );
     return result.ok
       ? { correspondenceId: result.correspondenceId }
-      : registerActionFailure(result.code);
+      : registerActionFailure(result);
   },
 });
 
@@ -48,7 +48,7 @@ export const recordCorrespondenceObservation = defineAction({
       }),
       'recipient observation'
     );
-    return result.ok ? { observationId: result.observationId } : registerActionFailure(result.code);
+    return result.ok ? { observationId: result.observationId } : registerActionFailure(result);
   },
 });
 
@@ -62,7 +62,7 @@ export const correctCorrespondenceObservation = defineAction({
       correctObservation(session, authority, input),
       'recipient correction'
     );
-    return result.ok ? { observationId: result.observationId } : registerActionFailure(result.code);
+    return result.ok ? { observationId: result.observationId } : registerActionFailure(result);
   },
 });
 
@@ -76,7 +76,7 @@ export const readCorrespondenceRecipientProof = defineAction({
       readProof(session, authority, input),
       'recipient proof read'
     );
-    if (!result.ok) return registerActionFailure(result.code);
+    if (!result.ok) return registerActionFailure(result);
     if (result.state === 'unknown') {
       return { state: result.state, correspondenceId: result.correspondenceId };
     }

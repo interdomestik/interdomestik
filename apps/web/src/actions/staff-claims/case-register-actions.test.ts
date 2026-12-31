@@ -11,14 +11,14 @@ const mocks = vi.hoisted(() => ({
   updateFields: vi.fn(),
   recordInbound: vi.fn(),
   recordOutbound: vi.fn(),
-  isClaimUploadPaused: vi.fn(),
+  readClaimUploadCutover: vi.fn(),
   followUp: vi.fn(),
 }));
 
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
 vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.audit }));
 vi.mock('@/features/claims/upload/server/claim-upload-cutover', () => ({
-  isClaimUploadPaused: mocks.isClaimUploadPaused,
+  readClaimUploadCutover: mocks.readClaimUploadCutover,
 }));
 vi.mock('@sentry/nextjs', () => ({
   setTag: vi.fn(),
@@ -267,7 +267,7 @@ it.each([
     vi.resetAllMocks();
     mocks.authorize.mockResolvedValue(authorizedSession(STAFF_A));
     mocks.audit.mockResolvedValue({ ok: true });
-    mocks.isClaimUploadPaused.mockResolvedValue(paused);
+    mocks.readClaimUploadCutover.mockResolvedValue(paused ? 'paused' : 'open');
     mocks.recordInbound.mockResolvedValue({ ok: false, code: 'invalid' });
 
     const result = await recordInboundCorrespondence({
@@ -276,7 +276,7 @@ it.each([
       receivedDocumentIds: ['document-a', 'document-a'],
     });
 
-    expect(mocks.isClaimUploadPaused).not.toHaveBeenCalled();
+    expect(mocks.readClaimUploadCutover).not.toHaveBeenCalled();
     expect(mocks.recordInbound).not.toHaveBeenCalled();
     expect(result).toEqual({ success: false, code: 'VALIDATION_ERROR', error: 'Invalid input' });
   }

@@ -17,7 +17,7 @@ vi.mock('@/lib/audit.core', () => ({
 }));
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), setUser: vi.fn(), setTag: vi.fn() }));
 vi.mock('@/features/claims/upload/server/claim-upload-cutover', () => ({
-  isClaimUploadPaused: () => Promise.resolve(false),
+  readClaimUploadCutover: () => Promise.resolve('open'),
 }));
 vi.mock('@/features/claims/upload/server/shared-upload', () => ({
   revalidatePathForAllLocales: vi.fn(),
@@ -35,7 +35,7 @@ vi.mock('@interdomestik/database/free-start-drafts', () => ({
 }));
 vi.mock('@interdomestik/domain-claims/claims/inbound-upload', async original => ({
   ...(await original<object>()),
-  loadInboundUploadDecision: mocks.load,
+  loadInboundUploadDecisionForAction: mocks.load,
 }));
 
 import { issueInboundEvidenceIntent, uploadInboundEvidence } from './inbound-evidence-upload';
@@ -187,7 +187,7 @@ describe('inbound PDF publication', () => {
     const { decision, form } = await issue();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(decision.expiresAt);
-    mocks.load.mockResolvedValue(null);
+    mocks.load.mockResolvedValue('closed');
     expect(await issueInboundEvidenceIntent({ claimId, decisionId })).toMatchObject({
       success: false,
       code: 'FORBIDDEN',

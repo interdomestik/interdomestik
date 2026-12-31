@@ -1,3 +1,4 @@
+import { withRefusalDetail } from '../refusal-detail';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -27,6 +28,7 @@ import {
 } from './vehicle-transition-evidence-scope';
 
 const denied = { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' } as const;
+const evidenceDenied = withRefusalDetail({ ...denied }, 'caseAdmitted', true as const);
 
 export type VehicleEvidenceItem = {
   id: string;
@@ -41,7 +43,8 @@ export type VehicleEvidenceItem = {
 
 type CommandOutcome =
   | { success: true; data: { evidenceId: string; claimId: string } }
-  | { success: false; error: 'VEHICLE_EVIDENCE_REFUSED' | 'VEHICLE_EVIDENCE_WRITE_FAILED' };
+  | (typeof denied & { caseAdmitted?: true; refusedDocumentId?: string })
+  | { success: false; error: 'VEHICLE_EVIDENCE_WRITE_FAILED' };
 
 function vehicleEvidenceScope(tenantId: string, claimId: string) {
   return and(
@@ -85,9 +88,7 @@ async function recordEvidence(
     kind: VehicleTransitionEvidenceKind;
   }
 ) {
-  // The document is locked shared until commit, so the version compared here is the version the
-  // database guard digests for the new row, and a change committed after the staff member's review
-  // is refused (a new review is needed) instead of being signed.
+  // Hold the document shared so the guard reads the same version through commit.
   const [document] = await tx
     .select({ id: claimDocuments.id, version: sql<string>`${claimDocumentVersionReferenceSql()}` })
     .from(claimDocuments)
@@ -104,7 +105,8 @@ async function recordEvidence(
     )
     .limit(1)
     .for('share');
-  if (!document || document.version !== input.documentVersion) return null;
+  if (!document) return withRefusalDetail({ ...denied }, 'refusedDocumentId', input.documentId);
+  if (document.version !== input.documentVersion) return evidenceDenied;
   const [prior] = await tx
     .select({
       id: claimTransitionEvidence.id,
@@ -127,7 +129,7 @@ async function recordEvidence(
   if (prior) {
     return prior.documentId === document.id && prior.current
       ? { id: prior.id, replay: true }
-      : null;
+      : evidenceDenied;
   }
   const status = input.kind === 'service_consent' ? 'signed' : 'reviewed';
   // The runtime role is allowed to name only these columns, including when other columns default.
@@ -178,7 +180,6 @@ export async function writeVehicleTransitionEvidence(
   if (!authority || !actor) return denied;
 
   try {
-    // The principal context sets the actor identity the database guard reads.
     return await withPrincipalTenantContext(authority, async tx => {
       if (!(await scopedVehicleCase(tx, actor, command.claimId, true))) return denied;
       const { tenantId, principal } = actor;
@@ -186,8 +187,8 @@ export async function writeVehicleTransitionEvidence(
         command.action === 'record'
           ? await recordEvidence(tx, tenantId, principal.userId, command)
           : await invalidateEvidence(tx, tenantId, command.claimId, command.evidenceId);
-      if (!result) return denied;
-      // The runtime evidence trigger writes the audit row in the same statement.
+      if (!result) return evidenceDenied;
+      if ('success' in result) return result;
       return { success: true, data: { evidenceId: result.id, claimId: command.claimId } };
     });
   } catch {

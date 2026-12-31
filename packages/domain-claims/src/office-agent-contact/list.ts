@@ -10,6 +10,7 @@ import {
   agentContactListSchema,
   agentContactRequestDto,
   deniedContact,
+  deniedContactContext,
   officeContactListSchema,
   type AgentContactListInput,
   type OfficeContactListInput,
@@ -95,7 +96,7 @@ export async function listOfficeAgentContactRequests(
       and(eq(requests.memberId, office.memberId), eq(requests.officeBranchId, office.branchId))
     )!;
     const after = await resolveCursor(tx, scope, parsed.data.cursor);
-    if (after === null) return deniedContact;
+    if (after === null) return deniedContactContext;
     // db-access-guard: tenant-scoped -- reason: the authorized case supplies this tenant's member and office branch.
     const rows = await tx
       .select({

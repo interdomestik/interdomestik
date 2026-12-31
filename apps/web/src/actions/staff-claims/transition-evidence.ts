@@ -1,6 +1,6 @@
 'use server';
 
-import { actionFailure, defineAction } from '@/lib/safe-action';
+import { actionFailure, defineAction, markTargetRefused } from '@/lib/safe-action';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import {
   invalidateVehicleTransitionEvidenceInput,
@@ -14,7 +14,11 @@ async function applyVehicleTransitionEvidence(authority: TenantAuthority, input:
   const result = await writeVehicleTransitionEvidence(authority, input);
   if (!result.success) {
     if (result.error === 'VEHICLE_EVIDENCE_REFUSED') {
-      return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
+      const failure = actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
+      if (result.refusedDocumentId !== undefined) {
+        return markTargetRefused(failure, { type: 'document', id: result.refusedDocumentId });
+      }
+      return result.caseAdmitted ? markTargetRefused(failure, { type: 'none' }) : failure;
     }
     return actionFailure('INTERNAL_SERVER_ERROR');
   }

@@ -66,8 +66,8 @@ function subjectValue(from: string, raw: unknown, { form, snapshotted }: Subject
 }
 
 /**
- * The target named by a refusal, read declaratively from the raw input without parsing or running
- * any refinement (design §5.1). A malformed target is `unknown`; the denial itself stands.
+ * Read the declared field without executing request code. The handler path supplies its validated
+ * input and earlier denials supply the submitted input. A malformed target is `unknown`.
  */
 export function extractSubject(
   subject: ActionSubject,

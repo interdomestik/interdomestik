@@ -14,6 +14,7 @@ import {
   recorded,
   tenantId,
 } from './case-register.test-support';
+import { recipientProofFailure } from './correspondence-recipient-proof';
 import { auditLog, claimCorrespondence } from '@interdomestik/database';
 import { describe, expect, it } from 'vitest';
 import { recordInboundCorrespondence, setCorrespondenceFollowUp } from './correspondence';
@@ -226,3 +227,28 @@ describe('correspondence replies, follow-ups and reads', () => {
     ).toEqual({ ok: false, code: 'invalid' });
   });
 });
+
+it.each([
+  ['P1206', 'Assigned staff required for recipient proof', { ok: false, code: 'forbidden' }, false],
+  [
+    'P1206',
+    'Assigned staff access to a dispatch proof is required',
+    { ok: false, code: 'forbidden' },
+    true,
+  ],
+  ['P1203', 'Received evidence is unavailable', { ok: false, code: 'document_invalid' }, false],
+  [
+    'P1203',
+    'Evidence must be a received case file registered after dispatch',
+    { ok: false, code: 'document_invalid' },
+    false,
+  ],
+])(
+  'classifies recipient proof guard %s (%s) without inventing a refused document',
+  (code, message, expected, caseAdmitted) => {
+    const cause = Object.assign(new Error(message), { code });
+    const failure = recipientProofFailure(new Error('Query failed', { cause }));
+    expect(failure).toEqual(expected);
+    expect('caseAdmitted' in failure).toBe(caseAdmitted);
+  }
+);

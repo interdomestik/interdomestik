@@ -1,4 +1,8 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import {
+  findCrossTenantAttempts,
+  type RefusedAccess,
+} from '@interdomestik/domain-claims/case-access';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -82,7 +86,7 @@ describe('createMemberSupportHandoff', () => {
 
   it('records a rejected case under the caller with the same validation answer', async () => {
     const error = 'Claim not found or access denied';
-    mocks.create.mockResolvedValueOnce({ success: false, error, targetRefused: true });
+    mocks.create.mockResolvedValueOnce({ success: false, error, targetRefused: 'foreign-case' });
 
     await expect(
       createMemberSupportHandoff({ ...input, claimId: 'foreign-case' })
@@ -102,6 +106,35 @@ describe('createMemberSupportHandoff', () => {
         },
       })
     );
+  });
+
+  it('counts a padded foreign case in the weekly review with the original answer', async () => {
+    mocks.create.mockResolvedValueOnce({
+      success: false,
+      error: 'Claim not found or access denied',
+      targetRefused: 'Case-KS',
+    });
+
+    const answer = await createMemberSupportHandoff({ ...input, claimId: ' Case-KS  ' });
+    expect(JSON.stringify(answer)).toBe(
+      '{"success":false,"error":"Claim not found or access denied","code":"VALIDATION_ERROR"}'
+    );
+    const { type, id } = mocks.write.mock.calls[0][0].metadata.subject;
+    const refused: RefusedAccess = {
+      refusalId: 'refusal-1',
+      day: '2026-12-06',
+      actorId: 'member-1',
+      actorRole: 'member',
+      subject: type,
+      subjectId: id,
+      declaredForeign: false,
+    };
+    const empty = { claim: new Set<string>(), document: new Set<string>() };
+    const [home] = findCrossTenantAttempts([
+      { tenantId: 'tenant-ks', refused: [refused], visible: empty },
+      { tenantId: 'tenant-mk', refused: [], visible: { ...empty, claim: new Set(['Case-KS']) } },
+    ]);
+    expect(home?.attempts).toEqual([refused]);
   });
 
   it('does not record an ordinary validation failure on a message with a case', async () => {

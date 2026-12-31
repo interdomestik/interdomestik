@@ -32,8 +32,17 @@ export async function withoutParameters<T>(work: Promise<T>, operation: string):
   }
 }
 
-export function registerActionFailure(code: string) {
-  if (code === 'forbidden') return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-  const failure = actionFailure(code);
-  return code === 'document_invalid' ? markTargetRefused(failure) : failure;
+export function registerActionFailure(result: {
+  code: string;
+  refusedDocumentId?: string;
+  caseAdmitted?: true;
+}) {
+  if (result.code === 'forbidden') {
+    const failure = actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
+    return result.caseAdmitted ? markTargetRefused(failure, { type: 'none' }) : failure;
+  }
+  const failure = actionFailure(result.code);
+  return result.refusedDocumentId === undefined
+    ? failure
+    : markTargetRefused(failure, { type: 'document', id: result.refusedDocumentId });
 }

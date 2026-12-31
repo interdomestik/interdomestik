@@ -86,7 +86,7 @@ export const SUBJECT_TYPES = Object.freeze([
 
 export type SubjectType = (typeof SUBJECT_TYPES)[number];
 
-/** What the refusal record names as the target; read from the raw input, never parsed. */
+/** The declared field used for admission or as the handler refusal fallback. */
 export type ActionSubject =
   { type: SubjectType; from: string } | { type: 'self' } | { type: 'none' };
 

@@ -248,7 +248,7 @@ it(
       await seedCases(admin);
       await proveOpeningRecord(admin);
       await proveCaseAccessAlert(admin);
-      await proveRefusalLimits(admin);
       await proveWrappedRefusals(admin);
+      await proveRefusalLimits(admin);
     })
 );

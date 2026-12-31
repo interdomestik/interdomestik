@@ -92,7 +92,7 @@ export async function persistMemberSupportHandoff(params: {
       return {
         success: false as const,
         error: 'Claim not found or access denied',
-        targetRefused: true as const,
+        targetRefused: params.requestedClaimId,
         code: undefined,
       };
     }

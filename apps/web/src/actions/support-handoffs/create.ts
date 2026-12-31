@@ -45,7 +45,9 @@ function createHandoffAction({ authority, session }: AuthorizedSession) {
       if (result.code === 'CONFLICT') return actionFailure('CONFLICT');
       if (result.error === 'Unauthorized') return actionFailure('FORBIDDEN');
       const failure = actionFailure('VALIDATION_ERROR', result.error);
-      return result.targetRefused ? markTargetRefused(failure) : failure;
+      return result.targetRefused
+        ? markTargetRefused(failure, { type: 'claim', id: result.targetRefused })
+        : failure;
     },
   });
 }

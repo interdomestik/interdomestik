@@ -1,20 +1,39 @@
 import { ACCESSOR, ownValue } from './safe-action.check-def';
-import { isRefusalCode, type ActionError, type RefusalCode } from './safe-action.types';
+import { opaqueId } from './opaque-id';
+import {
+  isRefusalCode,
+  type ActionError,
+  type RecordedSubject,
+  type RefusalCode,
+} from './safe-action.types';
 
 // A failure is recognised by this module-private brand, never by its shape: a plain object with
 // `success: false` returned by a handler is data (DUP-02), not a failure.
 const FAILURE_BRAND: unique symbol = Symbol('safe-action.failure');
 
-const refusedTargets = new WeakSet<object>();
+type RefusalMark = RecordedSubject | true | false;
+const refusalMarks = new WeakMap<object, RefusalMark>();
 
-/** Identify a denied target without adding a property to either result shape. */
-export function markTargetRefused<T extends { error: string }>(failure: T): T {
-  refusedTargets.add(failure);
+/** Carry the lookup subject privately on either result shape. */
+export function markTargetRefused<T extends { error: string }>(
+  failure: T,
+  subject?: Extract<RecordedSubject, { id: string }> | { type: 'none' }
+): T {
+  const mark =
+    subject && 'id' in subject ? { type: subject.type, id: opaqueId(subject.id) } : subject;
+  refusalMarks.set(failure, mark ?? true);
   return failure;
 }
 
-export function isTargetRefused(value: unknown): boolean {
-  return typeof value === 'object' && value !== null && refusedTargets.has(value);
+/** Preserve the answer for a known state rejection that did not refuse a target. */
+export function withoutRefusalRecord<T extends ActionFailure>(failure: T): T {
+  refusalMarks.set(failure, false);
+  return failure;
+}
+
+export function readRefusalMark(value: unknown): RefusalMark | undefined {
+  if (typeof value === 'object' && value !== null) return refusalMarks.get(value);
+  return undefined;
 }
 
 export type ActionFailureOptions = {
@@ -55,12 +74,13 @@ export type FailureCode = (typeof FAILURE_CODES)[number] | RefusalCode;
 
 export function refusalCodeFor(
   code: unknown,
-  outcome: unknown,
+  mark: RefusalMark | undefined,
   counted: boolean,
   mandatory = false
 ): FailureCode | undefined {
+  if (mark === false && !mandatory) return undefined;
   if (isRefusalCode(code)) return code;
-  if (counted && (code === 'NOT_FOUND' || isTargetRefused(outcome))) return 'NOT_FOUND';
+  if (counted && (code === 'NOT_FOUND' || mark)) return 'NOT_FOUND';
   if (mandatory) return FAILURE_CODES.find(key => key === code) ?? 'INTERNAL_SERVER_ERROR';
   return undefined;
 }
