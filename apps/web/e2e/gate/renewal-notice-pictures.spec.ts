@@ -157,15 +157,21 @@ async function photograph(
   const locale = countryOf(info) === 'ks' ? 'sq' : 'mk';
   const catalogue = locale === 'sq' ? sq : mk;
   const { failedDeliveries: copy } = catalogue.admin;
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  const loadPicturePage = async () => {
     await gotoApp(page, routePath(info, `/${locale}/admin/failed-deliveries`), info, {
       marker: 'failed-deliveries-page',
     });
     await dismissCookies(page);
-    const panel = panelOf(page);
     await assertPictureState(page, state, copy);
-    if (width === 390) await assertPhoneTextFits(page, panel);
+  };
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await loadPicturePage();
+    const panel = panelOf(page);
+    if (width === 390) {
+      await assertPhoneTextFits(page, panel);
+      await loadPicturePage();
+    }
     const layout = await readLayout(panel);
     expect(layout.horizontalOverflow).toBeLessThanOrEqual(1);
     expect(layout.maxRowWords).toBeLessThanOrEqual(18);
@@ -180,6 +186,11 @@ async function photograph(
     // The fixed phone bar belongs at the foot of the picture, not across the rows.
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.setViewportSize({ width, height });
+    const { documentWidth, windowWidth } = await page.evaluate(() => ({
+      documentWidth: document.documentElement.scrollWidth,
+      windowWidth: window.innerWidth,
+    }));
+    expect(documentWidth).toBeLessThanOrEqual(Math.min(width, windowWidth));
     const key = `${state}-${locale}-${width}`;
     await page.screenshot({
       path: join(directory, `${key}.png`),
@@ -194,7 +205,7 @@ async function photograph(
 }
 
 test('renewal notice pictures on the administrator delivery page', async ({ page }, info) => {
-  test.skip(
+  info.skip(
     !output || !['gate-ks-sq', 'gate-mk-mk'].includes(info.project.name),
     'Pictures lane requires VIS_OUT and the KS or MK gate project'
   );

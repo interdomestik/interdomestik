@@ -15,6 +15,7 @@ import {
   user,
 } from '@interdomestik/database';
 import { randomUUID } from 'node:crypto';
+import { runSequentially } from '../utils/run-sequentially';
 import type { BranchOverviewScopeFixture } from './branch-overview-scope.fixture';
 
 type Scope = BranchOverviewScopeFixture;
@@ -83,7 +84,7 @@ export async function withHeldPictureRows(
   const ownedSubscriptions = people.map(person => person.subscription);
   try {
     await dbAdmin.transaction(async tx => {
-      for (const person of people) {
+      await runSequentially(people, async person => {
         await tx.update(user).set({ name: person.name }).where(eq(user.id, person.id));
         await tx.insert(subscriptions).values({
           id: person.subscription,
@@ -93,7 +94,7 @@ export async function withHeldPictureRows(
           provider: 'cash',
         });
         await seedHeld(tx, tenantId, person.id, person.subscription, [person.day]);
-      }
+      });
     });
     const { id, subscription } = people[0];
     const extraDays = Array.from({ length: 47 }, (_, index) =>
@@ -230,11 +231,12 @@ export async function withCompanyPictureRows(
   // An unreadable company end triggers only the renewal panel's reader. The original views read
   // delivery status without reading this date. This is confined to the disposable browser database.
   const rows = error ? [{ ...companyRows[0], termEnd: 'infinity' }] : companyRows;
-  const ids = rows.map(() => `renewal-pictures-${randomUUID()}`);
+  const companies = rows.map(row => ({ id: `renewal-pictures-${randomUUID()}`, row }));
+  const ids = companies.map(company => company.id);
   try {
-    await dbAdmin.transaction(async tx => {
-      for (const [index, row] of rows.entries()) await insertCompany(tx, fixture, ids[index], row);
-    });
+    await dbAdmin.transaction(tx =>
+      runSequentially(companies, ({ id, row }) => insertCompany(tx, fixture, id, row))
+    );
     await run();
   } finally {
     await dbAdmin.transaction(async tx => {

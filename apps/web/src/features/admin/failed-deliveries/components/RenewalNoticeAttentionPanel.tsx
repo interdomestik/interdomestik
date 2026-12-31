@@ -190,9 +190,7 @@ export function RenewalNoticeAttentionPanel({
               >
                 {pending ? common('loading') : t('retry')}
               </Button>
-              <span className="sr-only" role="status">
-                {pending && common('loading')}
-              </span>
+              <output className="sr-only">{pending && common('loading')}</output>
             </>
           )}
         </div>
