@@ -1,5 +1,6 @@
 'use client';
 
+import type { readRenewalNoticeAttention } from '@/actions/renewal-notice-attention';
 import { Link } from '@/i18n/routing';
 import { formatPilotDate } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
@@ -14,20 +15,14 @@ import {
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, useTransition } from 'react';
+import {
+  readRenewalNoticePanel,
+  type NoticePanelData,
+  type NoticePanelResult,
+} from './renewal-notice-attention-result';
 import styles from './renewal-notice-attention.module.css';
 
-type Notice = Readonly<{
-  kind: 'held' | 'failed';
-  name: string | null;
-  company: string | null;
-  periodEnd: string;
-  attempts: number;
-  // Null means there is no account. An unaddressable account has no link value.
-  profileHref: string | null | undefined;
-}>;
-
-type NoticePanelData = Readonly<{ rows: readonly Notice[]; hasMore: boolean }>;
-type NoticePanelResult = NoticePanelData | 'error' | 'denied';
+type Notice = NoticePanelData['rows'][number];
 type DeliveryCopy = ReturnType<typeof useTranslations<'admin.failedDeliveries'>>;
 
 const signs = {
@@ -146,7 +141,7 @@ export function RenewalNoticeAttentionPanel({
   readAction,
 }: Readonly<{
   initial: NoticePanelResult;
-  readAction: () => Promise<NoticePanelResult>;
+  readAction: typeof readRenewalNoticeAttention;
 }>) {
   const t = useTranslations('admin.failedDeliveries');
   const common = useTranslations('common');
@@ -158,7 +153,7 @@ export function RenewalNoticeAttentionPanel({
   function retry() {
     if (pending) return;
     startTransition(async () => {
-      const read = await readAction().catch(() => 'error' as const);
+      const read = await readRenewalNoticePanel(readAction);
       if (read !== 'error') heading.current?.focus();
       setResult(read);
     });

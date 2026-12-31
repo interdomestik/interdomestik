@@ -25,7 +25,6 @@ const held = {
   company: null,
   periodEnd: '2027-01-29',
   attempts: 2,
-  hasAccount: true,
   profileHref: '/admin/users/demo-ermira',
 } as const;
 const failed = {
@@ -34,7 +33,6 @@ const failed = {
   company: 'Filizi i Argjendtë',
   periodEnd: '2027-02-12',
   attempts: 3,
-  hasAccount: false,
   profileHref: null,
 } as const;
 const empty = { rows: [], hasMore: false };
@@ -175,9 +173,9 @@ describe.each(examples)('renewal notice panel in $locale', copy => {
     expect(retry).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('status')).toHaveTextContent(copy.loading);
     fireEvent.click(retry);
-    expect(read).toHaveBeenCalledExactlyOnceWith();
+    expect(read).toHaveBeenCalledExactlyOnceWith({});
     await act(() => {
-      resolve({ rows: [held], hasMore: false });
+      resolve({ success: true, data: { rows: [held], hasMore: false } });
       return response;
     });
     expect(screen.queryByText(copy.error)).toBeNull();
@@ -189,7 +187,7 @@ describe.each(examples)('renewal notice panel in $locale', copy => {
     const read = vi
       .fn<Props['readAction']>()
       .mockRejectedValueOnce(new Error('internal'))
-      .mockResolvedValueOnce('denied');
+      .mockResolvedValueOnce({ success: false, code: 'FORBIDDEN', error: 'Forbidden' });
     mount(copy.locale, 'error', read);
     const retry = screen.getByRole('button', { name: copy.retry });
     fireEvent.click(retry);

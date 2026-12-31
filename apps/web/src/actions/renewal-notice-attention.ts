@@ -35,7 +35,7 @@ function displayNotice({
   };
 }
 
-const list = defineAction({
+export const readRenewalNoticeAttention = defineAction({
   name: 'notifications.listRenewalNoticeAttention',
   basis: { kind: 'role', roles: [ROLES.tenant_admin] },
   input: z.strictObject({}),
@@ -48,11 +48,3 @@ const list = defineAction({
     return { rows: rows.slice(0, PAGE_SIZE).map(displayNotice), hasMore: rows.length > PAGE_SIZE };
   },
 });
-
-export async function readRenewalNoticeAttention(input: unknown = {}) {
-  const result = await list(input);
-  if (result.success && result.data) return result.data;
-  if (!result.success && (result.code === 'FORBIDDEN' || result.code === 'UNAUTHORIZED'))
-    return 'denied' as const;
-  return 'error' as const;
-}

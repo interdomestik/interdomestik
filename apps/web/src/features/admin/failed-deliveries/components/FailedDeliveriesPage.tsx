@@ -18,6 +18,7 @@ import { parseFailedDeliveriesCursor, type DeliveryQuery } from './failed-delive
 import { RedriveDeliveryButton } from './RedriveDeliveryButton';
 import { RedriveResults } from './RedriveResults';
 import { RenewalNoticeAttentionPanel } from './RenewalNoticeAttentionPanel';
+import { readRenewalNoticePanel } from './renewal-notice-attention-result';
 
 const PAGE_SIZE = 25;
 const path = '/admin/failed-deliveries';
@@ -39,7 +40,9 @@ export async function FailedDeliveriesPage({
   const { status } = cursor;
   const firstHref = status === 'failed' ? path : `${path}?status=${status}`;
   const renewalNotices =
-    session.user.role === ROLES.tenant_admin ? await readRenewalNoticeAttention() : 'denied';
+    session.user.role === ROLES.tenant_admin
+      ? await readRenewalNoticePanel(readRenewalNoticeAttention)
+      : 'denied';
   const result = cursor.success
     ? await listFailedNotificationDeliveries({
         limit: PAGE_SIZE,

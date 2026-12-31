@@ -1,3 +1,4 @@
+import { readRenewalNoticePanel } from '@/features/admin/failed-deliveries/components/renewal-notice-attention-result';
 import { authorizedSession } from '@/test/safe-action-harness';
 import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -40,7 +41,10 @@ it.each(['staff', 'agent', 'member', 'branch_manager', 'admin', 'super_admin'])(
   async role => {
     const user = { ...admin, role, branchId: 'branch-a', agentId: 'agent-a' };
     mocks.getSession.mockResolvedValue(authorizedSession(user).session);
-    await expect(readRenewalNoticeAttention()).resolves.toBe('denied');
+    await expect(readRenewalNoticeAttention({})).resolves.toMatchObject({
+      success: false,
+      code: 'FORBIDDEN',
+    });
     expect(mocks.list).not.toHaveBeenCalled();
   }
 );
@@ -51,31 +55,40 @@ it('does not read when the session has a different access tenant', async () => {
     ...session,
     user: { ...session.user, accessTenantId: 'tenant-b' },
   });
-  await expect(readRenewalNoticeAttention()).resolves.toBe('denied');
+  await expect(readRenewalNoticeAttention({})).resolves.toMatchObject({
+    success: false,
+    code: 'FORBIDDEN',
+  });
   expect(mocks.list).not.toHaveBeenCalled();
 });
 
 it.each(['tenantId', 'accessTenantId', 'userId', 'memberUserId', 'id', 'limit'])(
   'refuses a browser-supplied %s',
   async field => {
-    await expect(readRenewalNoticeAttention({ [field]: 'injected' })).resolves.toBe('error');
+    await expect(readRenewalNoticeAttention({ [field]: 'injected' })).resolves.toMatchObject({
+      success: false,
+      code: 'VALIDATION_ERROR',
+    });
     expect(mocks.list).not.toHaveBeenCalled();
   }
 );
 
 it('uses session authority and returns only display fields and a safe profile link', async () => {
-  await expect(readRenewalNoticeAttention()).resolves.toEqual({
-    rows: [
-      {
-        kind: 'held',
-        name: held.person,
-        company: null,
-        periodEnd: held.periodEnd,
-        attempts: 2,
-        profileHref: '/admin/users/member%2Fa',
-      },
-    ],
-    hasMore: false,
+  await expect(readRenewalNoticeAttention({})).resolves.toStrictEqual({
+    success: true,
+    data: {
+      rows: [
+        {
+          kind: 'held',
+          name: held.person,
+          company: null,
+          periodEnd: held.periodEnd,
+          attempts: 2,
+          profileHref: '/admin/users/member%2Fa',
+        },
+      ],
+      hasMore: false,
+    },
   });
   expect(mocks.list).toHaveBeenCalledTimes(1);
   const [[authority, limit]] = mocks.list.mock.calls;
@@ -93,8 +106,8 @@ it('omits the link for an unaddressable member ID and for a removed roster name'
     { ...held, memberUserId: '..' },
     { ...held, person: null, company: 'Synthetic company' },
   ]);
-  const result = await readRenewalNoticeAttention();
-  expect(typeof result === 'object' && result.rows.map(row => row.profileHref)).toEqual([
+  const result = await readRenewalNoticeAttention({});
+  expect(result.success && result.data?.rows.map(row => row.profileHref)).toStrictEqual([
     undefined,
     null,
   ]);
@@ -102,12 +115,12 @@ it('omits the link for an unaddressable member ID and for a removed roster name'
 
 it.each([50, 51])('shows overflow only when there are more than 50 rows (%i)', async count => {
   mocks.list.mockResolvedValue(Array.from({ length: count }, () => held));
-  const result = await readRenewalNoticeAttention();
-  expect(result).toMatchObject({ hasMore: count === 51 });
-  expect(typeof result === 'object' && result.rows).toHaveLength(50);
+  const result = await readRenewalNoticeAttention({});
+  expect(result).toMatchObject({ success: true, data: { hasMore: count === 51 } });
+  expect(result.success && result.data?.rows).toHaveLength(50);
 });
 
 it('returns a panel error without database details on a failed read', async () => {
   mocks.list.mockRejectedValue(new Error('private database details'));
-  await expect(readRenewalNoticeAttention()).resolves.toBe('error');
+  await expect(readRenewalNoticePanel(readRenewalNoticeAttention)).resolves.toBe('error');
 });

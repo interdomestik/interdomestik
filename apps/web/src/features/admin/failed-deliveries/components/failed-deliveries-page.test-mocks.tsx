@@ -1,3 +1,4 @@
+import type { readRenewalNoticeAttention } from '@/actions/renewal-notice-attention';
 import { vi } from 'vitest';
 
 // Shared page-level mocks for the FailedDeliveriesPage tests. Import this module before the page
@@ -5,7 +6,9 @@ import { vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   list: vi.fn(),
-  renewals: vi.fn((): unknown => Promise.resolve('denied')),
+  renewals: vi.fn<typeof readRenewalNoticeAttention>(() =>
+    Promise.resolve({ success: false, code: 'FORBIDDEN', error: 'Forbidden' })
+  ),
   notFound: vi.fn(() => {
     throw new Error('notFound');
   }),
