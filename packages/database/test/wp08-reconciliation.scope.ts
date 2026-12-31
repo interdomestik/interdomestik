@@ -146,6 +146,10 @@ export async function proveCashReconciliationDay(fixture: ExchangeRateFixture) {
       [day.second.id, 'SLIP/SECOND'],
     ])
   );
+  // A closed and reconciled day is a cash fact only. Read as the scratch owner, as RLS could hide it.
+  const periods = await fixture.admin`select id from public.membership_periods
+    where tenant_id = ${fixture.tenantId}`;
+  assert.deepEqual([...periods], []);
 }
 
 export async function proveCashReconciliationExceptions(
