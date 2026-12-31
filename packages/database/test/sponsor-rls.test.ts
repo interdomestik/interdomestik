@@ -31,8 +31,10 @@ for (const table of TABLES) {
       const policies = await readPublicPolicies(admin, table);
       const tenantPolicy = policies.at(-1);
       assert.deepEqual(policies.slice(0, -1), [
-        // 0134 lets the privacy owner lock the listed rows of one request, on this table only.
-        ...(table === 'sponsor_roster_entries' ? privacyOwnerLockPolicies(table) : []),
+        // 0134 lets the privacy owner lock the own and the confirmable rows of one request, here only.
+        ...(table === 'sponsor_roster_entries'
+          ? privacyOwnerLockPolicies(table, "(s.own OR (s.action = 'confirm'::text))")
+          : []),
         ...(sponsorPrivacyReadTables.has(table) ? privacyOwnerTenantReadPolicies : []),
       ]);
       assert.equal(tenantPolicy?.name, `${table}_tenant_policy`);
