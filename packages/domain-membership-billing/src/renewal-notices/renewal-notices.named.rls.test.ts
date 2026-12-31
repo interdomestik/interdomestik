@@ -47,6 +47,7 @@ async function seedNamedNotices(admin: Admin) {
 
   const withoutAccount = {
     ...row(scope, 'sponsor_roster_entries', true),
+    id: randomUUID(),
     first_name: 'Synthetic',
     last_name: 'Roster',
   };
