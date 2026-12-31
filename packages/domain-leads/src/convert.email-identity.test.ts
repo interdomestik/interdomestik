@@ -1,7 +1,8 @@
 import {
   createTransactionHarness,
-  historicalCashAttempt,
   mocks,
+  soldCashAttempt,
+  standardSale,
   tableRefs,
   verifiedCashAdmission,
 } from './convert.test-support';
@@ -56,9 +57,9 @@ describe('convertLeadToMember email identity', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.selectResults.length = 0;
-    mocks.selectResults.push([], [], [{ id: 'tenant-standard-plan', tier: 'standard' }]);
     mocks.lockedLead.splice(0, mocks.lockedLead.length, { ...lead });
-    mocks.db.query.leadPaymentAttempts.findFirst.mockResolvedValue(historicalCashAttempt);
+    mocks.db.query.leadPaymentAttempts.findFirst.mockResolvedValue(soldCashAttempt);
+    mocks.lockLeadCashSaleInTx.mockResolvedValue(standardSale);
     mocks.db.select.mockImplementation(() => ({
       from: createQueuedFrom(vi.fn, mocks.selectResults, mocks.lockedLead),
     }));

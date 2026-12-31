@@ -97,11 +97,9 @@ async function proveAcceptance(admin: ScratchClient, account: CreatedAccount) {
 test('every way an account is created leaves it closed until both acceptances are stored', async t => {
   let pilot: CreatedAccount[] = [];
   await withLegalAcceptanceApplication(t, 'wp13_paths', {
-    seedHistoricalAttempts: async (admin, url) => {
+    prepare: async (admin, url) => {
       pilot = await createPilotAccounts(admin, url);
       await seedSellingTenant(admin);
-    },
-    prepare: async admin => {
       await approveLegalAcceptanceFixture(admin, ids.pilot);
     },
     run: async admin => {

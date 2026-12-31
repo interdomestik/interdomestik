@@ -234,7 +234,7 @@ export function LeadCashPayment({
             {common('cancel')}
           </Button>
           {retryRead && (
-            <Button type="button" className="min-h-11" onClick={loadOffers}>
+            <Button type="button" className="min-h-11" onClick={() => void loadOffers()}>
               {common('officeList.retry')}
             </Button>
           )}

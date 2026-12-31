@@ -82,15 +82,17 @@ vi.mock('nanoid', () => ({
 }));
 
 export const verifiedCashAdmission = { kind: 'verified_cash', attemptId: 'attempt-1' } as const;
-export const historicalCashAttempt = {
+/** The live sale behind `soldCashAttempt`, as the locking read of the sale port returns it. */
+export const standardSale = { id: 'sale-1', planId: 'tenant-standard-plan', tier: 'standard' };
+export const soldCashAttempt = {
   leadId: 'lead-1',
   method: 'cash',
   status: 'succeeded',
   verifiedBy: 'verifier-1',
   verifiedAt: new Date('2026-01-01T00:00:00Z'),
-  saleId: null,
-  amount: 100,
-  currency: 'EUR',
+  saleId: standardSale.id,
+  amount: 123000,
+  currency: 'MKD',
 };
 
 export type InsertRecord = {

@@ -1,4 +1,4 @@
-import { E2E_USERS, db, sql } from '@interdomestik/database';
+import { E2E_USERS, db, dbAdmin, sql } from '@interdomestik/database';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { convertLeadToMember } from '@interdomestik/domain-leads/convert';
 import { expect } from '@playwright/test';
@@ -11,6 +11,7 @@ import {
 } from '../e2e/gate/acq2b2-activation-invite.fixture';
 import { deleteMail, mailboxConfigured } from '../e2e/gate/s5-otp-mailbox.fixture';
 import { insertOwnedMemberLead, removeOwnedMemberLead } from '../e2e/utils/owned-member-lead';
+import { insertLinkedCashAttempt } from '../../../packages/database/src/testing/linked-cash-sale';
 import { test } from './closed-services.fixture';
 
 // Invite and survey tokens are bearer credentials.
@@ -57,8 +58,8 @@ test(
   async ({ adminPage, browser }, testInfo) => {
     expect(mailboxConfigured(), 'the Mac lane provides the loopback mail catcher').toBe(true);
     test.setTimeout(180_000);
-    const [verifier] = await db.execute<{ id: string }>(sql`
-      select id from "user" where tenant_id = ${tenantId} and email = ${E2E_USERS.KS_ADMIN.email}
+    const [verifier] = await db.execute<{ id: string; role: string }>(sql`
+      select id, role from "user" where tenant_id = ${tenantId} and email = ${E2E_USERS.KS_ADMIN.email}
     `);
     if (!verifier) throw new Error('Seeded KS cash verifier is missing');
 
@@ -68,20 +69,22 @@ test(
     let memberId: string | undefined;
     try {
       // The admission happened before the stop. The run exercises its fulfillment under closure.
-      await db.transaction(async tx => {
-        const now = new Date().toISOString();
-        await tx.execute(sql`
-          insert into lead_payment_attempts (id, tenant_id, lead_id, method, status, amount,
-            verified_by, verified_at, updated_at)
-          values (${attemptId}, ${tenantId}, ${lead.id}, 'cash', 'succeeded', 15000,
-            ${verifier.id}, ${now}::timestamp, ${now}::timestamp)
-        `);
-        await tx.execute(sql`
-          update member_leads set status = 'paid', updated_at = ${new Date().toISOString()}::timestamp
-          where tenant_id = ${tenantId} and id = ${lead.id}
-        `);
+      await insertLinkedCashAttempt(dbAdmin.$client, {
+        attemptId,
+        leadId: lead.id,
+        status: 'succeeded',
+        verifiedBy: verifier.id,
       });
-      const converted = await convertLeadToMember(mintTestTenantAuthority(tenantId), {
+      await db.execute(sql`
+        update member_leads set status = 'paid', updated_at = ${new Date().toISOString()}::timestamp
+        where tenant_id = ${tenantId} and id = ${lead.id}
+      `);
+      const operator = mintTestTenantAuthority(tenantId, {
+        purpose: 'session',
+        userId: verifier.id,
+        role: verifier.role,
+      });
+      const converted = await convertLeadToMember(operator, {
         leadId: lead.id,
         admission: { kind: 'verified_cash', attemptId },
       });

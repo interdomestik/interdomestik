@@ -5,10 +5,7 @@ import { fileURLToPath } from 'node:url';
 import de from '../../../apps/web/src/messages/de/legal-documents.json';
 import en from '../../../apps/web/src/messages/en/legal-documents.json';
 import { withDisposableClient } from '../src/disposable-client';
-import {
-  migrateJournalBeforeNotificationDeliveries,
-  migrateJournalThrough,
-} from './journal-prefix.support';
+import { migrateJournalBeforeNotificationDeliveries } from './journal-prefix.support';
 import { migrateJournal, type ScratchClient } from './pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 
@@ -49,10 +46,7 @@ function valuesOf(value: FixtureText): string[] {
   return typeof value === 'string' ? [value] : Object.values(value).flatMap(valuesOf);
 }
 
-export async function migrateLegalAcceptanceFixture(
-  admin: ScratchClient,
-  seedHistoricalAttempts?: () => Promise<void>
-) {
+export async function migrateLegalAcceptanceFixture(admin: ScratchClient) {
   await migrateJournalBeforeNotificationDeliveries(admin, journal);
   // WP-11 checks for UPDATE on these tables. Grant only the id column for row locking.
   await admin`grant update (id) on
@@ -60,10 +54,6 @@ export async function migrateLegalAcceptanceFixture(
     public.membership_plans, public.sponsor_terms, public.sponsor_roster_entries,
     public.claim_recovery_no_fee_evidence, public.claim_transition_evidence, public.claim_messages
     to interdomestik_runtime_rls`;
-  if (seedHistoricalAttempts) {
-    await migrateJournalThrough(admin, journal, { name: 'wp13c_privacy_copy' });
-    await seedHistoricalAttempts();
-  }
   await migrateJournal(admin, journal);
 }
 

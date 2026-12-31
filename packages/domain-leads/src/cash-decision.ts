@@ -181,6 +181,8 @@ export async function decideCash(
         mailOutcome,
       };
     }
+    // Without its sale a payment is never approved, nor confirmed as approved.
+    if (decision === 'approve' && attempt.saleId === null) conflict();
     const settled = decisionState(input, attempt.status, versionToken, sales);
     if (settled) {
       const mailOutcome = await readCashMailOutcome(tx, mailIdentity);

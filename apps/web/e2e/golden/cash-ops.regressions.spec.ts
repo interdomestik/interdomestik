@@ -9,8 +9,10 @@ import { getTenantFromTestInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { messagesFor } from '../utils/locale-messages';
 import { gotoApp } from '../utils/navigation';
+import { payCashWithOffer } from '../utils/pay-cash';
 import {
   insertOwnedMemberLead,
+  insertOwnedSaleCash,
   removeOwnedMemberLead,
   type OwnedLead,
 } from '../utils/owned-member-lead';
@@ -21,7 +23,7 @@ import {
  *
  * The paid flow starts from the agent's real lead entry (consent captured in the dialog) and finds
  * the created lead by its test-owned email. The rejection keeps a fixture lead with a pending cash
- * attempt: it regresses the reject decision only. Each lead is removed after the run with
+ * attempt without a sale: it regresses the reject decision only. Each lead is removed after the run with
  * everything derived from it (attempts, converted member), so the seeded branch counts (PC04) and
  * reports never see it and reruns do not accumulate members.
  */
@@ -56,6 +58,7 @@ function queueRow(page: import('@playwright/test').Page, email: string) {
     .filter({ has: page.getByText(email, { exact: true }) });
 }
 
+/** A payment from before the recorded sale: it can still be refused, never approved. */
 async function createPendingCashAttempt(ownedLead: OwnedLead) {
   const [lead] = await db
     .select({ tenantId: memberLeads.tenantId })
@@ -118,7 +121,10 @@ test.describe('Golden Flow: Cash Operations', () => {
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
     await drawer.getByRole('button', { name: t.more_actions }).click();
-    await drawer.getByTestId('pay-cash-button').click();
+    await payCashWithOffer(page, drawer, {
+      tenantId: `tenant_${tenant}`,
+      label: t.actions.pay_cash,
+    });
     await expect(page.getByText(t.toasts.payment_requested)).toBeVisible();
     await expect(drawer.getByTestId('ops-status-badge')).toHaveText(t.statuses.payment_pending);
     await expect.poll(() => attemptStatuses(paid!.id)).toEqual(['pending']);
@@ -176,7 +182,7 @@ test('Branch manager confirms a cash payment from its verification details', asy
   const tenant = getTenantFromTestInfo(testInfo) === 'mk' ? 'mk' : 'ks';
   const lead = await insertOwnedMemberLead(tenant, 'e2e_cash_ops_drawer', 'Drawer approval');
   try {
-    await createPendingCashAttempt(lead);
+    await insertOwnedSaleCash(lead);
     const params = new URLSearchParams({ query: lead.email });
     await gotoApp(page, `${routes.adminLeads(testInfo)}?${params}`, testInfo, {
       marker: 'verification-ops-page',

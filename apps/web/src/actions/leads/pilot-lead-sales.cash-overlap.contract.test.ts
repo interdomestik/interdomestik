@@ -43,10 +43,11 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
         await import('@/features/admin/verification/actions/verification');
       const { withTenantAuthority } =
         await import('@interdomestik/database/tenant-authority-context');
-      const admitted = await seedPaymentAttempt(dbAdmin, fixture, 'inflight');
-      const later = await seedPaymentAttempt(dbAdmin, fixture, 'later');
+      const admitted = await seedPaymentAttempt(dbAdmin, fixture, 'inflight', { linked: true });
+      const later = await seedPaymentAttempt(dbAdmin, fixture, 'later', { linked: true });
       const rejected = await seedPaymentAttempt(dbAdmin, fixture, 'rejected', {
         status: 'rejected',
+        linked: true,
       });
       const laterBefore = await paymentAttemptState(dbAdmin, tenantId, later);
       const rejectedBefore = await paymentAttemptState(dbAdmin, tenantId, rejected);

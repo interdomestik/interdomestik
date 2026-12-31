@@ -8,6 +8,7 @@ interface SeedModeTasks {
   seedGolden: Seeder;
   seedKsWorkflowPack: Seeder;
   seedOpenPilotSwitches: () => Promise<void>;
+  seedSaleOffers: () => Promise<void>;
   seedWorkload: Seeder;
 }
 
@@ -30,6 +31,7 @@ export async function runSeedMode(
       await tasks.seedKsWorkflowPack(config);
       await tasks.seedAgentPack(config);
       await tasks.seedOpenPilotSwitches();
+      await tasks.seedSaleOffers();
       break;
 
     case 'golden':

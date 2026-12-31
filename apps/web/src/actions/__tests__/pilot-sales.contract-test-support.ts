@@ -26,6 +26,7 @@ import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import type { TenantTransaction } from '@interdomestik/database/tenant';
 import { inArray, sql } from 'drizzle-orm';
 import { setTimeout as delay } from 'node:timers/promises';
+import { removeFixtureTenantSales } from '../../../../../packages/database/src/testing/sale-cleanup';
 import { expect, vi } from 'vitest';
 
 type AdminDb = typeof import('@interdomestik/database/db').dbAdmin;
@@ -182,6 +183,7 @@ export async function cleanupPilotSalesTenants(dbAdmin: AdminDb, tenantIds: stri
   await dbAdmin.delete(sponsors).where(inArray(sponsors.tenantId, tenantIds));
   await dbAdmin.delete(membershipCards).where(inArray(membershipCards.tenantId, tenantIds));
   await dbAdmin.delete(subscriptions).where(inArray(subscriptions.tenantId, tenantIds));
+  await removeFixtureTenantSales(dbAdmin.$client, tenantIds);
   await dbAdmin.delete(leadPaymentAttempts).where(inArray(leadPaymentAttempts.tenantId, tenantIds));
   await dbAdmin.delete(memberLeads).where(inArray(memberLeads.tenantId, tenantIds));
   await dbAdmin.delete(user).where(inArray(user.tenantId, tenantIds));

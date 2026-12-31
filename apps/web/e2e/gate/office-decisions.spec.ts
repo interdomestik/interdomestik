@@ -11,7 +11,7 @@ import {
   hydrated,
   note,
   openCashQueue,
-  ownedPendingCash,
+  ownedSaleCash,
   tenantOf,
 } from '../utils/office-proof';
 
@@ -20,7 +20,7 @@ test('case 2: branch manager drawer approval asks first and keeps focus', async 
   branchManagerPage: page,
 }, info) => {
   test.setTimeout(180_000);
-  const lead = await ownedPendingCash(info, 'e2e_office_drawer');
+  const lead = await ownedSaleCash(info, 'e2e_office_drawer');
   try {
     const sent = countActions(page, '"decision":"approve"');
     const row = await openCashQueue(page, info, lead);
@@ -66,7 +66,7 @@ test('case 3: an abandoned refusal note is not stored with the approval', async 
   branchManagerPage: page,
 }, info) => {
   test.setTimeout(180_000);
-  const lead = await ownedPendingCash(info, 'e2e_office_note');
+  const lead = await ownedSaleCash(info, 'e2e_office_note');
   try {
     const t = (tenantOf(info) === 'mk' ? mkLeads : sqLeads).admin.leads;
     const row = await openCashQueue(page, info, lead);
@@ -92,7 +92,7 @@ test('case 3: an abandoned refusal note is not stored with the approval', async 
 
 test('case 4: a double click in the queue approves once', async ({ adminPage: page }, info) => {
   test.setTimeout(180_000);
-  const lead = await ownedPendingCash(info, 'e2e_office_queue');
+  const lead = await ownedSaleCash(info, 'e2e_office_queue');
   try {
     const sent = countActions(page, '"decision":"approve"');
     const row = await openCashQueue(page, info, lead);

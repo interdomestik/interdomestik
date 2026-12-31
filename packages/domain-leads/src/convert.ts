@@ -2,7 +2,6 @@ import { and, eq, issueTenantMemberNumber, type TenantTransaction } from '@inter
 import {
   createAgentAssistedOwnershipAttribution,
   createCashAnnualMembershipFulfillment,
-  resolveCanonicalMembershipPlanState,
   revokeAgentClientReadScope,
 } from '@interdomestik/domain-membership-billing';
 import { lastCoveredDay } from '@interdomestik/domain-membership-billing/membership-calendar';
@@ -59,15 +58,6 @@ function isLeadAlreadyConverted(lead: LeadConversionState): boolean {
   return lead.convertedUserId != null || lead.status === 'converted';
 }
 
-function resolveLeadConversionPlanId(planId?: string): string {
-  const normalizedPlanId = planId?.trim();
-  if (!normalizedPlanId || normalizedPlanId === 'monthly_std') {
-    return 'standard';
-  }
-
-  return normalizedPlanId;
-}
-
 async function verifiedCashSale(
   tx: TenantTransaction,
   tenantId: string,
@@ -96,8 +86,6 @@ async function verifiedCashSale(
   )
     throw new Error('Lead payment is not verified');
 
-  // A null link can only survive from a historical insert. Fresh approval cannot verify it.
-  if (attempt.saleId === null) return null;
   const sale = await lockLeadCashSaleInTx(tx, tenantId, attempt);
   if (!sale) throw new Error('Lead payment is not verified');
   return sale;
@@ -121,7 +109,7 @@ export async function hasTenantLeadForConversion(
 
 export async function convertLeadToMember(
   authority: TenantAuthority,
-  args: { leadId: string; planId?: string; admission: LeadConversionAdmission }
+  args: { leadId: string; admission: LeadConversionAdmission }
 ): Promise<ConvertLeadResult | null> {
   const { admission, leadId } = args;
   const { tenantId } = readTenantAuthority(authority);
@@ -169,16 +157,10 @@ export async function convertLeadToMember(
       throw new Error('Lead conversion admission is required');
     if (locked.status !== 'paid') throw new Error('Lead payment is not verified');
     const sale = await verifiedCashSale(tx, tenantId, leadId, admission.attemptId);
-    const plan = sale
-      ? { planId: sale.tier, planKey: sale.planId }
-      : await resolveCanonicalMembershipPlanState(
-          { authority, planId: resolveLeadConversionPlanId(args.planId) },
-          tx
-        );
     const annualMembershipState = createCashAnnualMembershipFulfillment(
-      plan.planId,
+      sale.tier,
       now,
-      plan.planKey
+      sale.planId
     );
 
     // A. Insert User with role='member'
@@ -198,7 +180,7 @@ export async function convertLeadToMember(
     });
 
     // C. Create Subscription
-    const subscriptionId = sale ? `sub_sale_${sale.id}` : `sub_${nanoid()}`;
+    const subscriptionId = `sub_sale_${sale.id}`;
     // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values or where clause
     await tx.insert(subscriptions).values({
       id: subscriptionId,

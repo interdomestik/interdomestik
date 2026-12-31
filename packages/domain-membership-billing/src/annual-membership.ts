@@ -1,4 +1,4 @@
-import { and, asc, eq, membershipPlans, type TenantTransaction } from '@interdomestik/database';
+import { and, asc, eq, membershipPlans } from '@interdomestik/database';
 import {
   readTenantAuthority,
   type TenantAuthority,
@@ -28,17 +28,15 @@ export function createActiveAnnualMembershipState(now: Date): {
  * Resolves the canonical plan for a provider or tier identifier. Every lookup runs under the
  * caller's tenant authority and is scoped to its tenant.
  */
-export async function resolveCanonicalMembershipPlanState(
-  params: { authority: TenantAuthority; planId: string },
-  transaction?: TenantTransaction
-): Promise<{
+export async function resolveCanonicalMembershipPlanState(params: {
+  authority: TenantAuthority;
+  planId: string;
+}): Promise<{
   planId: string;
   planKey: string | null;
 }> {
   const { authority } = params;
   const { tenantId } = readTenantAuthority(authority);
-  const lookup = <T>(query: (tx: TenantTransaction) => Promise<T>) =>
-    transaction ? query(transaction) : withTenantAuthority(authority, query);
   const rawPlanId = params.planId.trim();
   if (!rawPlanId) {
     return {
@@ -50,7 +48,7 @@ export async function resolveCanonicalMembershipPlanState(
     rawPlanId === 'standard' || rawPlanId === 'family' || rawPlanId === 'business'
       ? rawPlanId
       : null;
-  const [planById] = await lookup(tx =>
+  const [planById] = await withTenantAuthority(authority, tx =>
     tx
       .select({
         id: membershipPlans.id,
@@ -68,7 +66,7 @@ export async function resolveCanonicalMembershipPlanState(
     };
   }
 
-  const [planByProviderId] = await lookup(tx =>
+  const [planByProviderId] = await withTenantAuthority(authority, tx =>
     tx
       .select({
         id: membershipPlans.id,
@@ -95,7 +93,7 @@ export async function resolveCanonicalMembershipPlanState(
     };
   }
 
-  const [planByTier] = await lookup(tx =>
+  const [planByTier] = await withTenantAuthority(authority, tx =>
     tx
       .select({
         id: membershipPlans.id,

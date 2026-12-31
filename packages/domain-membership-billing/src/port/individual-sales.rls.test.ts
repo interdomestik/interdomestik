@@ -25,6 +25,7 @@ import { registerScopeCases } from '../test/__tests__/individual-sales/individua
 import { registerOfficeBankCases } from '../test/__tests__/individual-sales/office-bank.test-support';
 import { registerRateAgeCases } from '../test/__tests__/individual-sales/rate-age.fixture';
 import { registerOfficeCashCases } from '../test/__tests__/individual-sales/office-cash.test-support';
+import { registerLeadApprovalCases } from '../test/__tests__/individual-sales/lead-approval.test-support';
 import { registerLeadCashFulfillmentCases } from '../test/__tests__/individual-sales/lead-cash-fulfillment.test-support';
 import { registerLimitReleaseCases } from '../test/__tests__/individual-sales/rate-limit-release.test-support';
 import {
@@ -84,6 +85,7 @@ describe.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     registerSaleOfferListCases(fixture);
     registerLeadPaymentCases(fixture);
     registerLeadCashFulfillmentCases(fixture);
+    registerLeadApprovalCases(fixture);
 
     it('requires one immutable sale link in the same tenant and lead for each new attempt', async () => {
       const f = await fixture();

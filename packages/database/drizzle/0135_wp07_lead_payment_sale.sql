@@ -8,18 +8,44 @@ ALTER TABLE public.lead_payment_attempts
     REFERENCES public.membership_sales (tenant_id, lead_id, id),
   ADD CONSTRAINT lead_payment_attempts_tenant_sale_uq UNIQUE (tenant_id, sale_id);
 --> statement-breakpoint
+-- The privacy procedure follows every foreign key of a readable table, so it reads this one too.
+GRANT SELECT (sale_id) ON public.lead_payment_attempts TO interdomestik_privacy_owner;
+--> statement-breakpoint
+-- The owner of the table may insert a row without a sale (seeds, rows from before the link). Such a
+-- row never becomes approved: every approval locks the live sale of this lead.
 CREATE FUNCTION public.lead_payment_attempt_sale_link_guard()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY INVOKER
 SET search_path = pg_catalog
 AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
     IF NEW.sale_id IS NULL THEN
-      RAISE check_violation USING CONSTRAINT = 'lead_payment_attempts_sale_required';
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_class WHERE oid = TG_RELID AND relowner = current_user::regrole::oid
+      ) THEN
+        RAISE check_violation USING CONSTRAINT = 'lead_payment_attempts_sale_required';
+      END IF;
+      RETURN NEW;
     END IF;
   ELSIF NEW.sale_id IS DISTINCT FROM OLD.sale_id THEN
     RAISE check_violation USING CONSTRAINT = 'lead_payment_attempts_sale_immutable';
+  ELSIF OLD.status = 'succeeded' THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.status = 'succeeded' THEN
+    -- FOR SHARE conflicts with the update that voids the sale: neither can pass the other.
+    PERFORM 1 FROM public.membership_sales AS sale
+      WHERE NEW.method = 'cash'
+        AND sale.tenant_id = NEW.tenant_id AND sale.lead_id = NEW.lead_id AND sale.id = NEW.sale_id
+        AND sale.voided_at IS NULL AND sale.kind = 'individual' AND sale.channel = 'cash'
+        AND sale.amount_mkd_minor = NEW.amount AND sale.rate_quote = NEW.currency
+      FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE check_violation USING CONSTRAINT = 'lead_payment_attempts_live_sale_required';
+    END IF;
   END IF;
   RETURN NEW;
 END;

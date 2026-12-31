@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueuedFrom } from '../../../scripts/tests/queued-select-mock';
 import {
   createTransactionHarness,
-  historicalCashAttempt,
   mocks,
+  soldCashAttempt,
+  standardSale,
   tableRefs,
   verifiedCashAdmission,
 } from './convert.test-support';
@@ -38,13 +39,7 @@ describe('lead conversion admission', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.assertNewSalesOpen.mockRejectedValue(new SalesClosedError());
-    mocks.selectResults.splice(
-      0,
-      mocks.selectResults.length,
-      [],
-      [],
-      [{ id: 'tenant-standard-plan', tier: 'standard' }]
-    );
+    mocks.selectResults.length = 0;
     mocks.lockedLead.splice(0, mocks.lockedLead.length, {
       status: 'paid',
       convertedUserId: null,
@@ -55,7 +50,8 @@ describe('lead conversion admission', () => {
       from: createQueuedFrom(vi.fn, mocks.selectResults, mocks.lockedLead),
     }));
     mocks.db.query.memberLeads.findFirst.mockResolvedValue(lead);
-    mocks.db.query.leadPaymentAttempts.findFirst.mockResolvedValue(historicalCashAttempt);
+    mocks.db.query.leadPaymentAttempts.findFirst.mockResolvedValue(soldCashAttempt);
+    mocks.lockLeadCashSaleInTx.mockResolvedValue(standardSale);
     mocks.issueTenantMemberNumber.mockResolvedValue({ memberNumber: 'M-1' });
     mocks.nanoid.mockReturnValue('seed');
     harness = createTransactionHarness();
@@ -80,7 +76,7 @@ describe('lead conversion admission', () => {
   it('fulfils verified cash after a stop, scoped to the authority tenant and attempt', async () => {
     await expect(convertLeadToMember(authority, verifiedCashArgs)).resolves.toMatchObject({
       userId: 'usr_seed',
-      subscriptionId: 'sub_seed',
+      subscriptionId: 'sub_sale_sale-1',
     });
     expect(mocks.db.query.leadPaymentAttempts.findFirst).toHaveBeenCalledExactlyOnceWith({
       columns: {
@@ -151,11 +147,11 @@ describe('lead conversion admission', () => {
   });
 
   it.each([
-    ['another lead', { ...historicalCashAttempt, leadId: 'different-lead' }],
-    ['pending status', { ...historicalCashAttempt, status: 'pending' }],
-    ['card payment', { ...historicalCashAttempt, method: 'card' }],
-    ['missing verifier', { ...historicalCashAttempt, verifiedBy: null }],
-    ['missing verification time', { ...historicalCashAttempt, verifiedAt: null }],
+    ['another lead', { ...soldCashAttempt, leadId: 'different-lead' }],
+    ['pending status', { ...soldCashAttempt, status: 'pending' }],
+    ['card payment', { ...soldCashAttempt, method: 'card' }],
+    ['missing verifier', { ...soldCashAttempt, verifiedBy: null }],
+    ['missing verification time', { ...soldCashAttempt, verifiedAt: null }],
     ['missing attempt', undefined],
   ])('refuses cash evidence with %s before any write', async (_reason, attempt) => {
     mocks.db.query.leadPaymentAttempts.findFirst.mockResolvedValueOnce(attempt);
@@ -168,9 +164,9 @@ describe('lead conversion admission', () => {
     expect(mocks.issueTenantMemberNumber).not.toHaveBeenCalled();
   });
 
-  it('uses the linked Basic sale instead of a requested or default Standard plan', async () => {
+  it('takes plan and tier from the linked sale', async () => {
     const attempt = {
-      ...historicalCashAttempt,
+      ...soldCashAttempt,
       saleId: 'basic-sale',
       amount: 61500,
       currency: 'MKD',
@@ -182,9 +178,9 @@ describe('lead conversion admission', () => {
       tier: 'basic',
     });
 
-    await expect(
-      convertLeadToMember(authority, { ...verifiedCashArgs, planId: 'standard' })
-    ).resolves.toMatchObject({ subscriptionId: 'sub_sale_basic-sale' });
+    await expect(convertLeadToMember(authority, verifiedCashArgs)).resolves.toMatchObject({
+      subscriptionId: 'sub_sale_basic-sale',
+    });
     expect(mocks.lockLeadCashSaleInTx).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       'tenant-1',
@@ -195,10 +191,13 @@ describe('lead conversion admission', () => {
     ).toMatchObject({ planId: 'basic', planKey: 'tenant-basic-plan' });
   });
 
-  it('does not fall back to history for a linked attempt with no eligible sale', async () => {
+  it.each([
+    ['no sale', null],
+    ['no eligible sale', 'missing-or-invalid'],
+  ])('refuses a verified attempt with %s and creates nothing', async (_reason, saleId) => {
     mocks.db.query.leadPaymentAttempts.findFirst.mockResolvedValueOnce({
-      ...historicalCashAttempt,
-      saleId: 'missing-or-invalid',
+      ...soldCashAttempt,
+      saleId,
     });
     mocks.lockLeadCashSaleInTx.mockResolvedValueOnce(undefined);
     await expect(convertLeadToMember(authority, verifiedCashArgs)).rejects.toThrow(

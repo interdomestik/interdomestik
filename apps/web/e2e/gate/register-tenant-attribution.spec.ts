@@ -12,6 +12,7 @@ import mk from '../../src/messages/mk/agent.json';
 import sq from '../../src/messages/sq/agent.json';
 import { approveCash } from '../utils/approve-cash';
 import { gotoApp } from '../utils/navigation';
+import { payCashWithOffer } from '../utils/pay-cash';
 import { removeOwnedMemberLead } from '../utils/owned-member-lead';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
@@ -113,10 +114,10 @@ async function loginActor(
   return page;
 }
 
-const MORE_ACTIONS: Record<string, string> = {
-  en: en.agent.leads_pro.more_actions,
-  mk: mk.agent.leads_pro.more_actions,
-  sq: sq.agent.leads_pro.more_actions,
+const LEAD_TEXTS: Record<string, typeof en.agent.leads_pro> = {
+  en: en.agent.leads_pro,
+  mk: mk.agent.leads_pro,
+  sq: sq.agent.leads_pro,
 };
 
 async function leadIdFor(email: string): Promise<string | null> {
@@ -159,8 +160,12 @@ async function recordLeadAndTakeCash(
   await page.reload();
   await page.getByTestId(`lead-row-${leadId}`).filter({ visible: true }).click();
   const drawer = page.getByRole('dialog');
-  await drawer.getByRole('button', { name: MORE_ACTIONS[target.locale] }).click();
-  await drawer.getByTestId('pay-cash-button').click();
+  const texts = LEAD_TEXTS[target.locale];
+  await drawer.getByRole('button', { name: texts.more_actions }).click();
+  await payCashWithOffer(page, drawer, {
+    tenantId: target.expectedTenantId,
+    label: texts.actions.pay_cash,
+  });
   await expect
     .poll(
       async () => {

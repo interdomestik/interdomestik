@@ -1,5 +1,7 @@
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+import { insertLinkedCashAttempt } from '../src/testing/linked-cash-sale';
 import { ids } from './k1-role-writer.fixture';
 import { importApplicationExport } from './legal-acceptance-application.test-support';
 import type { ScratchClient } from './pg/scratch-database';
@@ -21,6 +23,8 @@ const agentSale = {
 };
 const saleLead = 'paths-lead-agent';
 const saleAttempt = `${saleLead}-cash`;
+const unlinkedLead = 'paths-lead-unlinked';
+const unlinkedAttempt = `${unlinkedLead}-cash`;
 
 export async function seedSellingTenant(admin: ScratchClient) {
   await openSales(admin, sellingTenant);
@@ -29,13 +33,25 @@ export async function seedSellingTenant(admin: ScratchClient) {
   await admin.unsafe(`grant select, insert, update, delete on "user", member_leads, lead_payment_attempts,
     subscriptions, membership_cards, membership_plans, agent_clients, tenant_settings, tenants,
     branches, audit_log to interdomestik_runtime_rls`);
+  // The conversion locks the sale of the payment.
+  await admin`grant select, update (id) on membership_sales to interdomestik_runtime_rls`;
+  await admin`insert into membership_plans (id, tenant_id, name, tier, price, updated_at)
+    values ('paths-plan-basic', ${sellingTenant}, 'Synthetic', 'basic', 10, now())`;
   await admin`insert into member_leads (id, tenant_id, branch_id, agent_id, first_name, last_name,
       email, phone, status, consent_notice_version, consent_captured_at, capture_channel, updated_at)
     values (${saleLead}, ${sellingTenant}, ${sellingBranch}, ${agent}, 'Synthetic', 'Sale', ${agentSale.email},
-      '+38970000002', 'paid', 'v1', now(), 'public_form', now())`;
+      '+38970000002', 'paid', 'v1', now(), 'public_form', now()),
+      (${unlinkedLead}, ${sellingTenant}, ${sellingBranch}, ${agent}, 'Synthetic', 'Unlinked',
+      'paths-unlinked@example.invalid', '+38970000003', 'paid', 'v1', now(), 'public_form', now())`;
+  await insertLinkedCashAttempt(admin, {
+    attemptId: saleAttempt,
+    leadId: saleLead,
+    status: 'succeeded',
+    verifiedBy: ids.operator,
+  });
   await admin`insert into lead_payment_attempts (id, tenant_id, lead_id, method, status, amount,
       verified_by, verified_at, updated_at)
-    values (${saleAttempt}, ${sellingTenant}, ${saleLead}, 'cash', 'succeeded', 1,
+    values (${unlinkedAttempt}, ${sellingTenant}, ${unlinkedLead}, 'cash', 'succeeded', 1,
       ${ids.operator}, now(), now())`;
 }
 
@@ -95,9 +111,21 @@ export async function createSoldAccounts(admin: ScratchClient): Promise<CreatedA
 
   const [historical] = await admin<{ sale_id: string | null }[]>`
     select sale_id from lead_payment_attempts
-    where tenant_id = ${sellingTenant} and lead_id = ${saleLead} and id = ${saleAttempt}`;
+    where tenant_id = ${sellingTenant} and lead_id = ${unlinkedLead} and id = ${unlinkedAttempt}`;
   if (historical?.sale_id !== null) throw new Error('Expected an unlinked historical attempt');
-  const converted = await convertLeadToMember(authority, {
+  const operator = mintTestTenantAuthority(sellingTenant, {
+    purpose: 'session',
+    userId: ids.operator,
+    role: 'super_admin',
+  });
+  await assert.rejects(
+    convertLeadToMember(operator, {
+      leadId: unlinkedLead,
+      admission: { kind: 'verified_cash', attemptId: unlinkedAttempt },
+    }),
+    /Lead payment is not verified/u
+  );
+  const converted = await convertLeadToMember(operator, {
     leadId: saleLead,
     admission: { kind: 'verified_cash', attemptId: saleAttempt },
   });
