@@ -8,7 +8,9 @@ const marker = 'private_seed_fixture_value';
 
 function driverError(fields: Partial<postgres.PostgresError>): postgres.PostgresError {
   // postgres.js constructs this error from the fields of a PostgreSQL ErrorResponse.
-  return Reflect.construct(postgres.PostgresError, [{ message: marker, ...fields }]);
+  return Reflect.construct(postgres.PostgresError, [
+    { message: marker, severity: 'ERROR', ...fields },
+  ]);
 }
 
 function captureFailure(cause: unknown) {
@@ -20,7 +22,7 @@ function captureFailure(cause: unknown) {
   return errors;
 }
 
-test('seed failures report a known table and SQLSTATE from a nested driver error', () => {
+test('seed failures report only the SQLSTATE from a nested driver error', () => {
   const driver = driverError({
     code: '23503',
     table_name: 'claim_authorities',
@@ -28,9 +30,7 @@ test('seed failures report a known table and SQLSTATE from a nested driver error
     detail: marker,
   });
   const queryFailure = new Error(`Failed query with params: ${marker}`, { cause: driver });
-  assert.deepEqual(captureFailure(queryFailure), [
-    'SEED_FAILED stage=seed sqlstate=23503 table=claim_authorities',
-  ]);
+  assert.deepEqual(captureFailure(queryFailure), ['SEED_FAILED stage=seed sqlstate=23503']);
 });
 
 test('seed failures omit table and constraint names outside the diagnostic contract', () => {
@@ -44,8 +44,10 @@ test('seed failures omit absent or malformed driver codes and ordinary error cod
   const causes = [
     new Error(marker),
     Object.assign(new Error(marker), { code: 'EPIPE' }),
-    Object.assign(new Error(marker), { code: '23503', table_name: 'claim_authorities' }),
-    ...[undefined, 'ABCDE', 'EPIPE', '2350', '23503\n', `23503\n${marker}`].map(code =>
+    Object.assign(new Error(marker), { code: '23503', severity: 'ERROR' }),
+    driverError({ code: '23503', severity: undefined }),
+    { code: '23503' },
+    ...[undefined, 'ABCDE', 'EPIPE', '2350', '23503\n', `23503\n${marker}`, marker].map(code =>
       driverError({ code, table_name: 'claim_authorities' })
     ),
   ];

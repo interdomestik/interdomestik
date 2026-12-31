@@ -1,7 +1,3 @@
-import { getTableName, isTable } from 'drizzle-orm';
-import * as schema from '../schema';
-import { isSeedPostgresError } from '../seed-target-tls';
-
 export const CLAIM_VERSION = 'first-build-claimed';
 
 export type BaselineMiss =
@@ -44,20 +40,23 @@ export class SeedRunFailure extends Error {
   }
 }
 
-const seedTableNames = new Set(
-  Object.values(schema).flatMap(value => (isTable(value) ? [getTableName(value)] : []))
-);
-
 function isSqlState(code: unknown): code is string {
   return typeof code === 'string' && /^[A-Z0-9]{5}$/u.test(code) && /[0-9]/u.test(code);
 }
 
 export function seedDatabaseDiagnostic(error: unknown): string {
   for (let depth = 0; depth <= 3 && error && typeof error === 'object'; depth++) {
-    if (isSeedPostgresError(error) && isSqlState(error.code)) {
-      const { code, table_name: table } = error;
-      const tableField = table && seedTableNames.has(table) ? ` table=${table}` : '';
-      return ` sqlstate=${code}${tableField}`;
+    // postgres.js sets the name and severity when parsing a server ErrorResponse.
+    // Socket errors pass through as native errors without these server fields.
+    if (
+      error instanceof Error &&
+      error.name === 'PostgresError' &&
+      'severity' in error &&
+      typeof error.severity === 'string' &&
+      'code' in error &&
+      isSqlState(error.code)
+    ) {
+      return ` sqlstate=${error.code}`;
     }
     error = 'cause' in error ? error.cause : undefined;
   }
