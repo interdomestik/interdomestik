@@ -7,6 +7,7 @@ export const DB = 'packages/database/src';
 const AUTH_DELIVERY = 'packages/domain-communications/src/auth-delivery.ts';
 const AUTH_MAIL = 'apps/web/src/lib/auth/mail-delivery.ts';
 const AUTH_MAIL_BINDING = 'apps/web/src/lib/auth/mail-delivery-binding.ts';
+const INVITE = 'apps/web/src/lib/member-activation-invite.ts';
 
 /**
  * Privileged capabilities: referenced only as a direct call (or, for clients, a direct member
@@ -48,6 +49,11 @@ export const PRIVILEGED = new Map([
     `${AUTH_MAIL_BINDING}#withActivationMailBinding`,
     { form: 'call', callers: ['apps/web/src/lib/member-activation-invite.ts'], reexports: [] },
   ],
+  [
+    `${AUTH_MAIL_BINDING}#withSponsorActivationScope`,
+    { form: 'call', callers: [INVITE], reexports: [] },
+  ],
+  [`${INVITE}#sendSponsorActivationInvite`, { form: 'call', callers: [], reexports: [] }],
   [
     `${AUTH_MAIL_BINDING}#registerActivationMailBinding`,
     {
