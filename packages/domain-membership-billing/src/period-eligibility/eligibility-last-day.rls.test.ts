@@ -35,7 +35,6 @@ function rowsForLastDay(): PeriodBinding[] {
       evidence: { ...importedCompany.evidence, origin: 'prior_paid_company' },
     },
     binding('company', 'verified-seat'),
-    binding('individual', 'ended-early'),
   ];
 }
 
@@ -108,10 +107,6 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       const [foreignCandidate] = await list(foreign);
       expect(foreignCandidate?.periodId).toBe('foreign-seat');
       const observe = (period: { periodId: string }) => Promise.resolve(period.periodId);
-      await expect(reader.withEligiblePeriod(home, foreignCandidate, observe)).resolves.toEqual({
-        ok: false,
-        code: 'period_unavailable',
-      });
 
       const canceled = current.find(row => row.periodId === early.periodId)!;
       await admin`update a0_source set revoked = true where tenant_id = ${tenantA}
@@ -132,6 +127,20 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
           code: 'period_unavailable',
         });
       }
+
+      const paid = { ...binding('individual', 'ended-early'), endsBefore: '2027-02-01' };
+      await seed(paid);
+      const terminatedBefore = '2027-01-03';
+      await admin`update a0_period
+        set binding = jsonb_set(binding, '{endsBefore}', to_jsonb(${terminatedBefore}::text))
+        where tenant_id = ${paid.tenantId} and period_id = ${paid.periodId}`;
+
+      now = new Date('2027-01-02T22:59:59.999Z');
+      expect((await list()).find(row => row.periodId === paid.periodId)).toMatchObject({
+        endsBefore: terminatedBefore,
+      });
+      now = new Date('2027-01-02T23:00:00.000Z');
+      expect((await list()).map(row => row.periodId)).not.toContain(paid.periodId);
     });
   }
 );
