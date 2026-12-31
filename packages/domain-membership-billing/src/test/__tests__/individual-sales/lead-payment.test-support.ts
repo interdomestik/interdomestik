@@ -92,6 +92,42 @@ export function registerSaleOfferListCases(fixture: () => Promise<SaleFixture>) 
 }
 
 export function registerLeadPaymentCases(fixture: () => Promise<SaleFixture>) {
+  it('admits a privacy stop check for a linked attempt only with the inventory row', async () => {
+    const f = await fixture();
+    const leadId = await f.lead();
+    const offer = await f.sellable();
+    success(await startPayment(maker(f), cash(leadId, offer)));
+    const requestId = randomUUID();
+
+    await f.admin.begin(async tx => {
+      await tx`update public.member_leads set converted_user_id = ${f.member.id}
+        where (tenant_id, id) = (${f.tenantId}, ${leadId})`;
+      await tx`insert into public.privacy_requests (id, tenant_id, user_id, kind, proof, opened_by)
+        select ${requestId}, u.tenant_id, u.id, 'erase',
+          encode(sha256(convert_to(${requestId} || ':' || lower(btrim(u.email)), 'UTF8')), 'hex'),
+          session_user
+        from public."user" u where (u.tenant_id, u.id) = (${f.tenantId}, ${f.member.id})`;
+      await tx`select set_config('privacy.request', ${requestId}, true),
+        set_config('privacy.tenant', ${f.tenantId}, true)`;
+
+      await tx.savepoint(async restrictedTx => {
+        await restrictedTx`set local role interdomestik_privacy_owner`;
+        await restrictedTx`select public.privacy_stops(${requestId})`;
+        await restrictedTx`reset role`;
+      });
+      await expect(
+        tx.savepoint(async withoutMap => {
+          await withoutMap`delete from public.privacy_map_links
+            where table_name = 'lead_payment_attempts'`;
+          await withoutMap`delete from public.privacy_map
+            where table_name = 'lead_payment_attempts'`;
+          await withoutMap`set local role interdomestik_privacy_owner`;
+          await withoutMap`select public.privacy_stops(${requestId})`;
+        })
+      ).rejects.toMatchObject({ code: 'P1314', message: 'MAP_INCOMPLETE' });
+    });
+  });
+
   it('commits the exact snapshot, one charge, one linked attempt and maker audit, then replays', async () => {
     const f = await fixture();
     const leadId = await f.lead();
