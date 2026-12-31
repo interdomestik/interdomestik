@@ -35,10 +35,21 @@ fi
 INHERITED_DATABASE_URL="${DATABASE_URL:-}"
 INHERITED_NEXT_PUBLIC_BILLING_TEST_MODE="${NEXT_PUBLIC_BILLING_TEST_MODE:-}"
 
-if [[ "$DISPOSABLE_PROOF" != "1" && -f ".env.local" ]]; then
-  set -a
+load_smoke_ida_env() {
+  local -r caller_e2e_url="$1" caller_e2e_url_rls="$2"
   # shellcheck disable=SC1091
   source ".env.local"
+  export E2E_DATABASE_URL="${caller_e2e_url}" E2E_DATABASE_URL_RLS="${caller_e2e_url_rls}"
+}
+
+if [[ "$DISPOSABLE_PROOF" != "1" && -f ".env.local" ]]; then
+  set -a
+  if [[ -n "${SMOKE_IDA_DATABASE_URL:-}" ]]; then
+    load_smoke_ida_env "${E2E_DATABASE_URL}" "${E2E_DATABASE_URL_RLS}"
+  else
+    # shellcheck disable=SC1091
+    source ".env.local"
+  fi
   set +a
 fi
 

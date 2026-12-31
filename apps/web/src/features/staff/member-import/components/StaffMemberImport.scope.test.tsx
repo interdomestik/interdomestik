@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import {
   clickStaffControl,
   check,
@@ -175,11 +175,20 @@ describe('an unresolved submission after a page change', () => {
   it('announces that its renewed proof expired', async () => {
     const user = await ready();
     await lose(user);
-    mocks.preview.mockResolvedValueOnce(eligible({ expiresAt: Date.now() + 300 }));
+    const preview = deferred();
+    mocks.preview.mockReturnValueOnce(preview.promise);
     await renew(user);
-    await screen.findByTestId('staff-import-eligible');
-    expect(await screen.findByTestId('staff-import-result-stillUnknown')).toBeVisible();
-    expect(announced()).toHaveTextContent('has expired');
-    expect(announced()).not.toHaveTextContent('Nothing was submitted');
+
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      await settle(preview, eligible({ expiresAt: Date.now() + 300 }));
+      expect(screen.getByTestId('staff-import-eligible')).toBeVisible();
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      expect(screen.getByTestId('staff-import-result-stillUnknown')).toBeVisible();
+      expect(announced()).toHaveTextContent('has expired');
+      expect(announced()).not.toHaveTextContent('Nothing was submitted');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
