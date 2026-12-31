@@ -154,8 +154,10 @@ describe.each(mailTransports)('renewal last covered day via %s', transport => {
     'returns the real authorization statement clock with its fractional milliseconds',
     async ({ fixture: { admin } }) => {
       const tenantId = `${tenantA}-clock-${transport}`;
-      const today = await databaseDay(admin);
-      const tomorrowMidday = new Date(skopjeDayStart(today, 1).getTime() + DAY / 2);
+      // The clock proof can run across midnight: keep the notice eligible through tomorrow.
+      const [{ lastDay }] = await admin<{ lastDay: string }[]>`
+        select ((statement_timestamp() at time zone 'Europe/Skopje')::date + 1)::text as "lastDay"`;
+      const end = skopjeDayStart(lastDay, 1);
       const { withTenantAuthority } =
         await import('@interdomestik/database/tenant-authority-context');
       const queries = await import('../expiry-deliveries/delivery-queries');
@@ -181,13 +183,13 @@ describe.each(mailTransports)('renewal last covered day via %s', transport => {
     `);
       let witnessedFraction = false;
       for (let index = 0; index < 4 && !witnessedFraction; index += 1) {
-        const periodId = `clock-${transport}-${index}`;
-        const subscriptionId = `sub-${periodId}`;
-        await seedMember(admin, tenantId, periodId, tomorrowMidday);
+        const member = `clock-${transport}-${index}`;
+        const subscriptionId = `sub-${member}`;
+        await seedMember(admin, tenantId, member, end);
         if (index === 0) await openSwitch(admin, tenantId);
-        await admin`insert into membership_renewal_notices
-        (id, tenant_id, member_user_id, subscription_id, period_end)
-        values (${periodId}, ${tenantId}, ${periodId}, ${subscriptionId}, ${today}::date)`;
+        const [{ id: periodId }] = await admin<{ id: string }[]>`
+          insert into membership_renewal_notices (tenant_id, member_user_id, subscription_id, period_end)
+          values (${tenantId}, ${member}, ${subscriptionId}, ${lastDay}::date) returning id`;
         const claim = await worker.claim(authority, periodId);
         if (!claim.ok) throw new Error(claim.code);
         const { leaseToken } = claim.claim;
