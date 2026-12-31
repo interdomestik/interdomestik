@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { afterEach, expect, vi, type TestContext } from 'vitest';
 
 import {
@@ -5,6 +6,8 @@ import {
   withPaymentPortDatabase,
 } from '../../../../database/test/exchange-rates.fixture';
 import type { RenewalNoticeJobDeps } from '../job';
+
+export const mailTransports = ['smtp', 'resend'] as const;
 
 export const tenantA = 'wp14-renewal-a';
 export const tenantB = 'wp14-renewal-b';
@@ -131,6 +134,46 @@ export function stubProvider(statusFor: (to: string) => number = () => 200) {
     onCall: (hook: (() => Promise<void>) | null) => {
       state.onCall = hook;
     },
+  });
+}
+
+/** Both provider receipts go through the real email adapter. */
+export function stubAcceptedMail(transport: (typeof mailTransports)[number]) {
+  const resend = stubProvider();
+  if (transport === 'resend') {
+    return Object.assign(resend, {
+      prepareOnce: (prepare: () => void) => {
+        const stringify = JSON.stringify;
+        return vi.spyOn(JSON, 'stringify').mockImplementationOnce((value: unknown) => {
+          prepare();
+          return stringify(value);
+        });
+      },
+    });
+  }
+
+  let onCall: (() => Promise<void>) | null = null;
+  const sendMail = vi.fn(async ({ to }: { to: string }) => {
+    if (onCall) await onCall();
+    return { accepted: [to], rejected: [] };
+  });
+  const require = createRequire(import.meta.url);
+  const fromAdapter = createRequire(require.resolve('@interdomestik/domain-communications/email'));
+  const nodemailer = fromAdapter('nodemailer') as {
+    createTransport: () => { sendMail: typeof sendMail };
+  };
+  const setup = vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
+  vi.stubEnv('SMTP_HOST', 'localhost');
+  return Object.assign(sendMail, {
+    sentTo: () => sendMail.mock.calls.map(([mail]) => mail.to),
+    onCall: (hook: (() => Promise<void>) | null) => {
+      onCall = hook;
+    },
+    prepareOnce: (prepare: () => void) =>
+      setup.mockImplementationOnce(() => {
+        prepare();
+        return { sendMail };
+      }),
   });
 }
 

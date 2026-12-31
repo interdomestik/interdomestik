@@ -1,28 +1,66 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import {
   DAY,
   jobDeps,
+  mailTransports,
   openSwitch,
   seedMember,
   stageRow,
-  stubProvider,
+  stubAcceptedMail,
   tenantA,
   restoreStubsAfterEach,
   rlsRun,
 } from './__tests__/renewal-notices.test-support';
+import { transportHook } from './__tests__/transport-hook';
 
-restoreStubsAfterEach();
+vi.mock('@interdomestik/database/tenant-authority-context', async importOriginal =>
+  (await import('../expiry-deliveries/__tests__/expiry.test-support')).spyOnTransactions(
+    await importOriginal()
+  )
+);
+vi.mock('@interdomestik/domain-communications/email', async () => {
+  const { mockEmailTransport } = await import('./__tests__/transport-hook');
+  return mockEmailTransport();
+});
 
-it(
-  'a provider acceptance whose finish is lost leaves the notice authorized, out of every later batch, with one handoff',
-  rlsRun(async ({ admin }) => {
+const attempts = vi.hoisted(() => ({ claim: vi.fn(), dispatch: vi.fn() }));
+vi.mock(import('../expiry-deliveries'), async importOriginal => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    createExpiryDeliveryWorker: (
+      options: Parameters<typeof actual.createExpiryDeliveryWorker>[0]
+    ) => {
+      const worker = actual.createExpiryDeliveryWorker(options);
+      return {
+        claim: (...args: Parameters<typeof worker.claim>) => {
+          attempts.claim();
+          return worker.claim(...args);
+        },
+        dispatch: (...args: Parameters<typeof worker.dispatch>) => {
+          attempts.dispatch();
+          return worker.dispatch(...args);
+        },
+      };
+    },
+  };
+});
+
+restoreStubsAfterEach(() => {
+  transportHook.beforeSend = null;
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+});
+
+function lostFinish(transport: (typeof mailTransports)[number]) {
+  return rlsRun(async ({ admin }) => {
     const real = Date.now();
     await seedMember(admin, tenantA, 'accepted', new Date(real + 10 * DAY));
     await openSwitch(admin, tenantA);
     const { runMembershipRenewalNotices } = await import('./index');
-    const provider = stubProvider();
+    const provider = stubAcceptedMail(transport);
     const authority = paymentPortTestScheduledAuthority(tenantA);
 
     // The provider accepts, then the worker stalls past its lease: the finish is refused.
@@ -32,31 +70,113 @@ it(
         admin,
         () =>
           admin`update membership_renewal_notices set lease_until = now() - interval '1 minute'
-        where member_user_id = 'accepted'`
+      where member_user_id = 'accepted'`
       );
     });
-    const first = await runMembershipRenewalNotices(authority, jobDeps());
+    const deps = { ...jobDeps(), transport };
+    const first = await runMembershipRenewalNotices(authority, deps);
     expect(provider.sentTo()).toEqual(['accepted@example.test']);
     // The worker stored no outcome, so the run reports a failed step, not a held notice.
     expect(first).toMatchObject({ sent: 0, held: 0, failed: 1 });
     expect(first.failures).toEqual([
       expect.objectContaining({ code: 'expiry_operational_failure' }),
     ]);
-    const [row] = await admin<{ state: string; authorized: boolean; code: string | null }[]>`
-    select state, authorized_at is not null as authorized, last_error_code as code
-    from membership_renewal_notices where member_user_id = 'accepted'`;
+    const read = () => admin<{ state: string; authorized: boolean; code: string | null }[]>`
+  select state, authorized_at is not null as authorized, last_error_code as code
+  from membership_renewal_notices where member_user_id = 'accepted'`;
+    const [row] = await read();
     expect(row).toEqual({ state: 'claimed', authorized: true, code: null });
 
     // Every later run excludes it: no second handoff, however often it runs.
+    expect(attempts.claim).toHaveBeenCalledOnce();
+    expect(attempts.dispatch).toHaveBeenCalledOnce();
     for (let run = 0; run < 2; run += 1) {
-      expect(await runMembershipRenewalNotices(authority, jobDeps())).toMatchObject({
+      expect(await runMembershipRenewalNotices(authority, deps)).toMatchObject({
         sent: 0,
         held: 0,
         failed: 0,
         queued: 0,
       });
     }
+    expect(attempts.claim).toHaveBeenCalledOnce();
+    expect(attempts.dispatch).toHaveBeenCalledOnce();
+    expect(await read()).toEqual([row]);
     expect(provider).toHaveBeenCalledOnce();
-  }),
-  120_000
-);
+  });
+}
+
+describe.each(mailTransports)('renewal finish via %s', transport => {
+  it(
+    'a provider acceptance whose finish is lost leaves the notice authorized, out of every later batch, with one handoff',
+    lostFinish(transport),
+    120_000
+  );
+
+  for (const failure of [
+    'lease expired before provider entry',
+    'committed finish reply lost',
+  ] as const) {
+    it(
+      failure,
+      rlsRun(async ({ admin }) => {
+        const now = Date.now();
+        await seedMember(admin, tenantA, 'interrupted', new Date(now + 10 * DAY));
+        await openSwitch(admin, tenantA);
+        const transactions = await import('@interdomestik/database/tenant-authority-context');
+        const { runMembershipRenewalNotices } = await import('./index');
+        const provider = stubAcceptedMail(transport);
+        const authority = paymentPortTestScheduledAuthority(tenantA);
+        const deps = { ...jobDeps(() => now), transport };
+        const expired = failure === 'lease expired before provider entry';
+        if (expired) {
+          transportHook.beforeSend = async () => {
+            await stageRow(
+              admin,
+              () => admin`update membership_renewal_notices set lease_until = now() - interval '1 minute'
+              where member_user_id = 'interrupted'`
+            );
+            const passed = performance.now() + 600_000;
+            vi.spyOn(performance, 'now').mockReturnValue(passed);
+          };
+        } else {
+          const transaction = vi.mocked(transactions.withTenantAuthority);
+          const real = transaction.getMockImplementation()!;
+          provider.onCall(() => {
+            transaction.mockImplementationOnce(async (scope, action) => {
+              await real(scope, action);
+              throw new Error('synthetic lost finish reply');
+            });
+            return Promise.resolve();
+          });
+        }
+        const first = await runMembershipRenewalNotices(authority, deps);
+        expect(first).toMatchObject({ sent: 0, held: 0, failed: 1 });
+        expect(first.failures).toEqual([
+          expect.objectContaining({ code: 'expiry_operational_failure' }),
+        ]);
+        const read = () => admin<{ state: string; authorized: boolean; code: string | null }[]>`
+        select state, authorized_at is not null as authorized, last_error_code as code
+        from membership_renewal_notices where member_user_id = 'interrupted'`;
+        const [row] = await read();
+        expect(row).toEqual({
+          state: expired ? 'claimed' : 'sent',
+          authorized: expired,
+          code: null,
+        });
+        for (let run = 0; run < 2; run += 1) {
+          expect(await runMembershipRenewalNotices(authority, deps)).toMatchObject({
+            sent: 0,
+            held: 0,
+            failed: 0,
+            queued: 0,
+          });
+        }
+        expect(attempts.claim).toHaveBeenCalledOnce();
+        expect(attempts.dispatch).toHaveBeenCalledOnce();
+        expect(await read()).toEqual([row]);
+        expect(provider).toHaveBeenCalledTimes(expired ? 0 : 1);
+      }),
+      120_000
+    );
+  }
+});

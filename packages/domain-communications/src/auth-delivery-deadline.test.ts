@@ -184,4 +184,93 @@ describe.each(transports)('auth delivery deadline via %s', transport => {
     ).resolves.toEqual({ ok: true, transport });
     expect(provider).toHaveBeenCalledOnce();
   });
+
+  it.each([-300_000, 300_000])(
+    'enters at projected D−1 with wall clock offset %i ms, even if preparation steps it',
+    async offset => {
+      const provider = configure(transport);
+      vi.setSystemTime(deadlineMs + offset);
+      moveClockDuringAdapterPreparation(transport, deadlineMs - offset);
+      await expect(
+        sendEmailOutcome(transport, recipient, rendered, {
+          ...options,
+          deadlineNow: () => deadlineMs - 1,
+        })
+      ).resolves.toEqual({ ok: true, transport });
+      expect(Date.now()).toBe(deadlineMs - offset);
+      expect(provider).toHaveBeenCalledOnce();
+    }
+  );
+
+  it('refuses at projected D before provider setup or request serialization', async () => {
+    const provider = configure(transport);
+    vi.setSystemTime(deadlineMs - 300_000);
+    const stringify = vi.spyOn(JSON, 'stringify');
+    const result = await sendEmailOutcome(transport, recipient, rendered, {
+      ...options,
+      deadlineNow: () => deadlineMs,
+    });
+    expect(mock.createTransport).not.toHaveBeenCalled();
+    expect(stringify).not.toHaveBeenCalled();
+    expect(provider).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      ok: false,
+      retryable: false,
+      code: 'transport_deadline_elapsed',
+    });
+  });
+
+  it.each([0, 0.25])('refuses when projected time reaches D+%s during setup', async over => {
+    const provider = configure(transport);
+    vi.setSystemTime(deadlineMs - 300_000);
+    let now = deadlineMs - 1;
+    const prepare = () => {
+      now = deadlineMs + over;
+      vi.setSystemTime(deadlineMs - 600_000);
+    };
+    if (transport === 'smtp') {
+      mock.createTransport.mockImplementationOnce(() => {
+        prepare();
+        return { sendMail: mock.sendMail };
+      });
+    } else {
+      const stringify = JSON.stringify;
+      vi.spyOn(JSON, 'stringify').mockImplementationOnce((value: unknown) => {
+        prepare();
+        return stringify(value);
+      });
+    }
+    const result = await sendEmailOutcome(transport, recipient, rendered, {
+      ...options,
+      deadlineNow: () => now,
+    });
+    expect(now).toBe(deadlineMs + over);
+    expect(provider).not.toHaveBeenCalled();
+    expect(!result.ok && provesNotAccepted(result.code)).toBe(true);
+  });
+
+  it('limits a pending handoff to the projected time left and returns ambiguous timeout', async () => {
+    const provider = configure(transport);
+    vi.setSystemTime(deadlineMs - 300_000);
+    const pending = new Promise<never>(() => {});
+    mock.fetch.mockReturnValue(pending);
+    mock.sendMail.mockReturnValue(pending);
+    const abort = vi.spyOn(AbortController.prototype, 'abort');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const result = sendEmailOutcome(transport, recipient, rendered, {
+      ...options,
+      deadlineNow: () => deadlineMs - 1,
+    });
+    expect(provider).toHaveBeenCalledOnce();
+    let settled = false;
+    void result.then(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toBe(true);
+    expect(abort).toHaveBeenCalledOnce();
+    const outcome = await result;
+    expect(outcome).toMatchObject({ ok: false, retryable: true, code: 'timeout' });
+    expect(!outcome.ok && provesNotAccepted(outcome.code)).toBe(false);
+  });
 });

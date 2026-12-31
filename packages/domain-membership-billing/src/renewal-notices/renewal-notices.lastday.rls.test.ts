@@ -1,20 +1,22 @@
-import { expect, it } from 'vitest';
+import { sql } from 'drizzle-orm';
+import { describe, expect, it, vi } from 'vitest';
 
 import { paymentPortTestScheduledAuthority } from '../../../database/test/exchange-rates.fixture';
 import { skopjeDate, skopjeDayStart } from '../port/calendar';
 import {
   DAY,
+  mailTransports,
   notices,
   openSwitch,
   restoreStubsAfterEach,
   rlsRun,
   seedMember,
   stageRow,
-  stubProvider,
+  stubAcceptedMail,
   tenantA,
 } from './__tests__/renewal-notices.test-support';
 
-restoreStubsAfterEach();
+restoreStubsAfterEach(() => vi.restoreAllMocks());
 
 /**
  * The database clock and its Skopje day. The day must not change during the case, so within the
@@ -35,9 +37,8 @@ async function databaseDay(admin: Parameters<typeof openSwitch>[0]) {
   return skopjeDate(new Date(now));
 }
 
-it(
-  'sends on the last covered day and never after it, although an older row still gives access',
-  rlsRun(async ({ admin }) => {
+function lastDay(transport: (typeof mailTransports)[number]) {
+  return rlsRun(async ({ admin }) => {
     const today = await databaseDay(admin);
     const yesterday = skopjeDate(new Date(skopjeDayStart(today).getTime() - 1));
     const laterToday = new Date(skopjeDayStart(today, 1).getTime() - 1000);
@@ -51,8 +52,8 @@ it(
     const insert = (member: string, periodEnd: string) => {
       const subscriptionId = `sub-${member}`;
       return admin`insert into membership_renewal_notices
-        (id, tenant_id, member_user_id, subscription_id, period_end)
-        values (${member}, ${tenantA}, ${member}, ${subscriptionId}, ${periodEnd}::date)`;
+      (id, tenant_id, member_user_id, subscription_id, period_end)
+      values (${member}, ${tenantA}, ${member}, ${subscriptionId}, ${periodEnd}::date)`;
     };
     await insert('past-queued', yesterday);
     await insert('past-claimed', today);
@@ -62,19 +63,19 @@ it(
     const move = async (member: string, end: Date, periodEnd: string) => {
       const { id } = await find(member);
       await admin`update subscriptions set current_period_end = ${end.toISOString()}::timestamp
-        where user_id = ${member}`;
+      where user_id = ${member}`;
       await stageRow(
         admin,
         () => admin`update membership_renewal_notices set period_end = ${periodEnd}::date
-          where id = ${id}`
+        where id = ${id}`
       );
     };
 
     const { createExpiryDeliveryWorker } = await import('../expiry-deliveries');
-    const provider = stubProvider();
+    const provider = stubAcceptedMail(transport);
     const authority = paymentPortTestScheduledAuthority(tenantA);
     const worker = createExpiryDeliveryWorker({
-      transport: 'resend',
+      transport,
       timeoutMs: 500,
       finishReserveMs: 1000,
       render: () => ({ subject: 's', html: '<p>h</p>', text: 't' }),
@@ -101,7 +102,11 @@ it(
       withTenantAuthority(authority, async tx => {
         const locked = (await queries.lockDeliveryInTx(tx, { tenantId: tenantA, periodId }))!;
         const authorizedAt = locked.clock;
-        const authorization = { leaseToken, authorizedAt, transportDeadline: authorizedAt + 1000 };
+        const authorization = {
+          leaseToken,
+          authorizedAt,
+          transportDeadline: authorizedAt + 1000,
+        };
         return queries.saveDeliveryInTx(
           tx,
           locked,
@@ -136,6 +141,78 @@ it(
     if (!live.ok) throw new Error('claim failed');
     expect(await worker.dispatch(authority, live.claim)).toEqual({ ok: true, state: 'sent' });
     expect(provider.sentTo()).toEqual(['last-day@example.test']);
-  }),
-  400_000
-);
+  });
+}
+
+describe.each(mailTransports)('renewal last covered day via %s', transport => {
+  it(
+    'sends on the last covered day and never after it, although an older row still gives access',
+    lastDay(transport),
+    400_000
+  );
+
+  it(
+    'returns the real authorization statement clock with its fractional milliseconds',
+    rlsRun(async ({ admin }) => {
+      const today = await databaseDay(admin);
+      const tomorrowMidday = new Date(skopjeDayStart(today, 1).getTime() + DAY / 2);
+      await openSwitch(admin, tenantA);
+      const { withTenantAuthority } =
+        await import('@interdomestik/database/tenant-authority-context');
+      const queries = await import('../expiry-deliveries/delivery-queries');
+      const { createExpiryDeliveryWorker } = await import('../expiry-deliveries');
+      const authority = paymentPortTestScheduledAuthority(tenantA);
+      const worker = createExpiryDeliveryWorker({
+        transport,
+        timeoutMs: 500,
+        finishReserveMs: 1000,
+        render: () => ({ subject: 's', html: '<p>h</p>', text: 't' }),
+      });
+      // Observe the same SQL statement from a scratch trigger, inside the restricted transaction.
+      await admin.unsafe(`
+      create function capture_renewal_test_clock() returns trigger language plpgsql as $$
+      begin
+        perform set_config('renewal_test.authorization_sample',
+          (extract(epoch from statement_timestamp()) * 1000)::text, true);
+        return new;
+      end $$;
+      create trigger capture_renewal_test_clock before update on membership_renewal_notices
+      for each row when (old.authorized_at is null and new.authorized_at is not null)
+      execute function capture_renewal_test_clock();
+    `);
+      let witnessedFraction = false;
+      for (let index = 0; index < 4 && !witnessedFraction; index += 1) {
+        const periodId = `clock-${index}`;
+        const subscriptionId = `sub-${periodId}`;
+        await seedMember(admin, tenantA, periodId, tomorrowMidday);
+        await admin`insert into membership_renewal_notices
+        (id, tenant_id, member_user_id, subscription_id, period_end)
+        values (${periodId}, ${tenantA}, ${periodId}, ${subscriptionId}, ${today}::date)`;
+        const claim = await worker.claim(authority, periodId);
+        if (!claim.ok) throw new Error(claim.code);
+        const { leaseToken } = claim.claim;
+        await withTenantAuthority(authority, async tx => {
+          const locked = (await queries.lockDeliveryInTx(tx, { tenantId: tenantA, periodId }))!;
+          const authorization = {
+            leaseToken,
+            authorizedAt: locked.clock,
+            transportDeadline: locked.clock + 500,
+          };
+          const saved = await queries.saveDeliveryInTx(
+            tx,
+            locked,
+            { ...locked.metadata, authorization },
+            { leaseToken, timeoutMs: 500, finishReserveMs: 1000 }
+          );
+          const [sample] = await tx.execute<{ ms: string }>(sql`
+          select current_setting('renewal_test.authorization_sample') as ms`);
+          const clock = Number(sample.ms);
+          expect(saved?.clock).toBe(clock);
+          witnessedFraction = !Number.isInteger(clock);
+        });
+      }
+      expect(witnessedFraction).toBe(true);
+    }),
+    400_000
+  );
+});

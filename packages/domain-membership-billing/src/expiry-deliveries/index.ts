@@ -8,6 +8,7 @@ import {
   captureVerifiedRecipientInTx,
 } from '@interdomestik/domain-communications/recipient-locale';
 
+import { skopjeDayStart } from '../port/calendar';
 import {
   gateInTx,
   lockDeliveryInTx,
@@ -76,7 +77,6 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
   async function claim(authority: TenantAuthority, periodId: string) {
     const key = deliveryKey(authority, periodId);
     if (!key) return refusal('recipient_missing');
-
     try {
       return await withTenantAuthority(authority, async tx => {
         if (!(await gateInTx(tx, key.tenantId))) return refusal('gate_closed');
@@ -90,17 +90,13 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
         if (!matchesKey(locked, key)) return refusal('lease_unavailable');
         const row = locked.metadata;
         if (row.authorization !== null) {
-          // A stored outcome means the provider answered and the notice waits for reconciliation.
-          // Without one, the authorizing run may still be sending: that is not held, and the
-          // authorization stays untouched either way.
+          // A stored outcome awaits reconciliation. Otherwise the authorizing run may still send.
           return refusal(row.code !== null ? 'reconciliation_required' : 'authorization_in_flight');
         }
-
         const mark = locked.clock;
         if (!isClaimable(row, mark) || isLeftForNextRun(row, period)) {
           return refusal('lease_unavailable');
         }
-
         const attempts = row.attempts + 1;
         if (row.attempts >= MAX_ATTEMPTS || !recipient.ok) {
           const code =
@@ -113,7 +109,6 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
           );
           return changed ? refusal(code) : refusal('lease_lost');
         }
-
         const changed = await saveDeliveryInTx(
           tx,
           locked,
@@ -140,7 +135,6 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
       return refusal('expiry_operational_failure');
     }
   }
-
   function authorize(
     authority: TenantAuthority,
     key: ExpiryDeliveryKey,
@@ -159,7 +153,6 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
             claim.handle
           )
         : refusal('recipient_missing');
-
       const locked = await lockDeliveryInTx(tx, key);
       if (!matchesKey(locked, key)) return refusal('lease_lost');
       const row = locked.metadata;
@@ -168,7 +161,11 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
         return refusal('lease_lost');
       }
       if (row.authorization !== null) return refusal('authorization_exists');
-      const transportDeadline = Math.min(mark + timeoutMs, row.lease.expiresAt - finishReserveMs);
+      const transportDeadline = Math.min(
+        mark + timeoutMs,
+        row.lease.expiresAt - finishReserveMs,
+        skopjeDayStart(period.periodEnd, 1).getTime()
+      );
       const holder = context(claim.leaseToken);
       if (!recipient.ok || transportDeadline <= mark) {
         const code = recipient.ok ? 'transport_deadline_elapsed' : recipient.code;
@@ -180,10 +177,7 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
         );
         return changed ? refusal(code) : refusal('lease_lost');
       }
-
-      // The store sets the authorization time and the deadline; the worker uses what it returns.
-      // The timer starts before the write: the store clock it returns is sampled after this
-      // point, so everything measured from here (write, commit, response) is charged.
+      // Start before the returned store sample to charge the write, commit and response.
       const startedAt = monotonic();
       const saved = await saveDeliveryInTx(
         tx,
@@ -205,7 +199,6 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
       } as const;
     });
   }
-
   async function finish(
     authority: TenantAuthority,
     key: ExpiryDeliveryKey,
@@ -223,7 +216,6 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
       ) {
         return refusal('lease_lost');
       }
-
       // The store checks the lease token and that the lease is still live.
       const mark = locked.clock;
       let next: ExpiryDeliveryState;
@@ -237,14 +229,12 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
           code: null,
         };
       } else {
-        // The authorization is committed: whatever the provider answered, the notice is held with
-        // the code for reconciliation. The worker and its runtime role never requeue it.
+        // Hold the authorized notice with its outcome code for reconciliation.
         next = { ...row, code: outcome.code };
       }
       if (!(await saveDeliveryInTx(tx, locked, next, context(expected.leaseToken)))) {
         return refusal('lease_lost');
       }
-      // The outcome is stored: a failure here is a held notice, not a lost step.
       return outcome.ok
         ? ({ ok: true, state: 'sent' } as const)
         : ({ ...refusal(outcome.code), held: true } as const);
@@ -254,13 +244,10 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
   async function dispatch(authority: TenantAuthority, claim: ClaimedExpiryDelivery) {
     const key = deliveryKey(authority, claim.periodId);
     if (!key) return refusal('recipient_missing');
-
     try {
       const committed = await authorize(authority, key, claim);
       if (!committed.ok) return committed;
-
       const { authorization, recipient, reference } = committed;
-      // Evaluated after commit returned: the budget already includes the write and the commit.
       const elapsed = () => committed.clock + (monotonic() - committed.startedAt);
       if (elapsed() >= authorization.transportDeadline) {
         return await finish(
@@ -284,11 +271,12 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
           ? await sendEmailOutcome(transport, verifiedEmail, message, {
               idempotencyKey: reference,
               timeoutMs: remaining,
+              deadlineMs: authorization.transportDeadline,
+              deadlineNow: elapsed,
             })
           : beforeSendFailure('transport_deadline_elapsed');
       return await finish(authority, key, authorization, outcome);
     } catch (error) {
-      // An unconfirmed authorization stops before handoff. A failed finish leaves the drain intact.
       reportError?.(error);
       return refusal('expiry_operational_failure');
     }
