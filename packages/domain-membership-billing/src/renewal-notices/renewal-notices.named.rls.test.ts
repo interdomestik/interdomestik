@@ -13,8 +13,9 @@ import {
 } from '../../../database/test/sponsor-seed.test-support';
 import { rlsRun, seedMember, type Admin } from './__tests__/renewal-notices.test-support';
 
-vi.mock(import('@interdomestik/database/tenant-authority-context'), async importOriginal => {
-  const actual = await importOriginal();
+vi.mock('@interdomestik/database/tenant-authority-context', async importOriginal => {
+  const actual =
+    await importOriginal<typeof import('@interdomestik/database/tenant-authority-context')>();
   return { ...actual, withTenantAuthority: vi.fn(actual.withTenantAuthority) };
 });
 
