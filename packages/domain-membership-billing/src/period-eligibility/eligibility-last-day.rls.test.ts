@@ -94,7 +94,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
 
       const current = await list();
       expect(current.map(row => row.periodId)).toEqual([
-        ...lastDay.map(row => row.periodId).sort(),
+        ...lastDay.map(row => row.periodId).sort((a, b) => a.localeCompare(b)),
         early.periodId,
       ]);
       for (const candidate of current) {
