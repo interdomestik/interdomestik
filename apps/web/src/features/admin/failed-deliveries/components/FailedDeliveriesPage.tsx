@@ -1,4 +1,5 @@
 import { listFailedNotificationDeliveries } from '@/actions/notification-deliveries';
+import { readRenewalNoticeAttention } from '@/actions/renewal-notice-attention';
 import { CaseListState } from '@/components/office/case-list-state';
 import { OFFICE_FORM } from '@/components/office/office-form';
 import { OfficeTable } from '@/components/office/office-table';
@@ -8,6 +9,7 @@ import { auth } from '@/lib/auth';
 import { toLinkPathSegment } from '@/lib/link-path-segment';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { formatNumber } from '@/lib/utils/number';
+import { ROLES } from '@interdomestik/shared-auth';
 import { Button, PageHead } from '@interdomestik/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
@@ -15,6 +17,7 @@ import { notFound } from 'next/navigation';
 import { parseFailedDeliveriesCursor, type DeliveryQuery } from './failed-deliveries-cursor';
 import { RedriveDeliveryButton } from './RedriveDeliveryButton';
 import { RedriveResults } from './RedriveResults';
+import { RenewalNoticeAttentionPanel } from './RenewalNoticeAttentionPanel';
 
 const PAGE_SIZE = 25;
 const path = '/admin/failed-deliveries';
@@ -35,6 +38,8 @@ export async function FailedDeliveriesPage({
   const cursor = parseFailedDeliveriesCursor(cursorInput);
   const { status } = cursor;
   const firstHref = status === 'failed' ? path : `${path}?status=${status}`;
+  const renewalNotices =
+    session.user.role === ROLES.tenant_admin ? await readRenewalNoticeAttention() : 'denied';
   const result = cursor.success
     ? await listFailedNotificationDeliveries({
         limit: PAGE_SIZE,
@@ -58,6 +63,12 @@ export async function FailedDeliveriesPage({
   return (
     <div {...OFFICE_FORM} className="space-y-3" data-testid="failed-deliveries-page">
       <PageHead title={t('title')} description={t('subtitle')} />
+      {renewalNotices !== 'denied' && (
+        <RenewalNoticeAttentionPanel
+          initial={renewalNotices}
+          readAction={readRenewalNoticeAttention}
+        />
+      )}
       <div className="flex flex-wrap gap-2">
         {(['failed', 'unconfirmed'] as const).map(view => (
           <Button

@@ -18,12 +18,12 @@ import styles from './renewal-notice-attention.module.css';
 
 type Notice = Readonly<{
   kind: 'held' | 'failed';
-  name: string;
+  name: string | null;
   company: string | null;
   periodEnd: string;
   attempts: number;
-  hasAccount: boolean;
-  profileHref: string | null;
+  // Null means there is no account. An unaddressable account has no link value.
+  profileHref: string | null | undefined;
 }>;
 
 type NoticePanelData = Readonly<{ rows: readonly Notice[]; hasMore: boolean }>;
@@ -81,9 +81,11 @@ function NoticeRow({ notice, t }: Readonly<{ notice: Notice; t: DeliveryCopy }>)
         <summary className={styles.summary}>
           <Sign kind={notice.kind} text={t(`renewalNotices.${notice.kind}`)} />
           <span className={styles.person}>
-            {notice.name}
-            {notice.company && <span>{notice.company}</span>}
-            {!notice.hasAccount && <span>{t('renewalNotices.noAccount')}</span>}
+            {notice.name ?? notice.company}
+            {notice.name && notice.company && <span>{notice.company}</span>}
+            {notice.name && notice.profileHref === null && (
+              <span>{t('renewalNotices.noAccount')}</span>
+            )}
           </span>
           <span className={styles.coverage}>
             {t('renewalNotices.periodEnd')}
@@ -106,7 +108,7 @@ function NoticeRow({ notice, t }: Readonly<{ notice: Notice; t: DeliveryCopy }>)
           </dl>
         </div>
       </details>
-      {notice.hasAccount && notice.profileHref && (
+      {notice.profileHref && (
         <Link className={styles.profile} href={notice.profileHref} prefetch={false}>
           {users('view_profile')}
           <span className="sr-only"> · {notice.name}</span>

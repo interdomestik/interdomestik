@@ -2,6 +2,7 @@ export {
   listRenewalNoticesNeedingAttention,
   type RenewalNoticeNeedingAttention,
 } from './failed-list';
+export { listNamedRenewalNotices, type NamedRenewalNotice } from './named-list';
 export {
   RENEWAL_BATCH_LIMIT,
   runMembershipRenewalNotices,

@@ -79,6 +79,14 @@ const examples = [
   },
 ] as const;
 
+it.each(examples)('shows only the company when a roster name was removed ($locale)', copy => {
+  mount(copy.locale, { rows: [{ ...failed, name: null }], hasMore: false });
+  const row = within(screen.getByTestId('renewal-notice-row'));
+  expect(row.getByText(failed.company)).toBeVisible();
+  expect(row.queryByText(copy.noAccount)).toBeNull();
+  expect(row.queryByRole('link')).toBeNull();
+});
+
 function mount(
   locale: keyof typeof catalogues,
   initial: Props['initial'],
