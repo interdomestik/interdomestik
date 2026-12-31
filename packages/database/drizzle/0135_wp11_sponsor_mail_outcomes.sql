@@ -13,7 +13,9 @@ DECLARE
   held constant text := $predicate$
     state IN ('claimed','failed')
     OR (state = 'queued' AND (attempts <> 0 OR last_error_code IS NOT NULL OR lease_until IS NOT NULL OR terminal_at IS NOT NULL))
-    OR (kind = 'activation' AND (state = 'sent' OR (state = 'skipped' AND (lease_until IS NOT NULL OR attempts > 1))))
+    OR (kind = 'activation' AND state = 'sent')
+    OR (state = 'skipped' AND (lease_until IS NOT NULL OR attempts > 1
+      OR (attempts = 1 AND kind <> 'activation' AND last_error_code IN ('aged_mail','email_suppressed'))))
   $predicate$;
 BEGIN
   LOCK TABLE public.sponsor_mail_outbox IN ACCESS EXCLUSIVE MODE;
@@ -42,7 +44,9 @@ BEGIN
   EXECUTE format('CREATE POLICY wp11_0135_sponsor_hold_update ON public.sponsor_mail_outbox FOR UPDATE TO %I USING (
     state IN (''claimed'',''failed'')
     OR (state = ''queued'' AND (attempts <> 0 OR last_error_code IS NOT NULL OR lease_until IS NOT NULL OR terminal_at IS NOT NULL))
-    OR (kind = ''activation'' AND (state = ''sent'' OR (state = ''skipped'' AND (lease_until IS NOT NULL OR attempts > 1))))
+    OR (kind = ''activation'' AND state = ''sent'')
+    OR (state = ''skipped'' AND (lease_until IS NOT NULL OR attempts > 1
+      OR (attempts = 1 AND kind <> ''activation'' AND last_error_code IN (''aged_mail'',''email_suppressed''))))
   ) WITH CHECK (state = ''unconfirmed'')', current_user);
   IF EXISTS (SELECT FROM public.sponsor_mail_outbox WHERE state NOT IN ('queued','claimed','sent','skipped','failed')) THEN
     RAISE EXCEPTION 'WP-11 sponsor hold found an unexpected legacy state';

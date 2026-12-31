@@ -27,7 +27,9 @@ export async function proveSponsorReaders({ admin }: PaymentPortDatabase) {
     id: string,
     kind: string,
     state: string,
-    times = createdAt
+    times = createdAt,
+    attempts = 2,
+    lastErrorCode: string | null = null
   ) => {
     await insert(admin, 'sponsor_mail_outbox', {
       ...row(scope, 'sponsor_mail_outbox'),
@@ -35,23 +37,24 @@ export async function proveSponsorReaders({ admin }: PaymentPortDatabase) {
       idempotency_key: id,
       kind,
       state,
-      attempts: 2,
+      attempts,
       created_at: times,
       terminal_at: state === 'dispatching' ? null : createdAt,
       lease_until: state === 'dispatching' ? '2000-01-01T00:00:00Z' : null,
-      last_error_code: state === 'failed' ? 'smtp_pre_acceptance' : null,
+      last_error_code: lastErrorCode,
     });
   };
-  const rows: Array<[Scope, string, string, string, string?]> = [
-    [local, 'company-z', 'renewal_notice', 'unconfirmed'],
+  const rows: Array<Parameters<typeof fixture>> = [
+    [local, 'company-z', 'renewal_notice', 'unconfirmed', createdAt, 2, 'entry_revoked'],
+    [local, 'company-skip', 'renewal_notice', 'skipped', newer, 1, 'entry_revoked'],
     [local, 'company-y', 'renewal_notice', 'dispatching'],
     [local, 'sponsor-z', 'activation', 'unconfirmed'],
-    [local, 'sponsor-new', 'activation', 'failed', newer],
-    [local, 'company-new', 'renewal_notice', 'failed', newer],
+    [local, 'sponsor-new', 'activation', 'failed', newer, 2, 'smtp_pre_acceptance'],
+    [local, 'company-new', 'renewal_notice', 'failed', newer, 2, 'smtp_pre_acceptance'],
     [foreign, 'foreign-z', 'activation', 'unconfirmed', newer],
     [foreign, 'foreign-company', 'renewal_notice', 'unconfirmed', newer],
   ];
-  await serial(rows, ([scope, id, kind, state, time]) => fixture(scope, id, kind, state, time));
+  await serial(rows, args => fixture(...args));
   await admin`update sponsor_mail_outbox set state = 'dispatching', lease_until = clock_timestamp() + interval '5 minutes',
     created_at = ${newer} where id = ${local.sponsor_mail_outbox}`;
 
@@ -70,9 +73,13 @@ export async function proveSponsorReaders({ admin }: PaymentPortDatabase) {
     id: 'company-z',
     kind: 'company_renewal',
     createdAt,
+    attempts: 2,
     cause: 'acceptance_unknown',
+    redrive: false,
   });
   expect(first.map(item => item.id)).toEqual(['sponsor-z', 'company-z', 'company-y']);
+  const allHeld = await project({ ...held, limit: 10 });
+  expect(allHeld.map(item => item.id)).not.toContain('company-skip');
   const cursor = { status: held.status, rank: 5, id: 'company-z', createdAt } as const;
   expect(await project({ ...held, cursor })).toMatchObject([
     { id: 'sponsor-z', rank: 3, createdAt },
@@ -101,7 +108,9 @@ export async function proveSponsorReaders({ admin }: PaymentPortDatabase) {
   ).rejects.toThrow('administrator session');
 
   const staff = paymentPortTestSession(local.tenant, local.staff, 'staff');
-  expect(await listRenewalNoticesNeedingAttention(staff)).toEqual(
+  const attention = await listRenewalNoticesNeedingAttention(staff);
+  expect(attention.map(item => item.id)).not.toContain('company-skip');
+  expect(attention).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         id: 'company-new',
@@ -111,6 +120,8 @@ export async function proveSponsorReaders({ admin }: PaymentPortDatabase) {
       expect.objectContaining({
         id: 'company-z',
         kind: 'needs_reconciliation',
+        source: 'company',
+        attempts: 2,
         lastErrorCode: 'acceptance_unknown',
       }),
       expect.objectContaining({
