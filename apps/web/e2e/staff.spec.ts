@@ -2,6 +2,7 @@ import { openStaffCaseRow } from './gate/staff-case-disclosures';
 import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
+import { settledRegion } from './utils/settled-region';
 
 function getLocaleForProject(projectName: string): string {
   return projectName.includes('mk') ? 'mk' : 'sq';
@@ -29,26 +30,23 @@ test.describe('Staff Claim Management', () => {
     const locale = getLocaleForProject(testInfo.project.name);
     await gotoApp(page, routes.staffClaims(locale), testInfo, { marker: 'staff-page-ready' });
 
-    await expect(page.getByTestId('page-title').filter({ visible: true })).toBeVisible({
+    const workspace = await settledRegion(page, 'staff-page-ready');
+    await expect(workspace.getByTestId('page-title')).toBeVisible({ timeout: 15000 });
+    const queue = workspace.getByTestId('staff-claims-queue');
+    await expect(queue).toBeVisible({ timeout: 15000 });
+    await workspace.getByTestId('staff-claims-filters-toggle').click();
+    await expect(workspace.getByTestId('staff-claims-assignment-filters')).toBeVisible({
       timeout: 15000,
     });
-    await expect(page.getByTestId('staff-claims-queue').filter({ visible: true })).toBeVisible({
+    await expect(workspace.getByTestId('staff-claims-status-filters')).toBeVisible({
       timeout: 15000,
     });
-    await expect(
-      page.getByTestId('staff-claims-assignment-filters').filter({ visible: true })
-    ).toBeVisible({
-      timeout: 15000,
-    });
-    await expect(
-      page.getByTestId('staff-claims-status-filters').filter({ visible: true })
-    ).toBeVisible({ timeout: 15000 });
 
-    // Seeded data can be empty in some environments; accept either rows or empty state.
-    const rowOrEmpty = page
+    const rowOrEmpty = queue
       .getByTestId('staff-claims-row')
+      .filter({ visible: true })
       .first()
-      .or(page.getByTestId('staff-claims-empty'));
+      .or(queue.getByTestId('staff-claims-empty'));
     await expect(rowOrEmpty).toBeVisible({ timeout: 15000 });
   });
 

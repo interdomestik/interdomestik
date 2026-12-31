@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import test from 'node:test';
 import { assertRefused, KERNEL, run } from './tenant-guard-test-support.mjs';
 import {
   assertWp11AdmissionShape,
   judgeWp11,
+  runAdmitted,
   wp11BundleDrifts,
 } from './tenant-guard.wp11.test-support.mjs';
-import { memberFenceContracts } from './tenant-guard/member-fence-admission.mjs';
+import {
+  MEMBER_FENCE_ADMISSIONS,
+  memberFenceContracts,
+} from './tenant-guard/member-fence-admission.mjs';
 
 const reader = 'apps/web/src/lib/auth/member-sign-in-fence-reader.ts';
 const plugin = 'apps/web/src/lib/auth/member-sign-in-fence.ts';
@@ -141,6 +146,7 @@ const capabilities = [
   [delivery, 'finishUnsentActivation', `${auth}/mail-delivery.ts`],
   [binding, 'withSignInMailBinding', 'apps/web/src/app/api/auth/[...all]/neutral-otp-route.ts'],
   [binding, 'withActivationMailBinding', 'apps/web/src/lib/member-activation-invite.ts'],
+  [binding, 'withSponsorActivationScope', 'apps/web/src/lib/member-activation-invite.ts'],
   [binding, 'registerActivationMailBinding', `${verification}/activation-invite-outcome.ts`],
 ];
 
@@ -214,3 +220,28 @@ for (const [label, changes, unit] of wp11BundleDrifts) {
     assertRefused(result, 'C1', refusedHandoff(unit));
   });
 }
+
+test('the sponsor invite has no production caller, including the future cron caller', () => {
+  const invite = 'apps/web/src/lib/member-activation-invite.ts';
+  const name = 'sendSponsorActivationInvite';
+  const source = { [invite]: `export function ${name}() {}` };
+  for (const caller of [unrelated, 'apps/web/src/app/api/cron/sponsors/_mail.ts']) {
+    const result = run({
+      ...source,
+      [caller]: `import { ${name} } from '${specifier(caller, invite)}'; ${name}();`,
+    });
+    assertRefused(result, 'R-a', /sendSponsorActivationInvite is not available/u);
+  }
+});
+
+test('only the reviewed sponsor binding activates the successor bundle', () => {
+  const admission = MEMBER_FENCE_ADMISSIONS.find(
+    ({ id }) => id === 'wp11-sponsor-callback-preparation-2026-12'
+  );
+  const sources = Object.fromEntries(
+    admission.files.map(({ file }) => [file, readFileSync(file, 'utf8')])
+  );
+  assert.equal(runAdmitted(sources, [admission]).telemetry.c1Admissions, 1);
+  const drifted = { ...sources, [binding]: sources[binding] + '\n' };
+  assert.equal(runAdmitted(drifted, [admission]).telemetry.c1Admissions, 0);
+});
