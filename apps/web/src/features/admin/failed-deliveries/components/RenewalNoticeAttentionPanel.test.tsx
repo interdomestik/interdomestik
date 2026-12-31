@@ -54,6 +54,7 @@ const examples = [
     heldMeaning: 'Nuk dihet nëse emaili i ka mbërritur anëtarit.',
     failedMeaning: 'Emaili nuk iu dërgua anëtarit.',
     noAccount: 'Pa llogari ende',
+    unavailable: 'Marrësi nuk është i disponueshëm',
     attempts: 'Përpjekje',
     profile: 'Shiko profilin',
     empty: 'Nuk ka njoftime të hapura.',
@@ -70,6 +71,7 @@ const examples = [
     heldMeaning: 'Не се знае дали е-поштата стигнала до членот.',
     failedMeaning: 'Е-поштата не е испратена до членот.',
     noAccount: 'Сè уште без сметка',
+    unavailable: 'Примачот е недостапен',
     attempts: 'Обиди',
     profile: 'Преглед на профил',
     empty: 'Нема отворени известувања.',
@@ -79,6 +81,17 @@ const examples = [
     overflow: 'Има уште известувања.',
   },
 ] as const;
+
+it.each(examples)('identifies an unavailable recipient ($locale)', copy => {
+  mount(copy.locale, {
+    rows: [{ ...failed, name: null, company: null }],
+    hasMore: false,
+  });
+  const row = within(screen.getByTestId('renewal-notice-row'));
+  expect(row.getByText(copy.unavailable)).toBeVisible();
+  expect(row.queryByText(copy.noAccount)).toBeNull();
+  expect(row.queryByRole('link')).toBeNull();
+});
 
 it.each(examples)('shows only the company when a roster name was removed ($locale)', copy => {
   mount(copy.locale, companyOnly);

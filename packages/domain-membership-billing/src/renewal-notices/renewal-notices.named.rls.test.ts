@@ -11,6 +11,7 @@ import {
   row,
   seedSponsorScope,
 } from '../../../database/test/sponsor-seed.test-support';
+import { seedFailedMember } from './__tests__/named-notices.test-support';
 import { rlsRun, seedMember, type Admin } from './__tests__/renewal-notices.test-support';
 
 vi.mock('@interdomestik/database/tenant-authority-context', async importOriginal => {
@@ -20,26 +21,6 @@ vi.mock('@interdomestik/database/tenant-authority-context', async importOriginal
 });
 
 const day = '2040-12-31';
-
-async function seedFailedMember(
-  admin: Admin,
-  tenant: string,
-  member: string,
-  subscription: string
-) {
-  const [{ id }] = await admin<{ id: string }[]>`insert into membership_renewal_notices
-    (id, tenant_id, member_user_id, subscription_id, period_end)
-    values ('replaced-by-trigger', ${tenant}, ${member}, ${subscription}, ${day}) returning id`;
-  const lease = randomUUID();
-  await admin`update membership_renewal_notices
-    set state = 'claimed', attempts = 1, lease_token = ${lease}, lease_until = now() + interval '10 minutes'
-    where id = ${id}`;
-  await admin`update membership_renewal_notices
-    set state = 'failed', lease_token = null, lease_until = null, finish_lease = ${lease},
-        last_error_code = 'smtp_pre_acceptance'
-    where id = ${id}`;
-  return id;
-}
 
 async function seedNamedNotices(admin: Admin) {
   const scope = await seedSponsorScope(admin);
@@ -54,9 +35,9 @@ async function seedNamedNotices(admin: Admin) {
   }
   await admin`update "user" set name = 'Synthetic name retained in the account', role = 'member'
     where id = ${scope.user}`;
-  await seedFailedMember(admin, tenant, omitted, `sub-${omitted}`);
-  const memberNotice = await seedFailedMember(admin, tenant, member, `sub-${member}`);
-  await seedFailedMember(admin, foreign.tenant, foreign.user, foreign.subscription);
+  await seedFailedMember(admin, tenant, omitted, `sub-${omitted}`, day);
+  const memberNotice = await seedFailedMember(admin, tenant, member, `sub-${member}`, day);
+  await seedFailedMember(admin, foreign.tenant, foreign.user, foreign.subscription, day);
 
   const withoutAccount = {
     ...row(scope, 'sponsor_roster_entries', true),

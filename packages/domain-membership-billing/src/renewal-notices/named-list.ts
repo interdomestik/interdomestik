@@ -1,11 +1,13 @@
 import {
   and,
   eq,
+  ERASURE_REDACTED_VALUE,
   inArray,
   sponsorMailOutbox,
   sponsorRosterEntries,
   sponsors,
   sponsorTerms,
+  sql,
   user,
   type TenantTransaction,
 } from '@interdomestik/database';
@@ -15,7 +17,9 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { ROLES } from '@interdomestik/shared-auth';
+import { alias } from 'drizzle-orm/pg-core';
 
+import { OPT_OUT_CONFIRMATION_KEY } from '../sponsors/mail-outbox';
 import {
   listRenewalNoticesNeedingAttention,
   type RenewalNoticeNeedingAttention,
@@ -30,6 +34,34 @@ export type NamedRenewalNotice = Pick<
   memberUserId: string | null;
 };
 
+type RecipientRow = {
+  name: string | null;
+  memberUserId: string | null;
+  accountName: string | null;
+  revokedAt?: string | null;
+  optedOutAt?: string | null;
+  leftCompanyAt?: string | null;
+  confirmationId?: string | null;
+};
+
+export function nameRenewalNoticeRecipient(
+  row: RecipientRow | undefined
+): Pick<NamedRenewalNotice, 'person' | 'memberUserId'> {
+  if (
+    row &&
+    row.name?.trim() &&
+    (row.memberUserId === null || row.accountName !== null) &&
+    row.accountName !== ERASURE_REDACTED_VALUE &&
+    !row.revokedAt &&
+    !row.optedOutAt &&
+    !row.leftCompanyAt &&
+    !row.confirmationId
+  ) {
+    return { person: row.name, memberUserId: row.memberUserId };
+  }
+  return { person: null, memberUserId: null };
+}
+
 function readMemberNames(tx: TenantTransaction, tenantId: string, memberIds: string[]) {
   return tx
     .select({ id: user.id, name: user.name })
@@ -38,14 +70,20 @@ function readMemberNames(tx: TenantTransaction, tenantId: string, memberIds: str
 }
 
 function readCompanyNames(tx: TenantTransaction, tenantId: string, noticeIds: string[]) {
+  const confirmation = alias(sponsorMailOutbox, 'opt_out_confirmation');
+  const { prefix, suffix } = OPT_OUT_CONFIRMATION_KEY;
   return tx
     .select({
       id: sponsorMailOutbox.id,
       firstName: sponsorRosterEntries.firstName,
       lastName: sponsorRosterEntries.lastName,
       revokedAt: sponsorRosterEntries.revokedAt,
+      optedOutAt: sponsorRosterEntries.optedOutAt,
+      leftCompanyAt: sponsorRosterEntries.leftCompanyAt,
       company: sponsors.legalName,
       memberUserId: sponsorRosterEntries.userId,
+      accountName: user.name,
+      confirmationId: confirmation.id,
     })
     .from(sponsorMailOutbox)
     .innerJoin(
@@ -66,6 +104,20 @@ function readCompanyNames(tx: TenantTransaction, tenantId: string, noticeIds: st
       sponsors,
       and(eq(sponsors.tenantId, sponsorTerms.tenantId), eq(sponsors.id, sponsorTerms.sponsorId))
     )
+    .leftJoin(
+      user,
+      and(
+        eq(user.tenantId, sponsorRosterEntries.tenantId),
+        eq(user.id, sponsorRosterEntries.userId)
+      )
+    )
+    .leftJoin(
+      confirmation,
+      and(
+        eq(confirmation.tenantId, sponsorRosterEntries.tenantId),
+        eq(confirmation.idempotencyKey, sql`${prefix} || ${sponsorRosterEntries.id} || ${suffix}`)
+      )
+    )
     .where(and(eq(sponsorMailOutbox.tenantId, tenantId), inArray(sponsorMailOutbox.id, noticeIds)));
 }
 
@@ -80,26 +132,22 @@ async function nameNotices(
   const companyIds = notices.filter(notice => notice.source === 'company').map(notice => notice.id);
   const members = memberIds.length ? await readMemberNames(tx, tenantId, memberIds) : [];
   const companies = companyIds.length ? await readCompanyNames(tx, tenantId, companyIds) : [];
-  const namesByMember = new Map(members.map(row => [row.id, row.name]));
+  const namesByMember = new Map(
+    members.map(({ id, name }) => [id, { name, accountName: name, memberUserId: id }])
+  );
   const namesByNotice = new Map(companies.map(row => [row.id, row]));
 
   return notices.map(({ id, source, memberUserId, kind, periodEnd, attempts }) => {
     const basics = { kind, periodEnd, attempts };
     if (source === 'member') {
-      const person = namesByMember.get(memberUserId ?? '') ?? null;
-      return { ...basics, person, company: null, memberUserId: person ? memberUserId : null };
+      const recipient = nameRenewalNoticeRecipient(namesByMember.get(memberUserId ?? ''));
+      return { ...basics, company: null, ...recipient };
     }
     const row = namesByNotice.get(id);
-    const person =
-      row?.revokedAt === null
-        ? [row.firstName, row.lastName].filter(Boolean).join(' ').trim() || null
-        : null;
-    return {
-      ...basics,
-      person,
-      company: row?.company ?? null,
-      memberUserId: person ? (row?.memberUserId ?? null) : null,
-    };
+    const recipient = nameRenewalNoticeRecipient(
+      row && { ...row, name: [row.firstName, row.lastName].join(' ').trim() }
+    );
+    return { ...basics, company: row?.company ?? null, ...recipient };
   });
 }
 

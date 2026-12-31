@@ -81,7 +81,7 @@ function NoticeRow({ notice, t }: Readonly<{ notice: Notice; t: DeliveryCopy }>)
         <summary className={styles.summary}>
           <Sign kind={notice.kind} text={t(`renewalNotices.${notice.kind}`)} />
           <span className={styles.person}>
-            {notice.name ?? notice.company}
+            {notice.name ?? notice.company ?? t('causes.recipient_ineligible')}
             {notice.name && notice.company && <span>{notice.company}</span>}
             {notice.name && notice.profileHref === null && (
               <span>{t('renewalNotices.noAccount')}</span>
