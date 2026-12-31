@@ -83,7 +83,7 @@ const auditActionsByDomain = {
     'case_refusals_over_limit',
     'sale_while_closed',
   ],
-  privacy: ['data_deletion_requested', 'legal_document_accepted'],
+  privacy: ['data_deletion_requested', 'export_executed', 'legal_document_accepted'],
   push: ['sent'],
   push_subscription: ['delete', 'upsert'],
   referral: ['reward.created', 'reward_status_updated', 'settings_updated'],

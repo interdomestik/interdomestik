@@ -186,16 +186,6 @@
       "migration": "0129_office_registration"
     },
     {
-      "key": "function [\"public\",\"privacy_entry_failure(p_code text)\"]",
-      "value": "828c3de0df8ec8d0e3ae0712f6cb566a",
-      "migration": "0130_wp13c_privacy_requests"
-    },
-    {
-      "key": "function [\"public\",\"privacy_file_holders(p_request text)\"]",
-      "value": "d811f60c4a683593d71f9939717d4da8",
-      "migration": "0130_wp13c_privacy_requests"
-    },
-    {
       "key": "function [\"public\",\"privacy_foreign_keys()\"]",
       "value": "2f319e66ceffff2d333dac459b1625e2",
       "migration": "0130_wp13c_privacy_requests"
@@ -208,21 +198,6 @@
     {
       "key": "function [\"public\",\"privacy_policy_runs(p_request text)\"]",
       "value": "992a66a1009694ff3068a5203b5afeac",
-      "migration": "0130_wp13c_privacy_requests"
-    },
-    {
-      "key": "function [\"public\",\"privacy_record_role_check(p_request text, p_scope_run integer, p_found integer)\"]",
-      "value": "2a37139c5b105febf2c6a7b17674a68f",
-      "migration": "0130_wp13c_privacy_requests"
-    },
-    {
-      "key": "function [\"public\",\"privacy_review(p_request text)\"]",
-      "value": "6cf0164223b36fb9a83ae65ce18e9693",
-      "migration": "0130_wp13c_privacy_requests"
-    },
-    {
-      "key": "function [\"public\",\"privacy_scope(p_request text)\"]",
-      "value": "545632dd109b5e5602b491229aad0c50",
       "migration": "0130_wp13c_privacy_requests"
     },
     {
@@ -243,11 +218,6 @@
     {
       "key": "function [\"public\",\"privacy_unproven(p_request text)\"]",
       "value": "259dae17fe22d6d1ed85d8ca3a5d1792",
-      "migration": "0130_wp13c_privacy_requests"
-    },
-    {
-      "key": "function [\"public\",\"privacy_use_role_check(p_request text)\"]",
-      "value": "6ba5170a720801df79934c59e25bc7d7",
       "migration": "0130_wp13c_privacy_requests"
     },
     {
