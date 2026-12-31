@@ -12,7 +12,7 @@ import {
   unique,
 } from 'drizzle-orm/pg-core';
 
-// WP-13c slice 1 (migration 0130). Private to the privacy commands: FORCE RLS, the policies, the
+// WP-13c slice 1. Private to the privacy commands: FORCE RLS, the policies, the
 // roles, the SECURITY DEFINER functions and the two keys to `user` and `claim` are SQL-managed. No runtime role gets a grant, so
 // product code cannot read these tables; they stay outside the application schema barrel.
 
@@ -36,6 +36,14 @@ export const privacyRequests = pgTable(
     rolesCheckedAt: timestamp('roles_checked_at', { withTimezone: true }),
     rolesFound: integer('roles_found'),
     rolesCheckedRun: integer('roles_checked_run'),
+    rolesCheckedBinding: text('roles_checked_binding'),
+    state: text('state').default('open').notNull(),
+    approvedBy: text('approved_by'),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    approvedScopeRun: integer('approved_scope_run'),
+    approvedDigest: text('approved_digest'),
+    exportAuditId: text('export_audit_id'),
   },
   table => [
     unique('privacy_requests_tenant_id_uq').on(table.tenantId, table.id),
@@ -46,6 +54,32 @@ export const privacyRequests = pgTable(
     ),
     check('privacy_requests_kind_ck', sql`${table.kind} in ('export', 'erase')`),
     check('privacy_requests_proof_ck', sql`${table.proof} ~ '^[0-9a-f]{64}$'`),
+    check('privacy_requests_role_binding_ck', sql`${table.rolesCheckedBinding} ~ '^[0-9a-f]{64}$'`),
+  ]
+).enableRLS();
+
+/** Individual DPO decisions for one approved scope generation. */
+export const privacyConfirmations = pgTable(
+  'privacy_confirmations',
+  {
+    tenantId: text('tenant_id').notNull(),
+    requestId: text('request_id').notNull(),
+    scopeRun: integer('scope_run').notNull(),
+    kind: text('kind').notNull(),
+    itemKey: text('item_key').notNull(),
+    digest: text('digest').notNull(),
+  },
+  table => [
+    primaryKey({
+      name: 'privacy_confirmations_pk',
+      columns: [table.tenantId, table.requestId, table.scopeRun, table.kind, table.itemKey],
+    }),
+    foreignKey({
+      name: 'privacy_confirmations_request_fk',
+      columns: [table.tenantId, table.requestId],
+      foreignColumns: [privacyRequests.tenantId, privacyRequests.id],
+    }),
+    check('privacy_confirmations_kind_ck', sql`${table.kind} in ('row', 'file', 'policy_values')`),
   ]
 ).enableRLS();
 

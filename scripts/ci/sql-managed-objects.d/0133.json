@@ -11,11 +11,6 @@
       "migration": "0133_wp11_delivery_outcomes"
     },
     {
-      "key": "function [\"public\",\"privacy_map_gaps()\"]",
-      "value": "f5f0c7ac2e0aaf0335f15649fa1789c6",
-      "migration": "0133_wp11_delivery_outcomes"
-    },
-    {
       "key": "index [\"public\",\"notification_delivery_outcomes\",\"notification_delivery_outcomes_list_idx\"]",
       "value": "btree (tenant_id, state, created_at DESC NULLS LAST, ((id)::text) COLLATE \"C\" DESC)",
       "migration": "0133_wp11_delivery_outcomes"
