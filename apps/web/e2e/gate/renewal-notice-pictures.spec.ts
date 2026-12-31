@@ -23,7 +23,10 @@ import {
 type State = 'empty' | 'several' | 'error' | 'many';
 const rawMessageKey = /\b(?:[a-z][a-z\d_]*\.)+[a-z][a-z\d_]*\b/i;
 const output = process.env.VIS_OUT;
-const panelOf = (page: Page) => page.getByTestId('renewal-notice-panel');
+// The streamed copy of the page can stay hidden outside the shell; only the shown page counts.
+const deliveriesOf = (page: Page) =>
+  page.getByTestId('role-shell').getByTestId('failed-deliveries-page');
+const panelOf = (page: Page) => deliveriesOf(page).getByTestId('renewal-notice-panel');
 
 async function login(
   page: Page,
@@ -44,10 +47,7 @@ async function login(
 }
 
 async function assertEndAction(page: Page) {
-  const last = page
-    .getByTestId('failed-deliveries-page')
-    .locator('a:visible, button:visible')
-    .last();
+  const last = deliveriesOf(page).locator('a:visible, button:visible').last();
   const reachable = await last.evaluate(node => {
     for (let parent = node.parentElement; parent; parent = parent.parentElement) {
       if (['auto', 'scroll'].includes(getComputedStyle(parent).overflowY))
@@ -61,7 +61,7 @@ async function assertEndAction(page: Page) {
 }
 
 async function resetScroll(page: Page) {
-  await page.getByTestId('failed-deliveries-page').evaluate(node => {
+  await deliveriesOf(page).evaluate(node => {
     for (let parent = node.parentElement; parent; parent = parent.parentElement) {
       if (['auto', 'scroll'].includes(getComputedStyle(parent).overflowY)) parent.scrollTop = 0;
     }
@@ -139,7 +139,8 @@ async function assertPictureState(
     await expect(panel.getByRole('button', { name: copy.retry })).toBeVisible();
   if (state === 'many') await expect(panel.getByText(copy.renewalNotices.overflow)).toBeVisible();
   if (state === 'several') {
-    await expect(panel.getByText(longName)).toBeVisible();
+    // The profile link repeats the name for screen readers.
+    await expect(panel.locator('summary').getByText(longName)).toBeVisible();
     const row = panel.getByTestId('renewal-notice-row').filter({ hasText: withoutAccount });
     await expect(row.getByText(copy.renewalNotices.noAccount)).toBeVisible();
     await expect(row.locator('a')).toHaveCount(0);
@@ -171,10 +172,14 @@ async function photograph(
     if (layout.minRowHeight !== null) expect(layout.minRowHeight).toBeGreaterThanOrEqual(44);
     if (layout.rows > 0) await openFirstOfEachKind(panel);
     await expect(page.locator('body')).not.toContainText(/MISSING_MESSAGE/);
-    await expect(page.getByTestId('failed-deliveries-page')).not.toContainText(rawMessageKey);
+    // innerText keeps neighbouring sentences on lines of their own; textContent would glue them.
+    expect(await deliveriesOf(page).innerText()).not.toMatch(rawMessageKey);
     expect(diagnostics).toEqual([]);
     await assertEndAction(page);
     await resetScroll(page);
+    // The fixed phone bar belongs at the foot of the picture, not across the rows.
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width, height });
     const key = `${state}-${locale}-${width}`;
     await page.screenshot({
       path: join(directory, `${key}.png`),
