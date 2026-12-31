@@ -28,7 +28,9 @@ export function visitPayload(payload = 'metadata', action = false) {
   } as unknown as Request;
   const text = vi.fn(async () => {
     // Complete the body after headers and the visit callback.
-    for (let tick = 0; tick < 3; tick++) await Promise.resolve();
+    await Promise.resolve()
+      .then(() => undefined)
+      .then(() => undefined);
     if (navigated) throw new Error('Response body is not available after navigation');
     return payload;
   });
