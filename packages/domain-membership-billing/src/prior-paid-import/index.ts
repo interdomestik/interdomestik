@@ -4,8 +4,8 @@ import { skopjeDate } from '../port/calendar';
 import {
   CSV_WIDTH,
   MAX_DATA_RECORDS,
+  matchesPriorPaidHeader,
   physicalRecords,
-  PRIOR_PAID_CSV_HEADER,
   readCsvRecord,
 } from './csv';
 import {
@@ -123,13 +123,7 @@ export function parsePriorPaidImportCsv(
   const today = skopjeDate(new Date(asOfEpochMs));
   const records = physicalRecords(bytes);
   const headerRecord = records.next().value;
-  if (headerRecord?.kind !== 'record') {
-    return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line: 1 } };
-  }
-  const header = headerRecord.text.startsWith('\uFEFF')
-    ? headerRecord.text.slice(1)
-    : headerRecord.text;
-  if (header !== PRIOR_PAID_CSV_HEADER) {
+  if (headerRecord?.kind !== 'record' || !matchesPriorPaidHeader(headerRecord.text)) {
     return { kind: 'file-refused', refusal: { code: 'FILE_INVALID', line: 1 } };
   }
   return parseDataRecords(records, today);

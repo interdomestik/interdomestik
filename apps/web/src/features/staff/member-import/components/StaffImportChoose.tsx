@@ -1,5 +1,9 @@
 'use client';
 
+import {
+  PRIOR_PAID_CSV_HEADER,
+  PRIOR_PAID_PREVIEW_VERSION,
+} from '@interdomestik/domain-membership-billing/member-import/prior-paid-format';
 import { Button, Label } from '@interdomestik/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useLayoutEffect, useRef, type Dispatch } from 'react';
@@ -35,7 +39,7 @@ export function ChooseCard({
   asking: boolean;
 }>) {
   const t = useTranslations('sponsors.memberImportStaff');
-  const fields = useTranslations('sponsors.memberImportTemplate.fields');
+  const template = useTranslations('sponsors.memberImportTemplate');
   const text = useStaffImportText();
   const entityId = useId();
   const orderId = useId();
@@ -171,7 +175,19 @@ export function ChooseCard({
         />
         {draft.file && check}
         <MemberImportDetails title={t('templateFields')} testId="staff-import-template">
-          <p className="text-muted-foreground">{FIELDS.map(field => fields(field)).join(' · ')}</p>
+          <p className="font-medium">{template('title', { version: 1 })}</p>
+          <p className="text-muted-foreground">
+            {FIELDS.map(field => template(`fields.${field}`)).join(' · ')}
+          </p>
+          <p className="mt-3 font-medium">
+            {template('title', { version: PRIOR_PAID_PREVIEW_VERSION })}
+          </p>
+          <p
+            className="text-muted-foreground [overflow-wrap:anywhere]"
+            data-testid="staff-import-nine-header"
+          >
+            {PRIOR_PAID_CSV_HEADER.split(',').join(' · ')}
+          </p>
           {!draft.file && <div className="mt-3">{check}</div>}
         </MemberImportDetails>
       </form>

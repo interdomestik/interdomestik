@@ -11,7 +11,6 @@ import { grant } from '../../../../../packages/database/test/wp18-import.fixture
 import { atClock } from '../../../../../packages/domain-membership-billing/src/member-import/__tests__/synthetic.test-support';
 import {
   ACTION_RLS_POOLS,
-  form,
   history,
   ok,
   outcome,
@@ -22,6 +21,7 @@ import {
   withWorld,
   type World,
 } from './__tests__/wp18-action-world.fixture';
+import { denials, lastSeat, nineColumnDenials } from './__tests__/wp18-action-denials.test-support';
 import { attestRestrictedLogin, rejectList } from './__tests__/wp18-action-proof.fixture';
 import { effects, ROWS, verifyInventory } from './__tests__/wp18-action.fixture';
 
@@ -42,62 +42,6 @@ async function closedWriters({ db, ks }: World) {
   });
   await expect(added).rejects.toBe(undo);
   await verifyInventory(db, ks);
-}
-
-async function denials(world: World) {
-  const { db, ks, mk } = world;
-  const selection = { rows: [ROWS.direct[0]] };
-  // Sign everyone in first: a session row is not an import effect.
-  for (const actor of ['staff', 'direct', 'idle', 'agent', 'decider'] as const)
-    await world.as(actor, () => Promise.resolve());
-  await world.as('staff', () => Promise.resolve(), mk);
-  const before = await effects(db);
-  expect(await preview(world, null, selection)).toMatchObject({ code: 'UNAUTHORIZED' });
-  for (const actor of ['agent', 'decider'] as const)
-    expect(await preview(world, actor, selection), actor).toMatchObject({ code: 'FORBIDDEN' });
-  expect(await preview(world, 'idle', selection)).toMatchObject({ code: 'NOT_FOUND' });
-  expect(await preview(world, 'staff', { ...selection, entity: 'unknown' })).toMatchObject({
-    code: 'NOT_FOUND',
-  });
-  expect(
-    await preview(world, 'staff', { ...selection, entity: mk.fixture.entities[0].id })
-  ).toMatchObject({ code: 'NOT_FOUND' });
-  // A real session of the other tenant cannot name this tenant's entity.
-  expect(
-    await world.as(
-      'staff',
-      actions => actions.previewAssignedImport(undefined, form(world, selection, { mode: 'new' })),
-      mk
-    )
-  ).toMatchObject({ code: 'NOT_FOUND' });
-  expect(
-    await world.as('staff', actions =>
-      actions.previewAssignedImport(
-        undefined,
-        form(world, selection, { mode: 'new', tenantId: 'tenant_mk' })
-      )
-    )
-  ).toMatchObject({ code: 'VALIDATION_ERROR' });
-  // One target outside the actor's assignments blocks every group of the upload.
-  expect(await preview(world, 'direct', { rows: [ROWS.direct[0], ROWS.broker[0]] })).toMatchObject({
-    code: 'NOT_FOUND',
-  });
-  expect(await preview(world, 'direct', selection)).toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
-
-  await db`update "user" set role='agent' where id=${ks.actorId('peer')}`;
-  expect(await preview(world, 'peer', selection)).toMatchObject({ code: 'FORBIDDEN' });
-  await db`update "user" set role='staff' where id=${ks.actorId('peer')}`;
-  await db`delete from session where "userId"=${ks.actorId('peer')}`;
-  expect(await preview(world, 'peer', selection)).toMatchObject({ code: 'UNAUTHORIZED' });
-  await world.forget('peer');
-  await db`update tenants set is_active=false where id='tenant_ks'`;
-  expect(await preview(world, 'staff', selection)).toMatchObject({ code: 'NOT_FOUND' });
-  await db`update tenants set is_active=true where id='tenant_ks'`;
-  expect(await effects(db)).toEqual({
-    ...before,
-    sessions: expect.any(Number),
-    sessionVersions: expect.any(Number),
-  });
 }
 
 async function recovery(world: World) {
@@ -246,20 +190,6 @@ async function ownership(world: World, { prepared, recorded }: Recovered) {
   expect(ok(await submit(world, 'staff', next))).toMatchObject({ status: 'recorded' });
 }
 
-/** Two independent sessions compete for the last seat of the contract year. */
-async function lastSeat(world: World) {
-  const contenders = [
-    ['staff', await prepare(world, 'staff', { rows: [ROWS.company[1]] })],
-    ['peer', await prepare(world, 'peer', { rows: [ROWS.company[2]] })],
-  ] as const;
-  const before = await effects(world.db);
-  const answers = await Promise.all(contenders.map(([actor, item]) => submit(world, actor, item)));
-  const outcomes = answers.map(answer => (answer.success ? 'recorded' : answer.code));
-  expect(new Set(outcomes)).toEqual(new Set(['recorded', 'IMPORT_CONFLICT']));
-  const after = await effects(world.db);
-  expect([after.lists - before.lists, after.seats - before.seats]).toEqual([1, 1]);
-}
-
 afterEach(() => vi.unstubAllEnvs());
 
 describe.skipIf(!required)('staff import actions under the restricted login', () => {
@@ -270,6 +200,7 @@ describe.skipIf(!required)('staff import actions under the restricted login', ()
         await attestRestrictedLogin(world);
         await closedWriters(world);
         await denials(world);
+        await nineColumnDenials(world);
         const recovered = await recovery(world);
         await predecessors(world, recovered);
         await ownership(world, recovered);

@@ -5,12 +5,14 @@ import {
   membershipImportReceipts as events,
 } from '@interdomestik/database/schema';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { skopjeDate } from '../port/calendar';
 import { assignment, liveYear, lockOperation, principal } from './access.server';
 import { comparePopulation, prepareGroups, submissionMac, type Group } from './evidence.server';
 import { completePopulation } from './fixture-population.server';
 import { scopeOf, type ImportFixture } from './fixture.server';
+import { recordedContent } from './portal-content.server';
+import { previewPriorPaidFormat } from './prior-paid-preview';
 import { previewMemberImportDiagnostics } from './preview-diagnostics';
 import {
   selects,
@@ -27,6 +29,8 @@ import {
   type Scope,
 } from './protocol.server';
 import { mapInOrder, outcome, receipts, type Outcome } from './receipts.server';
+
+export { uploadRecorded } from './portal-content.server';
 
 export const SUPPORTED = ['prior_paid_individual', 'prior_paid_company'];
 
@@ -134,35 +138,6 @@ export function readRecorded(
 }
 
 /**
- * Recorded content: a list with the digest of any group of the sheet, visible under the actor's
- * current assignments. Any one of them blocks the write. It does not say by whom.
- */
-async function recordedContent(tx: TenantTransaction, s: Scope, digests: readonly string[]) {
-  const [found] = await tx
-    .select({ key: lists.uploadKey })
-    .from(lists)
-    .where(
-      withTenant(
-        s.tenant,
-        lists.tenantId,
-        and(eq(lists.legalEntityId, s.entity), inArray(lists.digest, [...digests]))
-      )
-    )
-    .limit(1);
-  return found ?? null;
-}
-
-/** True when content with one of these digests is recorded, else null. */
-export function uploadRecorded(s: Scope, digests: readonly string[]) {
-  return withPrincipalTenantContext(s.authority, async tx => {
-    await principal(tx, s);
-    const found = await recordedContent(tx, s, digests);
-    await principal(tx, s);
-    return found ? true : null;
-  });
-}
-
-/**
  * An earlier upload of the same content. `lists` are the actor's own visible receipts under another
  * key, else null: a peer's upload, this key's own and one with a hidden receipt all read alike.
  */
@@ -198,7 +173,7 @@ async function earlierUpload(
 export function evaluateUpload(
   s: Scope & { portal: PortalCheck },
   fixture: ImportFixture,
-  q: { bytes: Uint8Array; key: string; file: string }
+  q: { bytes: Uint8Array; key: string; file: string; mode?: 'new' }
 ) {
   return withPrincipalTenantContext(s.authority, async tx => {
     const { at } = await principal(tx, s);
@@ -206,8 +181,9 @@ export function evaluateUpload(
       s.portal.population?.assignments.some(item => item.entity === s.entity),
       'forbidden'
     );
-    const format = previewMemberImportDiagnostics(q.bytes, skopjeDate(at));
-    if (!format.ok) return { status: 'format', preview: format } as const;
+    const nine = q.mode === 'new' ? previewPriorPaidFormat(q.bytes, at) : null;
+    const format = nine ?? previewMemberImportDiagnostics(q.bytes, skopjeDate(at));
+    if (nine || !format.ok) return { status: 'format', preview: format } as const;
     const groups = await prepareGroups(s, q.bytes, at);
     await mapInOrder(groups, group => assignment(tx, s, group.target));
     completePopulation(fixture, s.mac, s.portal.population);
