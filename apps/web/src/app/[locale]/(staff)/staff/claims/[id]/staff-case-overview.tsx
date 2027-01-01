@@ -208,6 +208,7 @@ export function StaffCaseOverview({
     }
     return statusLabel;
   };
+  const noDeadline = attention === null ? null : undefined;
   const turnDeadline = deadline
     ? {
         dueAt: deadline.dueAt,
@@ -218,9 +219,7 @@ export function StaffCaseOverview({
             : 'staff_queue.picture.office_deadline'
         ),
       }
-    : attention === null
-      ? null
-      : undefined;
+    : noDeadline;
   function renderNextAction() {
     return (
       <OfficeNextAction
