@@ -5,7 +5,7 @@ import {
   revokeAgentClientReadScope,
 } from '@interdomestik/domain-membership-billing';
 import { lastCoveredDay } from '@interdomestik/domain-membership-billing/membership-calendar';
-import { lockLeadCashSaleInTx } from '@interdomestik/domain-membership-billing/payment-port/compose';
+import { lockLeadCashSaleInTx } from '@interdomestik/domain-membership-billing/payment-port-compose';
 import {
   leadPaymentAttempts,
   memberLeads,

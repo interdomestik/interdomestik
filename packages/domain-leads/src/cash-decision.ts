@@ -13,7 +13,7 @@ import {
   enqueuePaymentNotice,
   type PaymentCopy,
 } from '@interdomestik/domain-communications/payment-notice';
-import { lockLeadCashSaleInTx } from '@interdomestik/domain-membership-billing/payment-port/compose';
+import { lockLeadCashSaleInTx } from '@interdomestik/domain-membership-billing/payment-port-compose';
 import { and, eq, exists, inArray, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import {

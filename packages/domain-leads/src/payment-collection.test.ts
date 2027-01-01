@@ -13,9 +13,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: mocks.withTenantContext,
 }));
-vi.mock('@interdomestik/domain-membership-billing/payment-port/compose', async original => ({
+vi.mock('@interdomestik/domain-membership-billing/payment-port-compose', async original => ({
   ...(await original<
-    typeof import('@interdomestik/domain-membership-billing/payment-port/compose')
+    typeof import('@interdomestik/domain-membership-billing/payment-port-compose')
   >()),
   recordOnlySaleInTx: mocks.recordOnlySaleInTx,
 }));

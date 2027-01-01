@@ -67,7 +67,7 @@ vi.mock('@interdomestik/database', () => ({
 
 vi.mock('@interdomestik/database/schema', () => tableRefs);
 
-vi.mock('@interdomestik/domain-membership-billing/payment-port/compose', () => ({
+vi.mock('@interdomestik/domain-membership-billing/payment-port-compose', () => ({
   lockLeadCashSaleInTx: mocks.lockLeadCashSaleInTx,
 }));
 

@@ -11,7 +11,7 @@ import { recordSaleInputSchema } from '@interdomestik/domain-membership-billing/
 import {
   leadCash,
   recordOnlySaleInTx,
-} from '@interdomestik/domain-membership-billing/payment-port/compose';
+} from '@interdomestik/domain-membership-billing/payment-port-compose';
 import { UnauthorizedError } from '@interdomestik/shared-auth/errors';
 import { and, eq, notInArray } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
