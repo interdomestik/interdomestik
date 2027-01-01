@@ -8,7 +8,7 @@ interface VerificationStatsProps {
   requests: readonly Pick<CashVerificationRequestDTO, 'amount' | 'currency'>[];
 }
 
-export function VerificationStats({ requests }: VerificationStatsProps) {
+export function VerificationStats({ requests }: Readonly<VerificationStatsProps>) {
   const t = useTranslations('admin.leads');
   const locale = useLocale();
   // Amounts of two currencies are never added together.

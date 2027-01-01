@@ -37,13 +37,13 @@ const macedonian = {
 const kosovan = { ...macedonian, governingLaw: 'XK' };
 
 const tx = {
-  query: { memberLeads: { findFirst: async () => ({ status: 'new' }) } },
+  query: { memberLeads: { findFirst: () => Promise.resolve({ status: 'new' }) } },
   select: () => ({ from: () => ({ where: mocks.existing }) }),
   update: mocks.update,
   insert: (table: unknown) => ({
     values: (row: { id: string }) => {
       if (table === leadPaymentAttempts) mocks.insertValues(row);
-      return { returning: async () => (table === auditLog ? [{ id: row.id }] : []) };
+      return { returning: () => Promise.resolve(table === auditLog ? [{ id: row.id }] : []) };
     },
   }),
 };
@@ -52,7 +52,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.existing.mockResolvedValue([]);
   mocks.update.mockReturnValue({
-    set: () => ({ where: () => ({ returning: async () => [{ id: 'lead-1' }] }) }),
+    set: () => ({ where: () => ({ returning: () => Promise.resolve([{ id: 'lead-1' }]) }) }),
   });
   mocks.withTenantContext.mockImplementation(
     async (_authority: unknown, work: (handle: typeof tx) => Promise<unknown>) => work(tx)
