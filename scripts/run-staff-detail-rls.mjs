@@ -50,6 +50,7 @@ async function run() {
       'src/actions/leads/cash-needs-info.rls.integration.test.ts',
       'src/actions/leads/cash-needs-info-rollback.rls.integration.test.ts',
       'src/test/pilot-roles/pilot-role-matrix.rls.test.ts',
+      'src/test/pilot-roles/pilot-role-matrix-mk.rls.test.ts',
     ],
     webRoot,
     {
