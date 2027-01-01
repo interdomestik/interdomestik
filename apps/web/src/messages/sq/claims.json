@@ -330,7 +330,7 @@
       "phase": {
         "step": "Faza {step} nga {total}",
         "label": "Faza e rastit",
-        "sent": "Dërguar",
+        "sent": "Dorëzuar",
         "check": "Kontroll",
         "assessment": "Vlerësim",
         "talks": "Bisedime",

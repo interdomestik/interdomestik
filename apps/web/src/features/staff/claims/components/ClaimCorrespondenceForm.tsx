@@ -28,6 +28,7 @@ import {
   type SelectedDocument,
 } from './ClaimCorrespondenceOutboundFields';
 
+import { validAuthorities } from './outbound-authority-options';
 import { ClaimReceivedDocumentPicker } from './ClaimReceivedDocumentPicker';
 import { ClaimRecipientProofFields } from './ClaimRecipientProofFields';
 import { useRecipientProofSelection } from './ClaimRecipientProofPanel';
@@ -53,6 +54,11 @@ export function ClaimCorrespondenceForm({
   const t = useTranslations('staff-correspondence');
   const title = useId();
   const locale = useLocale();
+  const basesHint = useId();
+  const activeAuthorities = validAuthorities(authorities, Date.now());
+  const needsBases =
+    !activeAuthorities.some(entry => entry.kind === 'recovery_agreement') ||
+    !activeAuthorities.some(entry => entry.kind === 'power_of_attorney');
   const [direction, setDirection] = useState('inbound');
   const [selectedDocuments, setSelectedDocuments] = useState<SelectedDocument[]>([]);
   const [receivedDocuments, setReceivedDocuments] = useState<RegisterDocument[]>([]);
@@ -153,18 +159,26 @@ export function ClaimCorrespondenceForm({
           disabled={mutation.pending || Boolean(mutation.retry)}
           className="grid min-w-0 gap-3 sm:grid-cols-2"
         >
-          <RegisterSelect
-            label={t('entry.directionLabel')}
-            name="direction"
-            value={direction}
-            onChange={event => {
-              setDirection(event.currentTarget.value);
-              setSelectedDocuments([]);
-            }}
-          >
-            <option value="inbound">{t('direction.inbound')}</option>
-            <option value="outbound">{t('direction.outbound')}</option>
-          </RegisterSelect>
+          <div className="grid min-w-0 content-start gap-1">
+            <RegisterSelect
+              label={t('entry.directionLabel')}
+              name="direction"
+              aria-describedby={needsBases ? basesHint : undefined}
+              value={direction}
+              onChange={event => {
+                setDirection(event.currentTarget.value);
+                setSelectedDocuments([]);
+              }}
+            >
+              <option value="inbound">{t('direction.inbound')}</option>
+              <option value="outbound">{t('direction.outbound')}</option>
+            </RegisterSelect>
+            {needsBases && (
+              <p id={basesHint} className="text-sm">
+                {t('entry.basesRequired')}
+              </p>
+            )}
+          </div>
           <RegisterInput
             label={t('entry.occurredUtc')}
             name="occurredAt"
@@ -224,7 +238,7 @@ export function ClaimCorrespondenceForm({
           )}
           {direction === 'outbound' && (
             <ClaimCorrespondenceOutboundFields
-              authorities={authorities}
+              activeAuthorities={activeAuthorities}
               documents={documents}
               maxSharedDocuments={maxSharedDocuments}
               selectedDocuments={selectedDocuments}

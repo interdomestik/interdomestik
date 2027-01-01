@@ -348,7 +348,7 @@
         "documents": "Dokumente",
         "no_documents": "Keine Dokumente hochgeladen",
         "unknown_date": "Unbekanntes Datum",
-        "branch_manager_readonly_notice": "Filialleitungen können hier den Fallstatus und den Kontext des Mitglieds prüfen, aber Zuweisung, Nachrichten und Fallaktionen bleiben in der Pilotphase Mitarbeitenden vorbehalten.",
+        "branch_manager_readonly_notice": "Filialleitungen haben nur Lesezugriff. Während der Pilotphase können nur Büromitarbeitende Fälle zuweisen, Nachrichten senden und Fälle bearbeiten.",
         "staff_claim": {
           "section_title": "Fall",
           "status": "Status",
@@ -375,6 +375,7 @@
         },
         "verification_guidance": "Der Fallstatus ist Verifizierung. Konkrete Pflichten erscheinen nur in den zu diesem Fall erfassten Informationsanfragen.",
         "workspace": {
+          "view_overdue_cases": "Überfällige Fälle ansehen",
           "back": "Zurück zur Fallliste",
           "nav_label": "Abschnitte des Falls",
           "dossier_label": "Fallakte",

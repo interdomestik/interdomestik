@@ -198,6 +198,14 @@ it('records delivery and a correction while keeping the older evidence readable'
   expect(corrected.getByText('01/02/2026 13:30 (12:30 UTC)')).toBeVisible();
   expect(corrected.getByText(observed.attestation)).toBeVisible();
   expect(screen.getAllByText(proof.corrected, { exact: true })).toHaveLength(1);
+  expect(corrected.getByText(proof.corrected).parentElement).toContainElement(
+    corrected.getByText(proof.delivered)
+  );
+  expect(
+    corrected
+      .getByText('Desk slipped the date.')
+      .compareDocumentPosition(corrected.getByText(observed.attestation))
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(corrected.queryByRole('link')).not.toBeInTheDocument();
   expect(screen.getByTestId('recipient-proof-state')).toHaveAttribute('data-state', 'sent');
   expect(mocks.correct).toHaveBeenCalledExactlyOnceWith(

@@ -330,7 +330,7 @@
       "phase": {
         "step": "Phase {step} of {total}",
         "label": "Case phase",
-        "sent": "Sent",
+        "sent": "Submitted",
         "check": "Check",
         "assessment": "Assessment",
         "talks": "Talks",

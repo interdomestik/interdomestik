@@ -1,5 +1,5 @@
 import { StaffClaimSectionScope } from '@/features/staff/claims/components/staff-claim-section-scope';
-import { staffCaseContext, staffCaseLinks } from './staff-case-context';
+import { staffCaseBranchHome, staffCaseContext, staffCaseLinks } from './staff-case-context';
 import { staffCaseRequestRows } from './staff-case-requests';
 import { StaffCaseOverview } from './staff-case-overview';
 import { deniesClaimMessageContent } from '@/lib/branch-manager-message-boundary';
@@ -183,6 +183,7 @@ export default async function StaffClaimDetailsPage({
     >
       <StaffClaimWorkspaceHeader
         back={{ locale, claimId: id, role: session.user.role }}
+        branchHome={await staffCaseBranchHome(locale, session.user)}
         backLabel={tClaims('details.workspace.back')}
         dossier={buildDossier(detail.claim, locale, isStaff, null, tClaims)}
         caseTitle={detail.claim.title?.trim()}

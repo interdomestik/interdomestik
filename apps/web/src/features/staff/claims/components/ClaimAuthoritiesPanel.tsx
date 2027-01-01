@@ -85,18 +85,20 @@ function RecordAuthorityForm({
             {t('authorities.record')}
           </h3>
           <fieldset disabled={mutation.pending} className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <RegisterSelect
-              label={t('authorities.kind')}
-              name="kind"
-              value={kind}
-              onChange={event => setSelected(event.currentTarget.value)}
-            >
-              {availableKinds.map(value => (
-                <option key={value} value={value}>
-                  {t(`authorities.kinds.${value}`)}
-                </option>
-              ))}
-            </RegisterSelect>
+            <div className="grid min-w-0 content-start gap-1 sm:col-span-2">
+              <RegisterSelect
+                label={t('authorities.kind')}
+                name="kind"
+                value={kind}
+                onChange={event => setSelected(event.currentTarget.value)}
+              >
+                {availableKinds.map(value => (
+                  <option key={value} value={value}>
+                    {t(`authorities.kinds.${value}`)}
+                  </option>
+                ))}
+              </RegisterSelect>
+            </div>
             <RegisterSelect
               label={t('authorities.instrument')}
               name="evidenceDocumentId"
