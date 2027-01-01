@@ -72,10 +72,30 @@ const WP11_AUTH_DELIVERY = successor(WP10_CLOSED_PILOT_MEMBER_FENCE, {
   ],
 });
 
+const sponsorBinding = WP11_AUTH_DELIVERY.files.find(
+  ({ file }) => file === 'apps/web/src/lib/auth/mail-delivery-binding.ts'
+);
+const WP11_SPONSOR_CALLBACK = successor(WP11_AUTH_DELIVERY, {
+  id: 'wp11-sponsor-callback-preparation-2026-12',
+  reason: 'Bound the private sponsor callback while its invite entry has no production caller.',
+  rebind: {
+    [sponsorBinding.file]: {
+      sha256: 'fd23bfda7ff6fa5c63a22feb1d226233728110b94e68bbe2578ff54d7a160db3',
+      units: [
+        ...sponsorBinding.units,
+        'sponsorActivation',
+        'withSponsorActivationScope',
+        'readSponsorActivationScope',
+      ],
+    },
+  },
+});
+
 export const MEMBER_FENCE_ADMISSIONS = [
   SI_PR2_MEMBER_FENCE,
   WP10_CLOSED_PILOT_MEMBER_FENCE,
   WP11_AUTH_DELIVERY,
+  WP11_SPONSOR_CALLBACK,
   WP11_NEUTRAL_OTP_DELIVERY,
 ];
 

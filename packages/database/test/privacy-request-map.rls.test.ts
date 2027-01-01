@@ -7,16 +7,17 @@ import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type postgres from 'postgres';
 
+import { privacyMapRows } from '../src/seed-first-build/privacy-baseline-rows';
 import { runSequentially } from './in-order';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { register } from './privacy-register.fixture';
 import { provePrivacyReadRelease } from './pg/privacy-read-release.proof';
 import {
+  assertMapRefusal,
+  changed,
   openAndReview,
-  openText,
-  requestOf,
-  review,
+  withoutText,
   withPrivacyBench,
   type Bench,
 } from './privacy-request.fixture';
@@ -24,6 +25,7 @@ import { quoteIdentifier } from './rls-test-connection';
 
 const migrations = fileURLToPath(new URL('../drizzle/', import.meta.url));
 const own = [
+  'privacy_confirmations',
   'privacy_map',
   'privacy_map_links',
   'privacy_request_cases',
@@ -99,7 +101,9 @@ async function keysAndStepsHold(admin: postgres.Sql) {
   const settings = await admin`
     select p.proname, setting from pg_proc p cross join lateral unnest(p.proconfig) setting
     where p.pronamespace = 'public'::regnamespace and left(p.proname, 8) = 'privacy_'
-      and split_part(setting, '=', 1) not in ('search_path', 'row_security', 'lock_timeout')`;
+      and split_part(setting, '=', 1) not in ('search_path', 'row_security', 'lock_timeout')
+      and not (p.oid in ('public.privacy_approve(text,text,text,text[])'::regprocedure,
+        'public.privacy_export(text)'::regprocedure) and lower(setting) = 'timezone=utc')`;
   assert.deepEqual([...settings], [], 'the release login may not put its own setting in a header');
   const kinds = await admin<{ type: string }[]>`
     select e.enumlabel as type from pg_enum e where e.enumtypid = 'document_entity_type'::regtype
@@ -109,7 +113,7 @@ async function keysAndStepsHold(admin: postgres.Sql) {
 }
 
 async function anUnknownPartStopsTheRun(t: TestContext, bench: Bench) {
-  const { admin, operator } = bench;
+  const { admin } = bench;
   const { number } = await openAndReview(bench);
   const cases: [string, string, string, string[]][] = [
     [
@@ -154,28 +158,43 @@ async function anUnknownPartStopsTheRun(t: TestContext, bench: Bench) {
       'claim_inbound_object_verifications',
       ['text column'],
     ],
+    [
+      "delete from privacy_map where table_name = 'notification_delivery_outcomes'",
+      `insert into privacy_map (table_name, holds, action, readable, no_key, step, key_columns, entity_names, text_columns)
+        values ('notification_delivery_outcomes', 'none', 'keep', false, false, 0, '{}', '{}', '{tenant_id,kind,channel,state,cause_code}')`,
+      'notification_delivery_outcomes',
+      ['table'],
+    ],
   ];
   await runSequentially(cases, async ([change, back, table, gaps]) => {
-    await t.test(change, async () => {
-      await admin.unsafe(change);
-      try {
-        await assert.rejects(operator.unsafe(openText(requestOf())), { message: 'MAP_INCOMPLETE' });
-        await assert.rejects(review(operator, number), { message: 'MAP_INCOMPLETE' });
-        assert.deepEqual(
-          [...(await admin`select * from privacy_map_gaps() order by 1, 2`)],
-          gaps.map(gap => ({ table_name: table, gap }))
-        );
-      } finally {
-        await admin.unsafe(back);
-      }
-    });
+    await t.test(change, () =>
+      changed(admin, change, back, () => assertMapRefusal(bench, number, table, gaps))
+    );
   });
+  await t.test('0132: removing the upload stamp FK classification stops the command', () =>
+    withoutText(
+      admin,
+      'public.privacy_map_gaps()',
+      "('claim_document_upload_times', '{tenant_id,document_id}', 'claim_documents', '{tenant_id,id}'),",
+      '',
+      () => assertMapRefusal(bench, number, 'claim_document_upload_times', ['unread foreign key'])
+    )
+  );
   assert.deepEqual([...(await admin`select * from privacy_map_gaps()`)], []);
 }
 
 test('the map knows each table, text column and member key', async t => {
   await withPrivacyBench(t, 'privacy_map', async bench => {
     await t.test('the map says what the register says', () => sameAsTheRegister(bench.admin));
+    await t.test('0134: the installed text inventory matches the first-build seed', async () => {
+      const tables = ['privacy_confirmations', 'privacy_requests'];
+      const installed = await bench.admin`
+        select * from public.privacy_map where table_name in ${bench.admin(tables)} order by table_name`;
+      assert.deepEqual(
+        [...installed],
+        privacyMapRows.filter(row => tables.includes(String(row.table_name)))
+      );
+    });
     await t.test('keys are unique and parents come first', () => keysAndStepsHold(bench.admin));
     await t.test('30: an unknown table, column or key stops the run', child =>
       anUnknownPartStopsTheRun(child, bench)

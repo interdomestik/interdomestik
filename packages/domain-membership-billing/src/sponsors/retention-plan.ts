@@ -1,8 +1,5 @@
-import type {
-  sponsorMailOutbox,
-  sponsorRosterEntries,
-  sponsorTerms,
-} from '@interdomestik/database';
+import type { sponsorRosterEntries, sponsorTerms } from '@interdomestik/database';
+import type { MailRow } from './mail-state';
 
 import { addMonths } from '../port/calendar';
 import { type AttemptOutcome, providerSettlement } from '../sponsor-coverage/handover-evidence';
@@ -36,10 +33,7 @@ type Entry = Pick<
   | 'optoutTokenHash'
   | 'revokedAt'
 >;
-type Mail = Pick<
-  typeof sponsorMailOutbox.$inferSelect,
-  'id' | 'rosterEntryId' | 'state' | 'terminalAt'
->;
+type Mail = Pick<MailRow, 'id' | 'rosterEntryId' | 'state' | 'terminalAt'>;
 
 export type RetentionRows = {
   term: Term;

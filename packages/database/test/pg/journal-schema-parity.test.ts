@@ -24,11 +24,15 @@ import {
   declaredModel,
   describeDifferences,
   missingDeclaredIndexes,
-  type ParityProblem,
   type Registry,
   tenantDefaults,
 } from '../journal-schema-parity.support';
 import { migrateJournal, scratchServerMissing, withScratchDatabase } from './scratch-database';
+import {
+  type ParityMutation,
+  reportSponsorChecks,
+  sponsorCheckMutations,
+} from './wp11-sponsor-check-parity';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const drizzleDir = path.resolve(here, '../../drizzle');
@@ -48,7 +52,8 @@ const addCountry = (pattern: string, suffix = '') =>
 
 // Each mutation runs in a rolled-back transaction and must be reported by its key.
 const TENANT_BRANCH_FK = 'crm_routing_rules_tenant_branch_fk';
-const MUTATIONS: readonly { name: string; sql: string[]; expect: [string, ParityProblem][] }[] = [
+const MUTATIONS: readonly ParityMutation[] = [
+  ...sponsorCheckMutations,
   {
     name: 'a declared policy expression',
     sql: [
@@ -227,6 +232,7 @@ test('a database built from the journal equals the declared schema plus the regi
     const built = await readBuiltFacts(client);
     const { rendered, unbuildable } = await readDeclaredRendering(client, twinStatements(snapshot));
     const declared = declaredModel(structuralFacts(snapshot), rendered);
+    reportSponsorChecks(t, declared, built, registry);
     const compare = (facts: ReadonlyMap<string, string>) =>
       compareWithExpectedModel(declared, registry, facts, { unbuildable });
 
