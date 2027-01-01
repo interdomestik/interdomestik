@@ -1,11 +1,21 @@
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import type { SQL } from 'drizzle-orm';
+import { QueryPromise, type SQL } from 'drizzle-orm';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { PreparedMail, SponsorMailDeps } from './mail-sender';
 
 type Row = Record<string, unknown>;
+class MailQuery extends QueryPromise<unknown[]> {
+  constructor(private readonly read: () => unknown[] | Promise<unknown[]>) {
+    super();
+  }
+
+  execute() {
+    return Promise.resolve().then(this.read);
+  }
+}
+
 const fake = vi.hoisted(() => ({
   rows: [] as unknown[][],
   answerSelect: undefined as
@@ -32,7 +42,7 @@ vi.mock('@interdomestik/database/tenant-authority', async importOriginal => {
 vi.mock('@interdomestik/database/tenant-authority-context', () => {
   const chain = (read: (params: unknown[]) => unknown[] | Promise<unknown[]>) => {
     let condition: unknown;
-    const query = {
+    const query = Object.assign(new MailQuery(() => read(sqlValue(condition).params)), {
       from: () => query,
       innerJoin: () => query,
       leftJoin: () => query,
@@ -48,11 +58,7 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => {
         return query;
       },
       returning: () => query,
-      then: (resolve: (rows: unknown[]) => void, reject: (error: unknown) => void) =>
-        Promise.resolve()
-          .then(() => read(sqlValue(condition).params))
-          .then(resolve, reject),
-    };
+    });
     return query;
   };
   return {
@@ -148,50 +154,58 @@ export function mail(overrides: Partial<PreparedMail> = {}): PreparedMail {
   };
 }
 
-export function seedMail(
-  options: {
-    row?: Row;
-    entry?: Row | null;
-    account?: Row | null;
-    locale?: string;
-    coverage?: Row[];
-    intent?: Row | null;
-    localeError?: () => never;
-    second?: boolean;
-  } = {}
-) {
+type MailSeed = {
+  row?: Row;
+  claimedLease?: typeof lease;
+  entry?: Row | null;
+  account?: Row | null;
+  locale?: string;
+  coverage?: Row[];
+  intent?: Row | null;
+  localeError?: () => never;
+  second?: boolean;
+};
+
+function seededEntry(entry: MailSeed['entry']) {
+  if (entry === null) return [];
+  return [
+    {
+      entry: { id: 'e1', userId: 'u1', ...entry },
+      effectiveEnd: '2028-01-01T00:00:00.000Z',
+      termEnd: '2028-01-01T00:00:00.000Z',
+      firstName: 'Ana',
+      companyName: 'Company',
+      entityName: 'Controller',
+      ...(entry?.target as Row | undefined),
+    },
+  ];
+}
+
+function seededRecipientRows(columns: Row | undefined, options: MailSeed) {
+  if (columns?.effectiveEnd) return seededEntry(options.entry);
+  if (columns?.email)
+    return options.account === null ? [] : [options.account ?? { email: 'current@example.test' }];
+  if (columns?.subscription) return options.coverage ?? [];
+  if (columns?.locale) {
+    if (options.localeError) return options.localeError();
+    return options.locale ? [{ locale: options.locale }] : [];
+  }
+}
+
+export function seedMail(options: MailSeed = {}) {
+  const claimedLease = options.claimedLease ?? lease;
   const row = {
-    id: lease.id,
+    id: claimedLease.id,
     kind: 'opt_out_confirmation',
     rosterEntryId: 'e1',
     attempts: 1,
     ...options.row,
   };
-  const { second, locale, localeError } = options;
-  const ids = second ? [lease, { ...lease, id: 'm2' }] : [lease];
+  const ids = options.second ? [claimedLease, { ...claimedLease, id: 'm2' }] : [claimedLease];
   fake.answerWrite = values => (values.state === 'claimed' ? ids : defaultWrite(values));
   fake.answerSelect = (columns, params) => {
-    if (columns?.effectiveEnd)
-      return options.entry === null
-        ? []
-        : [
-            {
-              entry: { id: 'e1', userId: 'u1', ...options.entry },
-              effectiveEnd: '2028-01-01T00:00:00.000Z',
-              termEnd: '2028-01-01T00:00:00.000Z',
-              firstName: 'Ana',
-              companyName: 'Company',
-              entityName: 'Controller',
-              ...(options.entry?.target as Row | undefined),
-            },
-          ];
-    if (columns?.email)
-      return options.account === null ? [] : [options.account ?? { email: 'current@example.test' }];
-    if (columns?.subscription) return options.coverage ?? [];
-    if (columns?.locale) {
-      if (localeError) return localeError();
-      return locale ? [{ locale }] : [];
-    }
+    const recipientRows = seededRecipientRows(columns, options);
+    if (recipientRows !== undefined) return recipientRows;
     if (columns?.id && params.includes('queued')) return ids;
     if (columns?.id && params.includes('i1')) return options.intent ? [options.intent] : [];
     if (columns?.admitted) return [{ row, admitted: true }];

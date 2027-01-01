@@ -1,3 +1,4 @@
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { describe, expect, it, vi } from 'vitest';
 import {
   accepted,
@@ -7,6 +8,7 @@ import {
   lease,
   mail,
   now,
+  refused,
   seedMail,
   sqlQueries,
   sqlValue,
@@ -212,5 +214,76 @@ it.each(['sponsor_notice', 'activation'] as const)(
       expect.objectContaining({ state: 'skipped', leaseUntil: null })
     );
     expect(sqlValue(fake.writes.at(-1)?.terminalAt).sql).toBe('clock_timestamp()');
+  }
+);
+
+it('holds a seventh send exception with no retry because acceptance is unknown', async () => {
+  seedMail({ row: { kind: 'renewal_notice', attempts: 7 } });
+  const d = deps();
+  vi.mocked(d.sendMail).mockRejectedValueOnce(new Error('transport interrupted'));
+
+  expect(await run(d)).toEqual({ claimed: 1, outcomes: { unconfirmed: 1 } });
+  const held = fake.writes.at(-1);
+  expect(held).toMatchObject({
+    state: 'unconfirmed',
+    leaseUntil: null,
+    lastErrorCode: 'acceptance_unknown',
+  });
+  expect(held?.nextAttemptAt).toBeUndefined();
+  expect(sqlValue(held?.terminalAt).sql).toBe('clock_timestamp()');
+  expect(d.reportError).toHaveBeenCalledExactlyOnceWith('send_failed');
+  expect(d.sendMail).toHaveBeenCalledOnce();
+});
+
+it.each(['facts_unavailable', 'lease_lost'] as const)(
+  'requeues a proven seventh refusal before an eighth claim with %s',
+  async eighthOutcome => {
+    seedMail({ row: { kind: 'renewal_notice', attempts: 7 } });
+    const d = deps();
+    vi.mocked(d.sendMail).mockResolvedValueOnce(refused);
+    expect(await run(d)).toEqual({ claimed: 1, outcomes: { queued: 1 } });
+    const queued = fake.writes.at(-1);
+    expect(queued).toMatchObject({
+      state: 'queued',
+      leaseUntil: null,
+      terminalAt: null,
+      lastErrorCode: 'smtp_pre_acceptance',
+    });
+    expect(sqlValue(queued?.nextAttemptAt)).toMatchObject({
+      sql: "clock_timestamp() + $1 * interval '1 minute'",
+      params: [960],
+    });
+
+    const retryAt = new Date(now.getTime() + 960 * 60_000);
+    vi.setSystemTime(retryAt);
+    fake.writes = [];
+    const claimedLease = { ...lease, leaseUntil: new Date(+retryAt + 600_000).toISOString() };
+    seedMail({ row: { kind: 'renewal_notice', attempts: 8 }, entry: null, claimedLease });
+    const read = fake.answerSelect;
+    if (eighthOutcome === 'lease_lost') {
+      fake.answerSelect = (columns, params) => (columns ? read?.(columns, params) : []);
+    }
+    const outcome = eighthOutcome === 'facts_unavailable' ? 'failed' : 'lease_lost';
+    const authority = mintTestTenantAuthority('tenant-1');
+    expect(await runSponsorMailOutbox(authority, d, { now: retryAt, limit: 1 })).toEqual({
+      claimed: 1,
+      outcomes: { [outcome]: 1 },
+    });
+    const [, claim, finish] = fake.writes;
+    expect(claim).toMatchObject({ state: 'claimed' });
+    if (eighthOutcome === 'facts_unavailable') {
+      expect(finish).toMatchObject({
+        state: 'failed',
+        leaseUntil: null,
+        lastErrorCode: eighthOutcome,
+      });
+      expect(finish?.nextAttemptAt).toBeUndefined();
+      expect(sqlValue(finish?.terminalAt).sql).toBe('clock_timestamp()');
+      expect(d.reportError).toHaveBeenCalledExactlyOnceWith('prepare_failed');
+    } else {
+      expect(fake.writes).toHaveLength(2);
+      expect(d.reportError).not.toHaveBeenCalled();
+    }
+    expect(d.sendMail).toHaveBeenCalledOnce();
   }
 );

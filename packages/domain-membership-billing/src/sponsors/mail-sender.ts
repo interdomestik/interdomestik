@@ -206,9 +206,14 @@ export async function runSponsorMailOutbox(
     m0 + (scheduledMailAuthority(authority).expiresAtMs - Date.now()) - RESERVE_MS;
   const leases = await claimDueMail(authority, options.limit);
   const summary: SponsorMailSummary = { claimed: leases.length, outcomes: {} };
-  for (const lease of leases) {
-    const outcome = await runMail(authority, deps, lease, authorityEnd);
-    summary.outcomes[outcome] = (summary.outcomes[outcome] ?? 0) + 1;
-  }
+  // Settle each claim before the next starts, then recheck its lease and cutoff.
+  await leases.reduce<Promise<void>>(
+    (previous, lease) =>
+      previous.then(async () => {
+        const outcome = await runMail(authority, deps, lease, authorityEnd);
+        summary.outcomes[outcome] = (summary.outcomes[outcome] ?? 0) + 1;
+      }),
+    Promise.resolve()
+  );
   return summary;
 }

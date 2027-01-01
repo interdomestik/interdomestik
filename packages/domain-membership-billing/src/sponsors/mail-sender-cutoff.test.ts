@@ -28,10 +28,10 @@ function budget(dbAt: number, queryDelay: number | ((sample: number) => number) 
         : [];
     }
     const [source, roster] = params.map(value =>
-      value === 'infinity' ? Infinity : Date.parse(String(value))
+      value === 'infinity' ? Number.POSITIVE_INFINITY : Date.parse(String(value))
     );
     const reserve = Number(/interval '(\d+) seconds'/u.exec(sql)?.[1]) * 1000;
-    const exactLease = sql.includes('"lease_until"') ? Date.parse(String(filters[2])) : NaN;
+    const exactLease = sql.includes('"lease_until"') ? Date.parse(String(filters[2])) : Number.NaN;
     const bound = Math.min(source, roster, exactLease - reserve);
     const remaining = bound - dbAt - performance.now();
     sample += 1;
@@ -251,7 +251,7 @@ describe('dispatch-time roster mail cutoff', () => {
     expect(d.sendMail).not.toHaveBeenCalled();
   });
 
-  it.each(['repeatable read', Infinity, NaN])(
+  it.each(['repeatable read', Number.POSITIVE_INFINITY, Number.NaN])(
     'refuses invalid database context %s',
     async value => {
       seedMail();

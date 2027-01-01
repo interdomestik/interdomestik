@@ -74,7 +74,9 @@ export async function sendEmailOutcome(
     canDispatch?: () => boolean;
   }
 ): Promise<DeliveryOutcome<EmailTransport>> {
-  const handoffEnd = Math.min(deadlineMs ?? Infinity, deadlineNow() + timeoutMs);
+  // Only a caller with its own dispatch check also counts the preparation into the time limit.
+  const limit = canDispatch ? deadlineNow() + timeoutMs : Infinity;
+  const handoffEnd = Math.min(deadlineMs ?? Infinity, limit);
   const mayEnter = () => deadlineNow() < handoffEnd && (canDispatch?.() ?? true);
   const to = selectMailRecipients(recipient, rendered, automatedCatcher);
   if (!to || typeof to !== 'string') {

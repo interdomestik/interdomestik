@@ -124,6 +124,21 @@ function liveWindowEnd(kind: MailRow['kind'], end: Date | null, intervalEnd?: Da
   }
 }
 
+function preparedSourceEnd(
+  kind: MailRow['kind'],
+  end: Date | null,
+  intervalEnd: Date | undefined,
+  target: Awaited<ReturnType<typeof readEntryTarget>>
+) {
+  const liveEnd = liveWindowEnd(kind, end, intervalEnd);
+  const optOutEnd =
+    kind === 'sponsor_notice' && target
+      ? new Date(parseTimestamp(target.effectiveEnd).getTime() + 30 * 86_400_000)
+      : null;
+  const sourceEnds = [liveEnd, optOutEnd].filter((date): date is Date => date !== null);
+  return sourceEnds.length ? new Date(Math.min(...sourceEnds.map(date => date.getTime()))) : null;
+}
+
 export async function prepareMail(
   tx: TenantTransaction,
   tenantId: string,
@@ -177,15 +192,7 @@ export async function prepareMail(
   );
   const locale = await readMailLocale(tx, tenantId, userId, !!account, check, deps);
   const end = preparedMailEnd(entry, target);
-  const liveEnd = liveWindowEnd(row.kind, end, interval?.end);
-  const optOutEnd =
-    row.kind === 'sponsor_notice' && target
-      ? new Date(parseTimestamp(target.effectiveEnd).getTime() + 30 * 86_400_000)
-      : null;
-  const sourceEnds = [liveEnd, optOutEnd].filter((date): date is Date => date !== null);
-  const sourceEnd = sourceEnds.length
-    ? new Date(Math.min(...sourceEnds.map(date => date.getTime())))
-    : null;
+  const sourceEnd = preparedSourceEnd(row.kind, end, interval?.end, target);
   return {
     locale,
     kind: row.kind,
