@@ -15,6 +15,7 @@ import {
   privacyRightsAfter0133,
   privacyRightsAfter0134,
   recipientProofAnchor,
+  sponsorMailOutcomesAnchor,
 } from './release-privacy-owner-pins';
 
 const inconsistent = 'PUBLIC_FOREIGN_OWNER_LEDGER_INCONSISTENT';
@@ -26,6 +27,7 @@ export function checkPrivacyOwnerAnchors(entries: readonly JournalEntry[]) {
     recipientProofAnchor,
     deliveryOutcomesAnchor,
     privacyCopyAnchor,
+    sponsorMailOutcomesAnchor,
   ]) {
     if (entries.length <= idx) return;
     const entry = entries[idx];
@@ -35,6 +37,7 @@ export function checkPrivacyOwnerAnchors(entries: readonly JournalEntry[]) {
 }
 
 export function checkPrivacyOwnerPrefix(count: number, ledgerCount: number, mapRevision: number) {
+  if (ledgerCount > sponsorMailOutcomesAnchor.idx + 1) throw new Error(inconsistent);
   const routines =
     ledgerCount > privacyCopyAnchor.idx ? privacyOwnerRoutinesAfter0134 : privacyOwnerRoutines;
   const expected = ledgerCount <= privacyRequestsAnchor.idx ? 0 : routines.length;
@@ -107,14 +110,14 @@ export function queryPrivacyRights(sql: MigrationExecutionSql) {
 }
 
 export async function verifyPrivacyOwnerRights(sql: MigrationExecutionSql, ledgerCount: number) {
-  if (ledgerCount > privacyCopyAnchor.idx + 1) throw new Error(inconsistent);
+  if (ledgerCount > sponsorMailOutcomesAnchor.idx + 1) throw new Error(inconsistent);
   const [observed] = await queryPrivacyRights(sql);
   const beforePrivacy = ledgerCount <= privacyRequestsAnchor.idx;
   let pin = privacyRightsAfter0131;
   if (ledgerCount === privacyRequestsAnchor.idx + 1) pin = privacyRightsAfter0130;
   if (ledgerCount === recipientProofAnchor.idx + 1) pin = privacyRightsAfter0132;
   if (ledgerCount === deliveryOutcomesAnchor.idx + 1) pin = privacyRightsAfter0133;
-  if (ledgerCount === privacyCopyAnchor.idx + 1) pin = privacyRightsAfter0134;
+  if (ledgerCount > privacyCopyAnchor.idx) pin = privacyRightsAfter0134;
   const privacy_acl_rejected = beforePrivacy
     ? observed?.role_count !== 0
     : observed?.role_count !== privacyCapabilityRoles.length || observed.rights !== pin;

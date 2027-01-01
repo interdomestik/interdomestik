@@ -128,7 +128,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
             memberUserId: scope.user,
             periodEnd: '2051-05-31',
             attempts: 8,
-            lastErrorCode: 'send_failed',
+            lastErrorCode: 'acceptance_unknown',
           }),
         ]);
         expect(await listed('staff', other.tenant)).toEqual([]);

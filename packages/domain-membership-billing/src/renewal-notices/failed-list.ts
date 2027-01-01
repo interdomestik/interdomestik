@@ -19,6 +19,8 @@ import { desc, isNotNull } from 'drizzle-orm';
 
 import { lastCoveredDay } from '../port/calendar';
 import { parseTimestamp } from '../sponsor-coverage/resolve';
+import { sqlSponsorMailState } from '../sponsors/mail-state';
+import { sponsorDeliveryCause } from './merged-deliveries';
 
 export type RenewalNoticeNeedingAttention = {
   id: string;
@@ -83,7 +85,7 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
       end: sql<string>`coalesce(${sponsorTerms.terminatedEffectiveAt}, ${sponsorTerms.termEnd})`,
       attempts: outbox.attempts,
       lastErrorCode: outbox.lastErrorCode,
-      state: sql<string>`${outbox.state}::text`,
+      state: outbox.state,
       at: sql<string | null>`case when ${outbox.state} = 'failed' then ${outbox.terminalAt}
         else coalesce(${outbox.terminalAt}, ${outbox.leaseUntil}) end`,
       createdAt: outbox.createdAt,
@@ -109,8 +111,11 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
         eq(outbox.kind, 'renewal_notice'),
         or(
           eq(outbox.state, 'failed'),
-          sql`${outbox.state}::text = 'unconfirmed'`,
-          sql`(${outbox.state}::text = 'dispatching' and ${outbox.leaseUntil} <= statement_timestamp())`
+          eq(outbox.state, sqlSponsorMailState.unconfirmed),
+          and(
+            eq(outbox.state, sqlSponsorMailState.dispatching),
+            sql`${outbox.leaseUntil} <= statement_timestamp()`
+          )
         )
       )
     )
@@ -122,15 +127,10 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
       ...row,
       source: 'company',
       kind: state === 'failed' ? 'failed' : 'needs_reconciliation',
-      lastErrorCode: companyAttentionCode(state, lastErrorCode),
+      lastErrorCode: sponsorDeliveryCause(state, lastErrorCode),
       periodEnd: lastCoveredDay(parseTimestamp(end)),
     },
   }));
-}
-
-function companyAttentionCode(state: string, legacyCode: string | null) {
-  if (state === 'failed') return legacyCode;
-  return state === 'dispatching' ? 'finish_missing' : 'acceptance_unknown';
 }
 
 /**

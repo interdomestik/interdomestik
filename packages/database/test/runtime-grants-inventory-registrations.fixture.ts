@@ -161,4 +161,13 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
         'Applies the approved copy columns, lock-only columns and command ACLs to the privacy roles.',
     },
   ],
+  [
+    'packages/database/drizzle/0135_wp11_sponsor_mail_outcomes.sql',
+    {
+      kind: 'reviewed-false-positive',
+      sha256: '9faf27e60b67272f68c8b31ce66eab8dcd246817236b7a23418e65430a37469a',
+      reason:
+        'The sponsor hold changes rows and CHECKs and drops both temporary owner policies. The sponsor hold RLS proof compares table ownership, ACLs, policies and the runtime provisioner before and after 0135.',
+    },
+  ],
 ]);
