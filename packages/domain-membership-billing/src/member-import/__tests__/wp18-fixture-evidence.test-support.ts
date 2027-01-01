@@ -106,7 +106,8 @@ function uploadAliases(
 function clockRule(table: Table, field: string, value: string, start: Clock, end: Clock) {
   if (!clockFields.has(field)) return value;
   const zoned = /(?:Z|[+-]\d{2}:\d{2})$/u.test(value);
-  const kind = zoned ? 'instant' : table === 'audit_log' ? 'utc' : 'local';
+  const plain = table === 'audit_log' ? 'utc' : 'local';
+  const kind = zoned ? 'instant' : plain;
   const asDate = (text: string) => Date.parse(zoned ? text : text + 'Z');
   const time = asDate(value);
   return time >= asDate(start[kind]) && time <= asDate(end[kind]) ? '@fixture-clock' : value;
@@ -162,7 +163,7 @@ export async function sampleFixture(db: DisposableClient) {
       .map(({ name, fields }) =>
         JSON.stringify([name, normalize(name, '', fields, ids, start, end)])
       )
-      .sort();
+      .sort((left, right) => Number(left > right) - Number(left < right));
     const counts = Object.fromEntries(tables.map(name => [name, 0]));
     for (const row of rows) counts[row.name] += 1;
     const fingerprint = createHash('sha256')
