@@ -56,10 +56,27 @@ export function watchStatements() {
   });
 }
 
+// Queue the owner's fixture writes in their original order on one connection.
+// The restricted setup starts only after the transaction commits.
+function matrixFixture({ db, staff, review }: World) {
+  return db.begin(async tx => {
+    const writes: PromiseLike<unknown>[] = [];
+    const base = await reviewFixture(db, staff, review, {
+      tx,
+      write: query => {
+        writes.push(query);
+        return Promise.resolve();
+      },
+    });
+    await Promise.all(writes);
+    return base;
+  });
+}
+
 /** A new tenant for every cell, one prepared request, and changes on a second connection. */
 export async function openCell(world: World, portal: 'staff' | 'review', name: string) {
-  const { db, observer } = world;
-  const base = await reviewFixture(db, world.staff, world.review);
+  const { observer } = world;
+  const base = await matrixFixture(world);
   const { s, fixture, live, as, upload, prepare, reviewer, submitted, load, choose } = base;
   const staffSide = portal === 'staff';
   const [actor, other] = staffSide ? [s.staff, base.peer] : [s.decider, s.other];
