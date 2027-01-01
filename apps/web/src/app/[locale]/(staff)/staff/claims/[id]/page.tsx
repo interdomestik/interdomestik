@@ -80,7 +80,6 @@ export default async function StaffClaimDetailsPage({
   const informationRequests = await getInformationRequests(session, authority, id).catch(
     () => null
   );
-
   const { isStaff, isAssignedStaff, contactRequests, noFeeEvidence } = await loadRoleScopedReads(
     session.user,
     authority,
@@ -168,11 +167,12 @@ export default async function StaffClaimDetailsPage({
       }}
     />
   ) : null;
-  const latest = statusHistory[0];
-  const noteStatus = latest?.toStatus ? toClaimStatus(latest.toStatus) : claimStatus;
-  const publicNote =
-    latest?.note ||
-    (noteStatus === 'resolved' ? tEvidence('memberCase.phase.resolved') : tStatus(noteStatus));
+  function caseNote() {
+    const latest = statusHistory[0];
+    const status = latest?.toStatus ? toClaimStatus(latest.toStatus) : claimStatus;
+    if (latest?.note) return latest.note;
+    return status === 'resolved' ? tEvidence('memberCase.phase.resolved') : tStatus(status);
+  }
   return (
     <StaffClaimSectionScope
       key={id}
@@ -217,7 +217,7 @@ export default async function StaffClaimDetailsPage({
           {isAssignedStaff && (
             <StaffCaseDocuments requests={informationRequests} documents={documents} t={tClaims} />
           )}
-          <StaffCaseNote note={publicNote} t={tClaims} />
+          <StaffCaseNote note={caseNote()} t={tClaims} />
         </div>
         <div className={styles.record}>
           {isStaff ? (

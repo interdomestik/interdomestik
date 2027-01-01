@@ -215,7 +215,7 @@ it.each([
       copy.authorities.kinds.recovery_agreement,
       copy.authorities.kinds.power_of_attorney,
     ]) {
-      if (missing.some(value => value === kind)) expect(described.getByText(kind)).toBeVisible();
+      if (missing.includes(kind)) expect(described.getByText(kind)).toBeVisible();
       else expect(described.queryByText(kind)).not.toBeInTheDocument();
     }
     expect(described.getByRole('link', { name: copy.authorities.title })).toHaveAttribute(

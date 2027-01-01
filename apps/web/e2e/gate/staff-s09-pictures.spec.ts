@@ -6,6 +6,7 @@ import { expect, test } from '../fixtures/auth.fixture';
 import { getProjectUrlInfo } from '../fixtures/auth.project';
 import { routes } from '../routes';
 import { gotoApp } from '../utils/navigation';
+import { runSequentially } from '../utils/run-sequentially';
 import { dismissCookies } from './acq3b-ui.fixture';
 import {
   caseCopy,
@@ -57,11 +58,11 @@ test('staff S09 and branch pictures at desktop and phone widths', async ({
   };
   const staffMessages = watchMessages(staffPage);
   const managerMessages = watchMessages(branchManagerPage);
-  const picture = async (state: State, ...parts: Locator[]) => {
+  const picture = (state: State, ...parts: Locator[]) => {
     const messages = parts[0].page() === staffPage ? staffMessages : managerMessages;
-    for (const width of [1440, 390]) {
-      await photograph(parts, state, locale, width, out, messages);
-    }
+    return runSequentially([1440, 390], width =>
+      photograph(parts, state, locale, width, out, messages)
+    );
   };
 
   // withProofCase retires the case in finally. The picture runner destroys its disposable

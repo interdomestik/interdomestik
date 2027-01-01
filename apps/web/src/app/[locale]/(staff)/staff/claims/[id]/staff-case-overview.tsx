@@ -89,7 +89,7 @@ export function StaffCaseOverview({
   const phaseLabel = active
     ? tEvidence(`memberCase.phase.${CASE_PHASES[phase].label}`)
     : statusLabel;
-  const actions = {
+  const caseActions = () => ({
     assign: {
       icon: UserPlus,
       summary: t('details.picture.assign'),
@@ -143,14 +143,13 @@ export function StaffCaseOverview({
       label: t('details.workspace.history'),
       target: SECTION_HISTORY,
     },
-  };
+  });
   const nextActionKey = () => {
     if (closed) return 'history';
     if (assignment) return 'assign';
     return task ?? (phase === 'court' ? 'court' : 'status');
   };
-  const actionKey = nextActionKey();
-  const action = actions[actionKey];
+  const action = caseActions()[nextActionKey()];
   const caseState = () => {
     if (assignment) {
       return t('details.picture.unassigned');

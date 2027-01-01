@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from '../fixtures/auth.fixture';
+import { runSequentially } from '../utils/run-sequentially';
 import { dismissCookies } from './acq3b-ui.fixture';
 
 export type State =
@@ -31,16 +32,16 @@ export function watchMessages(page: Page) {
 }
 
 async function boxesOf(parts: Locator[]) {
-  return Promise.all(
-    parts.map(async part => {
-      const box = await part.boundingBox();
-      if (!box || box.width <= 0 || box.height <= 0) throw new Error('Picture target has no box');
-      return box;
-    })
-  );
+  const boxes: NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>[] = [];
+  await runSequentially(parts, async part => {
+    const box = await part.boundingBox();
+    if (!box || box.width <= 0 || box.height <= 0) throw new Error('Picture target has no box');
+    boxes.push(box);
+  });
+  return boxes;
 }
 
-async function chromeHeight(page: Page) {
+function chromeHeight(page: Page) {
   return page.evaluate(() =>
     ['[data-role-shell-header]', '[data-role-shell-bottom-navigation]'].map(selector => {
       const element = document.querySelector(selector);
@@ -87,7 +88,7 @@ export async function photograph(
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
-  for (const part of parts) await expect(part).toBeVisible();
+  await runSequentially(parts, part => expect(part).toBeVisible());
 
   const base = width === 390 ? 844 : 1000;
   const atHead = state === 'case' || state === 'manager' || state === 'branch';
@@ -157,7 +158,7 @@ export async function photograph(
   const body = [await page.locator('body').innerText(), ...displayedLabels]
     .join('\n')
     .replaceAll(instrument, '')
-    .replace(/[\w.+-]+@[\w.-]+|https?:\/\/\S+/giu, '');
+    .replace(/(?<![\w.+-])[\w.+-]+@[\w.-]+|https?:\/\/\S+/giu, '');
   expect(body, key).not.toMatch(messageError);
   expect(body, key).not.toMatch(rawKey);
   expect(messages, key).toEqual([]);
@@ -181,9 +182,9 @@ export async function checkRegisterReflow(page: Page, fields: readonly Locator[]
   const viewport = page.viewportSize();
   const root = page.locator('html');
   try {
-    for (const width of [320, 390, 768, 1024, 1440]) {
+    await runSequentially([320, 390, 768, 1024, 1440], async width => {
       await page.setViewportSize({ width, height: viewport?.height ?? 1000 });
-      for (const textSize of ['', '200%']) {
+      await runSequentially(['', '200%'], async textSize => {
         await root.evaluate((element, fontSize) => {
           element.style.fontSize = fontSize;
         }, textSize);
@@ -191,7 +192,7 @@ export async function checkRegisterReflow(page: Page, fields: readonly Locator[]
           await root.evaluate(element => element.scrollWidth),
           `${width} ${textSize}`
         ).toBeLessThanOrEqual(width);
-        for (const field of fields) {
+        await runSequentially(fields, async field => {
           const [control, row, group] = await boxesOf([
             field,
             field.locator('xpath=parent::label'),
@@ -199,9 +200,9 @@ export async function checkRegisterReflow(page: Page, fields: readonly Locator[]
           ]);
           expect(Math.abs(control.width - row.width)).toBeLessThanOrEqual(1);
           expect(Math.abs(row.width - group.width)).toBeLessThanOrEqual(1);
-        }
-      }
-    }
+        });
+      });
+    });
   } finally {
     await root.evaluate(element => {
       element.style.removeProperty('font-size');
