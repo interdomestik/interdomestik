@@ -67,8 +67,13 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       );
       const live = await addEntry(admin, b, liveTerm, b.user, uid());
       const eligible = await addDelivery(admin, b, live, 'queued');
+      const dispatching = await addDelivery(admin, b, live, 'claimed');
+      const unconfirmed = await addDelivery(admin, b, live, 'sent');
+      await admin`update sponsor_mail_outbox set state = 'dispatching' where id = ${dispatching}`;
+      await admin`update sponsor_mail_outbox set state = 'unconfirmed' where id = ${unconfirmed}`;
+      const heldIds = [terminal, dispatching, unconfirmed];
       const heldBefore = await roster(admin, [held]);
-      const heldMailBefore = await outbox(admin, [queued, claimed, terminal]);
+      const heldMailBefore = await outbox(admin, [queued, claimed, ...heldIds]);
       const mailNow = new Date('2051-04-01T00:00:00.000Z');
       const deps: SponsorMailDeps = {
         locale: 'en',
@@ -90,7 +95,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
           reason: 'sponsor_retention_dormant',
         });
         expect(await roster(admin, [held])).toEqual(heldBefore);
-        expect(await outbox(admin, [queued, claimed, terminal])).toEqual(heldMailBefore);
+        expect(await outbox(admin, [queued, claimed, ...heldIds])).toEqual(heldMailBefore);
         const outside = mintTestTenantAuthority(b.tenant, { accessTenantId: a.tenant });
         expect(await runSponsorMailOutbox(outside, deps, { now: mailNow, limit: 10 })).toEqual({
           claimed: 0,
@@ -99,6 +104,10 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         expect(await runSponsorMailOutbox(authority, deps, { now: mailNow, limit: 10 })).toEqual({
           claimed: 4,
           outcomes: { sent: 1, skipped: 3 },
+        });
+        expect(await runSponsorMailOutbox(authority, deps, { now: mailNow, limit: 10 })).toEqual({
+          claimed: 0,
+          outcomes: {},
         });
       } finally {
         vi.useRealTimers();
@@ -111,8 +120,8 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       expect(deps.sendActivation).not.toHaveBeenCalled();
       expect(deps.reportError).not.toHaveBeenCalled();
       expect(await roster(admin, [held])).toEqual(heldBefore);
-      expect(await outbox(admin, [terminal])).toEqual(
-        heldMailBefore.filter(mail => mail.id === terminal)
+      expect(await outbox(admin, heldIds)).toEqual(
+        heldMailBefore.filter(mail => heldIds.includes(String(mail.id)))
       );
       const aged = await outbox(admin, [queued, claimed]);
       expect(aged).toHaveLength(2);

@@ -163,7 +163,7 @@ async function retainTerm(
     if (plan.skipOutboxIds.length > 0) {
       await tx
         .update(mail)
-        .set({ state: 'skipped', terminalAt: now.toISOString() })
+        .set({ state: 'skipped', terminalAt: now.toISOString(), leaseUntil: null })
         .where(
           and(
             eq(mail.tenantId, tenantId),

@@ -16,6 +16,7 @@ export const runtimeGrantsMigrationTags: readonly string[] = Object.freeze([
   '0131_wp13c_privacy_read_rights',
   '0132_wp12_recipient_proof',
   '0133_wp11_delivery_outcomes',
+  '0134_wp13c_privacy_copy',
 ]);
 
 export const unregisteredRuntimeGrantsBoundary = 'RUNTIME_GRANTS_BOUNDARY_UNREGISTERED';

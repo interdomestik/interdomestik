@@ -1,0 +1,599 @@
+{
+  "objects": [
+    {
+      "key": "function [\"public\",\"privacy_approve(p_request text, p_proof text, p_review_digest text, p_confirmations text[])\"]",
+      "value": "9408cbda0a110c2e525d36ddef37d9b2",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_entry_failure(p_code text)\"]",
+      "value": "387ea8b89ae81dfd65445f7b98578df3",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_export(p_request text)\"]",
+      "value": "3d1f5117d2ea94a24f49fa62db98f37b",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_file_holders(p_request text)\"]",
+      "value": "5bf6922d21585b7652540e1c5af44d25",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_map_gaps()\"]",
+      "value": "5a033cd61f6b66791aa425b151d4b229",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_record_role_check(p_request text, p_scope_run integer, p_found integer)\"]",
+      "value": "ef20001cddf0e3a2ce0812577163fffa",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_record_role_check(p_request text, p_scope_run integer, p_found integer, p_step text, p_nonce uuid)\"]",
+      "value": "f8bdaa9b1c139f57e127f996f75c0c18",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_review(p_request text)\"]",
+      "value": "ff08daecd5f567dd380584ed07815876",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_scope(p_request text)\"]",
+      "value": "36f7ff093ec34e855b5a2b6d896ce7c6",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "function [\"public\",\"privacy_use_role_check(p_request text, p_scope_run integer, p_step text)\"]",
+      "value": "a9f8ee767360d54fa3aae60417e4c2bf",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"account\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'account'::text) AND (s.row_key = ARRAY[account.id]) AND s.own))) AND (EXISTS ( SELECT\n   FROM (privacy_requests r\n     JOIN \"user\" u ON (((u.tenant_id = r.tenant_id) AND (u.id = r.user_id))))\n  WHERE ((r.id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (r.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (account.\"userId\" = r.user_id))))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"account\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'account'::text) AND (s.row_key = ARRAY[account.id]) AND s.own))) AND (EXISTS ( SELECT\n   FROM (privacy_requests r\n     JOIN \"user\" u ON (((u.tenant_id = r.tenant_id) AND (u.id = r.user_id))))\n  WHERE ((r.id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (r.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (account.\"userId\" = r.user_id))))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"audit_log\",\"privacy_owner_audit_subject\"]",
+      "value": "restrictive for select to [\"interdomestik_privacy_owner\"] using (EXISTS ( SELECT\n   FROM privacy_requests r\n  WHERE ((r.id = current_setting('privacy.request'::text, true)) AND (audit_log.tenant_id = r.tenant_id) AND (audit_log.actor_id = r.user_id) AND (audit_log.action = 'privacy.data_deletion_requested'::text) AND (audit_log.entity_type = 'user'::text) AND (audit_log.entity_id = r.user_id)))) check -",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"audit_log\",\"privacy_owner_export_receipt\"]",
+      "value": "permissive for insert to [\"interdomestik_privacy_owner\"] using - check (EXISTS ( SELECT\n   FROM privacy_requests r\n  WHERE ((r.id = current_setting('privacy.request'::text, true)) AND (r.tenant_id = current_setting('privacy.tenant'::text, true)) AND (audit_log.tenant_id = r.tenant_id) AND (audit_log.entity_id = r.user_id) AND (audit_log.entity_type = 'user'::text) AND (audit_log.action = 'privacy.export_executed'::text) AND (r.state = 'exported'::text) AND (audit_log.id = r.export_audit_id) AND (jsonb_typeof(audit_log.metadata) = 'object'::text) AND ((audit_log.metadata - ARRAY['request'::text, 'method'::text, 'counts'::text]) = '{}'::jsonb) AND ((audit_log.metadata -> 'request'::text) = to_jsonb(r.id)) AND ((audit_log.metadata -> 'method'::text) = '\"command\"'::jsonb) AND (jsonb_typeof((audit_log.metadata -> 'counts'::text)) = 'object'::text) AND\n        CASE\n            WHEN (jsonb_typeof((audit_log.metadata -> 'counts'::text)) = 'object'::text) THEN ( SELECT ((count(*) = 55) AND bool_and(((part.name = ANY (ARRAY['account'::text, 'sign_in_methods'::text, 'sessions'::text, 'legal_acceptances'::text, 'subscriptions'::text, 'membership_periods'::text, 'membership_cards'::text, 'membership_sales'::text, 'membership_payments'::text, 'invoices'::text, 'renewal_notices'::text, 'imported_membership'::text, 'office_registration'::text, 'company_list'::text, 'first_contact'::text, 'sales_contact'::text, 'downloads'::text, 'family_members'::text, 'notification_settings'::text, 'language'::text, 'push_devices'::text, 'notifications'::text, 'survey_answers'::text, 'service_emails'::text, 'campaign_emails'::text, 'deliveries'::text, 'saved_drafts'::text, 'cases'::text, 'case_facts'::text, 'case_messages'::text, 'case_history'::text, 'case_documents'::text, 'case_requests'::text, 'case_authorities'::text, 'case_correspondence'::text, 'case_agreements'::text, 'document_reading_consents'::text, 'policies'::text, 'help_requests'::text, 'contact_requests'::text, 'service_requests'::text, 'services_used'::text, 'partner_discounts'::text, 'referrals'::text, 'referral_rewards'::text, 'document_views'::text, 'own_actions'::text, 'notes_for_review'::text, 'activities_for_review'::text, 'documents'::text, 'first_payments'::text, 'help_reasons_for_review'::text, 'contact_notes_for_review'::text, 'files'::text, 'notices'::text])) AND (jsonb_typeof(part.value) = 'number'::text) AND ((part.value)::text ~ '^(0|[1-9][0-9]*)$'::text))))\n               FROM jsonb_each((audit_log.metadata -> 'counts'::text)) part(name, value))\n            ELSE false\n        END)))",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"audit_log\",\"privacy_owner_export_receipt_only\"]",
+      "value": "restrictive for insert to [\"interdomestik_privacy_owner\"] using - check (EXISTS ( SELECT\n   FROM privacy_requests r\n  WHERE ((r.id = current_setting('privacy.request'::text, true)) AND (r.tenant_id = current_setting('privacy.tenant'::text, true)) AND (audit_log.tenant_id = r.tenant_id) AND (audit_log.entity_id = r.user_id) AND (audit_log.entity_type = 'user'::text) AND (audit_log.action = 'privacy.export_executed'::text) AND (r.state = 'exported'::text) AND (audit_log.id = r.export_audit_id) AND (jsonb_typeof(audit_log.metadata) = 'object'::text) AND ((audit_log.metadata - ARRAY['request'::text, 'method'::text, 'counts'::text]) = '{}'::jsonb) AND ((audit_log.metadata -> 'request'::text) = to_jsonb(r.id)) AND ((audit_log.metadata -> 'method'::text) = '\"command\"'::jsonb) AND (jsonb_typeof((audit_log.metadata -> 'counts'::text)) = 'object'::text) AND\n        CASE\n            WHEN (jsonb_typeof((audit_log.metadata -> 'counts'::text)) = 'object'::text) THEN ( SELECT ((count(*) = 55) AND bool_and(((part.name = ANY (ARRAY['account'::text, 'sign_in_methods'::text, 'sessions'::text, 'legal_acceptances'::text, 'subscriptions'::text, 'membership_periods'::text, 'membership_cards'::text, 'membership_sales'::text, 'membership_payments'::text, 'invoices'::text, 'renewal_notices'::text, 'imported_membership'::text, 'office_registration'::text, 'company_list'::text, 'first_contact'::text, 'sales_contact'::text, 'downloads'::text, 'family_members'::text, 'notification_settings'::text, 'language'::text, 'push_devices'::text, 'notifications'::text, 'survey_answers'::text, 'service_emails'::text, 'campaign_emails'::text, 'deliveries'::text, 'saved_drafts'::text, 'cases'::text, 'case_facts'::text, 'case_messages'::text, 'case_history'::text, 'case_documents'::text, 'case_requests'::text, 'case_authorities'::text, 'case_correspondence'::text, 'case_agreements'::text, 'document_reading_consents'::text, 'policies'::text, 'help_requests'::text, 'contact_requests'::text, 'service_requests'::text, 'services_used'::text, 'partner_discounts'::text, 'referrals'::text, 'referral_rewards'::text, 'document_views'::text, 'own_actions'::text, 'notes_for_review'::text, 'activities_for_review'::text, 'documents'::text, 'first_payments'::text, 'help_reasons_for_review'::text, 'contact_notes_for_review'::text, 'files'::text, 'notices'::text])) AND (jsonb_typeof(part.value) = 'number'::text) AND ((part.value)::text ~ '^(0|[1-9][0-9]*)$'::text))))\n               FROM jsonb_each((audit_log.metadata -> 'counts'::text)) part(name, value))\n            ELSE false\n        END)))",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"audit_log\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'audit_log'::text) AND (s.row_key = ARRAY[audit_log.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (EXISTS ( SELECT\n   FROM privacy_requests r\n  WHERE ((r.id = current_setting('privacy.request'::text, true)) AND (audit_log.tenant_id = r.tenant_id) AND (audit_log.actor_id = r.user_id) AND (audit_log.action = 'privacy.data_deletion_requested'::text) AND (audit_log.entity_type = 'user'::text) AND (audit_log.entity_id = r.user_id))))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"audit_log\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'audit_log'::text) AND (s.row_key = ARRAY[audit_log.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (EXISTS ( SELECT\n   FROM privacy_requests r\n  WHERE ((r.id = current_setting('privacy.request'::text, true)) AND (audit_log.tenant_id = r.tenant_id) AND (audit_log.actor_id = r.user_id) AND (audit_log.action = 'privacy.data_deletion_requested'::text) AND (audit_log.entity_type = 'user'::text) AND (audit_log.entity_id = r.user_id))))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"billing_invoices\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'billing_invoices'::text) AND (s.row_key = ARRAY[billing_invoices.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"billing_invoices\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'billing_invoices'::text) AND (s.row_key = ARRAY[billing_invoices.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim'::text) AND (s.row_key = ARRAY[claim.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (EXISTS ( SELECT\n   FROM privacy_request_cases k\n  WHERE ((k.tenant_id = claim.tenant_id) AND (k.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (k.claim_id = claim.id))))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim'::text) AND (s.row_key = ARRAY[claim.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (EXISTS ( SELECT\n   FROM privacy_request_cases k\n  WHERE ((k.tenant_id = claim.tenant_id) AND (k.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (k.claim_id = claim.id))))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_authorities\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_authorities'::text) AND (s.row_key = ARRAY[(claim_authorities.id)::text]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_authorities\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_authorities'::text) AND (s.row_key = ARRAY[(claim_authorities.id)::text]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_case_fields\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_case_fields'::text) AND (s.row_key = ARRAY[claim_case_fields.tenant_id, claim_case_fields.claim_id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_case_fields\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_case_fields'::text) AND (s.row_key = ARRAY[claim_case_fields.tenant_id, claim_case_fields.claim_id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_correspondence'::text) AND (s.row_key = ARRAY[(claim_correspondence.id)::text]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_correspondence\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_correspondence'::text) AND (s.row_key = ARRAY[(claim_correspondence.id)::text]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_document_ai_extraction_consents\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_document_ai_extraction_consents'::text) AND (s.row_key = ARRAY[claim_document_ai_extraction_consents.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_document_ai_extraction_consents\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_document_ai_extraction_consents'::text) AND (s.row_key = ARRAY[claim_document_ai_extraction_consents.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_documents\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_documents'::text) AND (s.row_key = ARRAY[claim_documents.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_documents\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_documents'::text) AND (s.row_key = ARRAY[claim_documents.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_escalation_agreements\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_escalation_agreements'::text) AND (s.row_key = ARRAY[claim_escalation_agreements.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_escalation_agreements\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_escalation_agreements'::text) AND (s.row_key = ARRAY[claim_escalation_agreements.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_information_requests\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_information_requests'::text) AND (s.row_key = ARRAY[(claim_information_requests.id)::text]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_information_requests\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_information_requests'::text) AND (s.row_key = ARRAY[(claim_information_requests.id)::text]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_messages\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_messages'::text) AND (s.row_key = ARRAY[claim_messages.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_messages\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_messages'::text) AND (s.row_key = ARRAY[claim_messages.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_stage_history\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_stage_history'::text) AND (s.row_key = ARRAY[claim_stage_history.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"claim_stage_history\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'claim_stage_history'::text) AND (s.row_key = ARRAY[claim_stage_history.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"crm_leads\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'crm_leads'::text) AND (s.row_key = ARRAY[crm_leads.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"crm_leads\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'crm_leads'::text) AND (s.row_key = ARRAY[crm_leads.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"document_access_log\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'document_access_log'::text) AND (s.row_key = ARRAY[document_access_log.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"document_access_log\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'document_access_log'::text) AND (s.row_key = ARRAY[document_access_log.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"documents\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'documents'::text) AND (s.row_key = ARRAY[documents.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"documents\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'documents'::text) AND (s.row_key = ARRAY[documents.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"email_campaign_logs\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'email_campaign_logs'::text) AND (s.row_key = ARRAY[email_campaign_logs.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"email_campaign_logs\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'email_campaign_logs'::text) AND (s.row_key = ARRAY[email_campaign_logs.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"engagement_email_sends\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'engagement_email_sends'::text) AND (s.row_key = ARRAY[engagement_email_sends.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"engagement_email_sends\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'engagement_email_sends'::text) AND (s.row_key = ARRAY[engagement_email_sends.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"free_start_drafts\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'free_start_drafts'::text) AND (s.row_key = ARRAY[free_start_drafts.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"free_start_drafts\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'free_start_drafts'::text) AND (s.row_key = ARRAY[free_start_drafts.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"lead_downloads\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'lead_downloads'::text) AND (s.row_key = ARRAY[lead_downloads.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"lead_downloads\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'lead_downloads'::text) AND (s.row_key = ARRAY[lead_downloads.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"lead_payment_attempts\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'lead_payment_attempts'::text) AND (s.row_key = ARRAY[lead_payment_attempts.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"lead_payment_attempts\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'lead_payment_attempts'::text) AND (s.row_key = ARRAY[lead_payment_attempts.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"legal_acceptances\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'legal_acceptances'::text) AND (s.row_key = ARRAY[legal_acceptances.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"legal_acceptances\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'legal_acceptances'::text) AND (s.row_key = ARRAY[legal_acceptances.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_activities\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'member_activities'::text) AND (s.row_key = ARRAY[member_activities.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_activities\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'member_activities'::text) AND (s.row_key = ARRAY[member_activities.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_leads\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'member_leads'::text) AND (s.row_key = ARRAY[member_leads.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_leads\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'member_leads'::text) AND (s.row_key = ARRAY[member_leads.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_notes\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'member_notes'::text) AND (s.row_key = ARRAY[member_notes.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_notes\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'member_notes'::text) AND (s.row_key = ARRAY[member_notes.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_referral_rewards\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'member_referral_rewards'::text) AND (s.row_key = ARRAY[member_referral_rewards.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"member_referral_rewards\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'member_referral_rewards'::text) AND (s.row_key = ARRAY[member_referral_rewards.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_cards\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_cards'::text) AND (s.row_key = ARRAY[membership_cards.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_cards\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_cards'::text) AND (s.row_key = ARRAY[membership_cards.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_family_members\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_family_members'::text) AND (s.row_key = ARRAY[membership_family_members.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_family_members\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_family_members'::text) AND (s.row_key = ARRAY[membership_family_members.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_rows\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_import_rows'::text) AND (s.row_key = ARRAY[membership_import_rows.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_import_rows\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_import_rows'::text) AND (s.row_key = ARRAY[membership_import_rows.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_payments\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_payments'::text) AND (s.row_key = ARRAY[(membership_payments.id)::text]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_payments\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_payments'::text) AND (s.row_key = ARRAY[(membership_payments.id)::text]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_periods\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_periods'::text) AND (s.row_key = ARRAY[(membership_periods.id)::text]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_periods\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_periods'::text) AND (s.row_key = ARRAY[(membership_periods.id)::text]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_renewal_notices\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_renewal_notices'::text) AND (s.row_key = ARRAY[membership_renewal_notices.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_renewal_notices\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_renewal_notices'::text) AND (s.row_key = ARRAY[membership_renewal_notices.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_sales\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_sales'::text) AND (s.row_key = ARRAY[membership_sales.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"membership_sales\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'membership_sales'::text) AND (s.row_key = ARRAY[membership_sales.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"notification_deliveries\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'notification_deliveries'::text) AND (s.row_key = ARRAY[notification_deliveries.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"notification_deliveries\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'notification_deliveries'::text) AND (s.row_key = ARRAY[notification_deliveries.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"notifications\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'notifications'::text) AND (s.row_key = ARRAY[notifications.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"notifications\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'notifications'::text) AND (s.row_key = ARRAY[notifications.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"nps_survey_responses\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'nps_survey_responses'::text) AND (s.row_key = ARRAY[nps_survey_responses.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"nps_survey_responses\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'nps_survey_responses'::text) AND (s.row_key = ARRAY[nps_survey_responses.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"office_agent_contact_requests\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'office_agent_contact_requests'::text) AND (s.row_key = ARRAY[office_agent_contact_requests.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"office_agent_contact_requests\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'office_agent_contact_requests'::text) AND (s.row_key = ARRAY[office_agent_contact_requests.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"office_registrations\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'office_registrations'::text) AND (s.row_key = ARRAY[(office_registrations.id)::text]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"office_registrations\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'office_registrations'::text) AND (s.row_key = ARRAY[(office_registrations.id)::text]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"partner_discount_usage\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'partner_discount_usage'::text) AND (s.row_key = ARRAY[partner_discount_usage.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"partner_discount_usage\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'partner_discount_usage'::text) AND (s.row_key = ARRAY[partner_discount_usage.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"policies\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'policies'::text) AND (s.row_key = ARRAY[policies.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"policies\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'policies'::text) AND (s.row_key = ARRAY[policies.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"privacy_confirmations\",\"privacy_confirmation_read\"]",
+      "value": "permissive for select to [\"interdomestik_privacy_owner\"] using (EXISTS ( SELECT\n   FROM privacy_requests r\n  WHERE (((r.tenant_id = privacy_confirmations.tenant_id) AND (r.id = privacy_confirmations.request_id) AND (r.scope_run = privacy_confirmations.scope_run)) AND (r.tenant_id = current_setting('privacy.tenant'::text, true)) AND (r.id = current_setting('privacy.request'::text, true))))) check -",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"privacy_confirmations\",\"privacy_confirmation_replace\"]",
+      "value": "permissive for delete to [\"interdomestik_privacy_owner\"] using (EXISTS ( SELECT\n   FROM privacy_requests r\n  WHERE (((r.tenant_id = privacy_confirmations.tenant_id) AND (r.id = privacy_confirmations.request_id)) AND (r.tenant_id = current_setting('privacy.tenant'::text, true)) AND (r.id = current_setting('privacy.request'::text, true))))) check -",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"privacy_confirmations\",\"privacy_confirmation_write\"]",
+      "value": "permissive for insert to [\"interdomestik_privacy_owner\"] using - check (EXISTS ( SELECT\n   FROM privacy_requests r\n  WHERE (((r.tenant_id = privacy_confirmations.tenant_id) AND (r.id = privacy_confirmations.request_id) AND (r.approved_scope_run = privacy_confirmations.scope_run)) AND (r.tenant_id = current_setting('privacy.tenant'::text, true)) AND (r.id = current_setting('privacy.request'::text, true)) AND (r.scope_run = r.approved_scope_run) AND (r.state = 'approved'::text) AND (r.approved_by = SESSION_USER))))",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"push_subscriptions\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'push_subscriptions'::text) AND (s.row_key = ARRAY[push_subscriptions.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"push_subscriptions\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'push_subscriptions'::text) AND (s.row_key = ARRAY[push_subscriptions.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"referrals\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'referrals'::text) AND (s.row_key = ARRAY[referrals.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"referrals\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'referrals'::text) AND (s.row_key = ARRAY[referrals.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"service_requests\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'service_requests'::text) AND (s.row_key = ARRAY[service_requests.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"service_requests\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'service_requests'::text) AND (s.row_key = ARRAY[service_requests.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"service_usage\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'service_usage'::text) AND (s.row_key = ARRAY[service_usage.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"service_usage\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'service_usage'::text) AND (s.row_key = ARRAY[service_usage.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"session\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'session'::text) AND (s.row_key = ARRAY[session.id]) AND s.own))) AND (EXISTS ( SELECT\n   FROM (privacy_requests r\n     JOIN \"user\" u ON (((u.tenant_id = r.tenant_id) AND (u.id = r.user_id))))\n  WHERE ((r.id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (r.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (session.\"userId\" = r.user_id))))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"session\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'session'::text) AND (s.row_key = ARRAY[session.id]) AND s.own))) AND (EXISTS ( SELECT\n   FROM (privacy_requests r\n     JOIN \"user\" u ON (((u.tenant_id = r.tenant_id) AND (u.id = r.user_id))))\n  WHERE ((r.id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (r.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (session.\"userId\" = r.user_id))))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"sponsor_roster_entries\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'sponsor_roster_entries'::text) AND (s.row_key = ARRAY[sponsor_roster_entries.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"sponsor_roster_entries\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'sponsor_roster_entries'::text) AND (s.row_key = ARRAY[sponsor_roster_entries.id]) AND (s.own OR (s.action = 'confirm'::text))))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"subscriptions\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'subscriptions'::text) AND (s.row_key = ARRAY[subscriptions.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"subscriptions\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'subscriptions'::text) AND (s.row_key = ARRAY[subscriptions.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"support_handoffs\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'support_handoffs'::text) AND (s.row_key = ARRAY[support_handoffs.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"support_handoffs\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'support_handoffs'::text) AND (s.row_key = ARRAY[support_handoffs.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using (EXISTS ( SELECT\n   FROM privacy_requests r\n  WHERE ((r.id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (r.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND ((\"user\".tenant_id = r.tenant_id) AND (\"user\".id = r.user_id))))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using (EXISTS ( SELECT\n   FROM privacy_requests r\n  WHERE ((r.id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (r.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND ((\"user\".tenant_id = r.tenant_id) AND (\"user\".id = r.user_id))))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user_locale_preferences\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'user_locale_preferences'::text) AND (s.row_key = ARRAY[user_locale_preferences.tenant_id, user_locale_preferences.user_id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user_locale_preferences\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'user_locale_preferences'::text) AND (s.row_key = ARRAY[user_locale_preferences.tenant_id, user_locale_preferences.user_id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user_notification_preferences\",\"privacy_owner_lock\"]",
+      "value": "permissive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'user_notification_preferences'::text) AND (s.row_key = ARRAY[user_notification_preferences.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "policy [\"public\",\"user_notification_preferences\",\"privacy_owner_lock_only\"]",
+      "value": "restrictive for update to [\"interdomestik_privacy_owner\"] using ((EXISTS ( SELECT\n   FROM privacy_scope_rows s\n  WHERE ((s.tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting)) AND (s.request_id = ( SELECT current_setting('privacy.request'::text, true) AS current_setting)) AND (s.table_name = 'user_notification_preferences'::text) AND (s.row_key = ARRAY[user_notification_preferences.id]) AND s.own))) AND (tenant_id = ( SELECT current_setting('privacy.tenant'::text, true) AS current_setting))) check false",
+      "migration": "0134_wp13c_privacy_copy"
+    },
+    {
+      "key": "rls-force [\"public\",\"privacy_confirmations\"]",
+      "value": "forced",
+      "migration": "0134_wp13c_privacy_copy"
+    }
+  ]
+}

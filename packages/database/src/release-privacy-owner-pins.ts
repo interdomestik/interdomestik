@@ -143,3 +143,84 @@ export const privacyOwnerRoutines = [
     executors: ['interdomestik_privacy_owner'],
   },
 ] as const;
+
+// Unmeasured values deliberately fail release admission until the PostgreSQL catalog proof.
+export const privacyCopyAnchor = {
+  idx: 134,
+  tag: '0134_wp13c_privacy_copy',
+  when: 1798581600000,
+  hash: 'f49d6e8a8cc72e9ccad513a41567ba74737a27de12364d32edd4bb9ce67fc7b9',
+  gapClassifierDefinition: '5a033cd61f6b66791aa425b151d4b229',
+} as const;
+export const privacyRightsAfter0134 = '1b1dca6b58dbf85fe6f715dc585c99f2';
+
+export const sponsorMailOutcomesAnchor = {
+  idx: 135,
+  tag: '0135_wp11_sponsor_mail_outcomes',
+  when: 1798715703706,
+  hash: '9faf27e60b67272f68c8b31ce66eab8dcd246817236b7a23418e65430a37469a',
+} as const;
+
+const privacyCopyReplacements = [
+  {
+    signature: 'public.privacy_entry_failure(text)',
+    executors: [],
+    definition: '387ea8b89ae81dfd65445f7b98578df3',
+  },
+  {
+    signature: 'public.privacy_scope(text)',
+    executors: [],
+    definition: '36f7ff093ec34e855b5a2b6d896ce7c6',
+  },
+  {
+    signature: 'public.privacy_review(text)',
+    executors: ['interdomestik_privacy_approver', 'interdomestik_privacy_operator'],
+    definition: 'ff08daecd5f567dd380584ed07815876',
+  },
+  {
+    signature: 'public.privacy_record_role_check(text, integer, integer)',
+    executors: ['interdomestik_privacy_approver'],
+    definition: 'ef20001cddf0e3a2ce0812577163fffa',
+  },
+  {
+    signature: 'public.privacy_use_role_check(text, integer, text)',
+    executors: [],
+    definition: 'a9f8ee767360d54fa3aae60417e4c2bf',
+  },
+  {
+    signature: 'public.privacy_record_role_check(text, integer, integer, text, uuid)',
+    executors: ['interdomestik_privacy_approver'],
+    definition: 'f8bdaa9b1c139f57e127f996f75c0c18',
+  },
+  {
+    signature: 'public.privacy_approve(text, text, text, text[])',
+    executors: ['interdomestik_privacy_approver'],
+    definition: '9408cbda0a110c2e525d36ddef37d9b2',
+  },
+  {
+    signature: 'public.privacy_export(text)',
+    executors: ['interdomestik_privacy_operator'],
+    definition: '3d1f5117d2ea94a24f49fa62db98f37b',
+  },
+] as const;
+
+const privacyCopyHolder = {
+  signature: 'public.privacy_file_holders(text)',
+  owner: privacyLookup,
+  definition: '5bf6922d21585b7652540e1c5af44d25',
+  executors: ['interdomestik_privacy_owner'],
+} as const;
+
+export const privacyOwnerRoutinesAfter0134 = [
+  ...privacyOwnerRoutines.filter(
+    ({ signature }) =>
+      signature !== 'public.privacy_use_role_check(text)' &&
+      signature !== privacyCopyHolder.signature &&
+      !privacyCopyReplacements.some(replacement => replacement.signature === signature)
+  ),
+  privacyCopyHolder,
+  ...privacyCopyReplacements.map(spec => ({
+    ...spec,
+    owner: privacyOwner,
+  })),
+];
