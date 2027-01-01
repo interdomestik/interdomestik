@@ -30,6 +30,23 @@ vi.mock('@/lib/notifications', () => ({
   notifyPaymentVerificationUpdate: async () => ({ success: true }),
 }));
 
+async function expectCashCoverageAtExpiry(tenantId: string, userId: string, endsAt: Date) {
+  const { mintTestTenantAuthority } =
+    await import('@interdomestik/database/testing/tenant-authority');
+  const { hasActiveMembership } =
+    await import('@interdomestik/domain-membership-billing/subscription');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const authority = () => mintTestTenantAuthority(tenantId, { userId, role: 'member' });
+    vi.setSystemTime(new Date(endsAt.getTime() - 1));
+    await expect(hasActiveMembership(userId, authority())).resolves.toBe(true);
+    vi.setSystemTime(endsAt);
+    await expect(hasActiveMembership(userId, authority())).resolves.toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted PostgreSQL role', () => {
   let contract: Awaited<ReturnType<typeof openPilotSalesContract>> | undefined;
   beforeAll(async () => {
@@ -206,6 +223,7 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       const [stored] = await dbAdmin
         .select({
           startsAt: subscriptions.currentPeriodStart,
+          endsAt: subscriptions.currentPeriodEnd,
           lastDay: sql<string>`((${subscriptions.currentPeriodEnd} at time zone 'UTC')
             at time zone 'Europe/Skopje' - interval '1 day')::date::text`,
           clock: sql<string>`((${subscriptions.currentPeriodEnd} at time zone 'UTC')
@@ -216,6 +234,8 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       const lastDay = addMembershipYear(skopjeDate(stored.startsAt!));
       expect(stored).toMatchObject({ lastDay, clock: '00:00:00' });
       expect(result).toMatchObject({ data: { lastCoveredDay: lastDay } });
+      if (!userId || !stored.endsAt) throw new Error('Cash activation did not store a period');
+      await expectCashCoverageAtExpiry(tenantId, userId, stored.endsAt);
       expect(
         await dbAdmin
           .select({ userId: membershipCards.userId })
