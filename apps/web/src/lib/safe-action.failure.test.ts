@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   actionFailure,
   defaultFailureMessage,
+  isActionFailure,
   markTargetRefused,
   openAnswer,
   toActionError,
@@ -39,4 +40,11 @@ it('carries the target beside an answer that stays as it is', () => {
   expect(openAnswer(markTargetRefused(first)).answer).toBe(shared);
   expect(openAnswer(shared)).toEqual({ answer: shared });
   expect(JSON.stringify(first)).toBe('{}');
+});
+
+it('recognises a marked failure, and a marked plain answer stays no failure', () => {
+  const marked = markTargetRefused(actionFailure('NOT_FOUND'), { type: 'claim', id: 'c-1' });
+  expect(isActionFailure(marked)).toBe(true);
+  expect(isActionFailure(markTargetRefused({ success: false, error: 'Denied' }))).toBe(false);
+  expect(isActionFailure(Object.freeze(Object.create(null)))).toBe(false);
 });

@@ -13,7 +13,7 @@ import {
   SEARCH,
   unread,
 } from './__fixtures__/safe-route/multipart.fixture';
-import { actionFailure, ActionDefinitionError } from './safe-action';
+import { actionFailure, ActionDefinitionError, markTargetRefused } from './safe-action';
 import { defineRoute } from './safe-route';
 
 const decisions = {
@@ -172,6 +172,19 @@ it('denies a foreign case with the admitted tenant and records only the true con
   const { response, pull } = unread();
   await expectResponse(await response, 404, 'NOT_FOUND');
   expectAudit(session, 'fixtures.multipart', 'FORBIDDEN', 'self', { type: 'claim', id: 'unknown' });
+  expect(mocks.values.mock.calls[0][0].metadata.reason).toBe('cross_tenant');
+  expect(pull).not.toHaveBeenCalled();
+});
+
+it('answers a marked preflight refusal like the plain one and records the marked case', async () => {
+  const session = caller();
+  mocks.authorize.mockResolvedValueOnce(session);
+  const denied = actionFailure('FORBIDDEN', 'x', { conceal: 'NOT_FOUND', reason: 'cross_tenant' });
+  preflight.mockResolvedValueOnce(markTargetRefused(denied, { type: 'claim', id: 'CLAIM_A' }));
+  const { response, pull } = unread();
+  await expectResponse(await response, 404, 'NOT_FOUND');
+  expect(mocks.values).toHaveBeenCalledOnce();
+  expectAudit(session, 'fixtures.multipart', 'FORBIDDEN', 'role', { type: 'claim', id: 'CLAIM_A' });
   expect(mocks.values.mock.calls[0][0].metadata.reason).toBe('cross_tenant');
   expect(pull).not.toHaveBeenCalled();
 });

@@ -112,11 +112,16 @@ export function actionFailure(
   });
 }
 
+/**
+ * True for a failure and for the envelope of a marked one, so a wrapper that only asks and hands the
+ * value on never loses the mark. Who reads `code` or `error` opens it first.
+ */
 export function isActionFailure(value: unknown): value is ActionFailure {
+  const { answer } = openAnswer(value);
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as Record<symbol, unknown>)[FAILURE_BRAND] === true
+    typeof answer === 'object' &&
+    answer !== null &&
+    (answer as Record<symbol, unknown>)[FAILURE_BRAND] === true
   );
 }
 
