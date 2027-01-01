@@ -63,8 +63,18 @@ export function visitPayload(payload = 'metadata', action = false) {
   const unroute = vi.fn(() => Promise.resolve());
   const page = Object.assign(events, { goto, route, unroute }) as unknown as Page;
   return {
-    ...{ events, request, response, fetched, routed },
-    ...{ failure, text, goto, body, route, unroute, status },
+    events,
+    request,
+    response,
+    fetched,
+    routed,
+    failure,
+    text,
+    goto,
+    body,
+    route,
+    unroute,
+    status,
     capture: <T>(visit: Parameters<typeof withContentPayloadCapture<T>>[2], matches = true) =>
       withContentPayloadCapture(page, { matches: () => matches, sentinels: ['PRIVATE'] }, visit),
     intercept: () => {
