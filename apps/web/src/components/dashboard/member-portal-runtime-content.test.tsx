@@ -56,7 +56,9 @@ describe('Member portal', () => {
   it('renders each case once, with its phase or draft label', async () => {
     await show(summaries);
     expect(screen.getByRole('heading', { level: 2, name: 'Case' })).toBeVisible();
-    expect(row(/CLM-001/u)).toHaveTextContent('CLM-001SentSent, 1 of 5The office is working');
+    expect(row(/CLM-001/u)).toHaveTextContent(
+      'CLM-001SubmittedSubmitted, 1 of 5The office is working'
+    );
     expect(row(/Property damage case/u)).toHaveTextContent('Property damage caseDraft');
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     for (const internal of ['claim-1', 'member_action', 'team_review', '2026-08-29'])
@@ -74,8 +76,8 @@ describe('Member portal', () => {
     const other = { ...submitted, id: 'claim-9', reference: 'CLM-009' };
     await show([other, submitted], { turnPromise: WITH_REQUEST });
     const [first, second] = screen.getAllByRole('listitem');
-    expect(first).toHaveTextContent('CLM-001SentSent, 1 of 5Your turn');
-    expect(second).toHaveTextContent('CLM-009SentSent, 1 of 5The office is working');
+    expect(first).toHaveTextContent('CLM-001SubmittedSubmitted, 1 of 5Your turn');
+    expect(second).toHaveTextContent('CLM-009SubmittedSubmitted, 1 of 5The office is working');
     expect(second).not.toHaveTextContent('Your turn');
   });
 
@@ -87,9 +89,9 @@ describe('Member portal', () => {
       turnPromise: Promise.resolve({ ok: true, request: turn }),
     });
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
-      'CLM-009SentSent, 1 of 5Your turn',
-      'CLM-001SentSent, 1 of 5Your turn',
-      'CLM-005SentSent, 1 of 5The office is working',
+      'CLM-009SubmittedSubmitted, 1 of 5Your turn',
+      'CLM-001SubmittedSubmitted, 1 of 5Your turn',
+      'CLM-005SubmittedSubmitted, 1 of 5The office is working',
     ]);
   });
 
@@ -103,9 +105,9 @@ describe('Member portal', () => {
       { ...dated, id: 'c', occurredAt: '2026-08-29T14:00:00.000Z' },
     ]);
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
-      `${title}SentSent, 1 of 5The office is working CLM-001`,
-      `${title}SentSent, 1 of 5The office is working CLM-002`,
-      `${title}SentSent, 1 of 5The office is working ${formatPilotDateTime(dated.occurredAt, 'en', '')}`,
+      `${title}SubmittedSubmitted, 1 of 5The office is working CLM-001`,
+      `${title}SubmittedSubmitted, 1 of 5The office is working CLM-002`,
+      `${title}SubmittedSubmitted, 1 of 5The office is working ${formatPilotDateTime(dated.occurredAt, 'en', '')}`,
       `All casesTotal: ${formatNumber(4, 'en')}`,
     ]);
     view.unmount();
@@ -126,8 +128,8 @@ describe('Member portal', () => {
     await show(cases);
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
       'Property damage caseDraft',
-      'CLM-BSentSent, 1 of 5The office is working',
-      'CLM-CSentSent, 1 of 5The office is working',
+      'CLM-BSubmittedSubmitted, 1 of 5The office is working',
+      'CLM-CSubmittedSubmitted, 1 of 5The office is working',
       `All casesTotal: ${formatNumber(4, 'en')}`,
     ]);
     expect(row(/All cases/u)).toHaveAttribute('href', '/member/claims');
@@ -149,7 +151,7 @@ describe('Member portal', () => {
     'keeps the case but links nowhere for unaddressable case id %j',
     async id => {
       await show([{ ...submitted, id }, draft]);
-      expect(screen.getByText('CLM-001').closest('li')).toHaveTextContent('Sent');
+      expect(screen.getByText('CLM-001').closest('li')).toHaveTextContent('Submitted');
       expect(screen.getByText('CLM-001').closest('a')).toBeNull();
       expect(screen.getAllByRole('link')).toHaveLength(1);
     }

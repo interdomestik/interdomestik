@@ -111,7 +111,7 @@ describe('case phase presentation', () => {
     expect(list).not.toHaveAttribute('role');
     const steps = within(list).getAllByRole('listitem');
     expect(steps).toHaveLength(5);
-    expect(steps[0]).toHaveTextContent('Dërguar, Përfunduar');
+    expect(steps[0]).toHaveTextContent('Dorëzuar, Përfunduar');
     expect(steps[1]).toHaveAttribute('aria-current', 'step');
     expect(steps[1]).toHaveTextContent('Kontroll');
     expect(list.querySelectorAll('[aria-current]')).toHaveLength(1);
