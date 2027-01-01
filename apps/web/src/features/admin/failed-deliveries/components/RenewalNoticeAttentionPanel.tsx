@@ -140,6 +140,17 @@ function compareNotices(a: Notice, b: Notice) {
   return a.periodEnd.localeCompare(b.periodEnd);
 }
 
+/** The display data holds no notice id on purpose: a row is known by what it shows. */
+function keyedNotices(rows: readonly Notice[]) {
+  const copies = new Map<string, number>();
+  return [...rows].sort(compareNotices).map(notice => {
+    const content = JSON.stringify(notice);
+    const copy = (copies.get(content) ?? 0) + 1;
+    copies.set(content, copy);
+    return { key: `${content}#${copy}`, notice };
+  });
+}
+
 /** Renders only the display data and profile links prepared by the server. */
 export function RenewalNoticeAttentionPanel({
   initial,
@@ -211,9 +222,8 @@ export function RenewalNoticeAttentionPanel({
       </div>
       {hasRows && (
         <ul className={styles.rows}>
-          {[...result.rows].sort(compareNotices).map((notice, ordinal) => (
-            // Notice ids are deliberately absent from the display data.
-            <NoticeRow key={ordinal} notice={notice} t={t} />
+          {keyedNotices(result.rows).map(({ key, notice }) => (
+            <NoticeRow key={key} notice={notice} t={t} />
           ))}
         </ul>
       )}

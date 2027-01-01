@@ -161,6 +161,16 @@ describe.each(examples)('renewal notice panel in $locale', copy => {
     expect(readAction).not.toHaveBeenCalled();
   });
 
+  it('keeps an opened row with its person when a refresh puts another one before it', () => {
+    const earlier = { ...held, name: 'Lir Uka', periodEnd: '2027-01-20' };
+    const { rerenderPanel } = mount(copy.locale, { rows: [held, held], hasMore: false });
+    fireEvent.click(screen.getAllByTestId('renewal-notice-row')[0].querySelector('summary')!);
+    rerenderPanel({ rows: [held, earlier, held], hasMore: false });
+    const rows = screen.getAllByTestId('renewal-notice-row');
+    expect(rows[0]).toHaveTextContent(earlier.name);
+    expect(rows.map(row => row.querySelector('details')!.open)).toEqual([false, true, false]);
+  });
+
   it('renders empty and no row actions', () => {
     mount(copy.locale, empty);
     expect(screen.getByText(copy.empty)).toBeVisible();
