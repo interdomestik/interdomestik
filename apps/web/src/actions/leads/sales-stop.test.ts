@@ -26,7 +26,10 @@ vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.audit }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: mocks.transaction,
 }));
-vi.mock('@interdomestik/domain-membership-billing/payment-port/compose', () => ({
+vi.mock('@interdomestik/domain-membership-billing/payment-port/compose', async original => ({
+  ...(await original<
+    typeof import('@interdomestik/domain-membership-billing/payment-port/compose')
+  >()),
   recordOnlySaleInTx: mocks.recordOnlySaleInTx,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidate }));
@@ -53,6 +56,7 @@ const payment = {
   termsVersion: 'v1',
   rateId: 'rate-1',
   amountMkdMinor: 922500n,
+  collectionCurrency: 'EUR',
   operationKey: 'key-1',
 };
 const saleActions = [
@@ -102,7 +106,14 @@ describe('member lead sales actions', () => {
     mocks.lockSwitch.mockResolvedValue([{ value: { enabled: false, revision: 1 } }]);
     mocks.recordOnlySaleInTx.mockResolvedValue({
       ok: true,
-      sale: { id: 'sale-a', amountMkdMinor: 922500n, rateQuote: 'MKD' },
+      sale: {
+        id: 'sale-a',
+        governingLaw: 'XK',
+        listPriceMinor: 15000n,
+        priceCurrency: 'EUR',
+        amountMkdMinor: 922500n,
+        rateQuote: 'MKD',
+      },
     });
     mocks.update.mockReturnValue({ set: mocks.updateValues });
     mocks.updateValues.mockReturnValue({
@@ -165,6 +176,8 @@ describe('member lead sales actions', () => {
           tenantId: agent.tenantId,
           method: 'cash',
           saleId: 'sale-a',
+          amount: 15000,
+          currency: 'EUR',
           status: 'pending',
         })
       );

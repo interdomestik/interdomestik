@@ -1,5 +1,3 @@
-import { toIntlLocaleTag } from './intl-locale';
-
 export function formatClaimAmount(
   amount: string | null | undefined,
   currency: string | null | undefined,
@@ -35,9 +33,13 @@ export function formatEuro(value: number, locale: string, fractionDigits = 2): s
     maximumFractionDigits: fractionDigits,
   }).format(value);
 }
-/** Formats a payment snapshot in hundredths without rounding it through a JS number. */
+
+/**
+ * An amount stored in hundredths, in the number style of `formatEuro`: every other locale
+ * "6.150,00 MKD". It is never rounded through a JS number.
+ */
 export function formatMinorCurrency(minor: bigint, currency: string, locale: string): string {
-  const language = toIntlLocaleTag(locale);
+  const language = locale === 'en' ? 'en-US' : 'de-DE';
   const whole = minor / 100n;
   const remainder = minor % 100n;
   const fraction = new Intl.NumberFormat(language, {

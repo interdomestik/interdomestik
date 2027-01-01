@@ -174,7 +174,7 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
     'packages/database/drizzle/0136_wp07_lead_payment_sale.sql',
     {
       kind: 'acl-replacement',
-      sha256: 'd923015f7fbf6c61b14f528a933d76720d6b56ad5806a0c25c719f23d3ba6fbe',
+      sha256: '480b9dfa18742e98dba344fe3962e49676a17a09a2d9bce833f2eac1d417a2b1',
       reason:
         'Lets the privacy owner read the sale link of a lead payment. The DO block replaces one privacy inventory row and drops its temporary owner policy.',
     },

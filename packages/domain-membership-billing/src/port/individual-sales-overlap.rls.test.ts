@@ -18,7 +18,7 @@ import {
 } from '../test/__tests__/individual-sales/individual-sale-closure.test-support';
 import { registerCoverageRaces } from '../test/__tests__/individual-sales/individual-sale-coverage.test-support';
 import { registerRaceCases } from '../test/__tests__/individual-sales/individual-sale-races.test-support';
-import { registerLeadApprovalRaceCases } from '../test/__tests__/individual-sales/lead-approval.test-support';
+import { registerLeadApprovalRaceCases } from '../test/__tests__/individual-sales/lead-approval-races.test-support';
 import { registerRateAgeRaceCases } from '../test/__tests__/individual-sales/rate-age-races.test-support';
 import { registerVerificationConcurrencyCases } from '../test/__tests__/individual-sales/rate-verification-concurrency.test-support';
 import {

@@ -12,7 +12,8 @@ ALTER TABLE public.lead_payment_attempts
 GRANT SELECT (sale_id) ON public.lead_payment_attempts TO interdomestik_privacy_owner;
 --> statement-breakpoint
 -- The owner of the table may insert a row without a sale (seeds, rows from before the link). Such a
--- row never becomes approved: every approval locks the live sale of this lead.
+-- row never becomes approved: every approval locks the live sale of this lead. The cash of a sale is
+-- its euro price in Kosovo and its denar amount in North Macedonia; no other law has a cash rule.
 CREATE FUNCTION public.lead_payment_attempt_sale_link_guard()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -41,7 +42,17 @@ BEGIN
       WHERE NEW.method = 'cash'
         AND sale.tenant_id = NEW.tenant_id AND sale.lead_id = NEW.lead_id AND sale.id = NEW.sale_id
         AND sale.voided_at IS NULL AND sale.kind = 'individual' AND sale.channel = 'cash'
-        AND sale.amount_mkd_minor = NEW.amount AND sale.rate_quote = NEW.currency
+        AND CASE sale.governing_law
+          WHEN 'XK' THEN
+            sale.price_currency = 'EUR'
+            AND sale.list_price_minor = NEW.amount
+            AND NEW.currency = sale.price_currency
+          WHEN 'MK' THEN
+            sale.rate_quote = 'MKD'
+            AND sale.amount_mkd_minor = NEW.amount
+            AND NEW.currency = sale.rate_quote
+          ELSE FALSE
+        END
       FOR SHARE;
     IF NOT FOUND THEN
       RAISE check_violation USING CONSTRAINT = 'lead_payment_attempts_live_sale_required';

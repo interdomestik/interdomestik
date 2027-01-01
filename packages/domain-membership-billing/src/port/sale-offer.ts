@@ -12,6 +12,7 @@ import { withTenantAuthority } from '@interdomestik/database/tenant-authority-co
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 
+import { leadCash } from './lead-cash-sale';
 import { toMkdMinor } from './money';
 import { hasLegalTerms } from './plan-versions';
 import {
@@ -147,23 +148,33 @@ function saleOfferPrincipal(authority: TenantAuthority, actor?: SaleActor) {
 async function quotePlan(tx: TenantTransaction, principal: SalePrincipal, planId: string) {
   const result = await readSaleOffer(tx, principal, planId);
   if (!result.ok) return result;
-  const { version, rate, termsVersion } = result;
+  const { version, rate, governingLaw, termsVersion } = result;
   if (!rate) return { ok: false, code: 'rate_unavailable' } as const;
   const amountMkdMinor = toMkdMinor(version.listPriceMinor, rate.rate);
   if (amountMkdMinor <= 0n) return { ok: false, code: 'rate_unavailable' } as const;
   if (!result.rateVerified) return { ok: false, code: 'stale_rate' } as const;
+  const { listPriceMinor, priceCurrency } = version;
+  const cash = leadCash({
+    governingLaw,
+    listPriceMinor,
+    priceCurrency,
+    amountMkdMinor,
+    rateQuote: rate.quote,
+  });
   return {
     ok: true,
     tier: version.tier,
     offer: {
       planVersionId: version.id,
-      listPriceMinor: version.listPriceMinor,
-      priceCurrency: version.priceCurrency,
+      listPriceMinor,
+      priceCurrency,
       legalEntityId: version.legalEntityId,
       termsVersion,
       rateId: rate.id,
       rateEffectiveOn: rate.effectiveOn,
       amountMkdMinor,
+      /** What an agent takes from a lead for this offer; null where cash has no rule. */
+      collectionCurrency: cash?.currency ?? null,
     },
   } as const;
 }

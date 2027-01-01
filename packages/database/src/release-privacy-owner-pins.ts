@@ -166,7 +166,7 @@ export const leadPaymentSaleAnchor = {
   idx: 136,
   tag: '0136_wp07_lead_payment_sale',
   when: 1798784725427,
-  hash: 'd923015f7fbf6c61b14f528a933d76720d6b56ad5806a0c25c719f23d3ba6fbe',
+  hash: '480b9dfa18742e98dba344fe3962e49676a17a09a2d9bce833f2eac1d417a2b1',
 } as const;
 export const privacyRightsAfter0136 = '26fd523f4eaf8abd4bb63803c6da1d38';
 

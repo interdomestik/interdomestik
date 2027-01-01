@@ -103,7 +103,9 @@ export function LeadCashPayment({
     const result = await listSaleOffers({}).catch(() => null);
     if (read !== latestRead.current) return;
     if (result?.success && result.data) {
-      setState({ kind: 'ready', offers: result.data, selectedId: '' });
+      // Only an offer whose market has a collection currency can be paid in cash.
+      const offers = result.data.filter(({ offer }) => offer.collectionCurrency !== null);
+      setState({ kind: 'ready', offers, selectedId: '' });
     } else {
       const stale = result?.success === false && staleCodes.has(result.code ?? '');
       setState({ kind: stale ? 'offer_stale' : 'read_failed' });
@@ -148,8 +150,9 @@ export function LeadCashPayment({
   function confirm() {
     if (state.kind === 'result_unconfirmed') {
       void submit(state.accepted);
-    } else if (plan) {
-      const { planVersionId, termsVersion, rateId, amountMkdMinor } = plan.offer;
+    } else if (plan?.offer.collectionCurrency) {
+      const { planVersionId, termsVersion, rateId, amountMkdMinor, collectionCurrency } =
+        plan.offer;
       void submit({
         plan,
         input: {
@@ -158,6 +161,7 @@ export function LeadCashPayment({
           termsVersion,
           rateId,
           amountMkdMinor,
+          collectionCurrency,
           channel: 'cash',
           operationKey: newLeadRequestKey(),
         },
@@ -226,8 +230,8 @@ export function LeadCashPayment({
               reviewed.offer.priceCurrency,
               locale
             )}
-            {' / '}
-            {formatMinorCurrency(reviewed.offer.amountMkdMinor, 'MKD', locale)}
+            {reviewed.offer.collectionCurrency === 'MKD' &&
+              ` / ${formatMinorCurrency(reviewed.offer.amountMkdMinor, 'MKD', locale)}`}
           </p>
         )}
         <DialogFooter className="gap-2">

@@ -8,7 +8,10 @@ import {
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { recordSaleInputSchema } from '@interdomestik/domain-membership-billing/payment-port';
-import { recordOnlySaleInTx } from '@interdomestik/domain-membership-billing/payment-port/compose';
+import {
+  leadCash,
+  recordOnlySaleInTx,
+} from '@interdomestik/domain-membership-billing/payment-port/compose';
 import { UnauthorizedError } from '@interdomestik/shared-auth/errors';
 import { and, eq, notInArray } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
@@ -18,6 +21,8 @@ import { assertLeadSalesOpen } from './sales-admission';
 export const startPaymentSchema = recordSaleInputSchema.omit({ buyer: true }).extend({
   leadId: recordSaleInputSchema.shape.planVersionId,
   channel: z.literal('cash'),
+  /** The currency the agent accepted to take; an expectation, never the source of the money. */
+  collectionCurrency: z.enum(['EUR', 'MKD']),
 });
 
 export type StartPaymentInput = z.infer<typeof startPaymentSchema>;
@@ -44,6 +49,16 @@ function requireCashMaker(ctx: StartPaymentContext) {
   return { id: principal.userId, tenantId, branchId: ctx.branchId };
 }
 
+type AttemptMoney = NonNullable<ReturnType<typeof leadCash>>;
+const LARGEST_ATTEMPT = 2_147_483_647n;
+
+/** Thrown inside the transaction, so that a sale and charge just made go back with it. */
+class CashRefusal extends Error {
+  constructor(readonly code: 'stale_offer' | 'conflict') {
+    super(code);
+  }
+}
+
 type CashMaker = ReturnType<typeof requireCashMaker>;
 
 function paymentStarted(attemptId: string, status: typeof leadPaymentAttempts.$inferSelect.status) {
@@ -54,9 +69,11 @@ async function writeLinkedAttempt(
   tx: TenantTransaction,
   maker: CashMaker,
   leadId: string,
-  sale: { id: string; amountMkdMinor: bigint; rateQuote: string }
+  saleId: string,
+  cash: AttemptMoney
 ) {
   const { tenantId } = maker;
+  if (cash.minor > LARGEST_ATTEMPT) throw new RangeError('Sale amount exceeds attempt range');
   await assertLeadSalesOpen(tx, tenantId);
   const scope = withTenant(
     tenantId,
@@ -80,19 +97,17 @@ async function writeLinkedAttempt(
 
   // Throw so a sale made in this transaction rolls back with the refused transition.
   if (!updated) throw new Error('Lead not found');
-  if (sale.amountMkdMinor > 2_147_483_647n)
-    throw new RangeError('Sale amount exceeds attempt range');
 
   const attemptId = `pay_attempt_${nanoid()}`;
   await tx.insert(leadPaymentAttempts).values({
     id: attemptId,
     tenantId,
     leadId,
-    saleId: sale.id,
+    saleId,
     method: 'cash',
     status: 'pending',
-    amount: Number(sale.amountMkdMinor),
-    currency: sale.rateQuote,
+    amount: Number(cash.minor),
+    currency: cash.currency,
   });
 
   const evidenceId = `${CASH_MAKER_EVENT}:${attemptId}`;
@@ -114,7 +129,7 @@ async function writeLinkedAttempt(
 }
 
 export async function startPayment(ctx: StartPaymentContext, raw: unknown) {
-  const { leadId, ...offer } = startPaymentSchema.parse(raw);
+  const { leadId, collectionCurrency, ...offer } = startPaymentSchema.parse(raw);
   const maker = requireCashMaker(ctx);
   return withTenantAuthority(ctx.authority, async tx => {
     const result = await recordOnlySaleInTx(
@@ -126,8 +141,15 @@ export async function startPayment(ctx: StartPaymentContext, raw: unknown) {
     if (!result.ok && result.code === 'CLOSED') throw new SalesClosedError();
     if (!result.ok) return result;
 
+    const cash = leadCash(result.sale);
+    const accepted = cash?.currency === collectionCurrency ? cash : null;
     const [attempt] = await tx
-      .select({ id: leadPaymentAttempts.id, status: leadPaymentAttempts.status })
+      .select({
+        id: leadPaymentAttempts.id,
+        status: leadPaymentAttempts.status,
+        amount: leadPaymentAttempts.amount,
+        currency: leadPaymentAttempts.currency,
+      })
       .from(leadPaymentAttempts)
       .where(
         withTenant(
@@ -139,7 +161,16 @@ export async function startPayment(ctx: StartPaymentContext, raw: unknown) {
           )
         )
       );
-    if (attempt) return paymentStarted(attempt.id, attempt.status);
-    return writeLinkedAttempt(tx, maker, leadId, result.sale);
+    if (!attempt) {
+      if (!accepted) throw new CashRefusal('stale_offer');
+      return writeLinkedAttempt(tx, maker, leadId, result.sale.id, accepted);
+    }
+    if (accepted?.minor !== BigInt(attempt.amount) || accepted.currency !== attempt.currency) {
+      throw new CashRefusal('conflict');
+    }
+    return paymentStarted(attempt.id, attempt.status);
+  }).catch((error: unknown) => {
+    if (!(error instanceof CashRefusal)) throw error;
+    return { ok: false, code: error.code } as const;
   });
 }

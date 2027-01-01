@@ -3,7 +3,14 @@ import { and, eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { restricted } from '../../../../../database/test/exchange-rates.fixture';
 import { setSalePilotSwitchFixture } from '../../../../../database/test/exchange-rates-sale.fixture';
-import { accepted, success, type SaleFixture } from './individual-sales.test-support';
+import {
+  accepted,
+  cashMarkets,
+  collected,
+  sellUnder,
+  success,
+  type SaleFixture,
+} from './individual-sales.test-support';
 import { convertLeadToMember, decideCash, startPayment } from './lead-commands.test-support';
 
 const notice = { title: 'Synthetic payment notice', content: 'Synthetic payment update' };
@@ -15,7 +22,7 @@ async function start(f: SaleFixture, offer: Awaited<ReturnType<SaleFixture['offe
   const { attemptId } = success(
     await startPayment(
       { authority: f.agent.authority, agentId: f.agent.id, branchId: f.homeBranch },
-      { ...quote, leadId, channel: 'cash' }
+      { ...quote, leadId, channel: 'cash', collectionCurrency: offer.collectionCurrency }
     )
   );
   const { withTenantAuthority } = await import('@interdomestik/database/tenant-authority-context');
@@ -29,12 +36,14 @@ async function start(f: SaleFixture, offer: Awaited<ReturnType<SaleFixture['offe
       )
   );
   const decision = { decision: 'approve', attemptId, observedVersion: attempt.version } as const;
+  const rejection = { ...decision, decision: 'reject', note: 'Synthetic reason' } as const;
   const admission = { kind: 'verified_cash', attemptId } as const;
   return {
     leadId,
     attemptId,
     saleId: attempt.saleId,
     approve: (actor = f.staff) => decideCash(actor.authority, decision, copy, false),
+    reject: () => decideCash(f.staff.authority, rejection, copy, false),
     fulfill: (actor = f.staff) => convertLeadToMember(actor.authority, { leadId, admission }),
   };
 }
@@ -78,109 +87,137 @@ async function expectNoFulfillment(f: SaleFixture, checkout: Awaited<ReturnType<
 }
 
 export function registerLeadCashFulfillmentCases(fixture: () => Promise<SaleFixture>) {
-  it('keeps verified cash on failure and fulfills the frozen Basic sale once after closure', async () => {
-    const f = await fixture();
-    const offer = await f.sellable();
-    const checkout = await start(f, offer);
-    const foreignBranch = await f.addUser('staff', f.otherBranch);
-    await expect(checkout.approve(f.agent)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(checkout.approve(f.foreignOwner)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(checkout.approve(foreignBranch)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    expect(await committed(f, checkout)).toMatchObject([
-      { attempt_status: 'pending', approvals: 0 },
-    ]);
+  it.each(cashMarkets)(
+    'under the law %s keeps verified cash on failure and fulfills the frozen Basic sale once after closure',
+    async law => {
+      const f = await fixture();
+      await f.sellable();
+      const offer = await sellUnder(f, law);
+      const checkout = await start(f, offer);
+      const foreignBranch = await f.addUser('staff', f.otherBranch);
+      await expect(checkout.approve(f.agent)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      await expect(checkout.approve(f.foreignOwner)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(checkout.approve(foreignBranch)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      expect(await committed(f, checkout)).toMatchObject([
+        { attempt_status: 'pending', approvals: 0 },
+      ]);
 
-    await setSalePilotSwitchFixture(f.admin, f.tenantId, { enabled: false, revision: 2 });
-    await expect(checkout.approve()).rejects.toMatchObject({ code: 'CLOSED' });
-    await expect(checkout.fulfill()).rejects.toThrow('Lead payment is not verified');
-    await setSalePilotSwitchFixture(f.admin, f.tenantId, { enabled: true, revision: 3 });
-    await expect(checkout.approve()).resolves.toMatchObject({ status: 'succeeded' });
-    await setSalePilotSwitchFixture(f.admin, f.tenantId, { enabled: false, revision: 4 });
+      await setSalePilotSwitchFixture(f.admin, f.tenantId, { enabled: false, revision: 2 });
+      await expect(checkout.approve()).rejects.toMatchObject({ code: 'CLOSED' });
+      await expect(checkout.fulfill()).rejects.toThrow('Lead payment is not verified');
+      await setSalePilotSwitchFixture(f.admin, f.tenantId, { enabled: true, revision: 3 });
+      await expect(checkout.approve()).resolves.toMatchObject({ status: 'succeeded' });
+      await setSalePilotSwitchFixture(f.admin, f.tenantId, { enabled: false, revision: 4 });
 
-    await expect(checkout.fulfill(f.agent)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(checkout.fulfill(f.foreignOwner)).rejects.toThrow('Lead not found');
-    await expect(checkout.fulfill(foreignBranch)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(checkout.fulfill(f.agent)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      await expect(checkout.fulfill(f.foreignOwner)).rejects.toThrow('Lead not found');
+      await expect(checkout.fulfill(foreignBranch)).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
-    const [lead] = await f.admin<
-      { email: string }[]
-    >`select email from member_leads where id=${checkout.leadId}`;
-    await f.admin`update member_leads set email=${f.member.id + '@example.test'} where id=${checkout.leadId}`;
-    await expect(checkout.fulfill()).rejects.toMatchObject({ name: 'MemberEmailConflictError' });
-    await expectNoFulfillment(f, checkout);
-    expect(await committed(f, checkout)).toMatchObject([
-      {
-        lead_status: 'paid',
-        attempt_status: 'succeeded',
-        verified_by: f.staff.id,
-        sale_id: checkout.saleId,
-        member_id: null,
-        subscription_id: null,
-        approvals: 1,
-      },
-    ]);
-    await f.admin`update member_leads set email=${lead.email} where id=${checkout.leadId}`;
+      const [lead] = await f.admin<
+        { email: string }[]
+      >`select email from member_leads where id=${checkout.leadId}`;
+      await f.admin`update member_leads set email=${f.member.id + '@example.test'} where id=${checkout.leadId}`;
+      await expect(checkout.fulfill()).rejects.toMatchObject({ name: 'MemberEmailConflictError' });
+      await expectNoFulfillment(f, checkout);
+      expect(await committed(f, checkout)).toMatchObject([
+        {
+          lead_status: 'paid',
+          attempt_status: 'succeeded',
+          verified_by: f.staff.id,
+          sale_id: checkout.saleId,
+          member_id: null,
+          subscription_id: null,
+          approvals: 1,
+        },
+      ]);
+      await f.admin`update member_leads set email=${lead.email} where id=${checkout.leadId}`;
 
-    await expect(checkout.approve()).resolves.toMatchObject({ status: 'succeeded' });
-    // Discard the first committed fulfillment response before replaying it.
-    await checkout.fulfill();
-    await expect(checkout.fulfill()).resolves.toBeNull();
-    expect(await committed(f, checkout)).toEqual([
-      {
-        lead_status: 'converted',
-        attempt_status: 'succeeded',
-        verified_by: f.staff.id,
-        sale_id: checkout.saleId,
-        payment_sale_id: checkout.saleId,
-        charge_sale_id: checkout.saleId,
-        price_minor: offer.listPriceMinor.toString(),
-        price_currency: offer.priceCurrency,
-        amount: offer.amountMkdMinor.toString(),
-        charge_amount: offer.amountMkdMinor.toString(),
-        currency: 'MKD',
-        member_id: expect.any(String),
-        subscription_id: 'sub_sale_' + checkout.saleId,
-        plan_id: 'basic',
-        plan_key: f.planId,
-        approvals: 1,
-      },
-    ]);
-    expect(
-      await restricted(
-        f.admin,
-        f.tenantId,
-        tx => tx`
+      await expect(checkout.approve()).resolves.toMatchObject({ status: 'succeeded' });
+      // Discard the first committed fulfillment response before replaying it.
+      await checkout.fulfill();
+      await expect(checkout.fulfill()).resolves.toBeNull();
+      expect(await committed(f, checkout)).toEqual([
+        {
+          lead_status: 'converted',
+          attempt_status: 'succeeded',
+          verified_by: f.staff.id,
+          sale_id: checkout.saleId,
+          payment_sale_id: checkout.saleId,
+          charge_sale_id: checkout.saleId,
+          price_minor: offer.listPriceMinor.toString(),
+          price_currency: offer.priceCurrency,
+          ...collected(law, offer),
+          charge_amount: offer.amountMkdMinor.toString(),
+          member_id: expect.any(String),
+          subscription_id: 'sub_sale_' + checkout.saleId,
+          plan_id: 'basic',
+          plan_key: f.planId,
+          approvals: 1,
+        },
+      ]);
+      expect(
+        await restricted(
+          f.admin,
+          f.tenantId,
+          tx => tx`
       select (select count(*)::int from "user" where tenant_id=${f.tenantId} and email=${lead.email}) as members,
         (select count(*)::int from subscriptions where tenant_id=${f.tenantId}) as subscriptions
     `
-      )
-    ).toEqual([{ members: 1, subscriptions: 1 }]);
-  });
+        )
+      ).toEqual([{ members: 1, subscriptions: 1 }]);
+    }
+  );
 
-  it('refuses changed money at approval and a voided sale at approval and fulfillment', async () => {
+  it.each(cashMarkets)('under the law %s names the recorded money in a rejection', async law => {
     const f = await fixture();
-    const offer = await f.sellable();
+    await f.sellable();
+    const offer = await sellUnder(f, law);
+    const { amount, currency } = collected(law, offer);
     const checkout = await start(f, offer);
-    await f.admin`update lead_payment_attempts set amount=amount+100 where id=${checkout.attemptId}`;
-    await expect(checkout.approve()).rejects.toMatchObject({ code: 'CONFLICT' });
-    await f.admin`update lead_payment_attempts set amount=amount-100, currency='EUR' where id=${checkout.attemptId}`;
-    await expect(checkout.approve()).rejects.toMatchObject({ code: 'CONFLICT' });
-    expect(await committed(f, checkout)).toMatchObject([
-      { attempt_status: 'pending', approvals: 0 },
-    ]);
-    await f.admin`update lead_payment_attempts set currency='MKD' where id=${checkout.attemptId}`;
-    await expect(checkout.approve()).resolves.toMatchObject({ status: 'succeeded' });
-
-    const pending = await start(f, offer);
-    await f.admin`update membership_sales set voided_at=now(), voided_by=${f.owner.id}, void_reason='Synthetic void'
-      where tenant_id=${f.tenantId} and id in (${checkout.saleId},${pending.saleId})`;
-    await expect(pending.approve()).rejects.toMatchObject({ code: 'CONFLICT' });
-    await expect(checkout.fulfill()).rejects.toThrow('Lead payment is not verified');
-    expect(await committed(f, pending)).toMatchObject([
-      { attempt_status: 'pending', approvals: 0 },
-    ]);
-    expect(await committed(f, checkout)).toMatchObject([
-      { attempt_status: 'succeeded', approvals: 1 },
-    ]);
-    await expectNoFulfillment(f, checkout);
+    await expect(checkout.reject()).resolves.toMatchObject({
+      status: 'rejected',
+      rejection: { amount: Number(amount), currency },
+    });
+    const [receipt] = await f.admin`select metadata from audit_log
+      where entity_id = ${checkout.attemptId} and action = 'VERIFY_PAYMENT_REJECT'`;
+    expect(receipt.metadata).toMatchObject({ amount: Number(amount), currency });
   });
+
+  it.each(cashMarkets)(
+    'under the law %s refuses changed money at approval and a voided sale at approval and fulfillment',
+    async law => {
+      const f = await fixture();
+      await f.sellable();
+      const offer = await sellUnder(f, law);
+      const own = collected(law, offer);
+      const crossed = collected(law === 'XK' ? 'MK' : 'XK', offer);
+      const checkout = await start(f, offer);
+      await f.admin`update lead_payment_attempts set amount=amount+100 where id=${checkout.attemptId}`;
+      await expect(checkout.approve()).rejects.toMatchObject({ code: 'CONFLICT' });
+      for (const wrong of [{ ...own, currency: crossed.currency }, crossed]) {
+        await f.admin`update lead_payment_attempts set amount=${wrong.amount}::int, currency=${wrong.currency}
+        where id=${checkout.attemptId}`;
+        await expect(checkout.approve()).rejects.toMatchObject({ code: 'CONFLICT' });
+      }
+      expect(await committed(f, checkout)).toMatchObject([
+        { attempt_status: 'pending', approvals: 0 },
+      ]);
+      await f.admin`update lead_payment_attempts set amount=${own.amount}::int, currency=${own.currency}
+      where id=${checkout.attemptId}`;
+      await expect(checkout.approve()).resolves.toMatchObject({ status: 'succeeded' });
+
+      const pending = await start(f, offer);
+      await f.admin`update membership_sales set voided_at=now(), voided_by=${f.owner.id}, void_reason='Synthetic void'
+      where tenant_id=${f.tenantId} and id in (${checkout.saleId},${pending.saleId})`;
+      await expect(pending.approve()).rejects.toMatchObject({ code: 'CONFLICT' });
+      await expect(checkout.fulfill()).rejects.toThrow('Lead payment is not verified');
+      expect(await committed(f, pending)).toMatchObject([
+        { attempt_status: 'pending', approvals: 0 },
+      ]);
+      expect(await committed(f, checkout)).toMatchObject([
+        { attempt_status: 'succeeded', approvals: 1 },
+      ]);
+      await expectNoFulfillment(f, checkout);
+    }
+  );
 }

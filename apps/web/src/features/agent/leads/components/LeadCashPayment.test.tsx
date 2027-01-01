@@ -2,13 +2,18 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LeadCashPayment } from './LeadCashPayment';
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), start: vi.fn(), toast: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  start: vi.fn(),
+  toast: vi.fn(),
+  locale: vi.fn(),
+}));
 
 vi.mock('@/actions/leads/payment', () => ({ startPaymentAction: mocks.start }));
 vi.mock('@/actions/membership-billing/sale-offers', () => ({ listSaleOffers: mocks.list }));
 vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
-  useLocale: () => 'en',
+  useLocale: mocks.locale,
 }));
 vi.mock('sonner', () => ({ toast: { success: mocks.toast } }));
 
@@ -22,6 +27,7 @@ const basic = {
     rateId: 'rate-v1',
     amountMkdMinor: 61500n,
     listPriceMinor: 1000n,
+    collectionCurrency: 'MKD',
   },
 };
 const standard = {
@@ -50,6 +56,7 @@ const retry = () =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.locale.mockReturnValue('en');
   mocks.list.mockResolvedValue({ success: true, data: [basic, standard] });
   mocks.start.mockResolvedValue({ success: true, data: { attemptId: 'attempt-1' } });
 });
@@ -71,9 +78,44 @@ describe('lead cash acceptance', () => {
       termsVersion: 'terms-v1',
       rateId: 'rate-v1',
       amountMkdMinor: 123000n,
+      collectionCurrency: 'MKD',
       operationKey: expect.any(String),
       channel: 'cash',
     });
+  });
+
+  it('shows the collected amount in the number style of the app', async () => {
+    mocks.locale.mockReturnValue('mk');
+    render(<LeadCashPayment leadId="lead-1" />);
+    open();
+    await select(standard.planId);
+    expect(confirmation().getByText(/· 20,00\s€ \/ 1\.230,00\sMKD$/u)).toBeVisible();
+  });
+
+  it('shows and submits only the euro amount in Kosovo', async () => {
+    mocks.locale.mockReturnValue('sq');
+    const offer = { ...standard.offer, collectionCurrency: 'EUR' };
+    mocks.list.mockResolvedValue({ success: true, data: [{ ...standard, offer }] });
+    render(<LeadCashPayment leadId="lead-1" />);
+    open();
+    await select(standard.planId);
+    expect(confirmation().getByText(/· 20,00\s€$/u, { selector: 'p' })).toBeVisible();
+    expect(confirmation().queryByText(/MKD/u)).toBeNull();
+    confirm();
+    await waitFor(() => expect(mocks.start).toHaveBeenCalledOnce());
+    expect(mocks.start.mock.calls[0][0]).toMatchObject({
+      collectionCurrency: 'EUR',
+      amountMkdMinor: 123000n,
+    });
+  });
+
+  it('offers no plan for cash whose market is not supported', async () => {
+    const offer = { ...standard.offer, collectionCurrency: null };
+    mocks.list.mockResolvedValueOnce({ success: true, data: [{ ...standard, offer }] });
+    render(<LeadCashPayment leadId="lead-1" />);
+    open();
+    expect(await confirmation().findByText('no_results')).toBeVisible();
+    expect(confirmation().queryByRole('combobox')).toBeNull();
   });
 
   it('keeps the accepted offer and key after a lost answer and while submitting', async () => {

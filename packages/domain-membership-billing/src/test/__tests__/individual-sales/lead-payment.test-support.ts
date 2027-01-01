@@ -9,8 +9,11 @@ import { setSalePilotSwitchFixture } from '../../../../../database/test/exchange
 import {
   absent,
   accepted,
+  cashMarkets,
+  collected,
   completed,
   refused,
+  sellUnder,
   success,
   type SaleFixture,
 } from './individual-sales.test-support';
@@ -22,7 +25,8 @@ function maker(f: SaleFixture, actor = f.agent) {
 
 function cash(leadId: string, offer: Awaited<ReturnType<SaleFixture['offer']>>) {
   const { buyer: _, ...quote } = accepted(offer, { leadId });
-  return { ...quote, leadId, channel: 'cash' as const };
+  const { collectionCurrency } = offer;
+  return { ...quote, leadId, channel: 'cash' as const, collectionCurrency };
 }
 
 async function effects(f: SaleFixture, leadId: string) {
@@ -74,6 +78,19 @@ export function registerSaleOfferListCases(fixture: () => Promise<SaleFixture>) 
       foreign.tenantId
     );
     expect(await f.port.listSaleOffers(delegated, f.agent)).toEqual(refused('forbidden'));
+  });
+
+  it('names the collection currency of the market and none for another law', async () => {
+    const f = await fixture();
+    const macedonian = await f.sellable();
+    expect(macedonian.collectionCurrency).toBe('MKD');
+    for (const [law, collectionCurrency] of [
+      ['XK', 'EUR'],
+      ['AL', null],
+      ['KS', null],
+    ] as const) {
+      expect(await sellUnder(f, law)).toEqual({ ...macedonian, collectionCurrency });
+    }
   });
 
   it('preserves missing and stale rate refusals and permits a genuinely empty list', async () => {
@@ -128,72 +145,101 @@ export function registerLeadPaymentCases(fixture: () => Promise<SaleFixture>) {
     });
   });
 
-  it('commits the exact snapshot, one charge, one linked attempt and maker audit, then replays', async () => {
-    const f = await fixture();
-    const leadId = await f.lead();
-    const offer = await f.sellable();
-    const input = cash(leadId, offer);
-    const original = success(await startPayment(maker(f), input));
-    const [sale] = await f.admin`select id, lead_id, tenant_id, legal_entity_id, plan_version_id,
+  it.each(cashMarkets)(
+    'under the law %s commits the exact snapshot, one charge, one linked attempt and maker audit, then replays',
+    async law => {
+      const f = await fixture();
+      const leadId = await f.lead();
+      await f.sellable();
+      const offer = await sellUnder(f, law);
+      const money = collected(law, offer);
+      const input = cash(leadId, offer);
+      const original = success(await startPayment(maker(f), input));
+      const [sale] = await f.admin`select id, lead_id, tenant_id, legal_entity_id, plan_version_id,
       price_minor::text, price_currency, terms_version, rate_id, rate::text, rate_effective_on::text,
       amount_mkd_minor::text from membership_sales where operation_key = ${input.operationKey}`;
-    expect(sale).toEqual({
-      id: expect.any(String),
-      lead_id: leadId,
-      tenant_id: f.tenantId,
-      legal_entity_id: offer.legalEntityId,
-      plan_version_id: offer.planVersionId,
-      price_minor: offer.listPriceMinor.toString(),
-      price_currency: offer.priceCurrency,
-      terms_version: offer.termsVersion,
-      rate_id: offer.rateId,
-      rate: '61.50000000',
-      rate_effective_on: offer.rateEffectiveOn,
-      amount_mkd_minor: offer.amountMkdMinor.toString(),
-    });
-    const snapshot = await effects(f, leadId);
-    expect(snapshot).toEqual({
-      lead: 'payment_pending',
-      attempts: [
-        {
-          id: original.attemptId,
-          lead_id: leadId,
-          tenant_id: f.tenantId,
-          sale_id: sale.id,
-          method: 'cash',
-          status: 'pending',
-          amount: Number(offer.amountMkdMinor),
-          currency: 'MKD',
-        },
-      ],
-      audit: [
-        {
-          id: `lead.cash_attempt_created:${original.attemptId}`,
-          actor_id: f.agent.id,
-          actor_role: 'agent',
-          entity_type: 'payment_attempt',
-          entity_id: original.attemptId,
-        },
-      ],
-    });
-    expect(await f.counts(input.operationKey)).toEqual(completed);
-    expect([
-      ...(await f.admin`select kind, amount_mkd_minor::text
+      expect(sale).toEqual({
+        id: expect.any(String),
+        lead_id: leadId,
+        tenant_id: f.tenantId,
+        legal_entity_id: offer.legalEntityId,
+        plan_version_id: offer.planVersionId,
+        price_minor: offer.listPriceMinor.toString(),
+        price_currency: offer.priceCurrency,
+        terms_version: offer.termsVersion,
+        rate_id: offer.rateId,
+        rate: '61.50000000',
+        rate_effective_on: offer.rateEffectiveOn,
+        amount_mkd_minor: offer.amountMkdMinor.toString(),
+      });
+      const snapshot = await effects(f, leadId);
+      expect(snapshot).toEqual({
+        lead: 'payment_pending',
+        attempts: [
+          {
+            id: original.attemptId,
+            lead_id: leadId,
+            tenant_id: f.tenantId,
+            sale_id: sale.id,
+            method: 'cash',
+            status: 'pending',
+            amount: Number(money.amount),
+            currency: money.currency,
+          },
+        ],
+        audit: [
+          {
+            id: `lead.cash_attempt_created:${original.attemptId}`,
+            actor_id: f.agent.id,
+            actor_role: 'agent',
+            entity_type: 'payment_attempt',
+            entity_id: original.attemptId,
+          },
+        ],
+      });
+      expect(await f.counts(input.operationKey)).toEqual(completed);
+      expect([
+        ...(await f.admin`select kind, amount_mkd_minor::text
       from membership_ledger_entries where tenant_id = ${f.tenantId} and sale_id = ${sale.id}`),
-    ]).toEqual([{ kind: 'charge', amount_mkd_minor: offer.amountMkdMinor.toString() }]);
-    const replacement = await f.checkedCorrection(
-      { id: offer.rateId, effective_on: f.today },
-      '62.20'
-    );
-    expect((await f.offer()).rateId).toBe(replacement.id);
-    // The caller can discard the first response and retry using only the accepted offer.
-    expect(await startPayment(maker(f), input)).toEqual(original);
-    expect(
-      await startPayment(maker(f), { ...input, amountMkdMinor: input.amountMkdMinor + 100n })
-    ).toEqual(refused('conflict'));
-    await setSalePilotSwitchFixture(f.admin, f.tenantId, { enabled: false, revision: 2 });
-    expect(await startPayment(maker(f), input)).toEqual(original);
-    expect(await effects(f, leadId)).toEqual(snapshot);
+      ]).toEqual([{ kind: 'charge', amount_mkd_minor: offer.amountMkdMinor.toString() }]);
+      const replacement = await f.checkedCorrection(
+        { id: offer.rateId, effective_on: f.today },
+        '62.20'
+      );
+      expect((await f.offer()).rateId).toBe(replacement.id);
+      // The caller can discard the first response and retry using only the accepted offer.
+      expect(await startPayment(maker(f), input)).toEqual(original);
+      expect(
+        await startPayment(maker(f), { ...input, amountMkdMinor: input.amountMkdMinor + 100n })
+      ).toEqual(refused('conflict'));
+      // Neither a retry in the other currency nor a move of the entity reprices the payment.
+      const otherCurrency = money.currency === 'EUR' ? 'MKD' : 'EUR';
+      const crossed = { ...input, collectionCurrency: otherCurrency };
+      expect(await startPayment(maker(f), crossed)).toEqual(refused('conflict'));
+      await sellUnder(f, law === 'XK' ? 'MK' : 'XK');
+      expect(await startPayment(maker(f), crossed)).toEqual(refused('conflict'));
+      expect(await startPayment(maker(f), input)).toEqual(original);
+      await setSalePilotSwitchFixture(f.admin, f.tenantId, { enabled: false, revision: 2 });
+      expect(await startPayment(maker(f), input)).toEqual(original);
+      expect(await effects(f, leadId)).toEqual(snapshot);
+      expect(await f.counts(input.operationKey)).toEqual(completed);
+    }
+  );
+
+  it('takes the whole sale back if the collection currency changed after the quote', async () => {
+    const f = await fixture();
+    const leadId = await f.lead();
+    await f.sellable();
+    const input = cash(leadId, await sellUnder(f, 'XK'));
+    const unchanged = { lead: 'new', attempts: [], audit: [] };
+    for (const law of ['MK', 'AL', 'KS']) {
+      await sellUnder(f, law);
+      expect(await startPayment(maker(f), input)).toEqual(refused('stale_offer'));
+      expect(await f.counts(input.operationKey)).toEqual(absent);
+      expect(await effects(f, leadId)).toEqual(unchanged);
+    }
+    await sellUnder(f, 'XK');
+    success(await startPayment(maker(f), input));
     expect(await f.counts(input.operationKey)).toEqual(completed);
   });
 

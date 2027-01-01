@@ -18,6 +18,17 @@ export type FixtureSaleOffer = {
   amount_mkd_minor: string;
 };
 
+/** The cash an agent takes for the offer, stated here on its own and not read from the product. */
+export function collectedCash({
+  governing_law: law,
+  price_minor: euro,
+  amount_mkd_minor: denar,
+}: Pick<FixtureSaleOffer, 'governing_law' | 'price_minor' | 'amount_mkd_minor'>) {
+  if (law === 'XK') return { amount: Number(euro), currency: 'EUR' } as const;
+  if (law === 'MK') return { amount: Number(denar), currency: 'MKD' } as const;
+  throw new Error(`A test sale under the law ${law} has no cash rule`);
+}
+
 /** The database guards of the rate and sale tables read the tenant from these settings. */
 export async function bindFixtureTenant(tx: postgres.TransactionSql, tenantId: string) {
   await tx`select set_config('app.current_tenant_id', ${tenantId}, true),

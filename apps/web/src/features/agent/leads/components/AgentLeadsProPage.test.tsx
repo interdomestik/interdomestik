@@ -220,6 +220,7 @@ describe('AgentLeadsProPage', () => {
             amountMkdMinor: 123000n,
             listPriceMinor: 2000n,
             priceCurrency: 'EUR',
+            collectionCurrency: 'EUR',
           },
         },
       ],
@@ -262,6 +263,7 @@ describe('AgentLeadsProPage', () => {
       termsVersion: 'terms-1',
       rateId: 'rate-1',
       amountMkdMinor: 123000n,
+      collectionCurrency: 'EUR',
       operationKey: expect.any(String),
     });
     expect(await dialog.findByText('Membership purchases are currently closed.')).toBeVisible();

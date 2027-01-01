@@ -43,6 +43,8 @@ export async function seedSellingTenant(admin: ScratchClient) {
       '+38970000002', 'paid', 'v1', now(), 'public_form', now()),
       (${unlinkedLead}, ${sellingTenant}, ${sellingBranch}, ${agent}, 'Synthetic', 'Unlinked',
       'paths-unlinked@example.invalid', '+38970000003', 'paid', 'v1', now(), 'public_form', now())`;
+  // The shared fixture names this tenant's country KS; a cash sale needs the law of a real market.
+  await admin`update tenants set country_code = 'XK' where id = ${sellingTenant}`;
   await insertLinkedCashAttempt(admin, {
     attemptId: saleAttempt,
     leadId: saleLead,

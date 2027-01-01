@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
-import { bindFixtureTenant, publishFixtureSaleOffer } from './sale-offer.fixture';
+import { bindFixtureTenant, collectedCash, publishFixtureSaleOffer } from './sale-offer.fixture';
 
 type LinkedAttempt = {
   attemptId: string;
@@ -45,7 +45,7 @@ export async function insertFixtureLeadSale(
         on c.tenant_id = r.tenant_id and c.operation_key = ${operationKey}
       where r.tenant_id = ${tenantId} and r.id = ${offer.rate_id}`;
   });
-  return { saleId, tenantId, amount: Number(offer.amount_mkd_minor), currency: 'MKD' };
+  return { saleId, tenantId, ...collectedCash(offer) };
 }
 
 /** The one way a test gets a cash attempt that may be approved or converted: with a real sale. */

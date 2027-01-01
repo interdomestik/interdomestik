@@ -4,6 +4,34 @@ import { withTenant } from '@interdomestik/database/tenant-security';
 import { and, eq, isNull } from 'drizzle-orm';
 
 type CashSaleLink = { saleId: string | null; leadId: string; amount: number; currency: string };
+type FrozenMoney = Pick<
+  typeof membershipSales.$inferSelect,
+  'governingLaw' | 'listPriceMinor' | 'priceCurrency' | 'amountMkdMinor' | 'rateQuote'
+>;
+
+function money<Currency extends 'EUR' | 'MKD'>(
+  minor: bigint | null,
+  stored: string,
+  currency: Currency
+) {
+  return minor !== null && minor > 0n && stored === currency ? { minor, currency } : null;
+}
+
+/**
+ * The one rule for the cash an agent takes from a lead: the euro price of a Kosovo sale, the denar
+ * amount of a Macedonian sale. No other law has a collection currency, so it gives no cash sale.
+ * The trigger of migration 0136 repeats this rule for every approval.
+ */
+export function leadCash(sale: FrozenMoney) {
+  switch (sale.governingLaw) {
+    case 'XK':
+      return money(sale.listPriceMinor, sale.priceCurrency, 'EUR');
+    case 'MK':
+      return money(sale.amountMkdMinor, sale.rateQuote, 'MKD');
+    default:
+      return null;
+  }
+}
 
 export async function lockLeadCashSaleInTx(
   tx: TenantTransaction,
@@ -16,6 +44,11 @@ export async function lockLeadCashSaleInTx(
       id: membershipSales.id,
       planId: membershipSales.planId,
       tier: membershipSales.planTier,
+      governingLaw: membershipSales.governingLaw,
+      listPriceMinor: membershipSales.listPriceMinor,
+      priceCurrency: membershipSales.priceCurrency,
+      amountMkdMinor: membershipSales.amountMkdMinor,
+      rateQuote: membershipSales.rateQuote,
     })
     .from(membershipSales)
     .where(
@@ -27,13 +60,16 @@ export async function lockLeadCashSaleInTx(
           eq(membershipSales.leadId, attempt.leadId),
           eq(membershipSales.kind, 'individual'),
           eq(membershipSales.channel, 'cash'),
-          eq(membershipSales.amountMkdMinor, BigInt(attempt.amount)),
-          eq(membershipSales.rateQuote, attempt.currency),
           isNull(membershipSales.voidedAt)
         )
       )
     )
     .for('share');
-  if (sale?.tier === 'basic' || sale?.tier === 'standard') return { ...sale, tier: sale.tier };
+  const cash = sale && leadCash(sale);
+  if (cash?.minor !== BigInt(attempt.amount) || cash.currency !== attempt.currency) {
+    return undefined;
+  }
+  const { id, planId, tier } = sale;
+  if (tier === 'basic' || tier === 'standard') return { id, planId, tier };
   return undefined;
 }

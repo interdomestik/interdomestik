@@ -32,6 +32,7 @@ const accepted = {
   termsVersion: 'terms-1',
   rateId: 'rate-1',
   amountMkdMinor: 922500n,
+  collectionCurrency: 'MKD',
   channel: 'cash',
   operationKey: 'purchase-1',
 } as const;
@@ -95,6 +96,17 @@ describe('startPaymentAction', () => {
     'rejects extra price or identity fields before payment creation (%j)',
     async injected => {
       await expect(startPaymentAction({ ...accepted, ...injected })).resolves.toMatchObject({
+        success: false,
+        code: 'VALIDATION_ERROR',
+      });
+      expect(hoisted.startPayment).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([undefined, 'USD'])(
+    'rejects the accepted currency %s before payment creation',
+    async collectionCurrency => {
+      await expect(startPaymentAction({ ...accepted, collectionCurrency })).resolves.toMatchObject({
         success: false,
         code: 'VALIDATION_ERROR',
       });

@@ -148,14 +148,16 @@ test('cash resubmission commits exactly once and rolls back after an audit failu
       .insert(membershipPlans)
       .values({ id: planId, tenantId, name: planId, tier: 'basic', price: '10.00' });
     // Only a payment with its sale can be submitted again.
-    await insertLinkedCashAttempt(adminDb.$client, {
+    const { amount, currency } = await insertLinkedCashAttempt(adminDb.$client, {
       attemptId: attempt.id,
       leadId: lead.id,
       status: attempt.status,
     });
+    assert.equal(currency, 'EUR', 'the agent of a Kosovo tenant takes euros');
+    const linked = { ...attempt, amount, currency };
     await adminDb
       .update(leadPaymentAttempts)
-      .set(attempt)
+      .set(linked)
       .where(eq(leadPaymentAttempts.id, attempt.id));
     // Import after the harness configures the app's restricted pool. No mutation is mocked.
     const { resubmitCashAttemptCore } =
@@ -190,7 +192,9 @@ test('cash resubmission commits exactly once and rolls back after an audit failu
         assert.deepEqual(await storedAttempt(), before, 'all updated fields rolled back');
         assert.deepEqual(await audits(), [], 'no partial audit survived');
         assert.deepEqual(await resubmit('clean retry'), { success: true });
-        assert.equal((await storedAttempt()).status, 'pending');
+        const resubmitted = await storedAttempt();
+        assert.equal(resubmitted.status, 'pending');
+        assert.deepEqual([resubmitted.amount, resubmitted.currency], [amount, currency]);
         assert.equal((await audits()).length, 1);
       }
     );
@@ -198,7 +202,7 @@ test('cash resubmission commits exactly once and rolls back after an audit failu
     // Restore only this test-owned copy for the controlled race.
     await adminDb
       .update(leadPaymentAttempts)
-      .set(attempt)
+      .set(linked)
       .where(eq(leadPaymentAttempts.id, attempt.id));
     await adminDb.delete(auditLog).where(eq(auditLog.entityId, attempt.id));
     await t.test('both UPDATEs contend in PostgreSQL; exactly one wins and audits', async () => {

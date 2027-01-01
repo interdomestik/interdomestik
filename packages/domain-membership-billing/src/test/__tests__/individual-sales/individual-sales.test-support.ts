@@ -225,6 +225,25 @@ export function accepted(offer: SaleOffer, buyer: SaleInput['buyer']): SaleInput
   };
 }
 
+export const cashMarkets = ['MK', 'XK'] as const;
+export type CashMarket = (typeof cashMarkets)[number];
+
+/** Moves the selling entity to another market: the plan version, terms and rate stay the same. */
+export async function sellUnder(f: SaleFixture, law: string) {
+  await f.admin`update legal_entities set governing_law = ${law} where id = ${f.legalEntityId}`;
+  return f.offer();
+}
+
+/** What the agent takes in each market, stated here on its own and not read from the product. */
+export function collected(
+  law: CashMarket,
+  money: { listPriceMinor: bigint | null; amountMkdMinor: bigint }
+) {
+  return law === 'XK'
+    ? { amount: String(money.listPriceMinor), currency: 'EUR' as const }
+    : { amount: String(money.amountMkdMinor), currency: 'MKD' as const };
+}
+
 export const absent = { claims: 0, sales: 0, charges: 0 };
 export const completed = { claims: 1, sales: 1, charges: 1 };
 export const refused = (code: string) => ({ ok: false, code });

@@ -140,6 +140,7 @@ test.describe('Golden Flow: Cash Operations', () => {
     });
     const row = queueRow(page, paid!.email);
     await expect(row).toHaveCount(1);
+    await expect(row).toContainText(getTenantFromTestInfo(testInfo) === 'mk' ? 'MKD' : '€');
     await row.getByTestId('cash-approve').click();
     await page.getByRole('dialog').getByTestId('verification-action-submit').click();
     await expect(row).toHaveCount(0, { timeout: 10000 });

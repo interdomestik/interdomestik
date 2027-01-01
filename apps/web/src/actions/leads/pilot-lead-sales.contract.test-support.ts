@@ -58,14 +58,35 @@ export function pilotLeadCases() {
         const leadId = await seedLead(dbAdmin, fixture, 'open');
         useSession(fixture);
         const { startPaymentAction } = await import('./payment');
+        const input = await acceptedCash(dbAdmin, fixture, leadId);
+        // This tenant is in Kosovo: its agent takes the euro price, and denar is no accepted offer.
+        expect(input.collectionCurrency).toBe('EUR');
+        expect(await startPaymentAction({ ...input, collectionCurrency: 'MKD' })).toMatchObject({
+          success: false,
+          code: 'stale_offer',
+        });
         expect(
-          await startPaymentAction(await acceptedCash(dbAdmin, fixture, leadId))
-        ).toMatchObject({ success: true });
+          await dbAdmin
+            .select({ id: membershipSales.id })
+            .from(membershipSales)
+            .where(eq(membershipSales.tenantId, tenantId))
+        ).toEqual([]);
+        expect(await startPaymentAction(input)).toMatchObject({ success: true });
         const attempts = await dbAdmin
-          .select({ id: leadPaymentAttempts.id })
+          .select({
+            id: leadPaymentAttempts.id,
+            amount: leadPaymentAttempts.amount,
+            currency: leadPaymentAttempts.currency,
+            price: membershipSales.listPriceMinor,
+          })
           .from(leadPaymentAttempts)
+          .innerJoin(membershipSales, eq(membershipSales.id, leadPaymentAttempts.saleId))
           .where(eq(leadPaymentAttempts.leadId, leadId));
         expect(attempts).toHaveLength(1);
+        expect(attempts[0]).toMatchObject({
+          amount: Number(attempts[0].price),
+          currency: 'EUR',
+        });
         const attemptId = attempts[0].id;
         const { audit } = await paymentAttemptState(dbAdmin, tenantId, { leadId, attemptId });
         expect(audit).toMatchObject([

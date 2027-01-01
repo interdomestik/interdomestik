@@ -25,7 +25,10 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: mocks.withTenantContext,
 }));
 
-vi.mock('@interdomestik/domain-membership-billing/payment-port/compose', () => ({
+vi.mock('@interdomestik/domain-membership-billing/payment-port/compose', async original => ({
+  ...(await original<
+    typeof import('@interdomestik/domain-membership-billing/payment-port/compose')
+  >()),
   recordOnlySaleInTx: mocks.recordOnlySaleInTx,
 }));
 
@@ -99,6 +102,15 @@ function installTransactionHarness(updatedRows: Array<{ id: string }> = [{ id: '
   return tx;
 }
 
+const macedonian = {
+  id: 'sale-1',
+  governingLaw: 'MK',
+  listPriceMinor: 15_000n,
+  priceCurrency: 'EUR',
+  amountMkdMinor: 922_500n,
+  rateQuote: 'MKD',
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.findLead.mockResolvedValue({
@@ -109,7 +121,7 @@ beforeEach(() => {
   mocks.existing.mockResolvedValue([]);
   mocks.recordOnlySaleInTx.mockResolvedValue({
     ok: true,
-    sale: { id: 'sale-1', amountMkdMinor: 922500n, rateQuote: 'MKD' },
+    sale: macedonian,
   });
   installTransactionHarness();
 });
@@ -128,6 +140,7 @@ describe('startPayment', () => {
     termsVersion: 'terms-1',
     rateId: 'rate-1',
     amountMkdMinor: 922500n,
+    collectionCurrency: 'MKD',
     channel: 'cash',
     operationKey: 'purchase-1',
   } as const;
@@ -159,7 +172,7 @@ describe('startPayment', () => {
       authority,
       expect.any(Function)
     );
-    const { leadId, ...offer } = cash;
+    const { leadId, collectionCurrency: _, ...offer } = cash;
     expect(mocks.recordOnlySaleInTx).toHaveBeenCalledExactlyOnceWith(
       tx,
       authority,
@@ -209,7 +222,9 @@ describe('startPayment', () => {
   });
 
   it('returns the existing linked attempt without another lead, attempt or audit write', async () => {
-    mocks.existing.mockResolvedValueOnce([{ id: 'first-attempt', status: 'pending' }]);
+    mocks.existing.mockResolvedValueOnce([
+      { id: 'first-attempt', status: 'pending', amount: 922_500, currency: 'MKD' },
+    ]);
     await expect(startPayment(context, cash)).resolves.toEqual({
       ok: true,
       attemptId: 'first-attempt',

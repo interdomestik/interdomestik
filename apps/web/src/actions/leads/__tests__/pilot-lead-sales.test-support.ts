@@ -8,7 +8,10 @@ import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import { insertLinkedCashAttempt } from '../../../../../../packages/database/test/linked-cash-sale.fixture';
-import { publishFixtureSaleOffer } from '../../../../../../packages/database/test/sale-offer.fixture';
+import {
+  collectedCash,
+  publishFixtureSaleOffer,
+} from '../../../../../../packages/database/test/sale-offer.fixture';
 import {
   cleanupPilotSalesTenants,
   seedPilotSalesTenant,
@@ -101,6 +104,7 @@ async function acceptedCash(dbAdmin: AdminDb, { tenantId, planKey }: Fixture, le
     termsVersion: offer.terms_version,
     rateId: offer.rate_id,
     amountMkdMinor: BigInt(offer.amount_mkd_minor),
+    collectionCurrency: collectedCash(offer).currency,
     channel: 'cash' as const,
     operationKey: randomUUID(),
   };
