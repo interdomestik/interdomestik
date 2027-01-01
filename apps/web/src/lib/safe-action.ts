@@ -213,8 +213,15 @@ function legacyRefusal(
   const seen: unknown = data.code;
   const code: unknown = isRefusalCode(seen) ? data.code : seen;
   const refusal = refusalForAudit(op, raw, data, seen, actor, false);
-  if (!refusal || !isRefusalCode(seen)) return refusal;
-  return Object.assign(Object.create(null), refusal, { code }) as typeof refusal;
+  if (!refusal) return null;
+  const { operation, basis, subject } = refusal;
+  // No reason here: only a branded failure may give one.
+  return Object.assign(Object.create(null), {
+    operation,
+    basis,
+    code: isRefusalCode(seen) ? code : refusal.code,
+    subject,
+  }) as typeof refusal;
 }
 
 type LegacyRefusalTarget = {
@@ -264,5 +271,7 @@ export async function runAuthenticatedAction<T>(
   } catch (error) {
     outcome = failureOfThrown(error, op.name);
   }
-  return finalize<T>(op, refusal?.input, outcome, actor);
+  const result = await finalize<T>(op, refusal?.input, outcome, actor);
+  assertPristineObjectPrototype();
+  return result;
 }
