@@ -18,6 +18,19 @@
       "redrive_conflict": "Ky mesazh nuk është më i dështuar.",
       "redrive_error": "Nuk u dërgua përsëri. Provo përsëri.",
       "open_claim": "Hap rastin {id}",
+      "renewalNotices": {
+        "title": "Njoftimet e rinovimit",
+        "office": "Zyra",
+        "held": "Pezull",
+        "failed": "Dështuar",
+        "empty": "Nuk ka njoftime të hapura.",
+        "heldMeaning": "Nuk dihet nëse emaili i ka mbërritur anëtarit.",
+        "failedMeaning": "Emaili nuk iu dërgua anëtarit.",
+        "noAccount": "Pa llogari ende",
+        "error": "Gabim",
+        "periodEnd": "Dita e fundit e mbulimit",
+        "overflow": "Ka edhe njoftime të tjera."
+      },
       "columns": {
         "claim": "Rasti",
         "channel": "Kanali",

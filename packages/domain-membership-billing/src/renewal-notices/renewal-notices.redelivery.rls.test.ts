@@ -87,6 +87,7 @@ it(
         kind: 'needs_reconciliation',
         memberUserId: 'retry-member',
         lastErrorCode: 'resend_rejected',
+        provenNotSent: true,
       }),
     ]);
   }),

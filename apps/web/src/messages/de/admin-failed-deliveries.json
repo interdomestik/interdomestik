@@ -18,6 +18,19 @@
       "redrive_conflict": "Diese Nachricht ist nicht mehr fehlgeschlagen.",
       "redrive_error": "Erneutes Senden fehlgeschlagen. Bitte erneut versuchen.",
       "open_claim": "Fall {id} öffnen",
+      "renewalNotices": {
+        "title": "Verlängerungsmitteilungen",
+        "office": "Geschäftsstelle",
+        "held": "Zurückgehalten",
+        "failed": "Fehlgeschlagen",
+        "empty": "Keine offenen Mitteilungen.",
+        "heldMeaning": "Es ist unklar, ob das Mitglied die E-Mail erhalten hat.",
+        "failedMeaning": "Die E-Mail wurde nicht an das Mitglied gesendet.",
+        "noAccount": "Noch kein Konto",
+        "error": "Fehler",
+        "periodEnd": "Letzter Tag des Schutzes",
+        "overflow": "Es gibt weitere Mitteilungen."
+      },
       "columns": {
         "claim": "Fall",
         "channel": "Kanal",
