@@ -140,6 +140,29 @@ async function markLeadPaid(tx: TenantTransaction, tenantId: string, leadId: str
   if (paid.length !== 1) conflict();
 }
 
+async function reserveMail(
+  tx: TenantTransaction,
+  authority: TenantAuthority,
+  identity: ReturnType<typeof cashMailIdentity> | undefined,
+  target: Parameters<typeof reserveCashMail>[3]
+) {
+  return identity ? await reserveCashMail(tx, authority, identity, target) : undefined;
+}
+
+function rejectionOf(
+  decision: Decision['decision'],
+  lead: { agentId: string; firstName: string; lastName: string },
+  { amount, currency }: { amount: number; currency: string }
+) {
+  if (decision !== 'reject') return undefined;
+  return {
+    agentId: lead.agentId,
+    leadName: `${lead.firstName} ${lead.lastName}`,
+    amount,
+    currency,
+  };
+}
+
 export async function decideCash(
   authority: TenantAuthority,
   input: Decision,
@@ -237,36 +260,21 @@ export async function decideCash(
       })
       .returning({ id: auditLog.id });
     if (receipt?.id !== id) conflict();
-    return finishDecision(changed);
+    const email = await reserveMail(tx, authority, mailEnabled ? mailIdentity : undefined, target);
 
-    async function finishDecision(committed: NonNullable<typeof changed>) {
-      const email =
-        mailEnabled && mailIdentity
-          ? await reserveCashMail(tx, authority, mailIdentity, target)
-          : undefined;
-
-      if (key) {
-        const noticeId = intentId('inbox', tenantId, attemptId, key);
-        await enqueuePaymentNotice(tx, { id: noticeId, tenantId, userId: lead.agentId }, copy);
-      }
-      if (decision === 'approve') await markLeadPaid(tx, tenantId, lead.id);
-      return {
-        ...outcome,
-        status,
-        observedVersion: committed.observedVersion,
-        isResubmission: false,
-        replay: false,
-        email,
-        rejection:
-          decision === 'reject'
-            ? {
-                agentId: lead.agentId,
-                leadName: `${lead.firstName} ${lead.lastName}`,
-                amount: attempt.amount,
-                currency: attempt.currency,
-              }
-            : undefined,
-      };
+    if (key) {
+      const noticeId = intentId('inbox', tenantId, attemptId, key);
+      await enqueuePaymentNotice(tx, { id: noticeId, tenantId, userId: lead.agentId }, copy);
     }
+    if (decision === 'approve') await markLeadPaid(tx, tenantId, lead.id);
+    return {
+      ...outcome,
+      status,
+      observedVersion: changed.observedVersion,
+      isResubmission: false,
+      replay: false,
+      email,
+      rejection: rejectionOf(decision, lead, attempt),
+    };
   });
 }
