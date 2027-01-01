@@ -109,28 +109,24 @@ test('only staff can submit the mounted office assignment', async ({ browser, pa
       request.method() === 'POST' &&
       Boolean(request.headers()['next-action']) &&
       request.postData() === payload;
-    const action = await withContentPayloadCapture(
+    const { request: action, capture: assignmentCapture } = await withContentPayloadCapture(
       page,
       { matches: matchesAssignment, sentinels: [] },
       async capture => {
-        const [response, finishedRequest] = await Promise.all([
+        const [request, response] = await Promise.all([
+          page.waitForRequest(request => matchesAssignment(new URL(request.url()), request)),
           page.waitForResponse(response =>
             matchesAssignment(new URL(response.url()), response.request())
           ),
-          // Keep the staff page mounted until Chromium finishes this response.
-          page.waitForEvent('requestfinished', request =>
-            matchesAssignment(new URL(request.url()), request)
-          ),
           assign.click(),
         ]);
-        expect(finishedRequest).toBe(response.request());
+        expect(request).toBe(response.request());
         expect(response.status()).toBe(200);
         expect((await capture.checkedPayload(response)).includes('"success":true')).toBe(true);
-        await capture.settled();
-        expect(capture.checkedPayloadCount).toBe(1);
-        return response.request();
+        return { request, capture };
       }
     );
+    expect(assignmentCapture.checkedPayloadCount).toBe(1);
     expect(await readClaim()).toMatchObject({ staffId, assignedById: staffId });
     const audit = await db.select({ id: auditLog.id }).from(auditLog).where(assignments);
     expect(audit).toHaveLength(1);
