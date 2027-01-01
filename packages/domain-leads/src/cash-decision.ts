@@ -149,6 +149,11 @@ async function reserveMail(
   return identity ? await reserveCashMail(tx, authority, identity, target) : undefined;
 }
 
+/** Without its sale a payment is never approved, nor confirmed as approved. */
+function requireLinkedSale(decision: Decision['decision'], saleId: string | null) {
+  if (decision === 'approve' && saleId === null) conflict();
+}
+
 function rejectionOf(
   decision: Decision['decision'],
   lead: { agentId: string; firstName: string; lastName: string },
@@ -204,8 +209,7 @@ export async function decideCash(
         mailOutcome,
       };
     }
-    // Without its sale a payment is never approved, nor confirmed as approved.
-    if (decision === 'approve' && attempt.saleId === null) conflict();
+    requireLinkedSale(decision, attempt.saleId);
     const settled = decisionState(input, attempt.status, versionToken, sales);
     if (settled) {
       const mailOutcome = await readCashMailOutcome(tx, mailIdentity);
