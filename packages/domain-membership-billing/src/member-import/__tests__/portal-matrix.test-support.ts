@@ -26,6 +26,9 @@ import {
   type MatrixStep,
   type Operation,
 } from './recovery-matrix.test-support';
+import { installPreparedReads } from './wp18-prepared-reads.test-support';
+
+installPreparedReads();
 
 /** Every named boundary is one statement of an attempt that succeeds, in the order of its name. */
 async function boundaries(world: World) {
