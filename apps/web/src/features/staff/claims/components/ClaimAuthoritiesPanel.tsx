@@ -36,7 +36,6 @@ function RecordAuthorityForm({
 }>) {
   const t = useTranslations('staff-correspondence');
   const title = useId();
-  const kindLabelId = useId();
   const [selected, setSelected] = useState('');
   const kind = availableKinds.find(value => value === selected) ?? availableKinds[0];
   const mutation = useRegisterMutation();
@@ -91,7 +90,6 @@ function RecordAuthorityForm({
                 label={t('authorities.kind')}
                 name="kind"
                 value={kind}
-                aria-describedby={kind === 'signed_assignment' ? kindLabelId : undefined}
                 onChange={event => setSelected(event.currentTarget.value)}
               >
                 {availableKinds.map(value => (
@@ -100,11 +98,6 @@ function RecordAuthorityForm({
                   </option>
                 ))}
               </RegisterSelect>
-              {kind === 'signed_assignment' && (
-                <p id={kindLabelId} className="text-sm">
-                  {t('authorities.kinds.signed_assignment')}
-                </p>
-              )}
             </div>
             <RegisterSelect
               label={t('authorities.instrument')}

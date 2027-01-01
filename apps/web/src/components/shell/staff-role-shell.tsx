@@ -23,7 +23,6 @@ export function StaffRoleShell({
   const t = useTranslations('nav.office');
   const tDock = useTranslations('dashboard.member_assistance.bottomNav');
   const tShell = useTranslations('dashboard.shell.portal');
-  const tRoles = useTranslations('common.roles');
   const tClaims = useTranslations('agent-claims.claims');
   const workspace = useRef<HTMLDivElement>(null);
   useChromeYieldHold(workspace);
@@ -51,7 +50,7 @@ export function StaffRoleShell({
   const menu: FrameMenu = {
     audience: 'staff',
     density: 'work',
-    name: user.role === 'branch_manager' ? tRoles('branch_manager') : tShell('staff'),
+    name: user.role === 'branch_manager' ? t('myBranch') : tShell('staff'),
     label: t('menu'),
     homeHref: HOME,
     ...entries,
