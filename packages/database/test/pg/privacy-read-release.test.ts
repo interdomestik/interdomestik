@@ -10,7 +10,11 @@ import {
   queryPrivacyRights,
   verifyPrivacyOwnerRights,
 } from '../../src/release-privacy-owner-admission';
-import { deliveryOutcomesAnchor, recipientProofAnchor } from '../../src/release-privacy-owner-pins';
+import {
+  deliveryOutcomesAnchor,
+  privacyCopyAnchor,
+  recipientProofAnchor,
+} from '../../src/release-privacy-owner-pins';
 import { inReleaseTransaction, verifiedReleaseLedger } from '../../src/release-journal-ledger';
 import { migrateJournalThrough } from '../journal-prefix.support';
 import { officeShapes, withReleaseCatalogShape } from './office-posture-cluster.fixture';
@@ -22,7 +26,7 @@ import {
 import { provePrivacyRightsReentry } from './privacy-read-release.proof';
 import { releasePhaseDatabaseUrl } from './release-migration-fixture';
 import { folder } from './release-migration-journal.fixture';
-import { migrateJournal, scratchServerMissing, type ScratchClient } from './scratch-database';
+import { scratchServerMissing, type ScratchClient } from './scratch-database';
 
 const requestedMajor = process.env.PRIVACY_RIGHTS_PG_MAJOR ?? '17';
 const major = requestedMajor === '16' ? 16 : 17;
@@ -74,14 +78,14 @@ for (const shape of officeShapes) {
 
     let fresh: Awaited<ReturnType<typeof copyCatalog>> | undefined;
     await withReleaseCatalogShape(url, 17, shape, async admin => {
-      await migrateJournal(admin, folder);
+      await migrateJournalThrough(admin, folder, privacyCopyAnchor.tag);
       fresh = await copyCatalog(admin);
     });
     assert.ok(fresh, 'The fresh installation was inspected');
     await withReleaseCatalogShape(url, 17, shape, async upgrade => {
       await migrateJournalThrough(upgrade, folder, deliveryOutcomesAnchor.tag);
       const before = await copyCatalog(upgrade);
-      await migrateJournal(upgrade, folder);
+      await migrateJournalThrough(upgrade, folder, privacyCopyAnchor.tag);
       const after = await copyCatalog(upgrade);
       proveCopyCatalog(before, after);
       assert.deepEqual(fresh, after);

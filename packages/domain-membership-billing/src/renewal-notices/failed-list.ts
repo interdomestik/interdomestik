@@ -19,6 +19,8 @@ import { desc, isNotNull } from 'drizzle-orm';
 
 import { lastCoveredDay } from '../port/calendar';
 import { parseTimestamp } from '../sponsor-coverage/resolve';
+import { sqlSponsorMailState } from '../sponsors/mail-state';
+import { sponsorDeliveryCause } from './merged-deliveries';
 
 export type RenewalNoticeNeedingAttention = {
   id: string;
@@ -83,7 +85,9 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
       end: sql<string>`coalesce(${sponsorTerms.terminatedEffectiveAt}, ${sponsorTerms.termEnd})`,
       attempts: outbox.attempts,
       lastErrorCode: outbox.lastErrorCode,
-      at: outbox.terminalAt,
+      state: outbox.state,
+      at: sql<string | null>`case when ${outbox.state} = 'failed' then ${outbox.terminalAt}
+        else coalesce(${outbox.terminalAt}, ${outbox.leaseUntil}) end`,
       createdAt: outbox.createdAt,
     })
     .from(outbox)
@@ -105,17 +109,25 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
       and(
         eq(outbox.tenantId, tenantId),
         eq(outbox.kind, 'renewal_notice'),
-        eq(outbox.state, 'failed')
+        or(
+          eq(outbox.state, 'failed'),
+          eq(outbox.state, sqlSponsorMailState.unconfirmed),
+          and(
+            eq(outbox.state, sqlSponsorMailState.dispatching),
+            sql`${outbox.leaseUntil} <= statement_timestamp()`
+          )
+        )
       )
     )
     .orderBy(desc(outbox.createdAt))
     .limit(limit);
-  return rows.map(({ end, createdAt, ...row }): Listed => ({
+  return rows.map(({ end, state, lastErrorCode, createdAt, ...row }): Listed => ({
     createdAt: parseTimestamp(createdAt).getTime(),
     notice: {
       ...row,
       source: 'company',
-      kind: 'failed',
+      kind: state === 'failed' ? 'failed' : 'needs_reconciliation',
+      lastErrorCode: sponsorDeliveryCause(state, lastErrorCode),
       periodEnd: lastCoveredDay(parseTimestamp(end)),
     },
   }));
