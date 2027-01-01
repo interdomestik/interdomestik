@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test';
-import { dropWriteAnswer } from './held-answer.fixture';
+import type { Page, Request } from '@playwright/test';
+import { dropWriteAnswer, withHeldAnswer } from './held-answer.fixture';
 import {
   committedEffects,
   expect,
@@ -14,6 +14,8 @@ const region = (page: Page) => page.getByRole('main').getByTestId('member-import
 const queue = (page: Page) => region(page).getByTestId('import-review-queue-item');
 const isAction = (request: { method(): string; headers(): Record<string, string> }) =>
   request.method() === 'POST' && 'next-action' in request.headers();
+const isFirstPageRead = (request: Request) =>
+  isAction(request) && request.postData() === JSON.stringify([{ pendingPage: 1, historyPage: 1 }]);
 
 /** The broker's own submission through the staff screen. Each case brings the list it decides. */
 async function submit(
@@ -50,6 +52,9 @@ if (managedRun) {
       const { page: staff, screen } = await submit(openAs, syntheticSheet(tenant, 3));
       const page = await openAs('decider', SCREEN);
       await expect(page.getByTestId('member-import-review-page')).toHaveCount(1);
+      const emptyHistory = region(page).getByTestId('import-review-history-empty');
+      const pendingHistory = region(page).getByTestId('import-review-history-pending');
+      await expect(emptyHistory).toBeVisible();
       const before = await committedEffects();
       const detail = await openList(page);
       await detail.getByTestId('import-review-evidence').locator('summary').click();
@@ -60,11 +65,29 @@ if (managedRun) {
       await expect(dialog.getByTestId('import-review-cancel')).toBeFocused();
       expect(await committedEffects()).toEqual(before);
 
-      await dialog.getByTestId('import-review-confirm').click();
       const result = region(page).getByTestId('import-review-result-recorded');
-      await expect(result).toBeVisible();
-      await expect(result).toHaveAttribute('data-tone', 'success');
+      await withHeldAnswer(
+        page,
+        '**/*',
+        route =>
+          isFirstPageRead(route.request())
+            ? route.fetch().then(response => ({ response, intercept: 'return' as const }))
+            : undefined,
+        async ({ release, finished }) => {
+          await Promise.all([
+            page.waitForRequest(isFirstPageRead),
+            dialog.getByTestId('import-review-confirm').click(),
+          ]);
+          await expect(result).toBeVisible();
+          await expect(result).toHaveAttribute('data-tone', 'success');
+          await expect(pendingHistory).toBeVisible();
+          await expect(emptyHistory).toHaveCount(0);
+          release();
+          await finished;
+        }
+      );
       await expect(region(page).getByTestId('import-review-history-row')).toHaveCount(1);
+      await expect(pendingHistory).toHaveCount(0);
       // The approval writes its one journal event. No membership period, mail or notification follows.
       expect(await committedEffects()).toEqual({
         ...before,

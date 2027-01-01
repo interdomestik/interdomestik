@@ -22,6 +22,7 @@ import {
   renew,
   turnPage,
   settle,
+  shared,
   unknown,
 } from './MemberImportReview.test-support';
 
@@ -35,6 +36,28 @@ const original = {
   key: 'key-1',
   intent: 'intent-1',
 };
+
+it('keeps empty history pending until the recorded approval is listed', async () => {
+  const user = await open();
+  const answer = deferred();
+  mocks.list.mockReturnValueOnce(answer.promise);
+  mocks.decide.mockResolvedValueOnce(recorded('approved'));
+  await user.click(screen.getByTestId('import-review-approve'));
+  await confirm(user);
+  expect(await screen.findByTestId('import-review-result-recorded')).toHaveAttribute(
+    'data-tone',
+    'success'
+  );
+  const history = screen.getByRole('region', { name: copy.history.title });
+  expect(history).toHaveAttribute('aria-busy', 'true');
+  expect(within(history).queryByText(copy.history.empty)).not.toBeInTheDocument();
+  expect(within(history).getByText(copy.refreshing)).toBeVisible();
+  await settle(answer, lists([], [past()]));
+  expect(history).toHaveAttribute('aria-busy', 'false');
+  expect(within(history).queryByText(copy.refreshing)).not.toBeInTheDocument();
+  const row = within(history).getByTestId('import-review-history-row');
+  expect(row).toHaveTextContent(shared.status.approved);
+});
 
 describe('a refused decision', () => {
   it.each([
