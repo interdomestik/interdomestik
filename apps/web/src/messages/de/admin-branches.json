@@ -151,7 +151,7 @@
         }
       },
       "agent_health": {
-        "title": "Zustand der Agenten",
+        "title": "Status der Vermittler",
         "agent": "Agent",
         "score": "Punktzahl",
         "open": "Offen",
@@ -171,10 +171,10 @@
         "view_late_case": "Überfälligen Fall ansehen",
         "no_late_cases": "Keine überfälligen Fälle",
         "summary": "Filialübersicht",
-        "open_cases": "Offene Fälle",
+        "open_cases": "Offene Fälle (inkl. Entwürfe)",
         "cash_waiting": "An der Kasse ausstehend",
         "late_cases": "Überfällige Fälle",
-        "team_load": "Arbeitslast des Teams",
+        "team_load": "Zugewiesene aktive Fälle",
         "no_load": "Keine Arbeitslast"
       },
       "staff_load": {

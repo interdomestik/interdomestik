@@ -133,8 +133,8 @@
       "position": "Faqja {page} nga {pages}"
     },
     "proof": {
-      "title": "Prova për marrësin",
-      "include": "Regjistro provën për marrësin",
+      "title": "Dëshmi për dërgimin, dorëzimin dhe marrjen",
+      "include": "Regjistroni dëshminë për dërgimin, dorëzimin dhe marrjen",
       "destination": "Adresa e dërgimit",
       "addressSource": "Burimi i adresës",
       "policy_or_contract": "Polica ose kontrata",

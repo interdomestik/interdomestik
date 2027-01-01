@@ -42,6 +42,9 @@ describe('staff claim workspace link to the case conversation', () => {
       'href',
       '/en/staff/claims?view=late'
     );
+    const overdue = screen.getByRole('link', { name: 'View overdue cases' });
+    const back = screen.getByTestId('staff-claim-workspace-back');
+    expect(back.parentElement).toContainElement(overdue);
   });
 
   it('opens and focuses the requested disclosure on a deep link', async () => {
@@ -83,5 +86,9 @@ describe('staff claim workspace link to the case conversation', () => {
     expect(screen.queryByTestId('staff-claim-messages-entry')).not.toBeInTheDocument();
     expect(screen.queryByTestId('staff-claim-late-link')).not.toBeInTheDocument();
     expect(document.getElementById('staff-claim-messages')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My branch' })).toHaveAttribute(
+      'href',
+      '/en/admin/branches/branch-a'
+    );
   });
 });

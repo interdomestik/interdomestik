@@ -17,6 +17,7 @@ export type StaffClaimSectionLink = Readonly<{
 export function StaffClaimWorkspaceHeader({
   back,
   backLabel,
+  branchHome,
   caseTitle,
   collapseIndex = false,
   dossier,
@@ -30,6 +31,7 @@ export function StaffClaimWorkspaceHeader({
   /** The queue back-link: the plain queue, plus the queue view this tab opened the claim from. */
   back: Readonly<{ locale: string; claimId: string; role?: string | null }>;
   backLabel: string;
+  branchHome?: Readonly<{ href: string; label: string }>;
   caseTitle?: string;
   collapseIndex?: boolean;
   dossier: StaffClaimDossier;
@@ -79,16 +81,35 @@ export function StaffClaimWorkspaceHeader({
   return (
     <header className={styles.header} data-testid="staff-claim-workspace-header">
       <div className={styles.identity}>
-        <StaffQueueBackLink
-          claimId={back.claimId}
-          className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-primary underline underline-offset-4"
-          locale={back.locale}
-          policy={staffQueueReturnPolicy(back.role)}
-          role={back.role}
-          handoffsLabel={handoffsLabel}
-        >
-          {backLabel}
-        </StaffQueueBackLink>
+        <div className="flex min-w-0 max-w-full flex-wrap gap-x-4">
+          <StaffQueueBackLink
+            claimId={back.claimId}
+            className="inline-flex min-h-11 max-w-full items-center break-words text-sm font-medium text-primary underline underline-offset-4"
+            locale={back.locale}
+            policy={staffQueueReturnPolicy(back.role)}
+            role={back.role}
+            handoffsLabel={handoffsLabel}
+          >
+            {backLabel}
+          </StaffQueueBackLink>
+          {lateLabel && (
+            <Link
+              href={`/${back.locale}/staff/claims?view=late`}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+              data-testid="staff-claim-late-link"
+            >
+              {lateLabel}
+            </Link>
+          )}
+          {branchHome && (
+            <Link
+              className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4"
+              href={branchHome.href}
+            >
+              {branchHome.label}
+            </Link>
+          )}
+        </div>
         <div className={styles.reference}>
           <p
             className={
@@ -126,25 +147,15 @@ export function StaffClaimWorkspaceHeader({
           )}
         </div>
       </div>
-      {collapseIndex && (messages || lateLabel) && (
+      {collapseIndex && messages && (
         <div className={styles.shortcuts}>
-          {messages && (
-            <a
-              href={`#${messages.id}`}
-              data-claim-row-jump="section"
-              data-testid="staff-claim-messages-entry"
-            >
-              {messages.label}
-            </a>
-          )}
-          {lateLabel && (
-            <Link
-              href={`/${back.locale}/staff/claims?view=late`}
-              data-testid="staff-claim-late-link"
-            >
-              {lateLabel}
-            </Link>
-          )}
+          <a
+            href={`#${messages.id}`}
+            data-claim-row-jump="section"
+            data-testid="staff-claim-messages-entry"
+          >
+            {messages.label}
+          </a>
         </div>
       )}
       {collapseIndex ? (

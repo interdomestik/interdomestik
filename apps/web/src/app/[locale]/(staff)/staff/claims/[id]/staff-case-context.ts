@@ -3,7 +3,19 @@ import {
   buildStaffClaimSections,
   type StaffClaimContextInput,
 } from '@/features/staff/claims/components/staff-claim-workspace-view';
-import type { getTranslations } from 'next-intl/server';
+import { assignedBranchHome } from '@/components/admin/branch-home-links';
+import { getTranslations } from 'next-intl/server';
+
+export async function staffCaseBranchHome(
+  locale: string,
+  user: Readonly<{ role?: string | null; branchId?: string | null }>
+) {
+  if (user.role !== 'branch_manager') return undefined;
+  const href = assignedBranchHome(user.branchId);
+  if (!href) return undefined;
+  const t = await getTranslations({ locale, namespace: 'nav.office' });
+  return { href: `/${locale}${href}`, label: t('myBranch') };
+}
 
 export function staffCaseContext({
   tClaims,
@@ -56,6 +68,6 @@ export function staffCaseLinks({
       requests: tClaims('details.workspace.requests'),
       documents: isAssignedStaff ? tEvidence('detail.evidence') : undefined,
     }),
-    lateLabel: isStaff ? tClaims('staff_queue.picture.filter.late') : undefined,
+    lateLabel: isStaff ? tClaims('details.workspace.view_overdue_cases') : undefined,
   };
 }

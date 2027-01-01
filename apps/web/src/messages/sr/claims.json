@@ -330,7 +330,7 @@
       "phase": {
         "step": "Faza {step} od {total}",
         "label": "Faza predmeta",
-        "sent": "Poslato",
+        "sent": "Podneto",
         "check": "Provera",
         "assessment": "Procena",
         "talks": "Pregovori",
