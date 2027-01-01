@@ -7,7 +7,8 @@ import { DrizzleQueryError, sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recordSale, recordSaleInTx } from './record-sale';
+import { recordSale } from './record-sale';
+import { recordSaleInTx } from './record-sale-in-tx';
 import { claimSale, SaleInputRefusal } from './sale-claim';
 
 vi.mock('@interdomestik/database/pilot-switch', async importOriginal => ({

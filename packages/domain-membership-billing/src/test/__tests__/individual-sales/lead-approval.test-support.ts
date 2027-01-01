@@ -1,4 +1,3 @@
-import { convertLeadToMember } from '@interdomestik/domain-leads/convert';
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { copyIn } from '../../../../../database/test/copy-in';
@@ -10,6 +9,7 @@ import {
 } from '../../../../../database/test/exchange-rates.fixture';
 import { holdingChange, race } from './individual-sale-offer-races.test-support';
 import { accepted, success, type SaleFixture } from './individual-sales.test-support';
+import { convertLeadToMember } from './lead-commands.test-support';
 
 type Payment = { leadId: string; saleId: string | null; amount: string; currency: string };
 type Fixture = () => Promise<SaleFixture>;

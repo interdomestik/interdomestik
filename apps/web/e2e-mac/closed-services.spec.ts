@@ -11,7 +11,7 @@ import {
 } from '../e2e/gate/acq2b2-activation-invite.fixture';
 import { deleteMail, mailboxConfigured } from '../e2e/gate/s5-otp-mailbox.fixture';
 import { insertOwnedMemberLead, removeOwnedMemberLead } from '../e2e/utils/owned-member-lead';
-import { insertLinkedCashAttempt } from '../../../packages/database/src/testing/linked-cash-sale';
+import { insertLinkedCashAttempt } from '../../../packages/database/test/linked-cash-sale.fixture';
 import { test } from './closed-services.fixture';
 
 // Invite and survey tokens are bearer credentials.

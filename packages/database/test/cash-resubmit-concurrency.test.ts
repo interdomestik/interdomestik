@@ -17,8 +17,8 @@ import {
   user,
 } from '../src/schema';
 import { buildCashStatesToSeed } from '../src/seed-golden/cash-states';
-import { insertLinkedCashAttempt } from '../src/testing/linked-cash-sale';
-import { removeFixtureTenantSales } from '../src/testing/sale-cleanup';
+import { insertLinkedCashAttempt } from './linked-cash-sale.fixture';
+import { removeFixtureTenantSales } from './sale-cleanup.fixture';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { openS8RestrictedSession } from './s8-claim-restricted-rls.fixture';

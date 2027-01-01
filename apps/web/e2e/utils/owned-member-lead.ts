@@ -8,8 +8,8 @@ import {
   user,
 } from '@interdomestik/database';
 import { expect } from '@playwright/test';
-import { insertLinkedCashAttempt } from '../../../../packages/database/src/testing/linked-cash-sale';
-import { removeFixtureLeadSales } from '../../../../packages/database/src/testing/sale-cleanup';
+import { insertLinkedCashAttempt } from '../../../../packages/database/test/linked-cash-sale.fixture';
+import { removeFixtureLeadSales } from '../../../../packages/database/test/sale-cleanup.fixture';
 
 export type OwnedLead = { id: string; email: string };
 

@@ -8,7 +8,7 @@ import { updateLeadStatusAction } from './update';
 
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
-  recordSaleInTx: vi.fn(),
+  recordOnlySaleInTx: vi.fn(),
   transaction: vi.fn(),
   audit: vi.fn(),
   revalidate: vi.fn(),
@@ -27,7 +27,7 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: mocks.transaction,
 }));
 vi.mock('@interdomestik/domain-membership-billing/payment-port/compose', () => ({
-  recordSaleInTx: mocks.recordSaleInTx,
+  recordOnlySaleInTx: mocks.recordOnlySaleInTx,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidate }));
 vi.mock('next-intl/server', () => ({
@@ -100,7 +100,7 @@ describe('member lead sales actions', () => {
     mocks.audit.mockResolvedValue({ ok: true });
     mocks.findLead.mockResolvedValue({ id: payment.leadId, status: 'contacted', notes: null });
     mocks.lockSwitch.mockResolvedValue([{ value: { enabled: false, revision: 1 } }]);
-    mocks.recordSaleInTx.mockResolvedValue({
+    mocks.recordOnlySaleInTx.mockResolvedValue({
       ok: true,
       sale: { id: 'sale-a', amountMkdMinor: 922500n, rateQuote: 'MKD' },
     });

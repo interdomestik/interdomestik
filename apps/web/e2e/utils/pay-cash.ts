@@ -1,6 +1,6 @@
 import { dbAdmin } from '@interdomestik/database';
 import { expect, type Locator, type Page } from '@playwright/test';
-import { publishFixtureSaleOffer } from '../../../../packages/database/src/testing/sale-offer';
+import { publishFixtureSaleOffer } from '../../../../packages/database/test/sale-offer.fixture';
 
 /**
  * The agent takes cash for an open lead drawer: choose the plan that is on offer today, then

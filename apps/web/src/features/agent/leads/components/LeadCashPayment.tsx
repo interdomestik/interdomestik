@@ -118,8 +118,13 @@ export function LeadCashPayment({
     setState({ kind: 'submitting', accepted });
     try {
       const result = await startPaymentAction(accepted.input);
-      if (!result.success || !result.data?.attemptId) {
-        setState(paymentFailure(result.success ? undefined : result.code, accepted));
+      if (!result.success) {
+        setState(paymentFailure(result.code, accepted));
+        return;
+      }
+      // A success without the stored payment leaves the result open.
+      if (!result.data || !('attemptId' in result.data)) {
+        setState(paymentFailure(undefined, accepted));
         return;
       }
     } catch {

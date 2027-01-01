@@ -26,7 +26,7 @@ import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import type { TenantTransaction } from '@interdomestik/database/tenant';
 import { inArray, sql } from 'drizzle-orm';
 import { setTimeout as delay } from 'node:timers/promises';
-import { removeFixtureTenantSales } from '../../../../../packages/database/src/testing/sale-cleanup';
+import { removeFixtureTenantSales } from '../../../../../packages/database/test/sale-cleanup.fixture';
 import { expect, vi } from 'vitest';
 
 type AdminDb = typeof import('@interdomestik/database/db').dbAdmin;

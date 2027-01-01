@@ -6,7 +6,6 @@ import {
   runtimeRole,
 } from '../../../../../database/test/exchange-rates.fixture';
 import { setSalePilotSwitchFixture } from '../../../../../database/test/exchange-rates-sale.fixture';
-import { startPayment } from '@interdomestik/domain-leads/payment';
 import {
   absent,
   accepted,
@@ -15,6 +14,7 @@ import {
   success,
   type SaleFixture,
 } from './individual-sales.test-support';
+import { startPayment } from './lead-commands.test-support';
 
 function maker(f: SaleFixture, actor = f.agent) {
   return { authority: actor.authority, agentId: actor.id, branchId: actor.branchId! };

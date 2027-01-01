@@ -84,6 +84,22 @@ async function checkedRate(tx: postgres.TransactionSql, tenantId: string, actorI
   return book.id;
 }
 
+/** Some test tenants have no priced individual plan, and only a priced one can be sold. */
+async function sellablePlan(tx: postgres.TransactionSql, tenantId: string, planId?: string) {
+  const find = () => tx<{ id: string }[]>`select id from public.membership_plans
+    where tenant_id = ${tenantId} and (${planId ?? null}::text is null or id = ${planId ?? null})
+      and is_active and price > 0 and currency = 'EUR' and interval = 'year'
+      and members_included = 1 and tier in ('basic', 'standard')
+    order by id limit 1`;
+  const [plan] = await find();
+  if (plan) return plan;
+  if (planId) throw new Error(`Plan ${planId} of ${tenantId} cannot be sold`);
+  await tx`insert into public.membership_plans (id, tenant_id, name, tier, price, updated_at)
+    values (${'sale_plan_' + tenantId}, ${tenantId}, 'Test sale plan', 'basic', 10, now())`;
+  const [added] = await find();
+  return added;
+}
+
 /**
  * Makes one plan of a test tenant sellable: legal terms, a published plan version and today's
  * checked rate, all through the guards of the database. A repeated call reuses what is in force.
@@ -99,12 +115,7 @@ export function publishFixtureSaleOffer(
     const actorId = await saleOffice(tx, tenantId);
     await legalEntity(tx, tenantId);
     const bookId = await checkedRate(tx, tenantId, actorId);
-    const [plan] = await tx<{ id: string }[]>`select id from public.membership_plans
-      where tenant_id = ${tenantId} and (${planId ?? null}::text is null or id = ${planId ?? null})
-        and is_active and price > 0 and currency = 'EUR' and interval = 'year'
-        and members_included = 1 and tier in ('basic', 'standard')
-      order by id limit 1`;
-    if (!plan) throw new Error(`No plan of ${tenantId} can be sold`);
+    const plan = await sellablePlan(tx, tenantId, planId);
     await tx`insert into public.membership_plan_versions
       (id, tenant_id, plan_id, version, legal_entity_id, tier, interval, members_included,
         list_price_minor, price_currency, published_by)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { insertLinkedCashAttempt } from '../src/testing/linked-cash-sale';
+import { insertLinkedCashAttempt } from './linked-cash-sale.fixture';
 import { ids } from './k1-role-writer.fixture';
 import { importApplicationExport } from './legal-acceptance-application.test-support';
 import type { ScratchClient } from './pg/scratch-database';

@@ -1,13 +1,10 @@
-import { cashVersion, decideCash } from '@interdomestik/domain-leads/cash-decision';
 import { leadPaymentAttempts } from '@interdomestik/database/schema';
-import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { convertLeadToMember } from '@interdomestik/domain-leads/convert';
-import { startPayment } from '@interdomestik/domain-leads/payment';
 import { and, eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { restricted } from '../../../../../database/test/exchange-rates.fixture';
 import { setSalePilotSwitchFixture } from '../../../../../database/test/exchange-rates-sale.fixture';
 import { accepted, success, type SaleFixture } from './individual-sales.test-support';
+import { convertLeadToMember, decideCash, startPayment } from './lead-commands.test-support';
 
 const notice = { title: 'Synthetic payment notice', content: 'Synthetic payment update' };
 const copy = { en: notice, sq: notice, mk: notice, sr: notice, de: notice };
@@ -21,6 +18,8 @@ async function start(f: SaleFixture, offer: Awaited<ReturnType<SaleFixture['offe
       { ...quote, leadId, channel: 'cash' }
     )
   );
+  const { withTenantAuthority } = await import('@interdomestik/database/tenant-authority-context');
+  const { cashVersion } = await import('../../../../../domain-leads/src/cash-decision');
   const [attempt] = await withTenantAuthority(f.staff.authority, tx =>
     tx
       .select({ saleId: leadPaymentAttempts.saleId, version: cashVersion() })

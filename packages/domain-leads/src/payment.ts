@@ -8,7 +8,7 @@ import {
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { recordSaleInputSchema } from '@interdomestik/domain-membership-billing/payment-port';
-import { recordSaleInTx } from '@interdomestik/domain-membership-billing/payment-port/compose';
+import { recordOnlySaleInTx } from '@interdomestik/domain-membership-billing/payment-port/compose';
 import { UnauthorizedError } from '@interdomestik/shared-auth/errors';
 import { and, eq, notInArray } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
@@ -117,7 +117,12 @@ export async function startPayment(ctx: StartPaymentContext, raw: unknown) {
   const { leadId, ...offer } = startPaymentSchema.parse(raw);
   const maker = requireCashMaker(ctx);
   return withTenantAuthority(ctx.authority, async tx => {
-    const result = await recordSaleInTx(tx, ctx.authority, { ...offer, buyer: { leadId } }, maker);
+    const result = await recordOnlySaleInTx(
+      tx,
+      ctx.authority,
+      { ...offer, buyer: { leadId } },
+      maker
+    );
     if (!result.ok && result.code === 'CLOSED') throw new SalesClosedError();
     if (!result.ok) return result;
 

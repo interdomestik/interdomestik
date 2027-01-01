@@ -4,7 +4,7 @@
 
 `lead_payment_attempts.sale_id` links a payment to its sale by a composite foreign key and never changes. The trigger `lead_payment_attempt_sale_link_guard` runs with the rights of the caller. It refuses a new payment without a sale, except from the owner of the table, and refuses every approval that cannot lock the live matching cash sale. An owner without `BYPASSRLS` must bind the tenant first, because `membership_sales` has forced row-level security. The privacy owner reads `sale_id`, since its review follows every foreign key of a readable table.
 
-`src/testing/linked-cash-sale.ts` is the one way for seeds and tests to store a payment that can be approved; `src/testing/sale-cleanup.ts` removes it again from a disposable database. The E2E seed publishes one sale offer per agent tenant.
+`test/linked-cash-sale.fixture.ts` is the one way for a test to store a payment that can be approved, and publishes the sale offer it needs; `test/sale-cleanup.fixture.ts` removes it again from a disposable database. A local reseed first removes recorded sales that an interrupted run left with the seeded agents.
 
 ## WP-12 recipient proof (0132)
 

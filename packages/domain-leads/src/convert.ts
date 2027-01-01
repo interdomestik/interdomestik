@@ -163,6 +163,10 @@ export async function convertLeadToMember(
       sale.planId
     );
 
+    const ownership = locked.agentId
+      ? createAgentAssistedOwnershipAttribution(locked.agentId)
+      : undefined;
+
     // A. Insert User with role='member'
     // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values or where clause
     await tx.insert(userTable).values({
@@ -173,7 +177,9 @@ export async function convertLeadToMember(
       role: 'member',
       // Unverified: conversion does not prove the mailbox; the invite lets the member set a password (ACQ-2b2).
       emailVerified: false,
-      ...(locked.agentId ? createAgentAssistedOwnershipAttribution(locked.agentId) : {}),
+      agentId: ownership?.agentId,
+      createdBy: ownership?.createdBy,
+      assistedByAgentId: ownership?.assistedByAgentId,
       createdAt: now,
       updatedAt: now,
       branchId: locked.branchId,

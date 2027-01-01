@@ -85,21 +85,7 @@ BEGIN
   IF changed <> 1 THEN RAISE EXCEPTION 'Lead payment privacy inventory update rejected'; END IF;
 
   DROP POLICY privacy_lead_payment_map_update ON public.privacy_map;
-  -- The classifier is invoker-rights. The forced-RLS table owner needs visibility
-  -- for this proof, scoped to the two inventory tables and this transaction.
-  IF NOT bypasses_rls THEN
-    EXECUTE format('CREATE POLICY privacy_lead_payment_map_proof ON public.privacy_map
-      FOR SELECT TO %I USING (true)', current_user);
-    EXECUTE format('CREATE POLICY privacy_lead_payment_links_proof ON public.privacy_map_links
-      FOR SELECT TO %I USING (true)', current_user);
-  END IF;
-  IF EXISTS (SELECT FROM public.privacy_map_gaps()) THEN
-    RAISE EXCEPTION 'MAP_INCOMPLETE';
-  END IF;
-  IF NOT bypasses_rls THEN
-    DROP POLICY privacy_lead_payment_map_proof ON public.privacy_map;
-    DROP POLICY privacy_lead_payment_links_proof ON public.privacy_map_links;
-  END IF;
+  -- No self-check here: privacy_stops refuses every request while the map is incomplete.
   PERFORM set_config('row_security', previous_row_security, true);
 END;
 $inventory$;

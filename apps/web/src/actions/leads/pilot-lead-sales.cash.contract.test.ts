@@ -11,7 +11,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { insertLinkedCashAttempt } from '../../../../../packages/database/src/testing/linked-cash-sale';
+import { insertLinkedCashAttempt } from '../../../../../packages/database/test/linked-cash-sale.fixture';
 import {
   cleanupPilotSalesTenants,
   flipPilotSales,

@@ -7,8 +7,8 @@ import type { TenantTransaction } from '@interdomestik/database/tenant';
 import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import { insertLinkedCashAttempt } from '../../../../../../packages/database/src/testing/linked-cash-sale';
-import { publishFixtureSaleOffer } from '../../../../../../packages/database/src/testing/sale-offer';
+import { insertLinkedCashAttempt } from '../../../../../../packages/database/test/linked-cash-sale.fixture';
+import { publishFixtureSaleOffer } from '../../../../../../packages/database/test/sale-offer.fixture';
 import {
   cleanupPilotSalesTenants,
   seedPilotSalesTenant,

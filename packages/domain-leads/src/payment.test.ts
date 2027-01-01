@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   and: vi.fn((...args: unknown[]) => ({ op: 'and', args })),
   assertNewSalesOpen: vi.fn(),
-  recordSaleInTx: vi.fn(),
+  recordOnlySaleInTx: vi.fn(),
   existing: vi.fn(),
   auditReturning: vi.fn(),
   auditValues: vi.fn(),
@@ -26,7 +26,7 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => ({
 }));
 
 vi.mock('@interdomestik/domain-membership-billing/payment-port/compose', () => ({
-  recordSaleInTx: mocks.recordSaleInTx,
+  recordOnlySaleInTx: mocks.recordOnlySaleInTx,
 }));
 
 vi.mock('@interdomestik/database/tenant-security', () => ({
@@ -107,7 +107,7 @@ beforeEach(() => {
   });
   mocks.nanoid.mockReturnValue('attempt-1');
   mocks.existing.mockResolvedValue([]);
-  mocks.recordSaleInTx.mockResolvedValue({
+  mocks.recordOnlySaleInTx.mockResolvedValue({
     ok: true,
     sale: { id: 'sale-1', amountMkdMinor: 922500n, rateQuote: 'MKD' },
   });
@@ -160,7 +160,7 @@ describe('startPayment', () => {
       expect.any(Function)
     );
     const { leadId, ...offer } = cash;
-    expect(mocks.recordSaleInTx).toHaveBeenCalledExactlyOnceWith(
+    expect(mocks.recordOnlySaleInTx).toHaveBeenCalledExactlyOnceWith(
       tx,
       authority,
       { ...offer, buyer: { leadId } },

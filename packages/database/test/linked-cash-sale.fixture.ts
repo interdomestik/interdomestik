@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
-import { bindFixtureTenant, publishFixtureSaleOffer } from './sale-offer';
+import { bindFixtureTenant, publishFixtureSaleOffer } from './sale-offer.fixture';
 
 type LinkedAttempt = {
   attemptId: string;

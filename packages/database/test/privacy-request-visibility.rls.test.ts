@@ -163,6 +163,28 @@ async function grantsCoverOnlyReadingDependencies(bench: Bench) {
   await openAndReview(bench);
 }
 
+async function mapNamesTheSaleLink({ admin }: Bench) {
+  const gaps = () =>
+    admin.begin(async tx => {
+      await tx`set local role interdomestik_privacy_owner`;
+      await tx`set local row_security = on`;
+      return tx`select table_name, gap from public.privacy_map_gaps() order by 1, 2`;
+    });
+  assert.deepEqual([...(await gaps())], []);
+  const entry = `where table_name = 'lead_payment_attempts'`;
+  await changed(
+    admin,
+    `update privacy_map set text_columns = array_remove(text_columns, 'sale_id') ${entry}`,
+    `update privacy_map set text_columns = array_append(text_columns, 'sale_id') ${entry}`,
+    async () => {
+      assert.deepEqual(
+        [...(await gaps())],
+        [{ table_name: 'lead_payment_attempts', gap: 'text column' }]
+      );
+    }
+  );
+}
+
 async function reviewReadsTheSaleLink(bench: Bench) {
   const { admin, operator } = bench;
   const { number } = await openAndReview(bench);
@@ -187,6 +209,7 @@ test('privacy roles see only the data they need', async t => {
         'D and 0131: the lookup role alone reads source values and policy subqueries retain their keys',
         grantsCoverOnlyReadingDependencies,
       ],
+      ['0135: the map is complete and misses the sale link without its entry', mapNamesTheSaleLink],
       ['0135: the review needs the right to read the sale of a payment', reviewReadsTheSaleLink],
     ];
     await runSequentially(steps, async ([name, step]) => {

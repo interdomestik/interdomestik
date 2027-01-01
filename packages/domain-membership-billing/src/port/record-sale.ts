@@ -39,8 +39,6 @@ import {
 import { recordSaleInputSchema, validateSaleBuyer, type SaleInput } from './sale-input';
 import { readSaleOffer } from './sale-offer';
 
-const activeSaleTransactions = new WeakSet<TenantTransaction>();
-
 function prepareSale(authority: TenantAuthority, input: unknown, actor: SaleActor) {
   const principal = sessionPrincipal(authority, saleRoles);
   if (!principal || !matchesSaleActor(principal, actor))
@@ -53,10 +51,15 @@ function prepareSale(authority: TenantAuthority, input: unknown, actor: SaleActo
   return { ok: true, principal, input: { ...parsed.data, buyer: buyer.buyer } } as const;
 }
 
-type RecordSaleResult =
+export type RecordSaleResult =
   | Awaited<ReturnType<typeof saveSaleWithClosure>>
   | Extract<ReturnType<typeof prepareSale>, { ok: false }>
   | { ok: false; code: 'invalid'; issues: SaleInputRefusal['issues'] };
+
+function refusedInput(error: unknown): RecordSaleResult {
+  if (!(error instanceof SaleInputRefusal)) throw error;
+  return { ok: false, code: 'invalid', issues: error.issues };
+}
 
 export async function recordSale(
   authority: TenantAuthority,
@@ -70,32 +73,26 @@ export async function recordSale(
       saveSaleWithClosure(tx, sale.principal, sale.input)
     );
   } catch (error) {
-    if (error instanceof SaleInputRefusal) {
-      return { ok: false, code: 'invalid', issues: error.issues };
-    }
-    throw error;
+    return refusedInput(error);
   }
 }
 
-export async function recordSaleInTx(
+/**
+ * The one sale of a transaction that its caller opens for this purpose and awaits. A caller that
+ * could start a second sale in the same transaction uses `recordSaleInTx`, which refuses overlap.
+ */
+export async function recordOnlySaleInTx(
   tx: TenantTransaction,
   authority: TenantAuthority,
   input: unknown,
   actor: SaleActor
 ): Promise<RecordSaleResult> {
-  if (activeSaleTransactions.has(tx)) return { ok: false, code: 'invalid' } as const;
   const sale = prepareSale(authority, input, actor);
   if (!sale.ok) return sale;
-  activeSaleTransactions.add(tx);
   try {
     return await saveSaleWithClosure(tx, sale.principal, sale.input);
   } catch (error) {
-    if (error instanceof SaleInputRefusal) {
-      return { ok: false, code: 'invalid', issues: error.issues };
-    }
-    throw error;
-  } finally {
-    activeSaleTransactions.delete(tx);
+    return refusedInput(error);
   }
 }
 

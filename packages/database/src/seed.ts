@@ -2,6 +2,8 @@ import { config as loadEnv } from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { E2E_TENANT_STATE_FIXTURES } from './e2e-tenant-state-fixtures';
+import { PILOT_SWITCH_CATEGORY, PILOT_SWITCH_KEYS } from './pilot-switch';
 import {
   assertDisposableTarget,
   assertSeedModeAllowed,
@@ -28,12 +30,11 @@ import {
   seedLegalAcceptance,
 } from './seed-golden/index';
 import { runSeedMode } from './seed-mode';
+import { TENANTS } from './seed-golden/constants';
 import { seedAgentPack } from './seed-packs/agent-pack';
 import { seedKsWorkflowPack } from './seed-packs/ks-workflow-pack';
 import { buildReceipt, logReceipt, type SeedReceipt } from './seed-receipt';
 import { createSeedConfig, type SeedMode } from './seed-types';
-import { seedOpenPilotSwitches } from './seed-utils/pilot-switches';
-import { cleanSeededLeadSales, seedSaleOffers } from './seed-utils/sale-offers';
 import { SEED_VERSION } from './seed-version';
 import { seedWorkload } from './seed-workload';
 
@@ -166,6 +167,34 @@ function resolveSeedBaseTime(mode: SeedMode): Date {
   return mode === 'e2e' ? new Date(E2E_SEED_BASE_TIME) : new Date();
 }
 
+async function seedOpenPilotSwitches(
+  db: SeedDatabase,
+  { tenantSettings }: typeof import('./schema')
+) {
+  const tenantIds = [
+    ...Object.values(TENANTS),
+    ...Object.values(E2E_TENANT_STATE_FIXTURES).map(tenant => tenant.id),
+  ];
+  const value = { enabled: true, revision: 1 };
+  await db
+    .insert(tenantSettings)
+    .values(
+      tenantIds.flatMap(tenantId =>
+        PILOT_SWITCH_KEYS.map(key => ({
+          id: `e2e_pilot_${tenantId}_${key}`,
+          tenantId,
+          category: PILOT_SWITCH_CATEGORY,
+          key,
+          value,
+        }))
+      )
+    )
+    .onConflictDoUpdate({
+      target: [tenantSettings.tenantId, tenantSettings.category, tenantSettings.key],
+      set: { value },
+    });
+}
+
 async function main() {
   const targetClassification = assertSeedTargetAllowed(process.env);
   cliTarget = targetClassification;
@@ -228,18 +257,9 @@ async function seedCliStatus(
         seedGolden,
         seedKsWorkflowPack,
         seedOpenPilotSwitches: () => seedOpenPilotSwitches(db, schema),
-        seedSaleOffers: () => seedSaleOffers(db, schema),
         seedWorkload,
       },
-      hosted
-        ? undefined
-        : {
-            clean: async () => {
-              await cleanSeededLeadSales();
-              await cleanSeededLegalAcceptance();
-            },
-            seed: seedLegalAcceptance,
-          }
+      hosted ? undefined : { clean: cleanSeededLegalAcceptance, seed: seedLegalAcceptance }
     );
   } catch (error) {
     throw new SeedRunFailure('seed', error);
