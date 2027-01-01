@@ -221,13 +221,16 @@ export async function runSponsorMailOutbox(
     outcomes: exhausted ? { failed: exhausted } : {},
   };
   // Settle each claim before the next starts, then recheck its lease and cutoff.
-  for (const [index, lease] of leases.entries()) {
+  const runFrom = async (index: number): Promise<void> => {
+    if (index === leases.length) return;
     if (monotonicNow() >= expiresAt || Date.now() >= expiresAtMs) {
       summary.outcomes.not_started = leases.length - index;
-      break;
+      return;
     }
-    const outcome = await runMail(authority, deps, lease, authorityEnd);
+    const outcome = await runMail(authority, deps, leases[index], authorityEnd);
     summary.outcomes[outcome] = (summary.outcomes[outcome] ?? 0) + 1;
-  }
+    await runFrom(index + 1);
+  };
+  await runFrom(0);
   return summary;
 }
