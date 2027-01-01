@@ -15,9 +15,11 @@ import {
   saveDeliveryInTx,
 } from './delivery-queries';
 import {
+  authorizationDeadline,
   beforeSendFailure,
   deliveryKey,
   failureState,
+  finishedDeliveryState,
   isClaimable,
   isLeftForNextRun,
   LEASE_MS,
@@ -30,7 +32,6 @@ import type {
   ExpiryAuthorization,
   ExpiryDeliveryKey,
   ExpiryDeliveryOptions,
-  ExpiryDeliveryState,
   ExpirySaveContext,
 } from './types';
 
@@ -67,11 +68,8 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
   if (![timeoutMs, finishReserveMs].every(value => Number.isSafeInteger(value) && value > 0)) {
     throw new Error('Invalid expiry delivery timeout');
   }
-  const context = (leaseToken: string | null): ExpirySaveContext => ({
-    leaseToken,
-    timeoutMs,
-    finishReserveMs,
-  });
+  const timing = { timeoutMs, finishReserveMs };
+  const context = (leaseToken: string | null): ExpirySaveContext => ({ leaseToken, ...timing });
 
   async function claim(authority: TenantAuthority, periodId: string) {
     const key = deliveryKey(authority, periodId);
@@ -168,7 +166,7 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
         return refusal('lease_lost');
       }
       if (row.authorization !== null) return refusal('authorization_exists');
-      const transportDeadline = Math.min(mark + timeoutMs, row.lease.expiresAt - finishReserveMs);
+      const transportDeadline = authorizationDeadline(mark, row.lease, period.periodEnd, timing);
       const holder = context(claim.leaseToken);
       if (!recipient.ok || transportDeadline <= mark) {
         const code = recipient.ok ? 'transport_deadline_elapsed' : recipient.code;
@@ -225,22 +223,9 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
       }
 
       // The store checks the lease token and that the lease is still live.
-      const mark = locked.clock;
-      let next: ExpiryDeliveryState;
-      if (outcome.ok) {
-        next = {
-          ...row,
-          state: 'sent',
-          lease: null,
-          authorization: null,
-          terminalAt: mark,
-          code: null,
-        };
-      } else {
-        // The authorization is committed: whatever the provider answered, the notice is held with
-        // the code for reconciliation. The worker and its runtime role never requeue it.
-        next = { ...row, code: outcome.code };
-      }
+      // The authorization is committed: whatever the provider answered, the notice is held with
+      // the code for reconciliation. The worker and its runtime role never requeue it.
+      const next = finishedDeliveryState(row, locked.clock, outcome);
       if (!(await saveDeliveryInTx(tx, locked, next, context(expected.leaseToken)))) {
         return refusal('lease_lost');
       }
@@ -284,6 +269,8 @@ export function createExpiryDeliveryWorker(options: ExpiryDeliveryOptions) {
           ? await sendEmailOutcome(transport, verifiedEmail, message, {
               idempotencyKey: reference,
               timeoutMs: remaining,
+              deadlineMs: authorization.transportDeadline,
+              deadlineNow: elapsed,
             })
           : beforeSendFailure('transport_deadline_elapsed');
       return await finish(authority, key, authorization, outcome);
