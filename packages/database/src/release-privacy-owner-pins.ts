@@ -158,7 +158,7 @@ export const sponsorMailOutcomesAnchor = {
   idx: 135,
   tag: '0135_wp11_sponsor_mail_outcomes',
   when: 1798715703706,
-  hash: 'fa2212bcd5fc4c857415111421c25e001b6d48277cc1b6777ff0d26f857c65ab',
+  hash: '9faf27e60b67272f68c8b31ce66eab8dcd246817236b7a23418e65430a37469a',
 } as const;
 
 const privacyCopyReplacements = [

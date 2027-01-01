@@ -178,6 +178,20 @@ describe('outbox and term purge', () => {
     ];
     expect(planOutboxDeletion(mail, now)).toEqual(['sent', 'skipped', 'failed', 'intent']);
   });
+  it('retains the held renewal after the skipped mail deletion boundary', () => {
+    const now = date('2025-03-31T03:00:00Z');
+    const renewal = {
+      id: 'company-z',
+      kind: 'renewal_notice',
+      rosterEntryId: 'entry',
+      attempts: 2,
+      leaseUntil: null,
+      lastErrorCode: 'entry_revoked',
+      terminalAt: '2025-03-01T03:00:00Z',
+    };
+    expect(planOutboxDeletion([{ ...renewal, state: 'skipped' }], now)).toEqual([renewal.id]);
+    expect(planOutboxDeletion([{ ...renewal, state: 'unconfirmed' }], now)).toEqual([]);
+  });
   it('purges a whole term only at ten calendar years, after all erasure steps', () => {
     const boundary = date('2034-02-28T12:34:56.789Z');
     expect(planRetention(rows(), new Date(boundary.getTime() - 1)).purgeTerm).toBe(false);

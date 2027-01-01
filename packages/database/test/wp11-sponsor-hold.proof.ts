@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Sql, TransactionSql } from 'postgres';
+import { SPONSOR_MAIL_KINDS } from '../src/schema';
 import { migrateJournalThrough } from './journal-prefix.support';
 import { readRuntimeAcl, runtime } from './runtime-grants-fixture';
-import { insert, row, seedSponsorScope, serial } from './sponsor-test-fixture';
+import { insert, row, seedSponsorScope, serial, type Scope } from './sponsor-test-fixture';
 import { restricted } from './wp11-notification-deliveries-rls.fixture';
 import { outcomeJournal } from './wp11-delivery-outcomes-rls.fixture';
 
@@ -12,41 +13,141 @@ const tag = '0135_wp11_sponsor_mail_outcomes';
 const migration = readFileSync(new URL(`../drizzle/${tag}.sql`, import.meta.url), 'utf8');
 const at = '2026-06-01T00:00:00Z';
 const later = '2099-06-01T00:00:00Z';
-const cases = [
-  ['fresh', 'sponsor_notice', 'queued', 0, null, null, null, false],
-  ['queued_attempt', 'sponsor_notice', 'queued', 1, null, null, null, true],
-  ['queued_error', 'sponsor_notice', 'queued', 0, null, null, 'send_failed', true],
-  ['queued_lease', 'sponsor_notice', 'queued', 0, at, null, null, true],
-  ['claimed_past', 'activation', 'claimed', 1, at, null, null, true],
-  ['claimed_live', 'sponsor_notice', 'claimed', 2, later, null, null, true],
-  ['failed', 'renewal_notice', 'failed', 8, null, at, 'send_exception', true],
-  ['sent', 'sponsor_notice', 'sent', 1, null, at, null, false],
-  ['activation_ack', 'activation', 'sent', 1, null, at, null, true],
-  ['ordinary_skip', 'renewal_notice', 'skipped', 2, at, at, 'entry_revoked', false],
-  ['activation_skip', 'activation', 'skipped', 1, null, at, 'email_suppressed', false],
-  ['activation_leased_skip', 'activation', 'skipped', 1, at, at, 'entry_revoked', true],
-  ['activation_reclaimed_skip', 'activation', 'skipped', 2, null, at, 'email_suppressed', true],
-] as const;
+type Kind = (typeof SPONSOR_MAIL_KINDS)[number];
+type LegacyOutcome = readonly [
+  string,
+  string,
+  number,
+  string | null,
+  string | null,
+  string | null,
+  boolean,
+];
+const codes = ['send_failed', 'send_exception', 'facts_unavailable'] as const;
+const firstAgeSkipHeld = new Set<Kind>([
+  'foreign_account',
+  'not_eligible',
+  'renewal_notice',
+  'membership_end_offer',
+  'opt_out_confirmation',
+]);
+const skipChecks = {
+  sponsor_notice: [
+    'entry_unbound',
+    'entry_ineligible',
+    'interval_missing',
+    'entry_ended',
+    'before_start',
+  ],
+  handover_confirmed: ['entry_unbound', 'entry_ineligible', 'interval_missing', 'entry_ended'],
+  handover_pending: ['entry_unbound', 'dispatch_period_unknown', 'handover_not_live'],
+  activation: [
+    'entry_unbound',
+    'entry_ineligible',
+    'interval_missing',
+    'entry_ended',
+    'before_start',
+    'credential_exists',
+  ],
+  foreign_account: ['entry_opted_out', 'term_ineffective'],
+  not_eligible: ['entry_opted_out', 'term_ineffective'],
+  renewal_notice: ['entry_revoked', 'successor_exists'],
+  membership_end_offer: [
+    'user_missing',
+    'coverage_remains',
+    'subscription_covers',
+    'coverage_not_ended',
+  ],
+  opt_out_confirmation: [],
+} satisfies Record<Kind, readonly string[]>;
 
-async function seed(admin: Sql, tenant: string) {
-  const scope = await seedSponsorScope(admin, tenant);
-  await serial(
-    cases,
-    async ([name, kind, state, attempts, lease_until, terminal_at, last_error_code]) => {
-      const id = `${tenant}-${name}`;
-      await insert(admin, 'sponsor_mail_outbox', {
-        ...row(scope, 'sponsor_mail_outbox'),
-        id,
-        idempotency_key: id,
-        kind,
-        state,
-        attempts,
-        lease_until,
-        terminal_at,
-        last_error_code,
-      });
-    }
-  );
+function legacyOutcomes(kind: Kind): LegacyOutcome[] {
+  const activation = kind === 'activation';
+  const checks = kind === 'membership_end_offer' ? [] : ['entry_missing'];
+  const skipReasons = ['recipient_missing', ...checks, ...skipChecks[kind]];
+  return [
+    ['fresh', 'queued', 0, null, null, null, false],
+    ['queued_attempt', 'queued', 1, null, null, null, true],
+    ['queued_error', 'queued', 0, null, null, 'send_failed', true],
+    ['queued_lease', 'queued', 0, at, null, null, true],
+    ['first_facts_unavailable', 'queued', 1, null, null, 'facts_unavailable', true],
+    ['claimed_past', 'claimed', 1, at, null, null, true],
+    ['claimed_live', 'claimed', 1, later, null, null, true],
+    ['claimed_reclaimed', 'claimed', 2, later, null, 'send_exception', true],
+    ['first_sent', 'sent', 1, null, at, null, activation],
+    ['retried_sent', 'sent', 2, null, at, null, activation],
+    ['leased_skip', 'skipped', 1, at, at, null, true],
+    ['never_attempted_skip', 'skipped', 0, null, at, null, false],
+    ...codes.flatMap((code): LegacyOutcome[] => [
+      [`queued_${code}`, 'queued', 7, null, null, code, true],
+      [`failed_${code}`, 'failed', 8, null, at, code, true],
+    ]),
+    ...skipReasons.flatMap((code): LegacyOutcome[] => [
+      [`first_${code}`, 'skipped', 1, null, at, code, false],
+      [`retried_${code}`, 'skipped', 2, null, at, code, true],
+    ]),
+    ['first_aged_mail', 'skipped', 1, null, at, 'aged_mail', firstAgeSkipHeld.has(kind)],
+    ['first_email_suppressed', 'skipped', 1, null, at, 'email_suppressed', !activation],
+    ['retried_aged_mail', 'skipped', 2, null, at, 'aged_mail', true],
+    ['retried_email_suppressed', 'skipped', 2, null, at, 'email_suppressed', true],
+  ];
+}
+
+const cases = SPONSOR_MAIL_KINDS.flatMap(kind =>
+  legacyOutcomes(kind).map(outcome => ({ kind, outcome }))
+);
+const caseId = (tenant: string, kind: Kind, name: string) => `${tenant}-${kind}-${name}`;
+async function seedCase(admin: Sql, scope: Scope, kind: Kind, outcome: LegacyOutcome) {
+  const [name, state, attempts, lease_until, terminal_at, last_error_code] = outcome;
+  const id = caseId(scope.tenant, kind, name);
+  await insert(admin, 'sponsor_mail_outbox', {
+    ...row(scope, 'sponsor_mail_outbox'),
+    id,
+    idempotency_key: id,
+    kind,
+    state,
+    attempts,
+    lease_until,
+    terminal_at,
+    last_error_code,
+  });
+}
+
+async function proveAttemptsMutations(owner: Sql, admin: Sql, scope: Scope) {
+  const arm = ' OR attempts > 1';
+  assert.equal(migration.split(arm).length, 3, 'one attempts arm per predicate');
+  const withoutArmAt = (index: number) =>
+    migration.slice(0, index) + migration.slice(index + arm.length);
+  const withoutHold = withoutArmAt(migration.indexOf(arm));
+  const withoutPolicy = withoutArmAt(migration.lastIndexOf(arm));
+  const mutations = [
+    ['activation', 'email_suppressed'],
+    ['renewal_notice', 'entry_revoked'],
+  ] as const;
+  await serial(mutations, async ([kind, code]) => {
+    const id = caseId(scope.tenant, kind, 'mutation');
+    await seedCase(admin, scope, kind, ['mutation', 'skipped', 2, null, at, code, true]);
+    await assert.rejects(
+      owner.begin(async tx => {
+        await tx.unsafe(withoutHold);
+        await tx`select set_config('app.current_access_tenant_id', ${scope.tenant}, true)`;
+        const [actual] = await tx`select state from sponsor_mail_outbox where id = ${id}`;
+        assert.equal(actual?.state, 'unconfirmed', `missing hold: ${id}`);
+        throw new Error(`mutation survived: ${id}`);
+      }),
+      {
+        code: 'ERR_ASSERTION',
+        message: /^missing hold:/u,
+        actual: 'skipped',
+        expected: 'unconfirmed',
+      }
+    );
+    await assert.rejects(
+      owner.begin(tx => tx.unsafe(withoutPolicy)),
+      /sponsor hold count mismatch/u
+    );
+    await admin`delete from sponsor_mail_outbox where id = ${id}`;
+  });
 }
 
 const readRows = (sql: Sql | TransactionSql) => sql<
@@ -92,7 +193,12 @@ export async function proveSponsorHold(owner: Sql, admin: Sql) {
   assert.deepEqual(await readRows(admin), empty);
 
   const tenants = ['sponsor-hold-home', 'sponsor-hold-foreign'] as const;
-  await serial(tenants, tenant => seed(admin, tenant));
+  const home = await seedSponsorScope(admin, tenants[0]);
+  await proveAttemptsMutations(owner, admin, home);
+  const foreign = await seedSponsorScope(admin, tenants[1]);
+  await serial([home, foreign], scope =>
+    serial(cases, ({ kind, outcome }) => seedCase(admin, scope, kind, outcome))
+  );
   const before = await readRows(admin);
   const rights = await accessCatalog(admin);
   await assert.rejects(
@@ -130,8 +236,9 @@ export async function proveSponsorHold(owner: Sql, admin: Sql) {
   );
   const cutovers = new Set<string>();
   for (const tenant of tenants) {
-    for (const [name, , , , , , , held] of cases) {
-      const id = `${tenant}-${name}`;
+    for (const { kind, outcome } of cases) {
+      const id = caseId(tenant, kind, outcome[0]);
+      const held = outcome[6];
       const original = before.find(row => row.id === id);
       const migrated = after.find(row => row.id === id);
       assert.ok(original && migrated, id);
@@ -162,8 +269,8 @@ export async function proveSponsorHold(owner: Sql, admin: Sql) {
     ]
   );
   const tenant = tenants[0];
-  const other = `${tenants[1]}-fresh`;
-  const fresh = `${tenant}-fresh`;
+  const other = caseId(tenants[1], 'sponsor_notice', 'fresh');
+  const fresh = caseId(tenant, 'sponsor_notice', 'fresh');
   await restricted(admin, tenant, async tx => {
     assert.deepEqual(
       [...(await tx`select id from sponsor_mail_outbox where id in (${fresh}, ${other})`)],

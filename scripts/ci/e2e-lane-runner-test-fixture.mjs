@@ -33,6 +33,13 @@ const laneProbe = `
       import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
       import path from 'node:path';
       export async function runDetachedCommand(command, args, { cwd, env }) {
+        if (env.TEST_CAPTURE_DATABASE) {
+          const { E2E_DATABASE_URL, E2E_DATABASE_URL_RLS, SMOKE_IDA_DATABASE_URL } = env;
+          console.log(JSON.stringify({
+            command, args, E2E_DATABASE_URL, E2E_DATABASE_URL_RLS, SMOKE_IDA_DATABASE_URL,
+          }));
+          return;
+        }
         if (command !== 'pnpm' || !(args.includes('playwright') || args.includes('e2e:smoke'))) return;
         const report = env.PLAYWRIGHT_JSON_OUTPUT_FILE ?? null;
         const evidenceLane = env.PW_EVIDENCE_LANE ?? null;
