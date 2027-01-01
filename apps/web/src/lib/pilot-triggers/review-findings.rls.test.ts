@@ -206,6 +206,7 @@ describe.skipIf(process.env.REQUIRE_RLS_INTEGRATION !== '1')(
           cases: 1,
           casesNotAssigned: 1,
           refusals: 0,
+          unknownRefusals: 0,
         },
       ]);
     });

@@ -4,7 +4,7 @@ import {
   completeClaimStatusEffects,
 } from '@/lib/claim-status-action-effects';
 import { enforceRateLimitForAction } from '@/lib/rate-limit';
-import { actionFailure, defineAction } from '@/lib/safe-action';
+import { actionFailure, actionNormalizers, defineAction } from '@/lib/safe-action';
 import { resolveEntryHostIdFromHeaders } from '@/lib/tenant/host-id';
 import { LOCALES } from '@/i18n/locales';
 import {
@@ -17,7 +17,12 @@ import { z } from 'zod';
 export const updateClaimStatusCore = defineAction({
   name: 'staffClaims.updateStatus',
   basis: { kind: 'role', roles: [ROLES.staff] },
-  input: changeClaimStatusInputSchema.extend({ isPublicNote: z.boolean().optional() }).strict(),
+  input: changeClaimStatusInputSchema
+    .extend({
+      claimId: changeClaimStatusInputSchema.shape.claimId.check(actionNormalizers.trim),
+      isPublicNote: z.boolean().optional(),
+    })
+    .strict(),
   subject: { type: 'claim', from: 'claimId' },
   async handler(input, { authority, requestHeaders, session }) {
     const limit = await enforceRateLimitForAction({

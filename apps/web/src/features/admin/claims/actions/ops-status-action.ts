@@ -4,7 +4,7 @@ import {
   claimStatusActionFailure,
   completeClaimStatusEffects,
 } from '@/lib/claim-status-action-effects';
-import { defineAction } from '@/lib/safe-action';
+import { actionNormalizers, defineAction } from '@/lib/safe-action';
 import { resolveEntryHostIdFromHeaders } from '@/lib/tenant/host-id';
 import type { ClaimStatus } from '@interdomestik/database/constants';
 import {
@@ -27,7 +27,10 @@ const updateStatusCommand = defineAction({
   basis: { kind: 'role', roles: [ROLES.admin, ROLES.tenant_admin, ROLES.super_admin] },
   input: changeClaimStatusInputSchema
     .omit({ isPublicNote: true, allowanceOverrideReason: true })
-    .extend({ locale: z.enum(LOCALES) })
+    .extend({
+      claimId: changeClaimStatusInputSchema.shape.claimId.check(actionNormalizers.trim),
+      locale: z.enum(LOCALES),
+    })
     .strict(),
   subject: { type: 'claim', from: 'claimId' },
   async handler({ locale, ...input }, { authority, requestHeaders }) {

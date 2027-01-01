@@ -7,6 +7,7 @@ import {
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { ensureTenantId } from '@interdomestik/shared-auth';
 
+import { withRefusalDetail } from '../refusal-detail';
 import { createClaimSchema, type CreateClaimValues } from '../validators/claims';
 import { ClaimValidationError } from './claim-validation-error';
 import { buildClaimDocumentRows } from './documents';
@@ -26,7 +27,7 @@ type UpdateDraftClaimCode = ClaimValidationError['code'] | 'CONFLICT';
 
 export type UpdateDraftClaimResult =
   | { success: true; error?: undefined; code?: undefined }
-  | { success: false; error: string; code?: UpdateDraftClaimCode };
+  | { success: false; error: string; code?: UpdateDraftClaimCode; targetRefused?: true };
 
 const DRAFT_CONFLICT: UpdateDraftClaimResult = {
   success: false,
@@ -81,11 +82,19 @@ export async function updateDraftClaimCore(
   );
 
   if (!claim) {
-    return { success: false, error: 'Claim not found' };
+    return withRefusalDetail(
+      { success: false, error: 'Claim not found' } as const,
+      'targetRefused',
+      true as const
+    );
   }
 
   if (claim.userId !== session.user.id) {
-    return { success: false, error: 'Access denied' };
+    return withRefusalDetail(
+      { success: false, error: 'Access denied' } as const,
+      'targetRefused',
+      true as const
+    );
   }
 
   if (claimStatusFromLifecycleFields(claim) !== 'draft') {

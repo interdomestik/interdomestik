@@ -185,11 +185,12 @@ export function findCrossTenantAttempts(tenants: readonly TenantAccess[]) {
     tenantId,
     attempts: refused.filter(
       ({ declaredForeign, subject, subjectId }) =>
-        declaredForeign ||
-        (!visible[subject].has(subjectId) &&
-          tenants.some(
-            other => other.tenantId !== tenantId && other.visible[subject].has(subjectId)
-          ))
+        subjectId !== 'unknown' &&
+        (declaredForeign ||
+          (!visible[subject].has(subjectId) &&
+            tenants.some(
+              other => other.tenantId !== tenantId && other.visible[subject].has(subjectId)
+            )))
     ),
   }));
 }

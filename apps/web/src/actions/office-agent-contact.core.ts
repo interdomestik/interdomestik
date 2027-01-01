@@ -1,4 +1,9 @@
-import { actionFailure, defineAction, type ActionResult } from '@/lib/safe-action';
+import {
+  actionFailure,
+  actionNormalizers,
+  defineAction,
+  type ActionResult,
+} from '@/lib/safe-action';
 import { isRefusalCode } from '@/lib/safe-action.types';
 import {
   listOfficeAgentContactRequests,
@@ -14,7 +19,7 @@ import { projectAgentContactPage } from './office-agent-contact.projection';
 
 const officeBasis = { kind: 'role', roles: [ROLES.staff, ROLES.branch_manager] } as const;
 const agentBasis = { kind: 'role', roles: [ROLES.agent] } as const;
-const caseId = z.string().min(1).max(200);
+const caseId = z.string().min(1).max(200).check(actionNormalizers.trim);
 const cursor = z.uuid().optional();
 
 // A saved change refreshes the open route: both panels start from the server's list.

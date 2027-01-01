@@ -15,7 +15,8 @@ vi.mock('@sentry/nextjs', () => ({
 vi.mock('next/navigation', async importOriginal => importOriginal());
 
 import { notFound } from 'next/navigation';
-import { actionFailure, runAuthenticatedAction } from './safe-action';
+import { actionFailure, markTargetRefused, runAuthenticatedAction } from './safe-action';
+import { openAnswer } from './safe-action.failure';
 
 function thrown(error: unknown) {
   // The wrapper awaits the handler inside its try, so a synchronous throw takes the same path.
@@ -163,5 +164,115 @@ describe('runAuthenticatedAction (legacy) classification, design §4', () => {
     const ok = { success: true, data: 1 };
     expect(await runAuthenticatedAction(() => Promise.resolve(ok))).toBe(ok);
     expect(mocks.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs a signed-in session without a tenant for a case operation and writes nothing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    mocks.authorize.mockRejectedValueOnce(new MissingTenantError());
+    const handler = vi.fn();
+    const result = await runAuthenticatedAction(handler, {
+      name: 'claims.updateDraft',
+      target: { type: 'claim', from: 'claimId' },
+      input: { claimId: 'c-1' },
+    });
+    expect(result).toEqual({
+      success: false,
+      code: 'MISSING_TENANT',
+      error: 'Missing tenant context',
+    });
+    expect(warn).toHaveBeenCalledExactlyOnceWith('[SafeAction] refused', {
+      operation: 'claims.updateDraft',
+      code: 'MISSING_TENANT',
+      basis: 'legacy',
+      subjectType: 'claim',
+    });
+    expect(handler).not.toHaveBeenCalled();
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+
+  it('records a code-less marked denial and preserves the pass-through by identity', async () => {
+    const response = { success: false, error: 'Claim not found' };
+    const result = await runAuthenticatedAction(
+      () => Promise.resolve(markTargetRefused(response)),
+      {
+        name: 'claims.updateDraft',
+        target: { type: 'claim', from: 'claimId' },
+        input: { claimId: 'c-1' },
+      }
+    );
+    expect(result).toBe(response);
+    expect(Reflect.ownKeys(result)).toEqual(['success', 'error']);
+    expect(mocks.write).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        entityId: 'claims.updateDraft',
+        metadata: { code: 'NOT_FOUND', basis: 'legacy', subject: { type: 'claim', id: 'c-1' } },
+      })
+    );
+  });
+
+  it('takes the private mark off the returned result', async () => {
+    const response = { success: false, error: 'Claim not found' };
+    const result = await runAuthenticatedAction(() => Promise.resolve(markTargetRefused(response)));
+    expect(result).toBe(response);
+    expect(openAnswer(result)).toEqual({ answer: response });
+  });
+
+  it('records a refusal code that a legacy result computes', async () => {
+    const response = {
+      success: false,
+      error: 'Denied',
+      get code() {
+        return 'FORBIDDEN';
+      },
+    };
+    expect(await runAuthenticatedAction(() => Promise.resolve(response))).toBe(response);
+    expect(mocks.write).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ metadata: expect.objectContaining({ code: 'FORBIDDEN' }) })
+    );
+  });
+
+  it.each(['success', 'code'] as const)(
+    'classifies a legacy result whose %s throws a refusal, and records it once',
+    async field => {
+      const response = Object.defineProperty({ success: false, error: 'Denied' }, field, {
+        get: () => {
+          throw new UnauthorizedError('Unauthorized');
+        },
+      });
+      expect(await runAuthenticatedAction(() => Promise.resolve(response))).toMatchObject({
+        success: false,
+        code: 'UNAUTHORIZED',
+      });
+      expect(mocks.write).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('passes a proxied legacy denial through and records it', async () => {
+    const response = new Proxy({ success: false, error: 'Denied', code: 'FORBIDDEN' }, {});
+    expect(await runAuthenticatedAction(() => Promise.resolve(response))).toBe(response);
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('classifies what the second read of a refusal code throws', async () => {
+    let reads = 0;
+    const response = {
+      success: false,
+      error: 'Denied',
+      get code() {
+        if (reads++ > 0) throw new UnauthorizedError('Unauthorized');
+        return 'FORBIDDEN';
+      },
+    };
+    expect(await runAuthenticatedAction(() => Promise.resolve(response))).toMatchObject({
+      success: false,
+      code: 'UNAUTHORIZED',
+    });
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes through an unrelated missing referral without recording it', async () => {
+    const response = { success: false, code: 'NOT_FOUND', error: 'Duplicate referral not found.' };
+    expect(await runAuthenticatedAction(() => Promise.resolve(response))).toBe(response);
+    expect(mocks.write).not.toHaveBeenCalled();
   });
 });
