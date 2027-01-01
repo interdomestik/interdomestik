@@ -2,6 +2,7 @@ import { authorizedSession, STAFF_A } from '@/test/safe-action-harness';
 import { sponsorMailOutbox } from '@interdomestik/database/schema';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { listRenewalNoticesNeedingAttention } from '@interdomestik/domain-membership-billing/renewal-notices';
+import { ROLES } from '@interdomestik/shared-auth';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { listFailedNotificationDeliveries } from './notification-deliveries';
@@ -26,7 +27,8 @@ const fixture = [
   { id: 'live', tenant: home, kind: 'activation', state: 'dispatching', live: true },
   { id: 'renewal', tenant: home, kind: 'renewal_notice', state: 'unconfirmed' },
   { id: 'sponsor', tenant: home, kind: 'activation', state: 'dispatching' },
-  { id: 'legacy', tenant: home, kind: 'renewal_notice', state: 'failed' },
+  { id: 'migrated', tenant: home, kind: 'renewal_notice', state: 'unconfirmed' },
+  { id: 'proved', tenant: home, kind: 'renewal_notice', state: 'failed' },
   { id: 'expired', tenant: home, kind: 'renewal_notice', state: 'dispatching' },
 ];
 function readRows(table: unknown, { sql, params }: ReturnType<PgDialect['sqlToQuery']>) {
@@ -34,13 +36,27 @@ function readRows(table: unknown, { sql, params }: ReturnType<PgDialect['sqlToQu
   expect(sql).toMatch(/"tenant_id" = \$1 and "sponsor_mail_outbox"\."kind" (?:<>|=) \$2/u);
   const company = sql.includes('"kind" =');
   expect(params[1]).toBe('renewal_notice');
-  expect(sql).toContain('"state"::text = \'unconfirmed\'');
-  expect(sql).toMatch(/'dispatching' and .*lease_until.* <= statement_timestamp\(\)/u);
+  const states = params
+    .slice(2)
+    .filter(value => ['failed', 'unconfirmed', 'dispatching'].includes(String(value)));
+  expect(states.length).toBeGreaterThan(0);
+  if (states.includes('dispatching'))
+    expect(sql).toMatch(/lease_until.* <= statement_timestamp\(\)/u);
   return fixture
     .filter(
-      row => row.tenant === params[0] && !row.live && (row.kind === 'renewal_notice') === company
+      row =>
+        row.tenant === params[0] &&
+        !row.live &&
+        (row.kind === 'renewal_notice') === company &&
+        states.includes(row.state)
     )
-    .map(row => ({ ...row, createdAt, end: '2026-12-10T00:00:00Z', lastErrorCode: 'send_failed' }));
+    .map(row => ({
+      ...row,
+      createdAt,
+      end: '2026-12-10T00:00:00Z',
+      code: 'smtp_pre_acceptance',
+      lastErrorCode: 'smtp_pre_acceptance',
+    }));
 }
 const query = vi.fn(readRows);
 const tx = {
@@ -57,7 +73,7 @@ const tx = {
     },
   }),
 };
-function session(role: string | null = 'tenant_admin', accessTenantId: string = home) {
+function session(role: string | null = ROLES.tenant_admin, accessTenantId: string = home) {
   const branchId = 'branch-a';
   const { session } = authorizedSession({ ...STAFF_A, role, branchId });
   const authority = mintTestTenantAuthority(home, {
@@ -76,7 +92,14 @@ beforeEach(() => {
   query.mockImplementation(readRows);
   mocks.transact.mockImplementation((_authority, work) => work(tx));
 });
-const nonAdminRoles = ['member', 'staff', 'agent', 'branch_manager', 'auditor', 'global_support'];
+const nonAdminRoles = [
+  ROLES.member,
+  ROLES.staff,
+  ROLES.agent,
+  ROLES.branch_manager,
+  ROLES.auditor,
+  ROLES.global_support,
+];
 it.each(nonAdminRoles)('denies %s before opening a transaction', async role => {
   session(role);
   await expect(listFailedNotificationDeliveries(heldPage)).resolves.toHaveProperty(
@@ -94,12 +117,12 @@ function expectPage(id: string, rank: number, cursor: unknown) {
 }
 
 it('shows only access-tenant sponsor work when the tenant administrator is away from home', async () => {
-  session('tenant_admin', foreign);
+  session(ROLES.tenant_admin, foreign);
   await expectPage('other-tenant', 3, null);
   expect(query).toHaveBeenCalledOnce();
 });
 
-it('paginates the held view by full timestamp and rank while keeping legacy failures out of Failed', async () => {
+it('paginates the held view by full timestamp and rank while keeping migrated holds out of Failed', async () => {
   session();
   const cursor = { id: 'renewal', createdAt, rank: 5, status: heldPage.status } as const;
   await expectPage('renewal', 5, cursor);
@@ -114,25 +137,33 @@ it('paginates the held view by full timestamp and rank while keeping legacy fail
   });
   await expect(listFailedNotificationDeliveries({ ...heldPage, cursor })).resolves.toMatchObject({
     success: true,
-    data: { items: [{ id: 'legacy', rank: 5, cause: 'acceptance_unknown' }] },
+    data: { items: [{ id: 'migrated', rank: 5, cause: 'acceptance_unknown' }] },
   });
   query.mockImplementation(readRows);
   await expect(
     listFailedNotificationDeliveries({ status: 'failed', limit: 1 })
-  ).resolves.toMatchObject({ success: true, data: { items: [], cursor: null } });
+  ).resolves.toMatchObject({
+    success: true,
+    data: { items: [{ id: 'proved', rank: 5, cause: 'provider_refused' }], cursor: null },
+  });
 });
 
-it('preserves staff company failures and classifies future company holds separately', async () => {
+it('preserves staff company failures and classifies company holds separately', async () => {
   const staff = session('staff');
   await expect(listRenewalNoticesNeedingAttention(staff)).resolves.toMatchObject([
     { id: 'renewal', kind: 'needs_reconciliation', lastErrorCode: 'acceptance_unknown' },
-    { id: 'legacy', kind: 'failed', lastErrorCode: 'send_failed' },
+    { id: 'migrated', kind: 'needs_reconciliation', lastErrorCode: 'acceptance_unknown' },
+    { id: 'proved', kind: 'failed', lastErrorCode: 'provider_refused' },
     { id: 'expired', kind: 'needs_reconciliation', lastErrorCode: 'finish_missing' },
   ]);
   await expect(
-    listRenewalNoticesNeedingAttention(session('tenant_admin', foreign))
+    listRenewalNoticesNeedingAttention(session(ROLES.tenant_admin, foreign))
   ).rejects.toThrow();
-  for (const role of [...nonAdminRoles.filter(role => role !== 'staff'), 'admin', 'super_admin']) {
+  for (const role of [
+    ...nonAdminRoles.filter(role => role !== ROLES.staff),
+    ROLES.admin,
+    ROLES.super_admin,
+  ]) {
     await expect(listRenewalNoticesNeedingAttention(session(role))).rejects.toThrow();
   }
 });

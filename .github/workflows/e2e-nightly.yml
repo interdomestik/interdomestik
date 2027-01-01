@@ -38,6 +38,19 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
+      postgres_smoke_ida:
+        image: docker.io/library/postgres:17.12@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: interdomestik_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d interdomestik_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
 
     env:
       CI: '1'
@@ -116,6 +129,8 @@ jobs:
       # on the tenant hosts. A red spec above does not hide them, and each lane runs in any case.
       - name: E2E Smoke
         if: ${{ !cancelled() && matrix.shardIndex == 1 }}
+        env:
+          SMOKE_IDA_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5433/interdomestik_test
         run: |
           failed=0
           pnpm --filter @interdomestik/web run test:smoke || failed=1

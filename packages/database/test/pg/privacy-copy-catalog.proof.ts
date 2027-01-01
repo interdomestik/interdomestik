@@ -145,8 +145,6 @@ function expectedGrants(before: readonly Grant[]) {
     for (const col of columns.split(',')) result.push(grant(tab, col, 'SELECT'));
     result.push(grant(tab, lock, 'UPDATE'));
   }
-  // 0135: the procedure follows the foreign key from a lead payment to its sale.
-  result.push(grant('lead_payment_attempts', 'sale_id', 'SELECT'));
   return [...new Set(serialize(result))];
 }
 

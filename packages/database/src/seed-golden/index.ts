@@ -105,7 +105,7 @@ export async function seedGolden(config: SeedConfig) {
   const { db } = await importSeedDatabase();
   const schema = await import('../schema');
 
-  await runSeedGoldenSteps({ at: config.at, db, schema, sql });
+  await runSeedGoldenSteps({ at: config.at, mode: config.mode, db, schema, sql });
 }
 
 const repeatableRead = { isolationLevel: 'repeatable read', accessMode: 'read write' } as const;

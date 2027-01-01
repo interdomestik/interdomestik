@@ -42,6 +42,12 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
+    "file": "apps/web/e2e/claims.spec.ts",
+    "reason": "The nightly/browser-regression lane runs this Playwright spec in KS and MK against a running web application with seeded claims.",
+    "owner": "Web E2E",
+    "removeWhen": "The database inventory can verify the nightly browser selection directly."
+  },
+  {
     "file": "apps/web/e2e/door-7b/credential-artifacts.test.mjs",
     "reason": "The opt-in credential-artifact canary passes synthetic sentinels to a local Playwright subprocess. The browser fulfills both witness pages with intercepted HTML and opens no database connection.",
     "owner": "Web E2E",
@@ -474,6 +480,12 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
+    "file": "apps/web/e2e/golden/member-claim-detail-ops.spec.ts",
+    "reason": "The nightly/browser-regression lane runs this Playwright spec in KS and MK against a running web application with seeded members and claim details.",
+    "owner": "Web E2E",
+    "removeWhen": "The database inventory can verify the nightly browser selection directly."
+  },
+  {
     "file": "apps/web/e2e/golden/member-dashboard-has-claims.spec.ts",
     "reason": "The golden/member-dashboard-has-claims browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
@@ -610,6 +622,18 @@
     "reason": "The smoke/ida-dashboard-smoke browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
+  },
+  {
+    "file": "apps/web/e2e/staff-claim-assignment.spec.ts",
+    "reason": "The nightly/browser-regression lane runs this Playwright spec in KS and MK against a running web application with seeded staff and database fixtures for assignment and cleanup.",
+    "owner": "Web E2E",
+    "removeWhen": "The database inventory can verify the nightly browser selection directly."
+  },
+  {
+    "file": "apps/web/e2e/user-flow.spec.ts",
+    "reason": "The nightly/browser-regression lane runs this Playwright spec in KS and MK against a running web application with a disposable database for member signup, legal acceptance, subscription setup and cleanup.",
+    "owner": "Web E2E",
+    "removeWhen": "The database inventory can verify the nightly browser selection directly."
   },
   {
     "file": "apps/web/src/actions/member-import/review.rls.test.ts",

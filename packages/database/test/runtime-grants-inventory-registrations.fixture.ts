@@ -161,4 +161,22 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
         'Applies the approved copy columns, lock-only columns and command ACLs to the privacy roles.',
     },
   ],
+  [
+    'packages/database/drizzle/0135_wp11_sponsor_mail_outcomes.sql',
+    {
+      kind: 'reviewed-false-positive',
+      sha256: '9faf27e60b67272f68c8b31ce66eab8dcd246817236b7a23418e65430a37469a',
+      reason:
+        'The sponsor hold changes rows and CHECKs and drops both temporary owner policies. The sponsor hold RLS proof compares table ownership, ACLs, policies and the runtime provisioner before and after 0135.',
+    },
+  ],
+  [
+    'packages/database/drizzle/0136_wp07_lead_payment_sale.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: 'd923015f7fbf6c61b14f528a933d76720d6b56ad5806a0c25c719f23d3ba6fbe',
+      reason:
+        'Lets the privacy owner read the sale link of a lead payment. The DO block replaces one privacy inventory row and drops its temporary owner policy.',
+    },
+  ],
 ]);

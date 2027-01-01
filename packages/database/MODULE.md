@@ -1,6 +1,6 @@
 # MODULE — `packages/database`
 
-## Lead payments and their sale (WP-07, migration 0135)
+## Lead payments and their sale (WP-07, migration 0136)
 
 `lead_payment_attempts.sale_id` links a payment to its sale by a composite foreign key and never changes. The trigger `lead_payment_attempt_sale_link_guard` runs with the rights of the caller. It refuses a new payment without a sale, except from the owner of the table, and refuses every approval that cannot lock the live matching cash sale. An owner without `BYPASSRLS` must bind the tenant first, because `membership_sales` has forced row-level security. The privacy owner reads `sale_id`, since its review follows every foreign key of a readable table.
 
@@ -289,7 +289,7 @@ select
 
 The renewal count includes `resend_pre_acceptance`, which older versions could write after an HTTP 200. Rule B covers every terminal end reached by the application at run time. Migration 0133 replaces the earlier code without an audit row because deliveries before the pilot are synthetic and the insert needs an additional temporary policy. If the hold SQL changes, include those audit rows.
 
-WP-11 pull request 3 adds the first outcome producers for the cash needs-info and rejection emails. The shared finish command writes a system audit for each stored `failed`, `skipped` or `unconfirmed` end in the same transaction, with the outcome ID, kind, channel, state and cause code. A read or replay does not write an audit. The list projects abandoned reservations and expired dispatch leases as unconfirmed. If the application later stores `schedule_expired` or `finish_missing`, its first successful finish writes the audit in that transaction. Sponsor and company mail and the legacy communications email sender can still send again after an unknown result until pull request 5. The delivery page never shows those paths under Failed.
+WP-11 pull request 3 adds the first outcome producers for the cash needs-info and rejection emails. The shared finish command writes a system audit for each stored `failed`, `skipped` or `unconfirmed` end in the same transaction, with the outcome ID, kind, channel, state and cause code. A read or replay does not write an audit. The list projects abandoned reservations and expired dispatch leases as unconfirmed. If the application later stores `schedule_expired` or `finish_missing`, its first successful finish writes the audit in that transaction. Pull request 5 part 1 installs the sponsor hold and readers. The new readers show proved terminal refusals in Failed. Part 2 installs the marked sender and leaves the legacy communications sender in place.
 
 Their foreign keys and the composite unique indexes they target, on `claim`, `claim_messages`, `notifications` and `support_handoffs`, are SQL-managed:
 
@@ -368,3 +368,12 @@ Invariants:
 - **Protected inputs.** The SHA-256 of each file in `src/staging-pg17-reset/` is pinned by the protected tenant guard admission (`scripts/ci/tenant-guard/a1-reset-admission.mjs`, A1-DG #2401). Changing any of these files needs a reviewed successor admission and a ruleset repin.
 
 Verification: `pnpm --filter @interdomestik/database test:a1-reset:pg17` on the pinned PG17.12 image (registered as a PG17 lane by `scripts/ci/db-lanes/pg17-staging-lane.mjs`), plus the non-PG unit tests of the module.
+
+Migration 0135 adds the sponsor outbox dispatch marker and terminal hold checks. Two temporary
+owner-only policies cover the locked legacy hold in one transaction. Dispatch ingress and old
+readers must be closed and drained before migration. Keep sponsor ingress closed until the marked
+sender passes the part 2 release proof. Existing outbox rights and policy carry forward.
+The tenant-guard-protected schema and generated snapshot retain the original terminal CHECK.
+Journal parity pins its SQL-managed replacement in `REVIEWED_DRIFT` and the dispatching CHECK
+in the 0135 registry shard. The PostgreSQL lane reports the rendered values and rejects a wrong
+terminal CHECK, a missing dispatching CHECK and an unexpected third 0135 CHECK.

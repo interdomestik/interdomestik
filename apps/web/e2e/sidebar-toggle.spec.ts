@@ -1,28 +1,32 @@
 import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
+import { settledRegion } from './utils/settled-region';
 
 test.describe('Sidebar Toggle', () => {
   test('should toggle sidebar expand/collapse state', async ({ adminPage: page }, testInfo) => {
     await gotoApp(page, routes.admin(testInfo), testInfo, { marker: 'admin-page-ready' });
 
-    const sidebar = page.locator('div[data-collapsible="icon"]').filter({ visible: true });
-    const trigger = page.locator('button[data-sidebar="trigger"]').filter({ visible: true });
-    const before = await sidebar.getAttribute('data-state');
-    expect(['expanded', 'collapsed']).toContain(before);
-    const toggled = before === 'expanded' ? 'collapsed' : 'expanded';
+    const shell = page.getByTestId('role-shell').filter({ visible: true });
+    const more = shell.getByTestId('role-shell-bottom-nav').locator('button');
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await expect(more).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(more).toBeVisible();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
 
-    const width = async () => (await sidebar.locator('> div').first().boundingBox())?.width ?? 0;
-    const startWidth = await width();
-    await trigger.click();
-    await expect(sidebar).toHaveAttribute('data-state', toggled);
-    // The state is only a label unless the rail also changes its width.
-    await expect
-      .poll(async () => Math.sign((await width()) - startWidth))
-      .toBe(toggled === 'expanded' ? 1 : -1);
+    await more.click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
 
-    await trigger.click();
-    await expect(sidebar).toHaveAttribute('data-state', before!);
-    await expect.poll(width).toBe(startWidth);
+    await more.click();
+    const branches = routes.adminBranches(testInfo);
+    await sheet.locator(`a[href="${branches}"]`).click();
+    await expect(page).toHaveURL(url => url.pathname === branches);
+    await settledRegion(page, 'branches-screen');
   });
 });

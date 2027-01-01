@@ -209,8 +209,8 @@ test('privacy roles see only the data they need', async t => {
         'D and 0131: the lookup role alone reads source values and policy subqueries retain their keys',
         grantsCoverOnlyReadingDependencies,
       ],
-      ['0135: the map is complete and misses the sale link without its entry', mapNamesTheSaleLink],
-      ['0135: the review needs the right to read the sale of a payment', reviewReadsTheSaleLink],
+      ['0136: the map is complete and misses the sale link without its entry', mapNamesTheSaleLink],
+      ['0136: the review needs the right to read the sale of a payment', reviewReadsTheSaleLink],
     ];
     await runSequentially(steps, async ([name, step]) => {
       await t.test(name, () => step(bench));

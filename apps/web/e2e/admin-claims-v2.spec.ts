@@ -8,6 +8,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
+import { settledRegion } from './utils/settled-region';
 
 /** Waits until the streamed list shows cards or its empty state, and says which one it is. */
 async function listIsEmpty(page: Page): Promise<boolean> {
@@ -168,7 +169,7 @@ test.describe('Admin Claims V2', () => {
     const missingKeyWarnings: string[] = [];
     adminPage.on('console', msg => {
       if (
-        msg.type() === 'warning' &&
+        ['error', 'warning'].includes(msg.type()) &&
         (msg.text().includes('MISSING_MESSAGE') || msg.text().includes('missing key'))
       ) {
         missingKeyWarnings.push(msg.text());
@@ -178,40 +179,39 @@ test.describe('Admin Claims V2', () => {
     // Navigate to claims page (fresh load)
     await adminPage.reload({ waitUntil: 'domcontentloaded' });
 
+    await settledRegion(adminPage, 'admin-claims-v2-ready');
     // Assert no missing key warnings
     expect(missingKeyWarnings).toHaveLength(0);
   });
 
   test('8. Phase 2.6.1: Two-part directive DOM structure', async ({ adminPage }) => {
-    // Wait for at least one card to be visible
+    // The nightly tenant has seeded claims.
     await adminPage.setViewportSize({ width: 1280, height: 900 });
-    const cards = adminPage.getByTestId('claim-operational-card');
-    if (await listIsEmpty(adminPage)) return;
-
+    const region = await settledRegion(adminPage, 'admin-claims-v2-ready');
+    const cards = region.getByTestId('claim-operational-card').filter({ visible: true });
     await expect(cards.first()).toBeVisible({ timeout: 15000 });
 
-    // Get all visible cards
-    const cardCount = await cards.count();
+    const visibleCards = (await cards.all()).slice(0, 5);
+    await Promise.all(
+      visibleCards.map(async card => {
+        await expect(card.locator('[data-testid^="primary-directive"]')).toHaveCount(1);
+        const turnBadge = card.locator('[data-office-column="turn"] [data-slot="status"]');
+        expect(await turnBadge.count()).toBeLessThanOrEqual(1);
 
-    for (let i = 0; i < Math.min(cardCount, 5); i++) {
-      const card = cards.nth(i);
-
-      // 8a. Each row has exactly 1 primary directive element (Strict Contract)
-      const primaryDirective = card.locator('[data-testid^="primary-directive"]');
-      await expect(primaryDirective).toHaveCount(1);
-
-      // 8b. Each row has at most one turn badge, including the unassigned state.
-      const turnBadge = card.locator('[data-office-column="turn"] [data-slot="status"]');
-      const badgeCount = await turnBadge.count();
-      expect(badgeCount).toBeLessThanOrEqual(1);
-
-      // 8c. On a computer the directive stands beside the title, in the next column
-      const title = card.getByTestId('claim-identity');
-      const primaryBox = await primaryDirective.boundingBox();
-      const titleBox = await title.boundingBox();
-
-      expect(primaryBox?.x).toBeGreaterThan(titleBox!.x);
-    }
+        // Read both positions from the same painted row during one retryable sample.
+        await expect
+          .poll(() =>
+            card.evaluate(row => {
+              const title = row.querySelector('[data-testid="claim-identity"]');
+              const directive = row.querySelector('[data-testid^="primary-directive"]');
+              if (!title?.getClientRects().length || !directive?.getClientRects().length)
+                return null;
+              return directive.getBoundingClientRect().x - title.getBoundingClientRect().x;
+            })
+          )
+          .toBeGreaterThan(0);
+      })
+    );
   });
   test.fixme('9. Phase 2.7: Assignment Flow updates KPIs', async ({ adminPage }) => {
     const unassignedFilter = adminPage

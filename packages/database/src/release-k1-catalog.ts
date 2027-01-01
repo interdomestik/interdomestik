@@ -1,9 +1,11 @@
 import {
   deliveryOutcomesAnchor,
+  leadPaymentSaleAnchor,
   privacyCopyAnchor,
   privacyReadRightsAnchor,
   privacyRequestsAnchor,
   recipientProofAnchor,
+  sponsorMailOutcomesAnchor,
 } from './release-privacy-owner-pins';
 import type { MigrationExecutionSql } from './migration-execution-contracts';
 import {
@@ -121,7 +123,13 @@ function k1CatalogPins(catalog: Catalog, count: number) {
   if (catalog.office === true) {
     if (count === k1OfficeIdx + 1 || count === privacyRequestsAnchor.idx + 1)
       return k1PolicyAndPrivilegeShapeAfterOffice;
-    if (count === privacyCopyAnchor.idx + 1) return k1PolicyAndPrivilegeShapeAfterPrivacyCopy;
+    // 0135 and 0136 leave the K1 catalog's relations and roles as in 0134.
+    if (
+      [privacyCopyAnchor, sponsorMailOutcomesAnchor, leadPaymentSaleAnchor].some(
+        ({ idx }) => count === idx + 1
+      )
+    )
+      return k1PolicyAndPrivilegeShapeAfterPrivacyCopy;
     // 0132 and 0133 leave the K1 catalog's relations and roles as in 0131.
     if (
       [privacyReadRightsAnchor, recipientProofAnchor, deliveryOutcomesAnchor].some(

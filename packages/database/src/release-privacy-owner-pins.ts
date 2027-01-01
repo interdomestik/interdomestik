@@ -154,6 +154,23 @@ export const privacyCopyAnchor = {
 } as const;
 export const privacyRightsAfter0134 = '1b1dca6b58dbf85fe6f715dc585c99f2';
 
+export const sponsorMailOutcomesAnchor = {
+  idx: 135,
+  tag: '0135_wp11_sponsor_mail_outcomes',
+  when: 1798715703706,
+  hash: '9faf27e60b67272f68c8b31ce66eab8dcd246817236b7a23418e65430a37469a',
+} as const;
+
+// 0136 lets the privacy owner read one more column. Its rights still hold the value measured after
+// 0134, which refuses release admission until the PostgreSQL catalog proof measures them.
+export const leadPaymentSaleAnchor = {
+  idx: 136,
+  tag: '0136_wp07_lead_payment_sale',
+  when: 1798784725427,
+  hash: 'd923015f7fbf6c61b14f528a933d76720d6b56ad5806a0c25c719f23d3ba6fbe',
+} as const;
+export const privacyRightsAfter0136 = '1b1dca6b58dbf85fe6f715dc585c99f2';
+
 const privacyCopyReplacements = [
   {
     signature: 'public.privacy_entry_failure(text)',

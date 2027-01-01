@@ -283,3 +283,13 @@ PR-1b tests require the strict schemas to refuse injected `sold_by` in either sa
 ## Open findings
 
 BIL-01 to BIL-14 without BIL-12, which is recorded as MAIN-11 (`A/modules/billing-payment-to-entitlement.md:139-152`), MAIN-07, MAIN-20. Work packages: WP-07 (the port and the ledger), WP-08 (the exchange rate), WP-09 (the company agreement and the yearly cap).
+
+### WP-11 sponsor and company delivery
+
+Part 1 reads proved refusals and holds from the 0135 outbox. The current sender only claims queued
+work and expired claims. Its roster age and lease cutoffs above still apply. The owner closes and
+drains sponsor dispatch and old readers before 0135, and keeps dispatch closed through part 2.
+The dormant retention planner excludes dispatching and unconfirmed rows from skip and deletion.
+Holds require reconciliation and can defer term purge while their foreign keys remain.
+The internal mail-state module binds the two 0135 states to the protected Drizzle column type
+for comparisons. The PostgreSQL proof checks both constraints against actual rows.

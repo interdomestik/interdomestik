@@ -10,7 +10,12 @@ import {
   queryPrivacyRights,
   verifyPrivacyOwnerRights,
 } from '../../src/release-privacy-owner-admission';
-import { deliveryOutcomesAnchor, recipientProofAnchor } from '../../src/release-privacy-owner-pins';
+import {
+  deliveryOutcomesAnchor,
+  leadPaymentSaleAnchor,
+  privacyCopyAnchor,
+  recipientProofAnchor,
+} from '../../src/release-privacy-owner-pins';
 import { inReleaseTransaction, verifiedReleaseLedger } from '../../src/release-journal-ledger';
 import { migrateJournalThrough } from '../journal-prefix.support';
 import { officeShapes, withReleaseCatalogShape } from './office-posture-cluster.fixture';
@@ -22,7 +27,7 @@ import {
 import { provePrivacyRightsReentry } from './privacy-read-release.proof';
 import { releasePhaseDatabaseUrl } from './release-migration-fixture';
 import { folder } from './release-migration-journal.fixture';
-import { migrateJournal, scratchServerMissing, type ScratchClient } from './scratch-database';
+import { scratchServerMissing, type ScratchClient } from './scratch-database';
 
 const requestedMajor = process.env.PRIVACY_RIGHTS_PG_MAJOR ?? '17';
 const major = requestedMajor === '16' ? 16 : 17;
@@ -62,6 +67,41 @@ async function verifyLaterPrivacyRights(admin: ScratchClient, shape: string, fil
   }
 }
 
+/** 0136 adds one read right of the privacy owner and changes nothing else in its catalogue. */
+async function proveLeadPaymentSaleRight(
+  admin: ScratchClient,
+  shape: string,
+  before: Awaited<ReturnType<typeof copyCatalog>>
+) {
+  await migrateJournalThrough(admin, folder, leadPaymentSaleAnchor.tag);
+  const after = await copyCatalog(admin);
+  const added = after.grants.filter(
+    ({ tab, col }) => tab === 'lead_payment_attempts' && col === 'sale_id'
+  );
+  assert.deepEqual(added, [
+    {
+      role: 'interdomestik_privacy_owner',
+      tab: 'lead_payment_attempts',
+      col: 'sale_id',
+      privilege: 'SELECT',
+      grantable: false,
+    },
+  ]);
+  assert.deepEqual({ ...after, grants: after.grants.filter(row => !added.includes(row)) }, before);
+  const reserved = await admin.reserve();
+  try {
+    await inReleaseTransaction(reserved, async tx => {
+      await tx`set local search_path = pg_catalog, pg_temp`;
+      const [observed] = await queryPrivacyRights(tx);
+      console.log(`MEASURED privacy rights PG17 ${shape} 137 ${observed.rights}`);
+      const k1 = await queryK1PolicyAndPrivilegeShape(tx);
+      console.log(`MEASURED K1 catalogue PG17 ${shape} 137 ${JSON.stringify(k1)}`);
+    });
+  } finally {
+    reserved.release();
+  }
+}
+
 for (const shape of officeShapes) {
   if (major !== 17) break;
   test(`PG17 ${shape} 0134 fresh and 0133 upgrade have the approved privacy catalogue`, async t => {
@@ -74,14 +114,14 @@ for (const shape of officeShapes) {
 
     let fresh: Awaited<ReturnType<typeof copyCatalog>> | undefined;
     await withReleaseCatalogShape(url, 17, shape, async admin => {
-      await migrateJournal(admin, folder);
+      await migrateJournalThrough(admin, folder, privacyCopyAnchor.tag);
       fresh = await copyCatalog(admin);
     });
     assert.ok(fresh, 'The fresh installation was inspected');
     await withReleaseCatalogShape(url, 17, shape, async upgrade => {
       await migrateJournalThrough(upgrade, folder, deliveryOutcomesAnchor.tag);
       const before = await copyCatalog(upgrade);
-      await migrateJournal(upgrade, folder);
+      await migrateJournalThrough(upgrade, folder, privacyCopyAnchor.tag);
       const after = await copyCatalog(upgrade);
       proveCopyCatalog(before, after);
       assert.deepEqual(fresh, after);
@@ -105,6 +145,7 @@ for (const shape of officeShapes) {
       } finally {
         reserved.release();
       }
+      await proveLeadPaymentSaleRight(upgrade, shape, after);
     });
   });
 }
