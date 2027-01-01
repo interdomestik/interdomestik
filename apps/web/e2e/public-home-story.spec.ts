@@ -10,6 +10,7 @@ import {
 } from './fixtures/public-closed-intake';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
+import { runSequentially } from './utils/run-sequentially';
 
 type State = 'closed' | 'open';
 
@@ -119,10 +120,13 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
       await withClosed(tenant, async () => {
         await withVisitor(browser, info, async page => {
           const story = await openStory(page, info, 'closed');
-          const plans = page.getByTestId('public-home-plans');
-          const pricingLinks = page.locator('a[href*="/pricing"]');
-          await expect(pricingLinks).toHaveCount(1);
-          await expect(pricingLinks.and(plans)).toHaveAttribute('href', /\/pricing$/);
+          const href = routes.pricing(locale);
+          const plans = page.getByTestId('public-entry-hero').getByTestId('public-home-plans');
+          await expect(plans).toBeVisible();
+          await expect(plans).toHaveAttribute('href', href);
+          await expect(
+            page.getByTestId('public-mobile-nav').locator(`a[href="${href}"]`)
+          ).toBeVisible();
           await expect(story).toContainText(copy.membership.closedNote);
           await expect(
             story.getByRole('link', { name: copy.membership.memberAction })
@@ -137,11 +141,9 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
           );
           await page.keyboard.press('Escape');
           await expect(step).toHaveCount(0);
-
           await plans.click();
           await expect(page).toHaveURL(url => url.pathname === routes.pricing(locale));
           await expectDisplayOnlyPricing(page);
-
           await gotoApp(page, routes.login(locale), info, { marker: 'auth-ready' });
           await expect(page.locator('a[href*="/pricing"]')).toHaveCount(0);
           await page.locator('a[href$="#membership"]').click();
@@ -150,7 +152,6 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
       });
     });
   }
-
   test('opens the questions and reaches the choices by keyboard', async ({ browser }, info) => {
     const { copy, tenant } = market(info);
     await withClosedPublicIntake(tenant, async () => {
@@ -175,7 +176,6 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
       });
     });
   });
-
   test('works without JavaScript', async ({ browser }, info) => {
     const { copy, office, publicEntry } = market(info);
     await withOpenVisitor(
@@ -188,7 +188,7 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
         await expect(story.getByText(text)).toBeVisible();
         // The guided intake cannot run here, so its choices lead to the written guidance.
         await openPublicHomeRow(page, 'public-entry-after-shortcut');
-        for (const situation of ['vehicle', 'injury', 'property'] as const) {
+        await runSequentially(['vehicle', 'injury', 'property'] as const, async situation => {
           await page.getByTestId(`public-entry-${situation}`).click();
           const guidance = page.getByTestId('no-script-situations');
           await expect(guidance).toBeInViewport();
@@ -196,7 +196,7 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
           await entry.locator('summary').click();
           await expect(entry.getByRole('listitem').first()).toBeVisible();
           await entry.locator('summary').click();
-        }
+        });
         // Nothing offers to copy what cannot be copied here.
         await expect(page.getByTestId('public-help-viber')).toBeHidden();
         // A step that needs JavaScript stays a link to the office.
@@ -204,18 +204,17 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
         await expect(page.getByTestId('public-help-card')).toBeInViewport();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         // The country decides the office, in the help card as in the footer; the language does not.
-        for (const language of ['sq', 'mk'] as const) {
+        await runSequentially(['sq', 'mk'] as const, async language => {
           await gotoApp(page, routes.home(language), info, { marker: 'public-entry-hero' });
           const offices = await page
             .locator('a[href^="https://wa.me/"]')
             .evaluateAll(links => links.map(link => link.getAttribute('href')));
           expect(offices).toEqual([office, office]);
-        }
+        });
       },
       { javaScriptEnabled: false }
     );
   });
-
   test('fits 320 px with doubled text in both states', async ({ browser }, info) => {
     const { tenant } = market(info);
     const check = (state: State) =>
@@ -238,7 +237,6 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
     await check('open');
     await withClosedPublicIntake(tenant, () => check('closed'));
   });
-
   test('keeps the intake out of the way until a situation is chosen', async ({ browser }, info) => {
     await withOpenVisitor(browser, info, async page => {
       await openStory(page, info, 'open');
@@ -246,15 +244,17 @@ test.describe('the rest of the public home follows the switches', { tag: '@close
       const intake = page.locator('#free-start-intake');
       await expect(intake).toBeHidden();
       await openPublicHomeRow(page, 'public-entry-after-shortcut');
-      for (const situation of ['vehicle', 'property', 'injury', 'flight'] as const) {
-        await page.getByTestId(`public-entry-${situation}`).click();
-        await expect(intake).toBeVisible();
-        await expect(page.getByTestId(`free-start-category-${situation}`)).toHaveCount(0);
-        await expect(page.locator(CHOSEN[situation])).toBeVisible();
-      }
+      await runSequentially(
+        ['vehicle', 'property', 'injury', 'flight'] as const,
+        async situation => {
+          await page.getByTestId(`public-entry-${situation}`).click();
+          await expect(intake).toBeVisible();
+          await expect(page.getByTestId(`free-start-category-${situation}`)).toHaveCount(0);
+          await expect(page.locator(CHOSEN[situation])).toBeVisible();
+        }
+      );
     });
   });
-
   test('shows one question at a time, by keyboard, at 320 px', async ({ browser }, info) => {
     await withOpenVisitor(
       browser,

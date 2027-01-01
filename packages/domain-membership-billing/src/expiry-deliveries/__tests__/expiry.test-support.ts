@@ -32,14 +32,14 @@ export function spyOnTransactions(actual: TransactionModule): TransactionModule 
   return { ...actual, withTenantAuthority };
 }
 
-/** The fixture has no database clock of its own: each test points it at its injected clock. */
-export const fixtureClock = { now: () => Date.now() };
+/** The locked read and the authorization write may sample the store clock at different times. */
+export const fixtureClock = { now: () => Date.now(), authorizationSample: null as number | null };
 
 type FixtureAdmin = Parameters<Parameters<typeof withVerifiedRecipientDatabase>[1]>[0]['admin'];
 type ExpiryFixture = {
   admin: FixtureAdmin;
   email: string;
-  enqueue: (periodId: string, memberId?: string | null) => Promise<void>;
+  enqueue: (periodId: string, memberId?: string | null, periodEnd?: string) => Promise<void>;
   record: (periodId: string) => Promise<ExpiryDeliveryState>;
   authority: TenantAuthority;
 };
@@ -80,7 +80,7 @@ async function expiryFixture(admin: FixtureAdmin): Promise<ExpiryFixture> {
   await admin.unsafe(`
     create table expiry_fixture_gate (tenant_id text primary key, enabled boolean not null);
     create table expiry_fixture_period (
-      tenant_id text not null, period_id text not null, member_id text,
+      tenant_id text not null, period_id text not null, member_id text, period_end text not null,
       primary key (tenant_id, period_id)
     );
     create table expiry_fixture_delivery (
@@ -93,8 +93,12 @@ async function expiryFixture(admin: FixtureAdmin): Promise<ExpiryFixture> {
   `);
   await admin`insert into expiry_fixture_gate values (${tenantA}, true)`;
 
-  async function enqueue(periodId: string, memberId: string | null = recipientId) {
-    await admin`insert into expiry_fixture_period values (${tenantA}, ${periodId}, ${memberId})
+  async function enqueue(
+    periodId: string,
+    memberId: string | null = recipientId,
+    periodEnd = '2099-01-01'
+  ) {
+    await admin`insert into expiry_fixture_period values (${tenantA}, ${periodId}, ${memberId}, ${periodEnd})
       on conflict do nothing`;
     // The Drizzle migrator leaves the admin client expecting serialized JSON parameters.
     await admin`insert into expiry_fixture_delivery
@@ -129,8 +133,8 @@ export async function lockEligiblePeriodInTx(
   tx: TenantTransaction,
   { tenantId, periodId }: ExpiryDeliveryKey
 ) {
-  const [row] = await tx.execute<{ memberId: string | null }>(sql`
-    select member_id as "memberId" from expiry_fixture_period
+  const [row] = await tx.execute<{ memberId: string | null; periodEnd: string }>(sql`
+    select member_id as "memberId", period_end as "periodEnd" from expiry_fixture_period
     where tenant_id = ${tenantId} and period_id = ${periodId} for share`);
   return row ?? null;
 }
@@ -160,7 +164,9 @@ export async function saveDeliveryInTx(
     where tenant_id = ${locked.tenantId} and period_id = ${locked.periodId}
     and metadata = ${JSON.stringify(locked.metadata)}::jsonb
     returning period_id`);
-  return rows.length === 1 ? { state: next, clock: locked.clock } : null;
+  const authorizing = locked.metadata.authorization === null && next.authorization !== null;
+  const clock = authorizing ? (fixtureClock.authorizationSample ?? locked.clock) : locked.clock;
+  return rows.length === 1 ? { state: next, clock } : null;
 }
 
 type ExpiryBody = Parameters<typeof withExpiryFixture>[1];
@@ -171,7 +177,9 @@ type ExpiryBody = Parameters<typeof withExpiryFixture>[1];
  */
 export function expiryRun(maxConnections: number, body: ExpiryBody) {
   return async (context: TestContext) => {
-    if (process.env.BILLING_RLS_INTEGRATION !== '1') return context.skip();
+    if (process.env.BILLING_RLS_INTEGRATION !== '1') {
+      return context.skip('Requires the restricted-role billing RLS lane');
+    }
     const skip = recipientScratchMissing();
     if (skip) return context.skip(skip);
     await withExpiryFixture(maxConnections, body);
