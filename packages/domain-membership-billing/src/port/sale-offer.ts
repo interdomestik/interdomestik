@@ -14,7 +14,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 
 import { leadCash } from './lead-cash-sale';
 import { toMkdMinor } from './money';
-import { hasLegalTerms } from './plan-versions';
+import { hasLegalTerms, lockLegalEntity, lockPlan } from './plan-versions';
 import {
   matchesSaleActor,
   saleRoles,
@@ -23,6 +23,38 @@ import {
   type SalePrincipal,
 } from './sale-authority';
 import { getSaleOfferInputSchema } from './sale-input';
+
+export async function lockSaleRows(tx: TenantTransaction, tenantId: string, planVersionId: string) {
+  const [book] = await tx
+    .select({ id: exchangeRateBooks.id })
+    .from(exchangeRateBooks)
+    .where(
+      withTenant(
+        tenantId,
+        exchangeRateBooks.tenantId,
+        and(eq(exchangeRateBooks.base, 'EUR'), eq(exchangeRateBooks.quote, 'MKD'))
+      )
+    )
+    .for('share');
+  const [requested] = await tx
+    .select({
+      planId: membershipPlanVersions.planId,
+      entityId: membershipPlanVersions.legalEntityId,
+    })
+    .from(membershipPlanVersions)
+    .where(
+      withTenant(
+        tenantId,
+        membershipPlanVersions.tenantId,
+        eq(membershipPlanVersions.id, planVersionId)
+      )
+    );
+  if (requested) {
+    await lockPlan(tx, tenantId, requested.planId, 'share');
+    await lockLegalEntity(tx, tenantId, requested.entityId);
+  }
+  return { book, requested };
+}
 
 export async function readSaleOffer(
   tx: TenantTransaction,

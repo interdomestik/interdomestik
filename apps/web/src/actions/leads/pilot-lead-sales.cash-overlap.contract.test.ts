@@ -1,5 +1,10 @@
+import {
+  signal,
+  waitForLockWaiters,
+} from '../../../../../packages/database/test/exchange-rates-lock.fixture';
 import { overlap } from '../../../../../packages/database/test/pool-proof.fixture';
 import { readPilotSwitch } from '@interdomestik/database/pilot-switch';
+import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -9,13 +14,78 @@ import {
   pilotSalesContractEnabled,
   seedPilotSalesTenant,
 } from '../__tests__/pilot-sales.contract-test-support';
+import { storedCash } from './__tests__/pilot-cash-state.test-support';
 import {
+  acceptedCash,
   paymentAttemptState,
   request,
+  seedLead,
   seedPaymentAttempt,
   useSession,
 } from './__tests__/pilot-lead-sales.test-support';
 import { registerCashConcurrencyCases } from './pilot-lead-sales.cash-concurrency.contract-test-support';
+
+type AdminDb = Awaited<ReturnType<typeof openPilotSalesContract>>['dbAdmin'];
+type HoldLock = (hold: (pid: number) => Promise<void>) => Promise<unknown>;
+type RunCash = () => Promise<unknown>;
+
+async function contend(db: AdminDb, lock: HoldLock, first: RunCash, second?: RunCash) {
+  const ready = signal();
+  const release = signal();
+  let blocker = 0;
+  const holder = lock(async pid => {
+    blocker = pid;
+    ready.resolve();
+    await release.promise;
+  });
+  const pending: Promise<unknown>[] = [];
+  async function waitAtLock(run: RunCash) {
+    const result = run();
+    pending.push(result);
+    await Promise.race([
+      waitForLockWaiters(db.$client, blocker, pending.length),
+      result.then(() => {
+        throw new Error('Cash request finished before reaching the PostgreSQL lock');
+      }),
+    ]);
+  }
+  try {
+    await Promise.race([ready.promise, holder]);
+    await waitAtLock(first);
+    if (second) await waitAtLock(second);
+  } finally {
+    release.resolve();
+    await Promise.allSettled([holder, ...pending]);
+  }
+  await holder;
+  return Promise.all(pending);
+}
+
+function holdAfterSale(
+  db: AdminDb,
+  table: 'lead_payment_attempts' | 'membership_payments'
+): HoldLock {
+  return hold =>
+    db.transaction(async tx => {
+      await tx.execute(sql`lock table public.${sql.identifier(table)} in access exclusive mode`);
+      const [{ pid }] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+      await hold(pid);
+    });
+}
+
+async function cashLead(db: AdminDb, tenantId: string) {
+  const fixture = await seedPilotSalesTenant(db, tenantId, true);
+  const leadId = await seedLead(db, fixture, 'contended');
+  const input = await acceptedCash(db, fixture, leadId);
+  const { startPayment } = await import('@interdomestik/domain-leads');
+  const start = (operationKey = input.operationKey) =>
+    startPayment(
+      { authority: fixture.agentAuthority, agentId: fixture.agentId, branchId: fixture.branchId },
+      { ...input, operationKey }
+    );
+  const { leadId: buyer, collectionCurrency: _, ...offer } = input;
+  return { fixture, leadId, start, sale: { ...offer, buyer: { leadId: buyer } } };
+}
 
 overlap('pilot-cash', 2);
 
@@ -33,6 +103,111 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
   });
 
   registerCashConcurrencyCases(() => contract!.dbAdmin);
+
+  it('creates one sale, attempt and audit for simultaneous cash starts with different keys', async () => {
+    const { dbAdmin } = contract!;
+    const tenantId = `pilot-cash-two-agents-${randomUUID()}`;
+    try {
+      const { fixture, leadId, start } = await cashLead(dbAdmin, tenantId);
+      // The first request holds its sale. The second must claim its own key before waiting at
+      // the lead (fixed) or at the live-sale index while holding a share lock (old deadlock).
+      const [first, second] = await contend(
+        dbAdmin,
+        holdAfterSale(dbAdmin, 'lead_payment_attempts'),
+        () => start(),
+        () => start(randomUUID())
+      );
+      const rows = await storedCash(dbAdmin, tenantId, leadId);
+      expect(rows).toEqual([
+        {
+          sale_id: expect.any(String),
+          sold_by: fixture.agentId,
+          attempt_id: expect.any(String),
+          attempt_sale_id: rows[0]?.sale_id,
+          audit_id: `lead.cash_attempt_created:${rows[0]?.attempt_id}`,
+        },
+      ]);
+      expect(first).toMatchObject({ ok: true, attemptId: rows[0].attempt_id });
+      expect(second).toEqual({ ok: false, code: 'conflict' });
+    } finally {
+      await cleanupPilotSalesTenants(dbAdmin, [tenantId]);
+    }
+  }, 30_000);
+
+  it.each(['office', 'agent'] as const)(
+    'serializes agent and office cash with the same key (%s first)',
+    async first => {
+      const { dbAdmin } = contract!;
+      const tenantId = `pilot-cash-shared-key-${randomUUID()}`;
+      try {
+        const { fixture, leadId, start, sale } = await cashLead(dbAdmin, tenantId);
+        const { collectOfficeCash } =
+          await import('../../../../../packages/domain-membership-billing/src/test/__tests__/individual-sales/office-cash.test-support');
+        const office = () =>
+          collectOfficeCash(fixture.staffAuthority, {
+            sale,
+            fiscalSeries: 'TEST',
+            fiscalNumber: '1',
+          });
+        const officeFirst = first === 'office';
+        const [winner, follower] = await contend(
+          dbAdmin,
+          holdAfterSale(dbAdmin, officeFirst ? 'membership_payments' : 'lead_payment_attempts'),
+          officeFirst ? office : () => start(),
+          officeFirst ? () => start() : office
+        );
+        const rows = await storedCash(dbAdmin, tenantId, leadId);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].sold_by).toBe(officeFirst ? fixture.staffId : fixture.agentId);
+        expect(officeFirst ? follower : winner).toMatchObject({
+          ok: true,
+          attemptId: rows[0].attempt_id,
+        });
+        expect(officeFirst ? winner : follower).toEqual(
+          officeFirst
+            ? expect.objectContaining({
+                ok: true,
+                receipt: expect.objectContaining({ saleId: rows[0].sale_id }),
+              })
+            : { ok: false, code: 'conflict' }
+        );
+      } finally {
+        await dbAdmin.execute(sql`delete from membership_payments where tenant_id = ${tenantId}`);
+        await cleanupPilotSalesTenants(dbAdmin, [tenantId]);
+      }
+    },
+    30_000
+  );
+
+  it('makes a cash start wait for a composed replay to release its lead', async () => {
+    const { dbAdmin } = contract!;
+    const tenantId = `pilot-cash-held-replay-${randomUUID()}`;
+    try {
+      const { fixture, leadId, start, sale } = await cashLead(dbAdmin, tenantId);
+      const { recordSaleInTx } =
+        await import('@interdomestik/domain-membership-billing/payment-port-compose');
+      const { withTenantAuthority } =
+        await import('@interdomestik/database/tenant-authority-context');
+      const replay = (hold?: (pid: number) => Promise<void>) =>
+        withTenantAuthority(fixture.staffAuthority, async tx => {
+          const result = await recordSaleInTx(tx, fixture.staffAuthority, sale, {
+            tenantId,
+            id: fixture.staffId,
+          });
+          expect(result).toMatchObject({ ok: true });
+          const [{ pid }] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+          await hold?.(pid);
+          return result;
+        });
+      await replay();
+      const [started] = await contend(dbAdmin, replay, () => start());
+      const rows = await storedCash(dbAdmin, tenantId, leadId);
+      expect(rows).toHaveLength(1);
+      expect(started).toMatchObject({ ok: true, attemptId: rows[0].attempt_id });
+    } finally {
+      await cleanupPilotSalesTenants(dbAdmin, [tenantId]);
+    }
+  }, 30_000);
 
   it('makes a flip wait for cash approval, then fulfills that approval after closure', async () => {
     const { dbAdmin } = contract!;

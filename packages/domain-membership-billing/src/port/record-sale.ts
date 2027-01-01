@@ -1,19 +1,14 @@
 import type { TenantTransaction } from '@interdomestik/database';
 import { SalesClosedError } from '@interdomestik/database/pilot-switch';
-import {
-  exchangeRateBooks,
-  membershipPlanVersions,
-  membershipSales,
-} from '@interdomestik/database/schema';
+import { membershipSales } from '@interdomestik/database/schema';
 import { lockSponsorPerson } from '@interdomestik/database/sponsor-locks';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { withTenant } from '@interdomestik/database/tenant-security';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import { toMkdMinor } from './money';
-import { lockLegalEntity, lockPlan } from './plan-versions';
 import {
   matchesSaleActor,
   saleRoles,
@@ -26,6 +21,7 @@ import {
   findScopedBuyer,
   lockBuyerSubscriptions,
   requestedBuyer,
+  type LeadSaleLock,
   type SaleBuyer,
 } from './sale-buyers';
 import {
@@ -37,7 +33,7 @@ import {
   saleResult,
 } from './sale-claim';
 import { recordSaleInputSchema, validateSaleBuyer, type SaleInput } from './sale-input';
-import { readSaleOffer } from './sale-offer';
+import { lockSaleRows, readSaleOffer } from './sale-offer';
 
 function prepareSale(authority: TenantAuthority, input: unknown, actor: SaleActor) {
   const principal = sessionPrincipal(authority, saleRoles);
@@ -70,7 +66,7 @@ export async function recordSale(
   if (!sale.ok) return sale;
   try {
     return await withTenantAuthority(authority, tx =>
-      saveSaleWithClosure(tx, sale.principal, sale.input)
+      saveSaleWithClosure(tx, sale.principal, sale.input, 'share')
     );
   } catch (error) {
     return refusedInput(error);
@@ -81,16 +77,27 @@ export async function recordSale(
  * The one sale of a transaction that its caller opens for this purpose and awaits. A caller that
  * could start a second sale in the same transaction uses `recordSaleInTx`, which refuses overlap.
  */
-export async function recordOnlySaleInTx(
+export function recordOnlySaleInTx(
   tx: TenantTransaction,
   authority: TenantAuthority,
   input: unknown,
   actor: SaleActor
 ): Promise<RecordSaleResult> {
+  return recordSaleWithBuyerLock(tx, authority, input, actor, 'no key update');
+}
+
+export async function recordSaleWithBuyerLock(
+  tx: TenantTransaction,
+  authority: TenantAuthority,
+  input: unknown,
+  actor: SaleActor,
+  leadLock: LeadSaleLock
+): Promise<RecordSaleResult> {
   const sale = prepareSale(authority, input, actor);
   if (!sale.ok) return sale;
   try {
-    return await saveSaleWithClosure(tx, sale.principal, sale.input);
+    const lock = sale.input.channel === 'cash' ? leadLock : 'share';
+    return await saveSaleWithClosure(tx, sale.principal, sale.input, lock);
   } catch (error) {
     return refusedInput(error);
   }
@@ -99,17 +106,23 @@ export async function recordOnlySaleInTx(
 async function saveSaleWithClosure(
   tx: TenantTransaction,
   principal: SalePrincipal,
-  input: SaleInput
+  input: SaleInput,
+  leadLock: LeadSaleLock
 ) {
   try {
-    return await saveSale(tx, principal, input);
+    return await saveSale(tx, principal, input, leadLock);
   } catch (error) {
     if (!(error instanceof SalesClosedError)) throw error;
-    return replayClosedSale(tx, principal, input);
+    return replayClosedSale(tx, principal, input, leadLock);
   }
 }
 
-async function saveSale(tx: TenantTransaction, principal: SalePrincipal, input: SaleInput) {
+async function saveSale(
+  tx: TenantTransaction,
+  principal: SalePrincipal,
+  input: SaleInput,
+  leadLock: LeadSaleLock
+) {
   const [scope] = await tx.execute<{
     isolation: string;
     home: string | null;
@@ -133,7 +146,7 @@ async function saveSale(tx: TenantTransaction, principal: SalePrincipal, input: 
   await tx.execute(sql`savepoint wp07_sale`);
   let succeeded = false;
   try {
-    const result = await claimAndRecord(tx, principal, input);
+    const result = await claimAndRecord(tx, principal, input, leadLock);
     succeeded = result.ok;
     return result;
   } finally {
@@ -142,7 +155,12 @@ async function saveSale(tx: TenantTransaction, principal: SalePrincipal, input: 
   }
 }
 
-async function claimAndRecord(tx: TenantTransaction, principal: SalePrincipal, input: SaleInput) {
+async function claimAndRecord(
+  tx: TenantTransaction,
+  principal: SalePrincipal,
+  input: SaleInput,
+  leadLock: LeadSaleLock
+) {
   await tx.execute(sql`set constraints public.membership_claims_require_sale deferred`);
   const buyer = requestedBuyer(input.buyer);
   const preflight = await findScopedBuyer(tx, principal, buyer, false);
@@ -151,40 +169,16 @@ async function claimAndRecord(tx: TenantTransaction, principal: SalePrincipal, i
   const hash = saleHash(input, buyer);
   const claim = await claimSale(tx, principal.tenantId, input.operationKey, hash);
   // An identical replay returns the original sale even if the buyer is now covered.
-  if (!claim) return replaySale(tx, principal, input.operationKey, hash);
-  return insertSale(tx, principal, input, buyer, claim.requestHash, preflight.coverageUserId);
-}
-
-async function lockSaleRows(tx: TenantTransaction, tenantId: string, planVersionId: string) {
-  const [book] = await tx
-    .select({ id: exchangeRateBooks.id })
-    .from(exchangeRateBooks)
-    .where(
-      withTenant(
-        tenantId,
-        exchangeRateBooks.tenantId,
-        and(eq(exchangeRateBooks.base, 'EUR'), eq(exchangeRateBooks.quote, 'MKD'))
-      )
-    )
-    .for('share');
-  const [requested] = await tx
-    .select({
-      planId: membershipPlanVersions.planId,
-      entityId: membershipPlanVersions.legalEntityId,
-    })
-    .from(membershipPlanVersions)
-    .where(
-      withTenant(
-        tenantId,
-        membershipPlanVersions.tenantId,
-        eq(membershipPlanVersions.id, planVersionId)
-      )
-    );
-  if (requested) {
-    await lockPlan(tx, tenantId, requested.planId, 'share');
-    await lockLegalEntity(tx, tenantId, requested.entityId);
-  }
-  return { book, requested };
+  if (!claim) return replaySale(tx, principal, input.operationKey, hash, leadLock);
+  return insertSale(
+    tx,
+    principal,
+    input,
+    buyer,
+    claim.requestHash,
+    preflight.coverageUserId,
+    leadLock
+  );
 }
 
 function validateSaleOffer(
@@ -218,7 +212,8 @@ async function insertSale(
   input: SaleInput,
   buyer: SaleBuyer,
   requestHash: string,
-  coverageUserId: string | null
+  coverageUserId: string | null,
+  leadLock: LeadSaleLock
 ) {
   const { tenantId, userId } = principal;
   // Sale locks person, user, subscriptions, book, plan, entity, then buyer (a lead or that user).
@@ -229,7 +224,7 @@ async function insertSale(
     await lockBuyerSubscriptions(tx, tenantId, coverageUserId);
   }
   const { book, requested } = await lockSaleRows(tx, tenantId, input.planVersionId);
-  const attribution = await findScopedBuyer(tx, principal, buyer, true);
+  const attribution = await findScopedBuyer(tx, principal, buyer, leadLock);
   if (!attribution) return { ok: false, code: 'not_found' } as const;
   if (attribution.coverageUserId !== coverageUserId)
     return { ok: false, code: 'conflict' } as const;

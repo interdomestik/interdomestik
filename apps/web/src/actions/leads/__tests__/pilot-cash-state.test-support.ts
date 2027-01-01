@@ -7,10 +7,27 @@ import {
   subscriptions,
   user,
 } from '@interdomestik/database/schema';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { openPilotSalesContract } from '../../__tests__/pilot-sales.contract-test-support';
 
 type AdminDb = Awaited<ReturnType<typeof openPilotSalesContract>>['dbAdmin'];
+
+export function storedCash(db: AdminDb, tenantId: string, leadId: string) {
+  return db.execute<{
+    sale_id: string;
+    sold_by: string;
+    attempt_id: string | null;
+    attempt_sale_id: string | null;
+    audit_id: string | null;
+  }>(sql`
+    select s.id as sale_id, s.sold_by, a.id as attempt_id, a.sale_id as attempt_sale_id,
+      log.id as audit_id
+    from membership_sales s
+    left join lead_payment_attempts a on a.tenant_id = s.tenant_id and a.lead_id = s.lead_id
+    left join audit_log log on log.tenant_id = s.tenant_id and log.entity_id = a.id
+    where s.tenant_id = ${tenantId} and s.lead_id = ${leadId}
+  `);
+}
 
 export async function paymentAttemptState(
   dbAdmin: AdminDb,

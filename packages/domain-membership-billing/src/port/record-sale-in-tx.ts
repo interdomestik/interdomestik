@@ -1,7 +1,7 @@
 import type { TenantTransaction } from '@interdomestik/database';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 
-import { recordOnlySaleInTx, type RecordSaleResult } from './record-sale';
+import { recordSaleWithBuyerLock, type RecordSaleResult } from './record-sale';
 import type { SaleActor } from './sale-authority';
 
 const activeSaleTransactions = new WeakSet<TenantTransaction>();
@@ -15,7 +15,7 @@ export async function recordSaleInTx(
   if (activeSaleTransactions.has(tx)) return { ok: false, code: 'invalid' } as const;
   activeSaleTransactions.add(tx);
   try {
-    return await recordOnlySaleInTx(tx, authority, input, actor);
+    return await recordSaleWithBuyerLock(tx, authority, input, actor, 'share');
   } finally {
     activeSaleTransactions.delete(tx);
   }
