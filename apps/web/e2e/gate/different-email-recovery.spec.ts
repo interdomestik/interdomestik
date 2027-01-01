@@ -134,23 +134,23 @@ test.describe('IDA-UI03b different-email recovery', () => {
                 request.method() === 'POST' &&
                 Boolean(request.headers()['next-action']) &&
                 request.postData()?.includes(`"email":${JSON.stringify(replacement)}`) === true;
-              await withContentPayloadCapture(
+              const currentProofCapture = await withContentPayloadCapture(
                 page,
                 { matches: matchesCurrentProof, sentinels: [] },
                 async capture => {
-                  const [response, finishedRequest] = await Promise.all([
+                  const [request, response] = await Promise.all([
+                    page.waitForRequest(request =>
+                      matchesCurrentProof(new URL(request.url()), request)
+                    ),
                     page.waitForResponse(result =>
                       matchesCurrentProof(new URL(result.url()), result.request())
-                    ),
-                    page.waitForEvent('requestfinished', request =>
-                      matchesCurrentProof(new URL(request.url()), request)
                     ),
                     recovery
                       .getByRole('button', { name: 'Verify and send replacement code' })
                       .click(),
                   ]);
-                  if (finishedRequest !== response.request()) {
-                    throw new Error('The recovery response and finished request did not match.');
+                  if (request !== response.request()) {
+                    throw new Error('The recovery response and submitted request did not match.');
                   }
                   expect(response.status()).toBe(200);
                   expect(
@@ -170,10 +170,10 @@ test.describe('IDA-UI03b different-email recovery', () => {
                   for (const id of unexpectedMail) seen.add(id);
                   expect(unexpectedMail).toHaveLength(0);
                   expect(await persistedOwner(owner.id)).toMatchObject({ email: owner.email });
-                  await capture.settled();
-                  expect(capture.checkedPayloadCount).toBe(1);
+                  return capture;
                 }
               );
+              expect(currentProofCapture.checkedPayloadCount).toBe(1);
             } finally {
               await navigateToPilotSettings(settings, rawInfo, adminOrigin);
               if (await settings.getByRole('button', { name: 'Open switch' }).isVisible()) {
