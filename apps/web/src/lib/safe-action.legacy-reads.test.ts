@@ -69,7 +69,8 @@ describe('results of unmigrated handlers are read as they always were', () => {
     const denial = { success: false, error: 'Denied', code: 'VALIDATION_ERROR' };
     expect(answers).toMatchObject([denial, denial]);
     const subjects = mocks.write.mock.calls.map(([event]) => event.metadata.subject.id);
-    expect(subjects.toSorted()).toEqual(['case-a', 'case-b']);
+    expect(new Set(subjects)).toEqual(new Set(['case-a', 'case-b']));
+    expect(subjects).toHaveLength(2);
   });
 
   it('never reports what a result put in the place of its code', async () => {
