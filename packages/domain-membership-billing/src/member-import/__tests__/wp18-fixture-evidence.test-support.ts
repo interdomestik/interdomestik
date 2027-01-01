@@ -52,13 +52,13 @@ const freshId = new RegExp(uuid, 'u');
 const seedRef = new RegExp(`^(assignment|agreement):(${uuid.slice(1, -1)})$`, 'u');
 const compareText = (left: string, right: string) => Number(left > right) - Number(left < right);
 
-function tableRows(db: DisposableClient, tenant: string) {
+async function tableRows(db: DisposableClient, tenant: string) {
   const terms = tables.flatMap((table, index) => [
     index === 0 ? db`` : db`union all`,
     db`select ${table}::text as name, to_jsonb(t) as fields from public.${db(table)} t
       where ${db(table === 'tenants' ? 'id' : 'tenant_id')} = ${tenant}`,
   ]);
-  return db<Row[]>`${terms}`;
+  return await db<Row[]>`${terms}`;
 }
 
 async function clock(db: DisposableClient) {
