@@ -1,6 +1,10 @@
 import type { DisposableClient } from '../../../../database/src/disposable-client';
 import { runSequentially } from '../../../../database/test/in-order';
-import { addActor, grant } from '../../../../database/test/wp18-import.fixture';
+import {
+  addActor,
+  grant,
+  type ImportSeedBatch,
+} from '../../../../database/test/wp18-import.fixture';
 import { portalFixture, session, value, type Portal } from './portal-lane.test-support';
 import type { ImportReview, ReviewItem } from '../review-contract.server';
 import type { ImportReviewPortal } from '../review.server';
@@ -31,15 +35,17 @@ export type ReviewWorld = Awaited<ReturnType<typeof portalFixture>> & {
 export async function reviewFixture(
   db: DisposableClient,
   staff: Portal,
-  module: ReviewModule
+  module: ReviewModule,
+  batch?: ImportSeedBatch
 ): Promise<ReviewWorld> {
-  const base = await portalFixture(db, staff);
+  const { tx = db, write } = batch ?? {};
+  const base = await portalFixture(db, staff, batch);
   const { s, fixture, live, as, upload, prepare } = base;
   await runSequentially([s.decider, s.other], async id => {
-    await grant(db, s, id, 'decision', 'broker');
+    await grant(tx, s, id, 'decision', 'broker', undefined, write);
   });
-  const partial = await addActor(db, s, 'tenant_admin');
-  await grant(db, s, partial, 'decision', 'direct');
+  const partial = await addActor(tx, s, 'tenant_admin', write);
+  await grant(tx, s, partial, 'decision', 'direct', undefined, write);
   const reviewer = (actor: string, sessionId = `session-${actor}`) =>
     module.reviewPortal(
       { authority: session(s, actor, 'tenant_admin'), session: sessionId, live },
