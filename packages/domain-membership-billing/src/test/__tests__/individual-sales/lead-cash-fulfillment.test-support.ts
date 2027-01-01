@@ -87,6 +87,30 @@ async function expectNoFulfillment(f: SaleFixture, checkout: Awaited<ReturnType<
 }
 
 export function registerLeadCashFulfillmentCases(fixture: () => Promise<SaleFixture>) {
+  it('offers no cash for a price that no payment attempt can hold', async () => {
+    const f = await fixture();
+    await f.sellable();
+    const planId = await f.plan({ price: '350000.00' });
+    success(await f.publish({ planId, legalEntityId: f.legalEntityId }));
+    const { offer } = success(await f.quote(planId));
+    expect(offer).toMatchObject({ amountMkdMinor: 2_152_500_000n, collectionCurrency: null });
+
+    const leadId = await f.lead();
+    const { buyer: _, ...quote } = accepted(offer, { leadId });
+    await expect(
+      startPayment(
+        { authority: f.agent.authority, agentId: f.agent.id, branchId: f.homeBranch },
+        { ...quote, leadId, channel: 'cash', collectionCurrency: 'MKD' }
+      )
+    ).resolves.toEqual({ ok: false, code: 'stale_offer' });
+    expect(await f.counts(quote.operationKey)).toEqual({ claims: 0, sales: 0, charges: 0 });
+
+    // The same price fits where the agent collects the euro price itself.
+    await sellUnder(f, 'XK');
+    const kosovan = success(await f.quote(planId)).offer;
+    expect(kosovan).toMatchObject({ amountMkdMinor: 2_152_500_000n, collectionCurrency: 'EUR' });
+  });
+
   it.each(cashMarkets)(
     'under the law %s keeps verified cash on failure and fulfills the frozen Basic sale once after closure',
     async law => {

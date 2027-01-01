@@ -50,7 +50,6 @@ function requireCashMaker(ctx: StartPaymentContext) {
 }
 
 type AttemptMoney = NonNullable<ReturnType<typeof leadCash>>;
-const LARGEST_ATTEMPT = 2_147_483_647n;
 
 /** Thrown inside the transaction, so that a sale and charge just made go back with it. */
 class CashRefusal extends Error {
@@ -73,7 +72,6 @@ async function writeLinkedAttempt(
   cash: AttemptMoney
 ) {
   const { tenantId } = maker;
-  if (cash.minor > LARGEST_ATTEMPT) throw new RangeError('Sale amount exceeds attempt range');
   await assertLeadSalesOpen(tx, tenantId);
   const scope = withTenant(
     tenantId,

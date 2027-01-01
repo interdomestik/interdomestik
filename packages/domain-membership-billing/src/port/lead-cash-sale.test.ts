@@ -20,6 +20,14 @@ describe('the cash an agent takes for a sale', () => {
     });
   });
 
+  it('takes the largest amount an attempt can hold', () => {
+    const largest = 2_147_483_647n;
+    expect(leadCash({ ...sale, listPriceMinor: largest })?.minor).toBe(largest);
+    expect(leadCash({ ...sale, governingLaw: 'MK', amountMkdMinor: largest })?.minor).toBe(largest);
+    // The accounting amount of a Kosovo sale is not what the agent collects.
+    expect(leadCash({ ...sale, amountMkdMinor: largest + 1n })?.currency).toBe('EUR');
+  });
+
   it.each<[string, Partial<Sale>]>([
     ['a missing law', { governingLaw: '' }],
     ['the tenant code of Kosovo', { governingLaw: 'KS' }],
@@ -31,6 +39,11 @@ describe('the cash an agent takes for a sale', () => {
     ['a Kosovo sale below zero', { listPriceMinor: -1n }],
     ['a Macedonian sale with a euro quote', { governingLaw: 'MK', rateQuote: 'EUR' }],
     ['a Macedonian sale of nothing', { governingLaw: 'MK', amountMkdMinor: 0n }],
+    ['a Kosovo sale above the attempt range', { listPriceMinor: 2_147_483_648n }],
+    [
+      'a Macedonian sale above the attempt range',
+      { governingLaw: 'MK', listPriceMinor: 35_000_000n, amountMkdMinor: 2_152_500_000n },
+    ],
   ])('is refused for %s', (_label, change) => {
     expect(leadCash({ ...sale, ...change })).toBeNull();
   });

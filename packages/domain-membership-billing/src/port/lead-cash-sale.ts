@@ -9,17 +9,22 @@ type FrozenMoney = Pick<
   'governingLaw' | 'listPriceMinor' | 'priceCurrency' | 'amountMkdMinor' | 'rateQuote'
 >;
 
+/** An attempt stores its amount as a PostgreSQL integer. */
+const LARGEST_ATTEMPT = 2_147_483_647n;
+
 function money<Currency extends 'EUR' | 'MKD'>(
   minor: bigint | null,
   stored: string,
   currency: Currency
 ) {
-  return minor !== null && minor > 0n && stored === currency ? { minor, currency } : null;
+  const payable = minor !== null && minor > 0n && minor <= LARGEST_ATTEMPT;
+  return payable && stored === currency ? { minor, currency } : null;
 }
 
 /**
  * The one rule for the cash an agent takes from a lead: the euro price of a Kosovo sale, the denar
- * amount of a Macedonian sale. No other law has a collection currency, so it gives no cash sale.
+ * amount of a Macedonian sale. No other law has a collection currency, and no attempt can hold an
+ * amount above its range: both give no cash sale, so the offer is not for cash either.
  * The trigger of migration 0136 repeats this rule for every approval.
  */
 export function leadCash(sale: FrozenMoney) {

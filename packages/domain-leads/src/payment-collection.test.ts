@@ -139,8 +139,12 @@ describe('the money a lead payment takes from its sale', () => {
       [2_147_483_647, 'MKD'],
       [2_147_483_647, 'EUR'],
     ]);
-    await expect(sell({ ...macedonian, amountMkdMinor: largest + 1n })).rejects.toThrow(RangeError);
-    await expect(sell({ ...kosovan, listPriceMinor: largest + 1n })).rejects.toThrow(RangeError);
+    const stale = { ok: false, code: 'stale_offer' };
+    await expect(sell({ ...macedonian, amountMkdMinor: largest + 1n })).resolves.toEqual(stale);
+    await expect(sell({ ...kosovan, listPriceMinor: largest + 1n })).resolves.toEqual(stale);
+    for (const { value } of mocks.withTenantContext.mock.results.slice(2)) {
+      await expect(value).rejects.toThrow();
+    }
     expect(mocks.insertValues).toHaveBeenCalledTimes(2);
   });
 });
