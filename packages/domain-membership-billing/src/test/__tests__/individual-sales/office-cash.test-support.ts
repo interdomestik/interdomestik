@@ -2,8 +2,6 @@ import { expect, it } from 'vitest';
 
 import { absent, accepted, success, type SaleFixture } from './individual-sales.test-support';
 
-export { collectOfficeCash } from '../../../port/office-cash-collection';
-
 export function registerOfficeCashCases(fixture: () => Promise<SaleFixture>) {
   it('commits one receipt, hand-in and verification for one office cash collection', async () => {
     const f = await fixture();
