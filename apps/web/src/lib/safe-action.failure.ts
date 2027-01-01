@@ -1,8 +1,40 @@
-import { isRefusalCode, type ActionError, type RefusalCode } from './safe-action.types';
+import { ACCESSOR, ownValue } from './safe-action.check-def';
+import { opaqueId } from './opaque-id';
+import {
+  isRefusalCode,
+  type ActionError,
+  type RecordedSubject,
+  type RefusalCode,
+} from './safe-action.types';
 
 // A failure is recognised by this module-private brand, never by its shape: a plain object with
 // `success: false` returned by a handler is data (DUP-02), not a failure.
 const FAILURE_BRAND: unique symbol = Symbol('safe-action.failure');
+
+type LookupSubject = Extract<RecordedSubject, { id: string }>;
+export type RefusalMark = LookupSubject | true;
+const markedAnswers = new WeakMap<object, { answer: unknown; mark: RefusalMark }>();
+
+/**
+ * Carry the lookup subject of a refusal beside the handler's answer. The returned value is an opaque
+ * envelope: return it from the handler and do not read it. The answer itself is neither changed nor
+ * copied, so the caller gets the handler's own object and requests may share one failure.
+ */
+export function markTargetRefused<T extends { error: string }>(
+  failure: T,
+  subject?: LookupSubject
+): T {
+  const mark = subject ? { type: subject.type, id: opaqueId(subject.id) } : true;
+  const envelope = Object.freeze(Object.create(null)) as T;
+  markedAnswers.set(envelope, { answer: openAnswer(failure).answer, mark });
+  return envelope;
+}
+
+/** Every wrapper opens the handler's answer before it reads anything of it. */
+export function openAnswer(given: unknown): { answer: unknown; mark?: RefusalMark } {
+  const marked = typeof given === 'object' && given !== null ? markedAnswers.get(given) : undefined;
+  return marked ?? { answer: given };
+}
 
 export type ActionFailureOptions = {
   issues?: Record<string, string>;
@@ -40,6 +72,18 @@ const MESSAGE_ENTRIES = [
 export const FAILURE_CODES = Object.freeze(MESSAGE_ENTRIES.map(([code]) => code));
 export type FailureCode = (typeof FAILURE_CODES)[number] | RefusalCode;
 
+export function refusalCodeFor(
+  code: unknown,
+  mark: RefusalMark | undefined,
+  counted: boolean,
+  mandatory = false
+): FailureCode | undefined {
+  if (isRefusalCode(code)) return code;
+  if (counted && (code === 'NOT_FOUND' || mark)) return 'NOT_FOUND';
+  if (mandatory) return FAILURE_CODES.find(key => key === code) ?? 'INTERNAL_SERVER_ERROR';
+  return undefined;
+}
+
 const DEFAULT_MESSAGES: Readonly<Record<string, string>> = Object.freeze(
   Object.fromEntries(MESSAGE_ENTRIES)
 );
@@ -68,12 +112,30 @@ export function actionFailure(
   });
 }
 
+/**
+ * True for a failure and for the envelope of a marked one, so a wrapper that only asks and hands the
+ * value on never loses the mark. Who reads `code` or `error` opens it first.
+ */
 export function isActionFailure(value: unknown): value is ActionFailure {
+  const { answer } = openAnswer(value);
   return (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as Record<symbol, unknown>)[FAILURE_BRAND] === true
+    typeof answer === 'object' &&
+    answer !== null &&
+    (answer as Record<symbol, unknown>)[FAILURE_BRAND] === true
   );
+}
+
+export function copyFailure(outcome: unknown, code: string, error: string): ActionFailure {
+  const options: ActionFailure = Object.assign(Object.create(null), {
+    code,
+    error,
+    [FAILURE_BRAND]: true,
+  });
+  for (const key of ['conceal', 'issues', 'retryAfter'] as const) {
+    const value = ownValue(outcome, key);
+    if (value !== undefined && value !== ACCESSOR) Object.assign(options, { [key]: value });
+  }
+  return options;
 }
 
 /** The answer the caller sees; a concealed refusal answers as NOT_FOUND. */

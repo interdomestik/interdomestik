@@ -161,7 +161,10 @@ describe('lookupSavedDraftClaim', () => {
         actorId: user.id,
         actorRole: user.role,
         authority,
-        metadata: expect.objectContaining({ code: 'FORBIDDEN_NO_BRANCH' }),
+        metadata: expect.objectContaining({
+          code: 'FORBIDDEN_NO_BRANCH',
+          subject: { type: 'claim', id: claimId },
+        }),
       })
     );
     expect(h.withTenantContext).not.toHaveBeenCalled();

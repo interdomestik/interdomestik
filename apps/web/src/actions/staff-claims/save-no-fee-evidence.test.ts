@@ -68,7 +68,7 @@ describe('saveNoFeeEvidence server action', () => {
     command.mockResolvedValue({ ok: true, evidence });
 
     expect(await saveNoFeeEvidence(padded)).toEqual({ success: true, data: evidence });
-    expect(command).toHaveBeenCalledExactlyOnceWith(context.authority, padded);
+    expect(command).toHaveBeenCalledExactlyOnceWith(context.authority, input);
     expect(mocks.refresh.mock.calls.map(([path]) => path)).toEqual(
       LOCALES.map(locale => `/${locale}/staff/claims/claim-1`)
     );

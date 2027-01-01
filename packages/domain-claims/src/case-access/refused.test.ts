@@ -42,8 +42,13 @@ describe('attempts across tenants', () => {
   });
 
   it('believes a refusal that names the crossing itself', () => {
-    expect(crossings([tenant('a', [attempt('unknown', { declaredForeign: true })], [])])).toEqual([
-      'unknown',
+    expect(crossings([tenant('a', [attempt('case-b', { declaredForeign: true })], [])])).toEqual([
+      'case-b',
     ]);
+  });
+
+  it('excludes malformed targets even with a crossing reason or an id matching the sentinel', () => {
+    const refused = [attempt('unknown', { declaredForeign: true }), attempt('unknown')];
+    expect(crossings([tenant('a', refused, []), tenant('b', [], ['unknown'])])).toEqual([]);
   });
 });

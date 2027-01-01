@@ -1,7 +1,7 @@
 'use server';
 
 import { memberGuarded } from '@/lib/privacy/require-member-acceptance';
-import { actionFailure, defineAction } from '@/lib/safe-action';
+import { actionFailure, defineAction, markTargetRefused } from '@/lib/safe-action';
 import type { AuthorizedSession } from '@/lib/tenant-authority.server';
 import { z } from 'zod';
 import { createMemberSupportHandoffCore } from './create.core';
@@ -30,6 +30,7 @@ function createHandoffAction({ authority, session }: AuthorizedSession) {
     name: 'supportHandoffs.createOwn',
     basis: { kind: 'self' },
     subject: { type: 'self' },
+    refusalTarget: { type: 'claim', from: 'claimId', optional: true },
     input: messageInput,
     async handler({ writtenAs, ...input }, { requestHeaders }) {
       // Another member signed in after the page was opened: the text is not theirs to send.
@@ -42,9 +43,11 @@ function createHandoffAction({ authority, session }: AuthorizedSession) {
       });
       if (result.success) return result.data;
       if (result.code === 'CONFLICT') return actionFailure('CONFLICT');
-      return result.error === 'Unauthorized'
-        ? actionFailure('FORBIDDEN')
-        : actionFailure('VALIDATION_ERROR', result.error);
+      if (result.error === 'Unauthorized') return actionFailure('FORBIDDEN');
+      const failure = actionFailure('VALIDATION_ERROR', result.error);
+      return result.targetRefused
+        ? markTargetRefused(failure, { type: 'claim', id: result.targetRefused })
+        : failure;
     },
   });
 }

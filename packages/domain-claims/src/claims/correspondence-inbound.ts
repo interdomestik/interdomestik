@@ -113,8 +113,9 @@ class ReceivedCorrelationConflict extends Error {}
 
 async function lockReceivedDocuments(context: LockedRegister, claimId: string, ids: string[]) {
   const { tx, tenantId } = context;
-  const documents = await lockRegisterDocuments(tx, tenantId, claimId, ids);
-  if (!documents || documents.length === 0) return documents;
+  const checked = await lockRegisterDocuments(tx, tenantId, claimId, ids);
+  if (!checked.ok || checked.documents.length === 0) return checked;
+  const { documents } = checked;
   const approvals = await tx
     .select({
       id: claimInboundUploadDecisions.documentId,
@@ -134,8 +135,8 @@ async function lockReceivedDocuments(context: LockedRegister, claimId: string, i
     const approval = byId.get(document.id);
     return approval?.bucket === document.bucket && approval.filePath === document.filePath;
   })
-    ? documents
-    : null;
+    ? checked
+    : ({ ok: false, code: 'document_invalid' } as const);
 }
 
 async function recordInbound(context: LockedRegister, input: Inbound) {
@@ -149,12 +150,13 @@ async function recordInbound(context: LockedRegister, input: Inbound) {
   if (input.receivedDocumentIds?.length && (!pilot?.enrolledAt || pilot.paused)) {
     return { ok: false, code: 'document_invalid' } as const;
   }
-  const documents = await lockReceivedDocuments(
+  const checked = await lockReceivedDocuments(
     context,
     input.claimId,
     input.receivedDocumentIds ?? []
   );
-  if (!documents) return { ok: false, code: 'document_invalid' } as const;
+  if (!checked.ok) return checked;
+  const { documents } = checked;
   const id = randomUUID();
   if (pilot?.enrolledAt) {
     await tx.insert(claimCorrespondenceReceivedSeals).values({

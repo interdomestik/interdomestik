@@ -156,13 +156,14 @@ async function recordOutbound(context: LockedRegister, input: Outbound, proofPri
   if (existing) return replayEntry(context, input, proofPrincipal, existing);
 
   const authorities = await lockOutboundAuthorities(context, input.claimId, input);
-  const documents = await lockRegisterDocuments(
+  const checked = await lockRegisterDocuments(
     tx,
     tenantId,
     input.claimId,
     input.sharedDocumentIds ?? []
   );
-  if (!documents) return { ok: false, code: 'document_invalid' } as const;
+  if (!checked.ok) return checked;
+  const { documents } = checked;
   const decisionAt = await registerDecisionTime(tx);
   if (occurredTooLate(input.occurredAt, decisionAt)) return { ok: false, code: 'invalid' } as const;
   if (!(await outboundAuthoritiesAreValid(context, input, authorities, decisionAt))) {

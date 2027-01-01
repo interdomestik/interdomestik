@@ -5,6 +5,7 @@ import {
   claimCorrespondenceDispatchFiles,
   claimCorrespondenceDispatchProofs,
   claimCorrespondenceObservations,
+  claimDocuments,
   claims,
   eq,
   sql,
@@ -16,6 +17,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenant } from '@interdomestik/database/tenant-security';
 import type { z } from 'zod';
+import { withRefusalDetail } from '../refusal-detail';
 import {
   registerFailure,
   registerForbidden,
@@ -97,12 +99,11 @@ export async function readDispatchProof(
 
 async function appendObservation(
   { tx, tenantId, actorId }: LockedRegister,
-  data: Observation | Correction
+  data: Observation | Correction,
+  evidenceDocumentId: string | null
 ) {
   const correction = 'correctsId' in data;
   const kind = correction ? 'correction' : data.kind;
-  const evidenceDocumentId =
-    !correction && 'documentId' in data.evidence ? data.evidence.documentId : null;
   const receiptReference =
     !correction && 'receiptReference' in data.evidence ? data.evidence.receiptReference : null;
   const [result] = await tx
@@ -142,6 +143,22 @@ async function appendObservation(
     : ({ ok: false, code: 'conflict' } as const);
 }
 
+async function hasObservationDocument(
+  context: LockedRegister,
+  claimId: string,
+  documentId: string
+) {
+  await lockRecipientProofCase(context, claimId);
+  const { tx, tenantId } = context;
+  const target = and(eq(claimDocuments.claimId, claimId), eq(claimDocuments.id, documentId));
+  const [document] = await tx
+    .select({ id: claimDocuments.id })
+    .from(claimDocuments)
+    .where(withTenant(tenantId, claimDocuments.tenantId, target))
+    .for('share');
+  return Boolean(document);
+}
+
 async function writeObservation<I extends Observation | Correction>(
   session: ClaimsSession | null,
   authority: TenantAuthority | null,
@@ -152,16 +169,26 @@ async function writeObservation<I extends Observation | Correction>(
   if (!access) return registerForbidden;
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, code: 'invalid' } as const;
+  const { data } = parsed;
+  const documentId =
+    'evidence' in data && 'documentId' in data.evidence ? data.evidence.documentId : null;
   for (let attempt = 1; ; attempt += 1) {
+    let refusedDocumentId: string | undefined;
     try {
-      return await withPrincipalTenantContext(access.authority, tx =>
-        appendObservation(
-          { tx, tenantId: access.tenantId, actorId: access.actor.userId },
-          parsed.data
-        )
-      );
+      return await withPrincipalTenantContext(access.authority, async tx => {
+        const context = { tx, tenantId: access.tenantId, actorId: access.actor.userId };
+        if (documentId && !(await hasObservationDocument(context, data.claimId, documentId))) {
+          refusedDocumentId = documentId;
+        }
+        // The insert still decides proof access, replay, and eligibility in their existing order.
+        return appendObservation(context, data, documentId);
+      });
     } catch (error) {
-      if (!retryRegisterDeadlock(error, attempt)) return recipientProofFailure(error);
+      if (retryRegisterDeadlock(error, attempt)) continue;
+      const failure = recipientProofFailure(error);
+      return failure.code === 'document_invalid' && refusedDocumentId !== undefined
+        ? withRefusalDetail(failure, 'refusedDocumentId', refusedDocumentId)
+        : failure;
     }
   }
 }
