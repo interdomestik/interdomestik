@@ -14,7 +14,7 @@ import { classifyThrown } from './safe-action.classify';
 import {
   actionFailure,
   copyFailure,
-  readRefusalMark,
+  takeRefusalMark,
   refusalCodeFor,
   toActionError,
   type ActionFailure,
@@ -138,7 +138,7 @@ function refusalForAudit(
   snapshotted: boolean
 ) {
   const options = { form: op.form, actorId: actor?.actorId ?? null, snapshotted };
-  const mark = readRefusalMark(outcome);
+  const mark = takeRefusalMark(outcome);
   const subject = targetSubject(op.refusalTarget, raw, options) ?? op.subject;
   const lookup = typeof mark === 'object' ? mark : op.lookupSubject;
   const counted = isCountedSubjectType((lookup ?? subject)?.type);
@@ -174,9 +174,14 @@ async function finalizeLegacyResult<T>(
   result: ActionSuccess<T> | ActionError,
   actor: RefusalActor | null
 ) {
-  if (result.success !== true) {
-    const refusal = refusalForAudit(op, raw, result, ownValue(result, 'code'), actor, false);
-    if (refusal) await recordRefusal(refusal, actor);
+  try {
+    if (result.success !== true) {
+      // A legacy result is the handler's own object: its code is read as the caller reads it.
+      const refusal = refusalForAudit(op, raw, result, result.code, actor, false);
+      if (refusal) await recordRefusal(refusal, actor);
+    }
+  } catch (error) {
+    return finalize<T>(op, raw, failureOfThrown(error, op.name), actor);
   }
   assertPristineObjectPrototype();
   return result;

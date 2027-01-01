@@ -3,6 +3,7 @@ import 'server-only';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { cache } from 'react';
 
+import { opaqueId } from '@/lib/opaque-id';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { isLocalE2ERuntime, isProductionDeployment } from '@/lib/runtime-environment';
 import { actionFailure, type ActionFailure } from '@/lib/safe-action';
@@ -152,10 +153,14 @@ export function memberGuarded<Args extends unknown[], Result>(
   };
 }
 
-/** Retain legacy action result and refusal handling with the already admitted session. */
+/**
+ * Retain legacy action result and refusal handling with the already admitted session. A lookup of
+ * one exact case names it, so that its refusal is counted for that case.
+ */
 export async function runAdmittedAction<T>(
   authorized: AuthorizedSession,
-  handler: () => Promise<T>
+  handler: () => Promise<T>,
+  requestedCase?: string
 ): ActionResult<T> {
   assertPristineObjectPrototype();
   const { session, authority } = authorized;
@@ -165,6 +170,9 @@ export async function runAdmittedAction<T>(
     basis: { kind: 'legacy' },
     subject: null,
     form: false,
+    ...(requestedCase === undefined
+      ? {}
+      : { lookupSubject: { type: 'claim', id: opaqueId(requestedCase) } }),
   } as const;
   let outcome: T | ActionFailure;
   try {

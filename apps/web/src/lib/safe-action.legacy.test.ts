@@ -16,6 +16,7 @@ vi.mock('next/navigation', async importOriginal => importOriginal());
 
 import { notFound } from 'next/navigation';
 import { actionFailure, markTargetRefused, runAuthenticatedAction } from './safe-action';
+import { takeRefusalMark } from './safe-action.failure';
 
 function thrown(error: unknown) {
   // The wrapper awaits the handler inside its try, so a synchronous throw takes the same path.
@@ -208,6 +209,42 @@ describe('runAuthenticatedAction (legacy) classification, design §4', () => {
       })
     );
   });
+
+  it('takes the private mark off the returned result', async () => {
+    const response = { success: false, error: 'Claim not found' };
+    await runAuthenticatedAction(() => Promise.resolve(markTargetRefused(response)));
+    expect(takeRefusalMark(response)).toBeUndefined();
+  });
+
+  it('records a refusal code that a legacy result computes', async () => {
+    const response = {
+      success: false,
+      error: 'Denied',
+      get code() {
+        return 'FORBIDDEN';
+      },
+    };
+    expect(await runAuthenticatedAction(() => Promise.resolve(response))).toBe(response);
+    expect(mocks.write).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ metadata: expect.objectContaining({ code: 'FORBIDDEN' }) })
+    );
+  });
+
+  it.each(['success', 'code'] as const)(
+    'classifies a legacy result whose %s throws a refusal, and records it once',
+    async field => {
+      const response = Object.defineProperty({ success: false, error: 'Denied' }, field, {
+        get: () => {
+          throw new UnauthorizedError('Unauthorized');
+        },
+      });
+      expect(await runAuthenticatedAction(() => Promise.resolve(response))).toMatchObject({
+        success: false,
+        code: 'UNAUTHORIZED',
+      });
+      expect(mocks.write).toHaveBeenCalledTimes(1);
+    }
+  );
 
   it('passes through an unrelated missing referral without recording it', async () => {
     const response = { success: false, code: 'NOT_FOUND', error: 'Duplicate referral not found.' };

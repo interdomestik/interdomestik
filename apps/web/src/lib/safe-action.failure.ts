@@ -24,9 +24,12 @@ export function markTargetRefused<T extends { error: string }>(
   return failure;
 }
 
-export function readRefusalMark(value: unknown): RefusalMark | undefined {
-  if (typeof value === 'object' && value !== null) return refusalMarks.get(value);
-  return undefined;
+/** The finalizer takes the mark off the result, so no caller of the action can read it. */
+export function takeRefusalMark(value: unknown): RefusalMark | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const mark = refusalMarks.get(value);
+  refusalMarks.delete(value);
+  return mark;
 }
 
 export type ActionFailureOptions = {
