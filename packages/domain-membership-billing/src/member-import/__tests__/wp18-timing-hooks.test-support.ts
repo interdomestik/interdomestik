@@ -24,36 +24,70 @@ const clientNames = new Set([
   'wp18_fresh_observer',
 ]);
 
+const measuredReads = [
+  'select "membership_import_lists"."id", "membership_import_lists"."digest",',
+  'select "membership_import_lists"."id", "membership_import_lists"."legal_entity_id",',
+  'select "membership_import_assignments"."id", "membership_import_assignments"."legal_entity_id",',
+  'select "membership_import_rows"."source_row", "membership_import_rows"."email_alias_key",',
+];
+
+type BeginWork = Parameters<disposable.DisposableClient['begin']>[1];
+type TransactionClient = Parameters<BeginWork>[0];
+type TimedHelper = (...args: never[]) => unknown;
+
+function prepareMeasuredReads(client: disposable.DisposableClient) {
+  // postgres.js creates a new transaction client for each begin, on the same connection.
+  function wrap(work: BeginWork): BeginWork {
+    return (tx: TransactionClient) => {
+      const { unsafe } = tx;
+      tx.unsafe = (query, params, options) =>
+        params?.length &&
+        options?.prepare === undefined &&
+        measuredReads.some(prefix => query.startsWith(prefix))
+          ? unsafe(query, params, { ...options, prepare: true })
+          : unsafe(query, params, options);
+      return work(tx);
+    };
+  }
+
+  client.begin = new Proxy(client.begin, {
+    apply(begin, _receiver, args: [BeginWork] | [string, BeginWork]) {
+      return args.length === 1 ? begin(wrap(args[0])) : begin(args[0], wrap(args[1]));
+    },
+  });
+}
+
 /** Register only from the WP18 real-DB matrix, which has exactly one Vitest case. */
 export function installTimingHooks() {
-  if (process.env.WP18_RLS_TIMINGS !== '1' || process.env.BILLING_RLS_INTEGRATION !== '1') return;
+  if (process.env.BILLING_RLS_INTEGRATION !== '1') return;
+  const observe = process.env.WP18_RLS_TIMINGS === '1';
+  const prepare = process.env.WP18_RLS_PREPARE !== '0';
+  if (!observe && !prepare) return;
   const cleanup: Array<() => void> = [];
-  const sql = sqlObserver();
+  const sql = observe ? sqlObserver() : undefined;
 
   function restoreOthers() {
     for (const stop of cleanup.splice(0).reverse()) stop();
   }
 
-  function watch<A extends unknown[], R, K extends string>(
-    module: Record<K, (...args: A) => R>,
-    key: K
-  ) {
-    const original = module[key];
-    const spy = vi.spyOn(module, key);
-    // Vitest's generic namespace spy erases the parameter tuple.
-    (spy.mockImplementation as (run: (...args: A) => R) => unknown)((...args) => {
+  function watch<K extends string>(module: Record<K, TimedHelper>, key: K) {
+    // The helper registry relays each call without interpreting its arguments or result.
+    const helpers: Record<string, TimedHelper> = module;
+    const name: string = key;
+    const original = helpers[name];
+    const spy = vi.spyOn(helpers, name);
+    spy.mockImplementation((...args) => {
       spy.mockClear();
-      return timedGroup('helper', key, () => original(...args));
+      return timedGroup('helper', name, () => original(...args));
     });
     cleanup.push(() => spy.mockRestore());
   }
 
   beforeEach(() => {
-    const timings = startTimings();
-    cleanup.push(
-      () => timings.finish(),
-      () => sql.restore()
-    );
+    if (sql) {
+      const timings = startTimings();
+      cleanup.push(timings.finish, sql.restore);
+    }
     const { withDisposableClient } = disposable;
     const clients = vi
       .spyOn(disposable, 'withDisposableClient')
@@ -63,12 +97,15 @@ export function installTimingHooks() {
         if (!clientNames.has(name)) return withDisposableClient(url, options, work);
         return timedGroup('helper', name, () =>
           withDisposableClient(url, options, client => {
-            sql.attach(client);
+            if (prepare && name === 'wp18_commands') prepareMeasuredReads(client);
+            sql?.attach(client);
             return work(client);
           })
         );
       });
     cleanup.push(() => clients.mockRestore());
+
+    if (!observe) return;
 
     const { waitForLockWaiters } = locks;
     const poll = vi.spyOn(locks, 'waitForLockWaiters').mockImplementation((...args) => {
