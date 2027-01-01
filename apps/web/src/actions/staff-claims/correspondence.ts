@@ -17,7 +17,8 @@ import {
   receivedPickerInput,
 } from '@interdomestik/domain-claims/claims/received-document-picker';
 import { ROLES } from '@interdomestik/shared-auth';
-import { registerActionFailure, withoutParameters } from './register-failure';
+import { registerActionFailure } from './register-action-failure';
+import { withoutParameters } from './register-failure';
 
 export const recordOutboundCorrespondence = defineAction({
   name: 'staffClaims.recordOutboundCorrespondence',

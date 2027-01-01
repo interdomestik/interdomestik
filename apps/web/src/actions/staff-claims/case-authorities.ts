@@ -12,7 +12,8 @@ import {
   updateGreenCardCaseFieldsInputSchema,
 } from '@interdomestik/domain-claims/claims/green-card-case-fields';
 import { ROLES } from '@interdomestik/shared-auth';
-import { registerActionFailure, withoutParameters } from './register-failure';
+import { registerActionFailure } from './register-action-failure';
+import { withoutParameters } from './register-failure';
 
 export const recordCaseAuthority = defineAction({
   name: 'staffClaims.recordCaseAuthority',

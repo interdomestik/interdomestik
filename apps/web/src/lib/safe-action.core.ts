@@ -251,13 +251,14 @@ export async function runProtected<S extends z.ZodType, T>(
         case 'defect':
           outcome = internalDefect(def.name, guarded.reason ?? 'parsed_shape');
           break;
-        case 'value':
+        case 'value': {
           assertPristineObjectPrototype();
           const options = { form: false, actorId: auth.actor.actorId };
           const selected = targetSubject(refusalTarget, guarded.value, options) ?? subject;
           op.lookupSubject = extractSubject(selected, guarded.value, options);
           outcome = await def.handler(guarded.value as z.output<S>, auth.ctx);
           assertPristineObjectPrototype();
+        }
       }
     }
   } catch (error) {

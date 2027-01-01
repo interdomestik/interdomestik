@@ -14,7 +14,8 @@ import {
   proofObservationInput,
   proofReadInput,
 } from './recipient-proof-input';
-import { registerActionFailure, withoutParameters } from './register-failure';
+import { registerActionFailure } from './register-action-failure';
+import { withoutParameters } from './register-failure';
 
 export const recordOutboundCorrespondenceWithProof = defineAction({
   name: 'staffClaims.recordOutboundCorrespondenceWithProof',
