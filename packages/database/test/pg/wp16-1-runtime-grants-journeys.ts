@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { mintTestTenantAuthority } from '../../src/testing/tenant-authority';
 import { paymentPortTestScheduledAuthority } from '../exchange-rates.fixture';
 import { END, MID, START, type Scope, uid } from '../sponsor-seed.test-support';
@@ -87,7 +88,7 @@ export async function proveSponsorJourneys(owner: ScratchClient, a: Scope) {
     result(
       await uploadRoster(agentAuthority, agent, {
         termId,
-        secret: 'synthetic-wp16-disposable-fixture-only',
+        secret: randomBytes(32).toString('hex'),
         rows: [{ firstName: 'Test', lastName: 'Member', email: 'seat@example.test' }],
       })
     ).inserted,
