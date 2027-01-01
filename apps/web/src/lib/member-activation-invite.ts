@@ -1,12 +1,64 @@
 import { isEmailSuppressed } from '@interdomestik/domain-communications/email';
-import { requestPasswordResetOnboarding } from '@/app/api/webhooks/paddle/paddle-onboarding';
+import {
+  buildTenantPasswordResetRedirectUrl,
+  requestPasswordResetOnboarding,
+} from '@/app/api/webhooks/paddle/paddle-onboarding';
+import { resolveTenantEmailOrigins } from '@/lib/email-link-origins';
 import { coerceTenantId } from '@/lib/tenant/tenant-hosts';
 import {
   isActivationMailBinding,
   withActivationMailBinding,
+  withSponsorActivationScope,
   type ActivationBinding,
 } from './auth/mail-delivery-binding';
 import { closeUnsentActivation } from './auth/mail-delivery';
+
+type SponsorScope = Parameters<typeof withSponsorActivationScope>[0];
+
+// Prepared for the sponsor outbox. The port owns authorization and checks canSend at handoff.
+export async function sendSponsorActivationInvite(
+  params: Pick<SponsorScope, 'account' | 'locale' | 'deliver' | 'sendBy'>
+): Promise<NonNullable<SponsorScope['outcome']>> {
+  const { account, locale, deliver, sendBy } = params;
+  const { tenantId, email, subject } = account;
+  const tenant = coerceTenantId(tenantId);
+  if (!tenant || tenant !== tenantId || !email || !subject || !Number.isFinite(sendBy))
+    return 'unsent';
+  let scope: SponsorScope | undefined;
+  let timer: ReturnType<typeof setTimeout> | number | undefined;
+  try {
+    const redirectTo = buildTenantPasswordResetRedirectUrl(tenant);
+    const { authOrigin } = resolveTenantEmailOrigins(tenant);
+    const startedAt = performance.now();
+    const deadline = Math.min(sendBy, startedAt + 60 * 60_000);
+    if (startedAt >= deadline) return 'unsent';
+    const binding: SponsorScope = {
+      account: { tenantId, email, subject },
+      locale,
+      deliver,
+      sendBy: deadline,
+      authOrigin,
+      redirectTo,
+      closed: false,
+    };
+    scope = binding;
+    const request = withSponsorActivationScope(binding, () =>
+      requestPasswordResetOnboarding({ email, tenantId })
+    ).catch(() => console.error('Sponsor activation reset request failed'));
+    const expiry = new Promise<undefined>(resolve => {
+      timer = setTimeout(resolve, Math.max(0, Math.ceil(binding.sendBy - performance.now())));
+    });
+    const outcome = await Promise.race([request.then(() => binding.result), expiry]);
+    // A generic acknowledgement only proves no delivery once the callback scope is closed.
+    return outcome ?? binding.outcome ?? (binding.result ? 'held' : 'unsent');
+  } catch {
+    console.error('Sponsor activation reset setup failed');
+    return scope?.result ? 'held' : 'unsent';
+  } finally {
+    if (scope) scope.closed = true;
+    clearTimeout(timer);
+  }
+}
 
 export type MemberActivationInviteResult =
   | { sent: true }

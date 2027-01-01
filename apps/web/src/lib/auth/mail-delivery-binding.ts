@@ -1,6 +1,11 @@
 import 'server-only';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { AuthMailResult } from '@interdomestik/domain-communications/auth-delivery';
+import type {
+  AuthMailResult,
+  RecipientLocale,
+} from '@interdomestik/domain-communications/auth-delivery';
+import type { sendEmailOutcome } from '@interdomestik/domain-communications/email';
+import type { EmailTemplate } from '@interdomestik/domain-communications/email-templates';
 import type { reserveDeliveryOutcome } from '@interdomestik/domain-communications/notification-deliveries';
 
 export type MailAccount = Readonly<{ tenantId: string; subject: string; email: string }>;
@@ -12,9 +17,29 @@ type Reservation = Extract<
 
 export type ActivationBinding = Readonly<MailAccount & { id: string; reservation: Reservation }>;
 type ActivationScope = { binding: ActivationBinding; result?: Promise<AuthMailResult> };
+type SponsorDelivery = Awaited<ReturnType<typeof sendEmailOutcome>>;
+type SponsorResult = SponsorDelivery | 'unsent' | 'held';
+type SponsorScope = {
+  account: MailAccount;
+  authOrigin: string;
+  redirectTo?: string;
+  locale: RecipientLocale;
+  deliver: (
+    mail: EmailTemplate & {
+      to: string;
+      sendBy: number;
+      canSend: () => boolean;
+    }
+  ) => Promise<SponsorDelivery>;
+  sendBy: number;
+  closed: boolean;
+  result?: Promise<SponsorResult>;
+  outcome?: SponsorResult;
+};
 
 const otpDispatch = new AsyncLocalStorage<OtpBinding>();
 const activation = new AsyncLocalStorage<ActivationScope>();
+const sponsorActivation = new AsyncLocalStorage<SponsorScope>();
 const activationBindings = new WeakSet<ActivationBinding>();
 
 export function registerActivationMailBinding(
@@ -45,4 +70,12 @@ export function withActivationMailBinding<T>(scope: ActivationScope, request: ()
 
 export function readActivationMailBinding() {
   return activation.getStore();
+}
+
+export function withSponsorActivationScope<T>(scope: SponsorScope, request: () => T): T {
+  return sponsorActivation.run(scope, request);
+}
+
+export function readSponsorActivationScope() {
+  return sponsorActivation.getStore();
 }

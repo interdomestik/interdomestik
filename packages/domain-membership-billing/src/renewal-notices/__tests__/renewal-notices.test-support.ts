@@ -1,4 +1,4 @@
-import { afterEach, expect, vi, type TestContext } from 'vitest';
+import { afterEach, expect, it, vi, type TestContext } from 'vitest';
 
 import {
   scratchServerMissing,
@@ -24,6 +24,40 @@ export function rlsRun(body: RlsBody) {
     await withPaymentPortDatabase(body, undefined, 1);
   };
 }
+
+/** Opens the scratch database once per file, keeping its application client pair for every case. */
+export function billingDatabaseCases<Fixture>(
+  open: (run: (fixture: Fixture) => Promise<void>) => Promise<void>,
+  scratchMissing: () => string | undefined
+) {
+  const test = it
+    .extend<{ $file: { database: { fixture: Fixture } | { skipReason: string } } }>({
+      database: [
+        ({}, use) => {
+          if (process.env.BILLING_RLS_INTEGRATION !== '1') {
+            return use({ skipReason: 'Requires the restricted-role billing RLS lane' });
+          }
+          const skipReason = scratchMissing();
+          return skipReason ? use({ skipReason }) : open(fixture => use({ fixture }));
+        },
+        { scope: 'file' },
+      ],
+    })
+    .extend('fixture', ({ database, skip }) =>
+      'fixture' in database ? database.fixture : skip(database.skipReason)
+    );
+
+  function run(body: (fixture: Fixture) => Promise<void>) {
+    return ({ fixture }: { fixture: Fixture }) => body(fixture);
+  }
+
+  return { it: test, run };
+}
+
+export const renewalDatabaseCases = billingDatabaseCases<Parameters<RlsBody>[0]>(
+  run => withPaymentPortDatabase(run, undefined, 1),
+  () => scratchServerMissing('REQUIRE_RLS_INTEGRATION')
+);
 
 /** Registers the cleanup every case needs: stubbed globals and environment come back after each. */
 export function restoreStubsAfterEach(extra: () => void = () => {}) {

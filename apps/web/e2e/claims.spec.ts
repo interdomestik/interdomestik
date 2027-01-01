@@ -1,7 +1,11 @@
+import { E2E_CASE_FIXTURES } from '@interdomestik/database';
+import mkClaims from '../src/messages/mk/claims.json';
+import sqClaims from '../src/messages/sq/claims.json';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
+import { settledRegion } from './utils/settled-region';
 
 function visibleIntake(page: Page) {
   return page.locator('[data-testid="claim-draft-intake"]:visible').first();
@@ -114,16 +118,22 @@ test.describe('Claims Flow', () => {
     });
 
     test('should show claim status', async ({ authenticatedPage }, testInfo) => {
-      await gotoApp(authenticatedPage, routes.memberClaims(), testInfo);
-      const claimLink = authenticatedPage.locator('tbody tr a').first();
-      await claimLink.click();
-      await authenticatedPage.waitForLoadState('domcontentloaded');
-
-      const detail = authenticatedPage
-        .getByTestId('member-claim-detail-page')
-        .filter({ visible: true });
-      // Reference first, then the status with a value.
-      await expect(detail.getByRole('definition').nth(1)).toHaveText(/\S/);
+      const isMk = routes.getLocale(testInfo) === 'mk';
+      const claimId = isMk
+        ? E2E_CASE_FIXTURES.MK_FOREIGN_TENANT.id
+        : E2E_CASE_FIXTURES.KS_ANCHOR.id;
+      const copy = (isMk ? mkClaims : sqClaims).claims.memberCase.phase;
+      await gotoApp(authenticatedPage, routes.memberClaimDetail(claimId, testInfo), testInfo, {
+        marker: 'member-claim-detail-page',
+      });
+      const detail = await settledRegion(authenticatedPage, 'member-claim-detail-page');
+      const head = detail.getByTestId('member-claim-head');
+      const phase = head.getByTestId('case-phase-current');
+      const turn = head.getByTestId('member-case-hero').getByTestId('member-claim-turn');
+      await expect(phase).toBeVisible();
+      await expect(phase).toHaveText(copy.sent);
+      await expect(turn).toBeVisible();
+      await expect(turn).toHaveText(copy.office);
     });
 
     test('should show claim timeline', async ({ authenticatedPage }, testInfo) => {

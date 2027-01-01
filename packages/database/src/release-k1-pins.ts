@@ -150,6 +150,14 @@ export const k1PolicyAndPrivilegeShapeAfterPrivacyRights = {
   privileges: k1PolicyAndPrivilegeShapeAfterOffice.privileges,
 } as const;
 
+export const k1PolicyAndPrivilegeShapeAfterPrivacyCopy = {
+  policies: {
+    stock: 'c3e8f232b8e86303de01c5186f92258e',
+    supabaseShaped: 'f279db8eeb47d56d0955b05e4e4ad045',
+  },
+  privileges: 'a1bccdef0508c93d9db8b3ac4059cdf3',
+} as const;
+
 function triggerPinFor<Relation extends string>(relation: Relation) {
   return <Trigger extends string, Definition extends string>(
     trigger: Trigger,

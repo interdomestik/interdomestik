@@ -18,6 +18,10 @@ import {
   type Line,
 } from './privacy-request.fixture';
 import { subject, tenant } from './privacy-rights.fixture';
+import { privacyCall } from './privacy-request-call.fixture';
+import { rejectsOpenTransactions } from './privacy-request-approval.proofs';
+import { proveBothSteps } from './privacy-request-order.proofs';
+import { provePrivacyLockRefusals, provePrivacyProtocol } from './privacy-request-protocol.proofs';
 
 const pointOf = (lines: readonly Line[]) =>
   lines.find(
@@ -35,15 +39,17 @@ const laterStep = ({ admin }: Bench, number: string) =>
 const staysShut = (bench: Bench, number: string) =>
   assert.rejects(laterStep(bench, number), { message: 'ROLE_CHECK_OPEN', code: 'P1315' });
 
-const recordText = (number: string, scopeRun: number, found: number | null) =>
-  `select public.privacy_record_role_check('${number}', ${scopeRun}, ${found}) as status`;
 async function record(
   client: postgres.Sql,
   number: string,
   scopeRun: number,
   found: number | null
 ) {
-  const [row] = await client.unsafe<{ status: string }[]>(recordText(number, scopeRun, found));
+  const [row] = await privacyCall<{ status: string }>(client, 'record', {
+    request: number,
+    generation: String(scopeRun),
+    found: found === null ? '' : String(found),
+  });
   return row.status;
 }
 const stored = async (admin: postgres.Sql, number: string) =>
@@ -67,7 +73,7 @@ async function theReviewSaysItIsOpen(bench: Bench) {
   assert.ok(lines.some(({ item, name }) => item === 'not_read' && name === 'user_roles'));
   assert.ok(!lines.some(({ item, name }) => item === 'keep' && name === 'user_roles'));
   await staysShut(bench, number);
-  await assert.rejects(bench.operator.unsafe(recordText(number, 1, 0)), { code: '42501' });
+  await assert.rejects(record(bench.operator, number, 1, 0), { code: '42501' });
 }
 
 async function theLatestResultCounts(bench: Bench) {
@@ -235,29 +241,49 @@ async function loginOfActivity(admin: postgres.Sql, capability: string) {
   return login;
 }
 
-test('a member account with a staff grant leaves a named point open', async t => {
-  await withPrivacyBench(t, 'privacy_roles', async bench => {
-    await add(bench.admin, [
-      'user_roles',
-      { id: 'grant-of-subject', tenant_id: tenant, user_id: subject.user, role: 'staff' },
-    ]);
-    const steps: [string, (bench: Bench) => Promise<void>][] = [
-      ['71: the review says that the point is open and the table not read', theReviewSaysItIsOpen],
-      ['71: zero and then one is open; a finding is stored', theLatestResultCounts],
-      ['71: a check of an earlier scope or step does not count', oneCheckOpensOneStepOfOneScope],
-      ['71: the login that opened the request does not clear it', theOpenerDoesNotClear],
-      ['71: a finding that comes during a scope', aFindingDuringAScope],
-      [
-        'a finding survives the old lock timeout and a review rollback',
-        aFindingOutlastsARolledBackReview,
-      ],
-      [
-        'revoking the last staff grant leaves a catalogue-listed role version',
-        aRevokedLastGrantLeavesAnUnreadReference,
-      ],
-    ];
-    await runSequentially(steps, async ([name, step]) => {
-      await t.test(name, () => step(bench));
-    });
-  });
+test('through 0133 a member account with a staff grant leaves a named point open', async t => {
+  await withPrivacyBench(
+    t,
+    'privacy_roles',
+    async bench => {
+      await add(bench.admin, [
+        'user_roles',
+        { id: 'grant-of-subject', tenant_id: tenant, user_id: subject.user, role: 'staff' },
+      ]);
+      const steps: [string, (bench: Bench) => Promise<void>][] = [
+        [
+          '71: the review says that the point is open and the table not read',
+          theReviewSaysItIsOpen,
+        ],
+        ['71: zero and then one is open; a finding is stored', theLatestResultCounts],
+        ['71: a check of an earlier scope or step does not count', oneCheckOpensOneStepOfOneScope],
+        ['71: the login that opened the request does not clear it', theOpenerDoesNotClear],
+        ['71: a finding that comes during a scope', aFindingDuringAScope],
+        [
+          'a finding survives the old lock timeout and a review rollback',
+          aFindingOutlastsARolledBackReview,
+        ],
+        [
+          'revoking the last staff grant leaves a catalogue-listed role version',
+          aRevokedLastGrantLeavesAnUnreadReference,
+        ],
+      ];
+      await runSequentially(steps, async ([name, step]) => {
+        await t.test(name, () => step(bench));
+      });
+    },
+    '0133_wp11_delivery_outcomes'
+  );
 });
+
+test('approval and export refuse a session inside an existing transaction or savepoint', t =>
+  withPrivacyBench(t, 'privacy_open_transaction', rejectsOpenTransactions));
+
+test('approval and export protect the account through a fresh role check', proveBothSteps);
+
+test(
+  'the disposable privacy protocol rejects other call modes and old inputs',
+  provePrivacyProtocol
+);
+
+test('approval and export refuse contended locks without a receipt', provePrivacyLockRefusals);

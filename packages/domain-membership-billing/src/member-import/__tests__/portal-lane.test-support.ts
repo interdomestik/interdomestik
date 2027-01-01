@@ -10,6 +10,7 @@ import {
   directList,
   grant,
   seedImport,
+  type ImportSeedBatch,
 } from '../../../../database/test/wp18-import.fixture';
 import { skopjeDate } from '../../port/calendar';
 import { fixtureSheet, importFixture, type ImportFixture } from '../fixture.server';
@@ -48,13 +49,18 @@ export function eligible(result: StaffImportResult<StaffImportPreview>) {
   return preview;
 }
 
-export async function portalFixture(db: DisposableClient, { staffImportPortal }: Portal) {
-  const s = await seedImport(db);
-  const broker = await grant(db, s, s.staff, 'import', 'broker');
-  const peer = await addActor(db, s, 'staff');
-  const rival = await addActor(db, s, 'staff');
+export async function portalFixture(
+  db: DisposableClient,
+  { staffImportPortal }: Portal,
+  batch?: ImportSeedBatch
+) {
+  const { tx = db, write } = batch ?? {};
+  const s = await seedImport(db, batch);
+  const broker = await grant(tx, s, s.staff, 'import', 'broker', undefined, write);
+  const peer = await addActor(tx, s, 'staff', write);
+  const rival = await addActor(tx, s, 'staff', write);
   await runSequentially(['direct', 'broker', null], async source => {
-    await grant(db, s, peer, 'import', source);
+    await grant(tx, s, peer, 'import', source, undefined, write);
   });
   const base = importFixture({
     tenant: s.tenant,

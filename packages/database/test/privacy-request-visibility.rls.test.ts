@@ -10,11 +10,11 @@ import {
   openAndReview,
   openText,
   requestOf,
-  reviewText,
+  review,
   withPrivacyBench,
   type Bench,
 } from './privacy-request.fixture';
-import { quoteSqlLiteral } from './rls-test-connection';
+import { privacyCall } from './privacy-request-call.fixture';
 
 const closed = [
   'claim_correspondence_dispatch_files',
@@ -94,10 +94,9 @@ async function errorsDoNotReturnStoredValues(bench: Bench) {
     'drop trigger test_privacy_entry_error on privacy_requests; drop function test_privacy_entry_error()',
     async () => {
       await check(operator.unsafe(openText(requestOf())));
-      await check(operator.unsafe(reviewText(number)));
-      // Like the other entries, submit one simple-protocol statement as in psql.
+      await check(review(operator, number));
       await check(
-        approver.unsafe(`select public.privacy_record_role_check(${quoteSqlLiteral(number)}, 1, 1)`)
+        privacyCall(approver, 'record', { request: number, generation: '1', found: '1' })
       );
     }
   );
@@ -128,7 +127,7 @@ async function grantsCoverOnlyReadingDependencies(bench: Bench) {
       'membership_office_cash_close_items',
       ['business_date', 'legal_entity_id', 'office_id'],
     ],
-    [owner, 'membership_payments', ['channel', 'office_id']],
+    [owner, 'membership_payments', ['office_id']],
     [owner, 'office_agent_contact_requests', ['office_branch_id']],
     [lookup, 'claim', ['id', 'tenant_id', 'access_tenant_id']],
     [lookup, 'claim_authorities', ['claim_id']],
@@ -146,7 +145,7 @@ async function grantsCoverOnlyReadingDependencies(bench: Bench) {
     [owner, 'claim', ['id', 'tenant_id', 'access_tenant_id']],
     [owner, 'membership_import_lists', ['id', 'tenant_id', 'legal_entity_id']],
     [owner, 'membership_import_rows', ['id', 'tenant_id', 'legal_entity_id']],
-    [owner, 'membership_payments', ['id', 'tenant_id', 'legal_entity_id']],
+    [owner, 'membership_payments', ['id', 'tenant_id', 'legal_entity_id', 'channel']],
     [
       owner,
       'membership_office_cash_closes',

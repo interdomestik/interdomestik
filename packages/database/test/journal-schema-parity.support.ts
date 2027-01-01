@@ -119,6 +119,16 @@ export const REVIEWED_DRIFT: readonly ReviewedDrift[] = Object.freeze([
     reason:
       'Explicit re-grant after revocation (owner decision 2026-12-09): the TS kernel schema module is tenant-guard protected, so the partial predicate is SQL-owned.',
   },
+  {
+    key: factKey('check', ['public', 'sponsor_mail_outbox', 'sponsor_mail_outbox_terminal_check']),
+    declared:
+      "((state = ANY (ARRAY['sent'::text, 'skipped'::text, 'failed'::text])) = (terminal_at IS NOT NULL))",
+    built:
+      "((state = ANY (ARRAY['sent'::text, 'skipped'::text, 'failed'::text, 'unconfirmed'::text])) = (terminal_at IS NOT NULL))",
+    migration: '0135_wp11_sponsor_mail_outcomes',
+    reason:
+      'Item 240 makes the terminal CHECK replacement SQL-owned because the TypeScript kernel schema module is tenant-guard protected.',
+  },
 ]);
 
 /** Code-unit order: stable across locales, and the order of the registry file. */

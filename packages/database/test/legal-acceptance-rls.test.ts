@@ -3,10 +3,20 @@ import { randomUUID } from 'node:crypto';
 import test, { type TestContext } from 'node:test';
 import type postgres from 'postgres';
 
+import { withDisposableClient } from '../src/disposable-client';
 import registry from '../src/legal-document-versions.json';
 import { migrateLegalAcceptanceFixture } from './legal-acceptance-command.test-support';
+import {
+  type Context,
+  provePrivacyOwnerLockOnly,
+  restricted,
+} from './legal-acceptance-privacy-lock.proof';
 import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
-import { privacyOwnerTenantReadPolicies, readPublicPolicies } from './privacy-read-policy.fixture';
+import {
+  privacyOwnerLockPolicies,
+  privacyOwnerTenantReadPolicies,
+  readPublicPolicies,
+} from './privacy-read-policy.fixture';
 import { quoteIdentifier } from './rls-test-connection';
 
 const runtime = 'interdomestik_runtime_rls';
@@ -16,26 +26,6 @@ const member = 'wp13_fixture_member_a';
 const peer = 'wp13_fixture_member_b';
 const foreign = 'wp13_fixture_member_c';
 const [version] = registry;
-
-type Context = readonly [tenant?: string, actor?: string, role?: string];
-
-function restricted<T>(
-  client: postgres.Sql,
-  databaseRole: string,
-  context: Context,
-  run: (tx: postgres.TransactionSql) => Promise<T>
-) {
-  return client.begin(async tx => {
-    await tx.unsafe(`set local role ${quoteIdentifier(databaseRole)}`);
-    const [tenantId, actor, role] = context;
-    if (tenantId !== undefined) {
-      await tx`select set_config('app.current_access_tenant_id', ${tenantId}, true)`;
-    }
-    if (actor) await tx`select set_config('app.current_actor_id', ${actor}, true)`;
-    if (role) await tx`select set_config('app.current_actor_role', ${role}, true)`;
-    return run(tx);
-  });
-}
 
 function append(
   tx: postgres.TransactionSql,
@@ -128,7 +118,10 @@ async function provePolicy(t: TestContext, admin: postgres.Sql) {
 
   const [insert, select, ...privacy] = await readPublicPolicies(admin, 'legal_acceptances');
   assert.ok(insert && select);
-  assert.deepEqual(privacy, privacyOwnerTenantReadPolicies);
+  assert.deepEqual(privacy, [
+    ...privacyOwnerLockPolicies('legal_acceptances'),
+    ...privacyOwnerTenantReadPolicies,
+  ]);
   assert.equal(insert.qual, null);
   assert.equal(select.with_check, null);
   const legacy = [insert, select];
@@ -168,10 +161,10 @@ function readRegistry(tx: postgres.TransactionSql) {
   `;
 }
 
-async function proveRegistryRead(admin: postgres.Sql, roles: readonly string[]) {
-  // Check both roles before setting this GUC on the reused scratch connection.
+/** Needs a session that never set the GUC: PostgreSQL keeps '' once a transaction has set it. */
+async function proveRegistryReadWithoutContext(fresh: postgres.Sql, roles: readonly string[]) {
   for (const role of roles) {
-    await restricted(admin, role, [], async tx => {
+    await restricted(fresh, role, [], async tx => {
       const [posture] = await tx`
         select relrowsecurity, row_security_active(oid::regclass) as active
         from pg_class where oid = 'public.legal_document_versions'::regclass
@@ -185,7 +178,9 @@ async function proveRegistryRead(admin: postgres.Sql, roles: readonly string[]) 
       assert.deepEqual([...(await readRegistry(tx))], [], role);
     });
   }
+}
 
+async function proveRegistryRead(admin: postgres.Sql, roles: readonly string[]) {
   for (const role of roles) {
     for (const blank of ['', '   ', '\t', '\n', '\r']) {
       const label = `${role} with access tenant ${JSON.stringify(blank)}`;
@@ -241,7 +236,7 @@ test('WP-13a journal policies and append-only controls under restricted roles', 
   const missing = scratchServerMissing('REQUIRE_RLS_INTEGRATION');
   if (missing) return t.skip(missing);
 
-  await withScratchDatabase('wp13_acceptance', async admin => {
+  await withScratchDatabase('wp13_acceptance', async (admin, _, scratchUrl) => {
     const e2e = `wp13_e2e_${randomUUID().slice(0, 8)}`;
     const [existing] = await admin`select 1 from pg_roles where rolname = ${runtime}`;
     if (!existing) await admin.unsafe(`create role ${runtime} nologin nosuperuser nobypassrls`);
@@ -255,8 +250,15 @@ test('WP-13a journal policies and append-only controls under restricted roles', 
       );
       await seedSubjects(admin);
       const roles = [runtime, e2e];
+      // The migrations set the access tenant on their own connection, so this one is new.
+      await withDisposableClient(
+        scratchUrl.toString(),
+        { applicationName: 'wp13_acceptance_fresh' },
+        fresh => proveRegistryReadWithoutContext(fresh, roles)
+      );
       await proveRegistryRead(admin, roles);
       await provePolicy(t, admin);
+      await provePrivacyOwnerLockOnly(admin, tenant, member);
       for (const role of roles) {
         await proveMutationDenials(t, admin, role);
       }
