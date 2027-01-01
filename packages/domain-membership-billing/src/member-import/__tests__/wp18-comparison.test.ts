@@ -158,28 +158,35 @@ async function summary(second: Place, answer: string, lastFixture?: string) {
     await timing.timedGroup('matrix', 'named/staff/submit/own+replace', () =>
       runMatrix(
         () =>
-          timing.timedPhase('fixture', async (): Promise<MatrixCell> => {
-            const current = ++opened;
-            const fingerprint = current === 6 ? lastFixture : 'seed';
-            if (fingerprint && timing.wantsFixtureSample())
-              timing.recordFixture({ fingerprint, tables: { tenants: 1 } });
-            let fired = 0;
-            return {
-              async ask() {
-                return { ok: true, value: current === 6 ? answer : 'unchanged' };
-              },
-              async change() {},
-              schedule(marks) {
-                fired = marks.length;
-              },
-              fired: () => fired,
-              late: () => Number(current === 6),
-              async receipts() {
-                return { own: 0, all: 0, twice: false, state: 'pending' };
-              },
-              faults: () => [],
-            };
-          }),
+          timing.timedPhase(
+            'fixture',
+            () =>
+              new Promise<MatrixCell>(resolve => {
+                const current = ++opened;
+                const fingerprint = current === 6 ? lastFixture : 'seed';
+                if (fingerprint && timing.wantsFixtureSample())
+                  timing.recordFixture({ fingerprint, tables: { tenants: 1 } });
+                let fired = 0;
+                resolve({
+                  ask() {
+                    return Promise.resolve({
+                      ok: true,
+                      value: current === 6 ? answer : 'unchanged',
+                    });
+                  },
+                  change: () => Promise.resolve(),
+                  schedule(marks) {
+                    fired = marks.length;
+                  },
+                  fired: () => fired,
+                  late: () => Number(current === 6),
+                  receipts() {
+                    return Promise.resolve({ own: 0, all: 0, twice: false, state: 'pending' });
+                  },
+                  faults: () => [],
+                });
+              })
+          ),
         { keyed: false, writes: false },
         {
           from: [],

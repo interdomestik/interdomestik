@@ -98,22 +98,23 @@ function aliases(base: FixtureActors, rows: Row[]) {
     // An unexpected duplicate has no stable slot. Keep its exact ID rather than merging it.
     if (matches.length === 1) bind(ids, matches[0], `@grant:${slot}`);
   }
+  bindReferenceAliases(ids, rows);
+  return ids;
+}
+
+function bindReferenceAliases(ids: Map<string, string>, rows: Row[]) {
   let refs = 0;
   const sources = rows.flatMap(({ name, fields }) => {
     const id = typeof fields.id === 'string' && ids.get(fields.id);
-    const value =
-      name === 'membership_import_assignments'
-        ? fields.evidence_ref
-        : name === 'sponsor_contract_years'
-          ? fields.signed_evidence_ref
-          : undefined;
+    let value: unknown;
+    if (name === 'membership_import_assignments') value = fields.evidence_ref;
+    else if (name === 'sponsor_contract_years') value = fields.signed_evidence_ref;
     return id && typeof value === 'string' ? [{ id, value }] : [];
   });
-  for (const { value } of sources.sort((a, b) => compareText(a.id, b.id))) {
+  for (const { value } of [...sources].sort((a, b) => compareText(a.id, b.id))) {
     const ref = seedRef.exec(value)?.[2];
     if (ref && !ids.has(ref)) bind(ids, ref, `@reference:${++refs}`);
   }
-  return ids;
 }
 
 function uploadAliases(
@@ -159,11 +160,9 @@ function micros(value: string) {
 
 function clockValue(table: Table, field: string, value: unknown, start: Clock, end: Clock) {
   if (typeof value !== 'string' || !clockFields.has(field)) return undefined;
-  const kind = /(?:Z|[+-]\d{2}:\d{2})$/u.test(value)
-    ? 'instant'
-    : table === 'audit_log'
-      ? 'utc'
-      : 'local';
+  let kind: keyof Clock;
+  if (/(?:Z|[+-]\d{2}:\d{2})$/u.test(value)) kind = 'instant';
+  else kind = table === 'audit_log' ? 'utc' : 'local';
   const time = micros(value);
   if (time >= micros(start[kind]) && time <= micros(end[kind])) return time;
 }

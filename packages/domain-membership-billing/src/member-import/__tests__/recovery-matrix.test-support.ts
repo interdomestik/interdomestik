@@ -201,10 +201,17 @@ export async function runMatrix(
       return 0;
     }
     const at = second ? `${placeName(i)}/${placeName(j)}` : placeName(i);
-    const status = fired < steps.length ? 'early' : delays > 0 ? 'late' : 'completed';
-    if (fired < steps.length) early.push(at);
-    else if (delays > 0) late.push(at);
-    else cells += 1;
+    let status: 'early' | 'late' | 'completed';
+    if (fired < steps.length) {
+      status = 'early';
+      early.push(at);
+    } else if (delays > 0) {
+      status = 'late';
+      late.push(at);
+    } else {
+      status = 'completed';
+      cells += 1;
+    }
     // A change that was never due explains no answer.
     const { alone, unwritten, revoked, others } = expectations[Number(fired === steps.length)];
     const after = await cell.receipts();

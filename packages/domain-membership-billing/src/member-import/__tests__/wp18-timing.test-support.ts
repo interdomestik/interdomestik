@@ -171,7 +171,7 @@ export function recordMatrix<
         result.early,
         result.late,
         result.faults,
-        [...result.answers].sort(),
+        [...result.answers].sort((a, b) => Number(a > b) - Number(a < b)),
       ]) + '\n'
     );
   }
