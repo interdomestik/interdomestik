@@ -140,7 +140,10 @@ function compareNotices(a: Notice, b: Notice) {
   return a.periodEnd.localeCompare(b.periodEnd);
 }
 
-/** The display data holds no notice id on purpose: a row is known by what it shows. */
+/**
+ * The display data holds no notice id on purpose: a row is known by what it shows. Rows that show
+ * exactly the same are interchangeable; when one of them goes, an opened one may close.
+ */
 function keyedNotices(rows: readonly Notice[]) {
   const copies = new Map<string, number>();
   return [...rows].sort(compareNotices).map(notice => {
