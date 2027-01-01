@@ -11,6 +11,7 @@ import { mintTenantAuthority, type TenantAuthority } from '../src/tenant-authori
 import {
   requirePaymentPortTestRunner,
   withPaymentPortDatabase,
+  type PaymentPortDatabase,
   type RateMigrationPhase,
 } from './exchange-rates-database.fixture';
 import { restricted, runtimeRole } from './exchange-rates-restricted.fixture';
@@ -182,17 +183,21 @@ export function withExchangeRateFixture(
   run: (fixture: ExchangeRateFixture) => Promise<void>,
   phase?: RateMigrationPhase
 ) {
-  return withPaymentPortDatabase(async ({ admin, peer }) => {
-    const fixture = await createFixture(admin);
-    const { tenantId, actor } = fixture;
-    const session = (
-      roleName = 'tenant_admin',
-      home = tenantId,
-      access = home,
-      userId = actor.id
-    ) => paymentPortTestSession(home, userId, roleName, null, access);
-    await run({ ...fixture, peer, session, authority: session() });
-  }, phase);
+  return withPaymentPortDatabase(
+    async database => run(await createExchangeRateFixture(database)),
+    phase
+  );
+}
+
+export async function createExchangeRateFixture({
+  admin,
+  peer,
+}: PaymentPortDatabase): Promise<ExchangeRateFixture> {
+  const fixture = await createFixture(admin);
+  const { tenantId, actor } = fixture;
+  const session = (roleName = 'tenant_admin', home = tenantId, access = home, userId = actor.id) =>
+    paymentPortTestSession(home, userId, roleName, null, access);
+  return { ...fixture, peer, session, authority: session() };
 }
 
 async function createFixture(admin: postgres.Sql) {

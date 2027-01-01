@@ -5,23 +5,26 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { expect, it, vi } from 'vitest';
 import { saveDeliveryInTx } from '../expiry-deliveries/delivery-queries';
 import type { ExpiryDeliveryState } from '../expiry-deliveries/types';
-import { mailFinishValues } from '../sponsors/mail-outbox';
 import { projectBillingDeliveries } from './merged-deliveries';
 
 function reader() {
   const query = vi.fn<(table: unknown, predicate: ReturnType<PgDialect['sqlToQuery']>) => void>();
   const limit = vi.fn().mockResolvedValue([]);
+  const select = vi.fn();
   const tx = {
-    select: () => ({
-      from: (table: unknown) => ({
-        where: (predicate: Parameters<PgDialect['sqlToQuery']>[0]) => {
-          query(table, new PgDialect().sqlToQuery(predicate));
-          return { orderBy: () => ({ limit }) };
-        },
-      }),
-    }),
+    select: (columns: unknown) => {
+      select(columns);
+      return {
+        from: (table: unknown) => ({
+          where: (predicate: Parameters<PgDialect['sqlToQuery']>[0]) => {
+            query(table, new PgDialect().sqlToQuery(predicate));
+            return { orderBy: () => ({ limit }) };
+          },
+        }),
+      };
+    },
   } as unknown as TenantTransaction;
-  return { tx, query, limit };
+  return { tx, query, limit, select };
 }
 
 it.each([
@@ -60,17 +63,19 @@ it('partitions expired authorized notices by stored refusal and preserves known 
     purpose: 'session',
   });
   const failed = reader();
-  failed.limit.mockResolvedValueOnce([
-    { code: 'resend_rejected' },
-    { code: 'email_suppressed' },
-    { code: 'smtp_pre_acceptance' },
-    { code: 'resend_pre_acceptance' },
-  ]);
+  failed.limit
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([
+      { code: 'resend_rejected' },
+      { code: 'email_suppressed' },
+      { code: 'smtp_pre_acceptance' },
+      { code: 'resend_pre_acceptance' },
+    ]);
   const failedRows = await projectBillingDeliveries(failed.tx, authority, {
     status: 'failed',
     limit: 25,
   });
-  const [[, failedPredicate]] = failed.query.mock.calls;
+  const [, [, failedPredicate]] = failed.query.mock.calls;
   expect(failedPredicate.params).toEqual(expect.arrayContaining(['claimed', 'resend_rejected']));
   expect(failedPredicate.params).not.toContain('lease_expired');
   expect(failedPredicate.params).not.toContain('smtp_unreachable');
@@ -83,7 +88,10 @@ it('partitions expired authorized notices by stored refusal and preserves known 
 
   const held = reader();
   held.limit
-    .mockResolvedValueOnce([{ code: 'send_failed' }, { code: 'send_exception' }])
+    .mockResolvedValueOnce([
+      { state: 'unconfirmed', code: 'send_failed' },
+      { state: 'unconfirmed', code: 'send_exception' },
+    ])
     .mockResolvedValueOnce([{ code: null }, { code: 'timeout' }, { code: 'lease_expired' }]);
   const heldRows = await projectBillingDeliveries(held.tx, authority, {
     status: 'unconfirmed',
@@ -150,22 +158,26 @@ it.each([
     role: 'tenant_admin',
     purpose: 'session',
   });
-  const now = new Date('2026-12-01T00:00:00Z');
-  const first = mailFinishValues(7, { state: 'error', code: 'send_exception' }, now);
-  expect(first.state).toBe('queued');
-  const second = scenario.endsWith
-    ? mailFinishValues(8, { state: 'error', code: scenario.endsWith }, now)
-    : { state: 'claimed', lastErrorCode: null };
-  expect(second.state).toBe(scenario.endsWith ? 'failed' : 'claimed');
-  const row = { kind: scenario.kind, attempts: 8, code: second.lastErrorCode };
-
+  const row = {
+    kind: scenario.kind,
+    attempts: 8,
+    code: scenario.endsWith,
+    state: scenario.endsWith ? 'unconfirmed' : 'dispatching',
+  };
   const failed = reader();
   expect(
     await projectBillingDeliveries(failed.tx, authority, { status: 'failed', limit: 25 })
   ).toEqual([]);
-  expect(failed.query).toHaveBeenCalledOnce();
-  const [[failedTable]] = failed.query.mock.calls;
-  expect(failedTable).toBe(membershipRenewalNotices);
+  expect(failed.query).toHaveBeenCalledTimes(3);
+  const [[sponsor, sponsorFilter], [individual], [company, companyFilter]] =
+    failed.query.mock.calls;
+  expect(sponsor).toBe(sponsorMailOutbox);
+  expect(individual).toBe(membershipRenewalNotices);
+  expect(company).toBe(sponsorMailOutbox);
+  for (const filter of [sponsorFilter, companyFilter]) {
+    expect(filter.params).toContain('failed');
+    expect(filter.params).not.toContain('unconfirmed');
+  }
 
   const held = reader();
   const index = scenario.kind === 'renewal_notice' ? 2 : 0;
@@ -180,9 +192,20 @@ it.each([
   } as const;
   expect(
     await projectBillingDeliveries(held.tx, authority, { status: 'unconfirmed', limit: 25, cursor })
-  ).toMatchObject([{ kind: scenario.expectedKind, cause: 'acceptance_unknown', attempts: 8 }]);
+  ).toMatchObject([
+    {
+      kind: scenario.expectedKind,
+      rank: scenario.kind === 'renewal_notice' ? 5 : 3,
+      cause: scenario.endsWith ? 'acceptance_unknown' : 'finish_missing',
+      attempts: 8,
+    },
+  ]);
   const [, predicate] = held.query.mock.calls[index];
-  expect(predicate.params).toEqual(expect.arrayContaining(['failed', 'claimed', cursor.createdAt]));
+  expect(predicate.params).toEqual(
+    expect.arrayContaining(['unconfirmed', 'dispatching', cursor.createdAt])
+  );
+  const projection = held.select.mock.calls[index]?.[0];
+  expect(new PgDialect().sqlToQuery(projection.createdAt).sql).toContain('HH24:MI:SS.US');
   expect(predicate.params.includes(cursor.id)).toBe(index === 0);
   expect(predicate.sql).toContain('"lease_until" <= statement_timestamp()');
   expect(predicate.sql).not.toContain('"last_error_code"');
@@ -218,10 +241,9 @@ it('projects held and expired dispatching sponsor rows without exposing their co
   ]);
   for (const index of [0, 2]) {
     const [, predicate] = query.mock.calls[index];
-    expect(predicate.sql).toContain('"state"::text = \'unconfirmed\'');
-    expect(predicate.sql).toContain(
-      '"state"::text = \'dispatching\' and "sponsor_mail_outbox"."lease_until" <= statement_timestamp()'
-    );
+    expect(predicate.params).toEqual(expect.arrayContaining(['unconfirmed', 'dispatching']));
+    expect(predicate.params).not.toContain('claimed');
+    expect(predicate.sql).toContain('"sponsor_mail_outbox"."lease_until" <= statement_timestamp()');
     expect(predicate.params[0]).toBe('home');
   }
   expect(limit.mock.calls).toEqual([[2], [2], [2]]);
