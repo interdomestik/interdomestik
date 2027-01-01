@@ -164,7 +164,8 @@ async function proveMarkerCommit(db: PaymentPortDatabase, fixture: SettlementFix
   const id = await job.enqueue('activation');
   const marker = pauseTransaction();
   let writing: Promise<unknown> | undefined;
-  job.deps.sendActivation.mockImplementationOnce(async () => {
+  vi.useFakeTimers({ toFake: ['performance'] });
+  job.deps.sendActivation.mockImplementationOnce(async ({ sendBy }) => {
     writing = restricted(db.peer, job.scope.tenant, async tx => {
       const [{ pid }] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
       // Stage the callback's marker on a second restricted connection, even in the pool-of-one lane.
@@ -176,6 +177,8 @@ async function proveMarkerCommit(db: PaymentPortDatabase, fixture: SettlementFix
       await marker.pause(pid);
     });
     await whilePending(marker.ready, writing);
+    // Close the callback's send window while PostgreSQL still holds the live lease.
+    vi.advanceTimersByTime(Math.ceil(sendBy - performance.now()));
     return 'held';
   });
   const worker = job.run();
@@ -197,6 +200,7 @@ async function proveMarkerCommit(db: PaymentPortDatabase, fixture: SettlementFix
     await job.expectFinished(id, 'skipped', 'expired');
   } finally {
     await marker.drain(writing, worker);
+    vi.useRealTimers();
   }
 }
 

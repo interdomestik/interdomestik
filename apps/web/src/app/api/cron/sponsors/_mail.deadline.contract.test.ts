@@ -49,20 +49,25 @@ afterEach(() => {
 });
 
 it.each(['smtp', 'resend'] as const)(
-  'refuses a stored group address before entering %s',
+  'distinguishes a stored group address from a suppressed mailbox before entering %s',
   async transport => {
     vi.stubEnv('SMTP_HOST', transport === 'smtp' ? '127.0.0.1' : '');
     const deps = sponsorMailDeps(tenant, mintTestTenantAuthority(tenant));
     if (!deps) throw new Error('Missing sponsor mail adapter');
-    await expect(
-      deps.sendMail('staff:' + recipient, template, {
-        id: 'opaque-row',
-        sendBy: performance.now() + 100,
-        canSend: () => true,
-      })
-    ).resolves.toMatchObject({ ok: false, retryable: false, code: 'email_suppressed' });
-    expect(edge.smtp).not.toHaveBeenCalled();
-    expect(edge.resend).not.toHaveBeenCalled();
+    for (const [to, code] of [
+      ['staff:' + recipient, 'recipient_missing'],
+      ['work@example.invalid', 'email_suppressed'],
+    ]) {
+      await expect(
+        deps.sendMail(to, template, {
+          id: 'opaque-row',
+          sendBy: performance.now() + 100,
+          canSend: () => true,
+        })
+      ).resolves.toMatchObject({ ok: false, retryable: false, code });
+      expect(edge.smtp).not.toHaveBeenCalled();
+      expect(edge.resend).not.toHaveBeenCalled();
+    }
   }
 );
 
