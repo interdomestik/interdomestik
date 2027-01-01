@@ -2,7 +2,7 @@ export type HealthResult = {
   status: 'healthy' | 'unhealthy' | 'degraded';
   timestamp: string;
   data?: unknown;
-  error?: string;
+  error?: 'HEALTH_PROBE_FAILED';
   statusCode: number;
 };
 
@@ -28,11 +28,11 @@ export async function getHealthApiCore(services: HealthServices): Promise<Health
       data: health,
       statusCode,
     };
-  } catch (error) {
+  } catch {
     return {
       status: 'unhealthy',
       timestamp: new Date().toISOString(),
-      error: error instanceof Error ? error.message : 'Unknown error',
+      error: 'HEALTH_PROBE_FAILED',
       statusCode: 503,
     };
   }

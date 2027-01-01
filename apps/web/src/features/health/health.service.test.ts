@@ -80,6 +80,8 @@ describe('performHealthCheck', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(result.status).toBe('degraded');
     expect(result.services.redis?.status).toBe('unhealthy');
-    expect(result.services.redis?.error).toMatch(/Invalid Upstash Redis REST URL/i);
+    expect(result.services.redis?.error === 'REDIS_PROBE_FAILED', 'services.redis.error').toBe(
+      true
+    );
   });
 });

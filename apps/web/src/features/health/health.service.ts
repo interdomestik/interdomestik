@@ -28,7 +28,7 @@ export interface HealthCheckResult {
 export interface ServiceHealth {
   status: 'healthy' | 'unhealthy';
   responseTime?: number;
-  error?: string;
+  error?: 'DATABASE_PROBE_FAILED' | 'REDIS_PROBE_FAILED';
   lastCheck: string;
 }
 
@@ -63,10 +63,10 @@ async function checkDatabaseHealth(): Promise<ServiceHealth> {
       responseTime: dbResponseTime,
       lastCheck: new Date().toISOString(),
     };
-  } catch (error) {
+  } catch {
     return {
       status: 'unhealthy',
-      error: error instanceof Error ? error.message : 'Unknown database error',
+      error: 'DATABASE_PROBE_FAILED',
       lastCheck: new Date().toISOString(),
     };
   }
@@ -95,10 +95,10 @@ async function checkRedisHealth(): Promise<ServiceHealth> {
       responseTime: redisResponseTime,
       lastCheck: new Date().toISOString(),
     };
-  } catch (error) {
+  } catch {
     return {
       status: 'unhealthy',
-      error: error instanceof Error ? error.message : 'Unknown Redis error',
+      error: 'REDIS_PROBE_FAILED',
       lastCheck: new Date().toISOString(),
     };
   }
