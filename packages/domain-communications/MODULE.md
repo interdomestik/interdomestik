@@ -28,7 +28,7 @@ The internal `src/claim-mail/catalogues` directory defines the copy keys and req
 
 `./email` exposes `sendEmailOutcome` and `./push` exposes `sendPushOutcome` for the delivery record. Each call targets one named provider and returns a typed outcome within the caller's timeout with a sanitized error code on failure. Email accepts an optional absolute deadline and a clock on the same millisecond scale, defaulting to `Date.now`. It caps the timer by the remaining time and refuses provider entry at or after the deadline. `./email` also exports `configuredEmailTransports`.
 
-`./email` exposes `isExactEmailRecipient` for sponsor roster admission and delivery. It requires the supplied string to match the single parsed recipient and the SMTP envelope address exactly.
+`./email` exposes `isExactEmailRecipient` for sponsor roster admission and delivery. It requires a local part and a domain with at least one character other than a dot. The supplied string must match the single parsed recipient and the SMTP envelope address exactly.
 
 `src/email-transport.ts` owns transport configuration and the single-transport email outcome path.
 

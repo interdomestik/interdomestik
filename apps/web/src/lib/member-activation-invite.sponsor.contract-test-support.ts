@@ -1,22 +1,27 @@
 import { authProviders } from './auth/providers';
-import { releaseResetMailIfCurrent } from './auth/different-email-recovery-store';
 import type { sendSponsorActivationInvite } from './member-activation-invite';
 import * as onboarding from '@/app/api/webhooks/paddle/paddle-onboarding';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const [request, generic] = vi.hoisted(() => [vi.fn(), vi.fn()]);
+const [request, generic, provider, release] = vi.hoisted(() => [
+  vi.fn(),
+  vi.fn(),
+  vi.fn(),
+  vi.fn(),
+]);
 vi.mock('@/lib/auth', () => ({ auth: { api: { requestPasswordReset: request } } }));
 vi.mock('@interdomestik/database/db', () => ({ dbAdmin: {} }));
-vi.mock('./auth/different-email-recovery-store', () => ({ releaseResetMailIfCurrent: vi.fn() }));
+vi.mock('./auth/different-email-recovery-store', () => ({ releaseResetMailIfCurrent: release }));
 vi.mock('@interdomestik/domain-communications/email', async original => {
   const email = await original<typeof import('@interdomestik/domain-communications/email')>();
   return {
     ...email,
     sendPasswordResetEmail: generic,
+    sendEmailOutcome: provider,
     isEmailSuppressed: vi.fn(email.isEmailSuppressed),
   };
 });
-export { request };
+export { provider, release, request };
 const origin = 'http://ida.localhost:3000';
 export const account = { id: 'member-1', tenantId: 'tenant_mk', email: 'member@example.test' };
 const delivered = { ok: true, transport: 'smtp' } as const;
@@ -28,7 +33,7 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-const callback = (redirectTo: string, user = account, base = origin) =>
+export const callback = (redirectTo: string, user = account, base = origin) =>
   authProviders.emailAndPassword.sendResetPassword({
     user,
     token: 'synthetic',
@@ -45,7 +50,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv('BETTER_AUTH_URL', origin);
   vi.stubEnv('MK_HOST', '');
-  vi.mocked(releaseResetMailIfCurrent).mockResolvedValue(true);
+  release.mockResolvedValue(true);
   deliver.mockResolvedValue(delivered);
 });
 afterEach(() => {
@@ -60,7 +65,7 @@ export function activationInviteContract(entry: typeof sendSponsorActivationInvi
 
   it('uses one localized callback outcome even with overlapping callbacks', async () => {
     const reachedFence = deferred<boolean>();
-    vi.mocked(releaseResetMailIfCurrent).mockImplementation(() => {
+    release.mockImplementation(() => {
       reachedFence.resolve(true);
       return reachedFence.promise;
     });
@@ -85,7 +90,7 @@ export function activationInviteContract(entry: typeof sendSponsorActivationInvi
     [{}, 'https://foreign.example.test'],
     [{}, origin, false],
   ])('denies an inadmissible callback %j from %s', async (changes, base, current = true) => {
-    vi.mocked(releaseResetMailIfCurrent).mockResolvedValue(current);
+    release.mockResolvedValue(current);
     request.mockImplementation(({ body }) =>
       callback(body.redirectTo, { ...account, ...changes }, base)
     );

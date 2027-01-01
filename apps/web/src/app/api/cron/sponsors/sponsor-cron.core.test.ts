@@ -77,7 +77,7 @@ describe('sponsor cron core', () => {
     });
   };
 
-  it.each(['finish_failed', 'queued', 'failed', 'lease_lost'])(
+  it.each(['finish_failed', 'queued', 'failed', 'lease_lost', 'not_started', 'unconfirmed'])(
     'reports %s mail outcomes as HTTP failures and continues other tenants',
     async outcome => {
       h.outbox.mockResolvedValueOnce({ claimed: 2, outcomes: { [outcome]: 1, sent: 1 } });

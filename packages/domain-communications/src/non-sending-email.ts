@@ -40,7 +40,9 @@ const parseMailboxes = (value: string) => addressparser(value, { flatten: true }
 
 /** Exact sponsor recipients must also survive SMTP's envelope normalization. */
 export function isExactEmailRecipient(value: string): boolean {
-  if (value.length > 254 || !value.includes('@')) return false;
+  const separator = value.lastIndexOf('@');
+  if (value.length > 254 || separator < 1 || !/[^.]/u.test(value.slice(separator + 1)))
+    return false;
   const parsed = parseMailboxes(value);
   if (parsed.length !== 1 || parsed[0]?.address !== value) return false;
   const envelope = new MimeNode().setHeader('to', value).getEnvelope().to;

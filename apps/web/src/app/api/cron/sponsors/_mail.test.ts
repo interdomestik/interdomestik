@@ -53,6 +53,18 @@ describe('sponsor mail adapter', () => {
     h.activate.mockResolvedValue(accepted);
   });
 
+  it.each(['alex@', '@example.test', 'alex@.'])(
+    'refuses incomplete recipient %s before either send path',
+    async email => {
+      const deps = sponsorMailDeps(tenant, authority);
+      const missing = { ok: false, code: 'recipient_missing', retryable: false };
+      await expect(deps?.sendMail(email, template, handoff)).resolves.toMatchObject(missing);
+      await expect(deps?.sendActivation(activation(email))).resolves.toMatchObject(missing);
+      expect(h.send).not.toHaveBeenCalled();
+      expect(h.activate).not.toHaveBeenCalled();
+    }
+  );
+
   it('refuses an unsupported tenant without sending', () => {
     expect(sponsorMailDeps('unknown', authority)).toBeNull();
     expect(h.send).not.toHaveBeenCalled();

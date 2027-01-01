@@ -76,6 +76,7 @@ export function sponsorMailOutcome(
   if (result === 'held') return { state: 'unconfirmed' };
   if (result === 'unsent') return stopped(cutoff);
   if (result.ok) return { state: 'sent' };
+  if (result.code === 'recipient_missing') return stopped('recipient_missing');
   if (result.code === 'email_suppressed') return stopped('email_suppressed');
   if (result.code === 'transport_deadline_elapsed') return stopped(cutoff);
   if (!provesNotAccepted(result.code)) return { state: 'unconfirmed' };
@@ -138,7 +139,8 @@ async function dispatchSponsorMail(
     },
   });
   if (callbackStop) return callbackStop;
-  if (result === 'held' && !entered) return { state: 'closed_activation', cutoff };
+  if (result === 'held' && !entered && monotonicNow() >= initial.sendBy)
+    return { state: 'closed_activation', cutoff };
   if (result === 'unsent' && monotonicNow() < initial.sendBy) {
     return { state: 'error', code: 'render_failed', retryable: true };
   }
@@ -160,12 +162,13 @@ async function settle(
   } catch {
     deps.reportError('finish_write_failed');
   }
+  const unsettled = phase === 'dispatching' ? 'unconfirmed' : 'finish_failed';
   try {
     const state = await readMailFinish(authority, lease);
-    return state ?? (phase === 'dispatching' ? 'unconfirmed' : 'lease_lost');
+    return state ?? unsettled;
   } catch {
     deps.reportError('finish_read_failed');
-    return phase === 'dispatching' ? 'unconfirmed' : 'lease_lost';
+    return unsettled;
   }
 }
 
@@ -195,6 +198,9 @@ async function runMail(
   if (typeof result === 'object' && result.state === 'closed_activation') {
     return settle(authority, deps, lease, 'closed_activation', stopped(result.cutoff));
   }
+  // Leave an unresolved claim for recovery. Only a committed dispatch marker can lead to a send.
+  if (typeof result === 'object' && result.state === 'unconfirmed' && attempt.phase === 'claimed')
+    return 'unconfirmed';
   return settle(authority, deps, lease, attempt.phase, result);
 }
 
@@ -206,21 +212,22 @@ export async function runSponsorMailOutbox(
   options: { now: Date; limit: number }
 ): Promise<SponsorMailSummary> {
   const m0 = monotonicNow();
-  const authorityEnd =
-    m0 + (scheduledMailAuthority(authority).expiresAtMs - Date.now()) - RESERVE_MS;
+  const { expiresAtMs } = scheduledMailAuthority(authority);
+  const expiresAt = m0 + (expiresAtMs - Date.now());
+  const authorityEnd = expiresAt - RESERVE_MS;
   const { leases, exhausted } = await claimMailBatch(authority, options.limit);
   const summary: SponsorMailSummary = {
     claimed: leases.length,
     outcomes: exhausted ? { failed: exhausted } : {},
   };
   // Settle each claim before the next starts, then recheck its lease and cutoff.
-  await leases.reduce<Promise<void>>(
-    (previous, lease) =>
-      previous.then(async () => {
-        const outcome = await runMail(authority, deps, lease, authorityEnd);
-        summary.outcomes[outcome] = (summary.outcomes[outcome] ?? 0) + 1;
-      }),
-    Promise.resolve()
-  );
+  for (const [index, lease] of leases.entries()) {
+    if (monotonicNow() >= expiresAt || Date.now() >= expiresAtMs) {
+      summary.outcomes.not_started = leases.length - index;
+      break;
+    }
+    const outcome = await runMail(authority, deps, lease, authorityEnd);
+    summary.outcomes[outcome] = (summary.outcomes[outcome] ?? 0) + 1;
+  }
   return summary;
 }

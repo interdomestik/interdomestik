@@ -283,13 +283,7 @@ BIL-01 to BIL-14 without BIL-12, which is recorded as MAIN-11 (`A/modules/billin
 
 ### WP-11 sponsor and company delivery
 
-Scheduled home-tenant work claims at most eight times. Only a live exact lease may authorize a
-send, after a fresh eligibility check. Activation reads earlier and uncertain slots before issuance
-and at the last authorization. A withdrawal after authorization can permit that one bounded send.
-The provider handoff uses the shortest live source, lease, authority and credential window.
-The owner closes and drains sponsor dispatch and old readers before 0135 and keeps dispatch
-closed until the marked sender passes release proof. Dispatch markers and unconfirmed outcomes
-require reconciliation and survive dormant retention. Their foreign keys can defer term purge.
-The internal mail-state module binds those two 0135 states to the protected Drizzle column
-type for database writes and comparisons. The writer test checks the actual state writes
-against the 0135 SQL.
+Scheduled home-tenant work claims at most eight times. Only a live exact lease may authorize a send, after a fresh eligibility check. Activation reads earlier and uncertain slots before issuance and at the last authorization. A withdrawal after authorization can permit that one bounded send. The provider handoff uses the shortest live source, lease, authority and credential window.
+The owner closes and drains sponsor dispatch and old readers before 0135 and keeps dispatch closed until the marked sender passes release proof. Dispatch markers and unconfirmed outcomes require reconciliation and survive dormant retention. Their foreign keys can defer term purge. The internal mail-state module binds those two 0135 states to the protected Drizzle column type for database writes and comparisons. The writer test checks the actual state writes against the 0135 SQL.
+
+A stall exceeding the 100 ms reserve can allow reset issuance after the deadline. No email is sent. The unused token expires within one hour of issuance. Internal verification records can affect a concurrent privacy review.

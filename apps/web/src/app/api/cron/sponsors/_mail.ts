@@ -19,6 +19,12 @@ import { captureMessage } from '@sentry/nextjs';
 
 // Every pilot tenant is in Central European time; term dates are shown as calendar dates there.
 const DISPLAY_TIME_ZONE = 'Europe/Belgrade';
+const missingRecipient = {
+  ok: false,
+  retryable: false,
+  code: 'recipient_missing',
+  detail: 'recipient_missing',
+} as const;
 
 /**
  * The tenant's dependencies for the ACQ-3b sponsor mail sender (§3.8). Returns null when the tenant
@@ -46,8 +52,9 @@ export function sponsorMailDeps(
     reportError: incident =>
       captureMessage('Sponsor mail incident', { tags: { operation: incident } }),
     sendMail: (to, template, handoff, activation = false) => {
+      if (!isExactEmailRecipient(to)) return Promise.resolve(missingRecipient);
       const [transport] = configuredEmailTransports(activation);
-      const suppressed = !isExactEmailRecipient(to) || isEmailSuppressed(to, activation);
+      const suppressed = isEmailSuppressed(to, activation);
       if (!transport || suppressed) {
         const code = suppressed ? 'email_suppressed' : 'email_unconfigured';
         return Promise.resolve({
@@ -68,10 +75,8 @@ export function sponsorMailDeps(
     },
     sendActivation: input => {
       if (input.account.tenantId !== tenant) return Promise.resolve('unsent');
-      if (
-        !isExactEmailRecipient(input.account.email) ||
-        isEmailSuppressed(input.account.email, true)
-      ) {
+      if (!isExactEmailRecipient(input.account.email)) return Promise.resolve(missingRecipient);
+      if (isEmailSuppressed(input.account.email, true)) {
         return Promise.resolve({
           ok: false,
           retryable: false,

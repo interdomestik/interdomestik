@@ -90,8 +90,8 @@ export async function authorize(
   prior?: Prepared,
   canSend = () => true
 ): Promise<Approved | Stop> {
-  const { tenantId } = scheduledMailAuthority(authority);
   try {
+    const { tenantId } = scheduledMailAuthority(authority);
     return await withTenantAuthority(authority, async tx => {
       const [context] = await tx
         .select({ isolation: sql<string>`current_setting('transaction_isolation')` })
