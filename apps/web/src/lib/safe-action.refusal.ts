@@ -6,8 +6,13 @@ import * as Sentry from '@sentry/nextjs';
 import { opaqueId } from './opaque-id';
 import { hasReadableFormDataPrototype, isOwnReadable, ownValue } from './safe-action.check-def';
 import { assertPristineObjectPrototype, checkControlFlow } from './safe-action.recheck';
-import type { FailureCode } from './safe-action.failure';
-import type { ActionSubject, RecordedSubject, RefusalTarget } from './safe-action.types';
+import { FAILURE_CODES, type FailureCode } from './safe-action.failure';
+import {
+  REFUSAL_CODES,
+  type ActionSubject,
+  type RecordedSubject,
+  type RefusalTarget,
+} from './safe-action.types';
 
 const formGetAll = FormData.prototype.getAll;
 
@@ -79,11 +84,14 @@ export function extractSubject(
   return { type: subject.type, id: opaqueId(subjectValue(subject.from, rawInput, options)) };
 }
 
+const knownCodes: ReadonlySet<string> = new Set([...REFUSAL_CODES, ...FAILURE_CODES]);
+
 function recordWriteFailure(refusal: Refusal, error: unknown, mandatory: boolean): void {
   // The insert has no framework signal to give: whatever it throws is reported, and the denial stands.
   const details = {
     operation: refusal.operation,
-    code: refusal.code,
+    // A legacy result may have put anything there: a report names known codes only.
+    code: knownCodes.has(refusal.code) ? refusal.code : 'other',
     errorName: safeExceptionType(ownValue(error, 'name')),
   };
   if (mandatory) {

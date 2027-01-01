@@ -56,6 +56,15 @@ describe('results of unmigrated handlers are read as they always were', () => {
     expect(mocks.capture).toHaveBeenCalledTimes(1);
   });
 
+  it('never reports what a result put in the place of its code', async () => {
+    mocks.write.mockResolvedValue({ ok: false, error: new Error('insert failed') });
+    const response = codes('FORBIDDEN', 'case-of-somebody');
+    await runAuthenticatedAction(() => Promise.resolve(response), claimTarget);
+    const reported = [...mocks.capture.mock.calls, ...vi.mocked(console.error).mock.calls];
+    expect(reported).toHaveLength(2);
+    expect(JSON.stringify(reported)).not.toContain('case-of-somebody');
+  });
+
   it('adds no turn to a denial without a record', async () => {
     const response: Record<string, unknown> = { success: false, error: 'Denied' };
     Object.defineProperty(response, 'code', {
