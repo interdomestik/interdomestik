@@ -2,35 +2,35 @@ import { sql } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
 import {
-  paymentPortTestScheduledAuthority,
   restricted,
   signal,
   waitForLockWaiters,
   withPaymentPortDatabase,
   type PaymentPortDatabase,
 } from '../../../database/test/exchange-rates.fixture';
-import {
-  insert,
-  row,
-  seedSponsorScope,
-  uid,
-  type Tx,
-} from '../../../database/test/sponsor-test-fixture';
-import {
-  addEntry,
-  addTerm,
-  grantSponsorProofAccess,
-} from './__tests__/sponsor-privacy.test-support';
-import type { SponsorMailDeps } from './mail-sender';
+import type { Tx } from '../../../database/test/sponsor-test-fixture';
+import type { Proof } from './__tests__/mail-settlement.test-support';
+import { grantSponsorProofAccess } from './__tests__/sponsor-privacy.test-support';
+
+type SettlementFixture = typeof import('./__tests__/mail-settlement.test-support');
 
 function pauseTransaction() {
   const ready = signal();
   const release = signal();
   let pid = 0;
+  let waiter: Promise<void> | undefined;
   return {
     ready: ready.promise,
     release: release.resolve,
-    blocker: () => pid,
+    waitForContender(observer: PaymentPortDatabase['admin'], contender: Promise<unknown>) {
+      if (pid <= 0) throw new Error('Expected a paused PostgreSQL backend');
+      waiter = waitForLockWaiters(observer, pid, 1);
+      return whilePending(waiter, contender);
+    },
+    async drain(...tasks: (Promise<unknown> | undefined)[]) {
+      release.resolve();
+      await Promise.allSettled([waiter, ...tasks]);
+    },
     async pause(backend: number) {
       pid = backend;
       ready.resolve();
@@ -48,84 +48,6 @@ async function whilePending(event: Promise<void>, task: Promise<unknown>) {
   ]);
 }
 
-const deliverActivation: SponsorMailDeps['sendActivation'] = invite =>
-  invite.deliver({
-    to: invite.account.email,
-    sendBy: invite.sendBy,
-    canSend: () => true,
-    subject: 'Set your password',
-    text: 'Set your password',
-    html: '<p>Set your password</p>',
-  });
-
-async function setup({ admin }: PaymentPortDatabase, bound = true) {
-  const [{ now }] = await admin<{ now: string }[]>`select clock_timestamp()::text as now`;
-  const start = new Date(Date.parse(now) - 86_400_000).toISOString();
-  const end = new Date(Date.parse(now) + 86_400_000).toISOString();
-  const scope = await seedSponsorScope(admin);
-  const term = await addTerm(admin, scope, start, end);
-  const revision = uid();
-  await insert(admin, 'sponsor_term_revisions', {
-    ...row(scope, 'sponsor_term_revisions', true),
-    id: revision,
-    term_id: term,
-  });
-  await insert(admin, 'sponsor_revision_decisions', {
-    ...row(scope, 'sponsor_revision_decisions', true),
-    revision_id: revision,
-  });
-  const entry = await addEntry(admin, scope, term, bound ? scope.user : null, uid());
-  if (bound) {
-    await admin`update sponsor_roster_entries set outcome = 'seated', starts_at = ${start},
-      conflict_decision = 'accepted', conflict_decided_at = ${start} where id = ${entry}`;
-  }
-  await admin`delete from sponsor_mail_outbox where tenant_id = ${scope.tenant}`;
-  const { entryStartIdempotencyKey } = await import('../sponsor-coverage/entry-start');
-  const { runSponsorMailOutbox } = await import('./mail-sender');
-  const deps = {
-    locale: 'en',
-    appUrl: 'https://example.test',
-    secret: 'synthetic-fixture-secret',
-    supportEmail: 'support@example.test',
-    formatDate: (date: Date) => date.toISOString(),
-    hasCredential: () => Promise.resolve(false),
-    sendMail: vi.fn<SponsorMailDeps['sendMail']>(() =>
-      Promise.resolve({ ok: true, transport: 'smtp' })
-    ),
-    sendActivation: vi.fn(deliverActivation),
-    reportError: vi.fn(),
-  } satisfies SponsorMailDeps;
-  const enqueue = async (kind: 'activation' | 'opt_out_confirmation', exhausted = false) => {
-    const id = uid();
-    await insert(admin, 'sponsor_mail_outbox', {
-      ...row(scope, 'sponsor_mail_outbox'),
-      id,
-      roster_entry_id: entry,
-      kind,
-      idempotency_key: kind === 'activation' ? entryStartIdempotencyKey(entry, kind) : id,
-      next_attempt_at: start,
-      attempts: exhausted ? 8 : 0,
-      state: exhausted ? 'claimed' : 'queued',
-      lease_until: exhausted ? start : null,
-    });
-    return id;
-  };
-  const run = () =>
-    runSponsorMailOutbox(paymentPortTestScheduledAuthority(scope.tenant), deps, {
-      now: new Date(),
-      limit: 10,
-    });
-  const outcome = (id: string) => admin`select state, attempts, last_error_code, lease_until,
-    terminal_at is not null as terminal from sponsor_mail_outbox where id = ${id}`;
-  const expectFinished = async (id: string, state: string, reason: string | null, attempts = 1) =>
-    expect(await outcome(id)).toEqual([
-      { state, attempts, last_error_code: reason, lease_until: null, terminal: true },
-    ]);
-  return { scope, entry, deps, enqueue, run, outcome, expectFinished };
-}
-
-type Proof = Awaited<ReturnType<typeof setup>>;
-
 async function changeAddress(tx: Tx, scope: Proof['scope'], replacement: string) {
   // Use the auth writer's table lock and compare-and-swap on the old address.
   const previous = `${scope.user}@example.test`;
@@ -136,34 +58,44 @@ async function changeAddress(tx: Tx, scope: Proof['scope'], replacement: string)
   expect(updated).toEqual([{ email: replacement }]);
 }
 
-async function proveChangeFirst(db: PaymentPortDatabase) {
-  const job = await setup(db);
+async function proveChangeFirst(db: PaymentPortDatabase, fixture: SettlementFixture) {
+  const job = await fixture.setup(db);
   const id = await job.enqueue('activation');
-  const change = pauseTransaction();
-  const writer = db.peer.begin(async tx => {
-    const [{ pid }] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
-    await changeAddress(tx, job.scope, `${job.scope.user}+new@example.test`);
-    await change.pause(pid);
+  const issuing = signal();
+  const authorize = signal();
+  job.deps.sendActivation.mockImplementationOnce(async invite => {
+    issuing.resolve();
+    await authorize.promise;
+    return fixture.deliverActivation(invite);
   });
-  let worker: ReturnType<Proof['run']> | undefined;
+  const change = pauseTransaction();
+  const worker = job.run();
+  let writer: Promise<unknown> | undefined;
   try {
+    // Let the worker capture the old address before the writer takes its row lock.
+    await whilePending(issuing.promise, worker);
+    writer = db.peer.begin(async tx => {
+      const [{ pid }] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+      await changeAddress(tx, job.scope, `${job.scope.user}+new@example.test`);
+      await change.pause(pid);
+    });
     await whilePending(change.ready, writer);
-    worker = job.run();
-    await whilePending(waitForLockWaiters(db.admin, change.blocker(), 1), worker);
+    authorize.resolve();
+    await change.waitForContender(db.admin, worker);
     change.release();
     await writer;
     expect(await worker).toEqual({ claimed: 1, outcomes: { skipped: 1 } });
     expect(job.deps.sendMail).not.toHaveBeenCalled();
     await job.expectFinished(id, 'skipped', 'recipient_changed');
   } finally {
-    change.release();
-    await Promise.allSettled([writer, worker]);
+    authorize.resolve();
+    await change.drain(writer, worker);
   }
 }
 
-async function proveAuthorizationFirst(db: PaymentPortDatabase) {
+async function proveAuthorizationFirst(db: PaymentPortDatabase, fixture: SettlementFixture) {
   const context = await import('@interdomestik/database/tenant-authority-context');
-  const job = await setup(db);
+  const job = await fixture.setup(db);
   const id = await job.enqueue('activation');
   const authorization = pauseTransaction();
   const run = context.withTenantAuthority;
@@ -177,7 +109,7 @@ async function proveAuthorizationFirst(db: PaymentPortDatabase) {
         return result;
       })
     );
-    return deliverActivation(invite);
+    return fixture.deliverActivation(invite);
   });
   const worker = job.run();
   let writer: Promise<unknown> | undefined;
@@ -186,7 +118,7 @@ async function proveAuthorizationFirst(db: PaymentPortDatabase) {
     writer = db.peer.begin(tx =>
       changeAddress(tx, job.scope, `${job.scope.user}+new@example.test`)
     );
-    await whilePending(waitForLockWaiters(db.admin, authorization.blocker(), 1), writer);
+    await authorization.waitForContender(db.admin, writer);
     expect(await job.outcome(id)).toMatchObject([{ state: 'claimed' }]);
     expect(job.deps.sendMail).not.toHaveBeenCalled();
     authorization.release();
@@ -200,14 +132,17 @@ async function proveAuthorizationFirst(db: PaymentPortDatabase) {
     );
     await job.expectFinished(id, 'sent', null);
   } finally {
-    authorization.release();
-    await Promise.allSettled([writer, worker]);
+    await authorization.drain(writer, worker);
     route.mockRestore();
   }
 }
 
-async function proveInvalidRecipient(db: PaymentPortDatabase, bound: boolean) {
-  const job = await setup(db, bound);
+async function proveInvalidRecipient(
+  db: PaymentPortDatabase,
+  fixture: SettlementFixture,
+  bound: boolean
+) {
+  const job = await fixture.setup(db, bound);
   const id = await job.enqueue('opt_out_confirmation');
   const stored = 'Fixture <other@example.test>';
   const { admin } = db;
@@ -225,8 +160,8 @@ async function proveInvalidRecipient(db: PaymentPortDatabase, bound: boolean) {
   await job.expectFinished(id, 'skipped', 'recipient_missing');
 }
 
-async function proveMarkerCommit(db: PaymentPortDatabase) {
-  const job = await setup(db);
+async function proveMarkerCommit(db: PaymentPortDatabase, fixture: SettlementFixture) {
+  const job = await fixture.setup(db);
   const id = await job.enqueue('activation');
   const marker = pauseTransaction();
   let writing: Promise<unknown> | undefined;
@@ -247,28 +182,40 @@ async function proveMarkerCommit(db: PaymentPortDatabase) {
   const worker = job.run();
   try {
     await whilePending(marker.ready, worker);
-    await whilePending(waitForLockWaiters(db.admin, marker.blocker(), 1), worker);
+    await marker.waitForContender(db.admin, worker);
+    expect(await job.outcome(id)).toMatchObject([{ state: 'claimed' }]);
     marker.release();
     await writing;
     expect(await worker).toEqual({ claimed: 1, outcomes: { skipped: 1 } });
     expect(await job.run()).toEqual({ claimed: 0, outcomes: {} });
     expect(job.deps.sendActivation).toHaveBeenCalledOnce();
+    const [[closedInvite]] = job.deps.sendActivation.mock.calls;
+    await expect(fixture.deliverActivation(closedInvite, () => false)).resolves.toMatchObject({
+      ok: false,
+      code: 'transport_deadline_elapsed',
+    });
     expect(job.deps.sendMail).not.toHaveBeenCalled();
     await job.expectFinished(id, 'skipped', 'expired');
   } finally {
-    marker.release();
-    await Promise.allSettled([writing, worker]);
+    await marker.drain(writing, worker);
   }
 }
 
-async function proveExhaustedClaims(db: PaymentPortDatabase) {
-  const job = await setup(db);
+async function proveExhaustedClaims(db: PaymentPortDatabase, fixture: SettlementFixture) {
+  const job = await fixture.setup(db);
   const first = await job.enqueue('opt_out_confirmation', true);
   const second = await job.enqueue('opt_out_confirmation', true);
   expect(await job.run()).toEqual({ claimed: 0, outcomes: { failed: 2 } });
   expect(await job.run()).toEqual({ claimed: 0, outcomes: {} });
   expect(job.deps.sendMail).not.toHaveBeenCalled();
-  for (const id of [first, second]) {
+  expect(job.deps.sendActivation).not.toHaveBeenCalled();
+  const ids = [first, second];
+  const audits = await db.admin`select entity_id, metadata ->> 'code' as code from audit_log
+    where tenant_id = ${job.scope.tenant} and action = 'sponsor_mail.failed'
+      and entity_id in ${db.admin(ids)}`;
+  expect(audits).toHaveLength(ids.length);
+  for (const id of ids) {
+    expect(audits).toContainEqual({ entity_id: id, code: 'lease_expired' });
     await job.expectFinished(id, 'failed', 'lease_expired', 8);
   }
 }
@@ -279,12 +226,14 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
     vi.resetModules();
     await withPaymentPortDatabase(async db => {
       await grantSponsorProofAccess(db.admin);
-      await proveChangeFirst(db);
-      await proveAuthorizationFirst(db);
-      await proveInvalidRecipient(db, true);
-      await proveInvalidRecipient(db, false);
-      await proveMarkerCommit(db);
-      await proveExhaustedClaims(db);
+      // Load the mint and sender after the reset, once the disposable connection is configured.
+      const fixture = await import('./__tests__/mail-settlement.test-support');
+      await proveChangeFirst(db, fixture);
+      await proveAuthorizationFirst(db, fixture);
+      await proveInvalidRecipient(db, fixture, true);
+      await proveInvalidRecipient(db, fixture, false);
+      await proveMarkerCommit(db, fixture);
+      await proveExhaustedClaims(db, fixture);
     });
   },
   180_000
