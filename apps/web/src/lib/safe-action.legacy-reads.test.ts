@@ -13,7 +13,7 @@ vi.mock('@sentry/nextjs', () => ({
 }));
 vi.mock('next/navigation', async importOriginal => importOriginal());
 
-import { markTargetRefused, runAuthenticatedAction } from './safe-action';
+import { actionFailure, markTargetRefused, runAuthenticatedAction } from './safe-action';
 
 describe('results of unmigrated handlers are read as they always were', () => {
   beforeEach(() => {
@@ -50,10 +50,26 @@ describe('results of unmigrated handlers are read as they always were', () => {
 
   it('keeps a denial whose record fails with a framework signal', async () => {
     mocks.write.mockResolvedValue({ ok: false, error: new Error('NEXT_REDIRECT') });
-    const response = { success: false, error: 'Claim not found' };
-    const denied = () => Promise.resolve(markTargetRefused(response));
+    const response = markTargetRefused({ success: false, error: 'Claim not found' });
+    const denied = () => Promise.resolve(response);
     expect(await runAuthenticatedAction(denied, claimTarget)).toBe(response);
     expect(mocks.capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('records both targets when two requests answer with one shared failure', async () => {
+    const shared = Object.freeze(actionFailure('VALIDATION_ERROR', 'Denied'));
+    const answers = await Promise.all(
+      ['case-a', 'case-b'].map(id =>
+        runAuthenticatedAction(
+          () => Promise.resolve(markTargetRefused(shared, { type: 'claim', id })),
+          claimTarget
+        )
+      )
+    );
+    const denial = { success: false, error: 'Denied', code: 'VALIDATION_ERROR' };
+    expect(answers).toMatchObject([denial, denial]);
+    const subjects = mocks.write.mock.calls.map(([event]) => event.metadata.subject.id);
+    expect(subjects.toSorted()).toEqual(['case-a', 'case-b']);
   });
 
   it('never reports what a result put in the place of its code', async () => {

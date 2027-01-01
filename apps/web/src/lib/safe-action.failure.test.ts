@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { actionFailure, defaultFailureMessage, toActionError } from './safe-action.failure';
+import {
+  actionFailure,
+  defaultFailureMessage,
+  isActionFailure,
+  markTargetRefused,
+  takeRefusalMark,
+  toActionError,
+} from './safe-action.failure';
 
 describe('failure messages', () => {
   it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
@@ -20,4 +27,13 @@ describe('failure messages', () => {
   it('a known code keeps its fixed message', () => {
     expect(toActionError(actionFailure('FORBIDDEN')).error).toBe('Forbidden');
   });
+});
+
+it('marks an equal copy of a failure and leaves the original alone', () => {
+  const shared = Object.freeze(actionFailure('VALIDATION_ERROR', 'Denied'));
+  const marked = markTargetRefused(shared, { type: 'claim', id: 'c-1' });
+  expect(marked).toEqual(shared);
+  expect(isActionFailure(marked) && Object.isFrozen(marked)).toBe(true);
+  expect(takeRefusalMark(shared)).toBeUndefined();
+  expect(takeRefusalMark(marked)).toEqual({ type: 'claim', id: 'c-1' });
 });

@@ -191,15 +191,12 @@ describe('runAuthenticatedAction (legacy) classification, design §4', () => {
   });
 
   it('records a code-less marked denial and preserves the pass-through by identity', async () => {
-    const response = { success: false, error: 'Claim not found' };
-    const result = await runAuthenticatedAction(
-      () => Promise.resolve(markTargetRefused(response)),
-      {
-        name: 'claims.updateDraft',
-        target: { type: 'claim', from: 'claimId' },
-        input: { claimId: 'c-1' },
-      }
-    );
+    const response = markTargetRefused({ success: false, error: 'Claim not found' });
+    const result = await runAuthenticatedAction(() => Promise.resolve(response), {
+      name: 'claims.updateDraft',
+      target: { type: 'claim', from: 'claimId' },
+      input: { claimId: 'c-1' },
+    });
     expect(result).toBe(response);
     expect(Reflect.ownKeys(result)).toEqual(['success', 'error']);
     expect(mocks.write).toHaveBeenCalledExactlyOnceWith(
@@ -211,8 +208,8 @@ describe('runAuthenticatedAction (legacy) classification, design §4', () => {
   });
 
   it('takes the private mark off the returned result', async () => {
-    const response = { success: false, error: 'Claim not found' };
-    await runAuthenticatedAction(() => Promise.resolve(markTargetRefused(response)));
+    const response = markTargetRefused({ success: false, error: 'Claim not found' });
+    await runAuthenticatedAction(() => Promise.resolve(response));
     expect(takeRefusalMark(response)).toBeUndefined();
   });
 

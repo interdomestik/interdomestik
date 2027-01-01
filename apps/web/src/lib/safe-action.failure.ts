@@ -15,13 +15,22 @@ type LookupSubject = Extract<RecordedSubject, { id: string }>;
 type RefusalMark = LookupSubject | true;
 const refusalMarks = new WeakMap<object, RefusalMark>();
 
-/** Carry the lookup subject privately on either result shape. */
+/**
+ * Carry the lookup subject privately on either result shape. The mark belongs to one answer: it goes
+ * on a copy, so requests that share one failure object cannot take or overwrite each other's target.
+ * Call it inside the handler and return its result.
+ */
 export function markTargetRefused<T extends { error: string }>(
   failure: T,
   subject?: LookupSubject
 ): T {
-  refusalMarks.set(failure, subject ? { type: subject.type, id: opaqueId(subject.id) } : true);
-  return failure;
+  const marked: T = Object.create(
+    Object.getPrototypeOf(failure),
+    Object.getOwnPropertyDescriptors(failure)
+  );
+  if (Object.isFrozen(failure)) Object.freeze(marked);
+  refusalMarks.set(marked, subject ? { type: subject.type, id: opaqueId(subject.id) } : true);
+  return marked;
 }
 
 /** The finalizer takes the mark off the result, so no caller of the action can read it. */
