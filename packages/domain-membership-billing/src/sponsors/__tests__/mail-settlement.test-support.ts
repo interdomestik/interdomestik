@@ -48,7 +48,11 @@ export const deliverActivation = (
     html: '<p>Set your password</p>',
   });
 
-export async function setup({ admin }: PaymentPortDatabase, bound = true): Promise<Proof> {
+export async function setup(
+  { admin }: PaymentPortDatabase,
+  bound = true,
+  rosterEmail?: string
+): Promise<Proof> {
   const [{ now }] = await admin<{ now: string }[]>`select clock_timestamp()::text as now`;
   const start = new Date(Date.parse(now) - 86_400_000).toISOString();
   const end = new Date(Date.parse(now) + 86_400_000).toISOString();
@@ -64,7 +68,7 @@ export async function setup({ admin }: PaymentPortDatabase, bound = true): Promi
     ...row(scope, 'sponsor_revision_decisions', true),
     revision_id: revision,
   });
-  const entry = await addEntry(admin, scope, term, bound ? scope.user : null, uid());
+  const entry = await addEntry(admin, scope, term, bound ? scope.user : null, uid(), rosterEmail);
   if (bound) {
     await admin`update sponsor_roster_entries set outcome = 'seated', starts_at = ${start},
       conflict_decision = 'accepted', conflict_decided_at = ${start} where id = ${entry}`;

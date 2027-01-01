@@ -142,17 +142,16 @@ async function proveInvalidRecipient(
   fixture: SettlementFixture,
   bound: boolean
 ) {
-  const job = await fixture.setup(db, bound);
-  const id = await job.enqueue('opt_out_confirmation');
   const stored = 'Fixture <other@example.test>';
+  // A roster address is set once, so the unbound entry holds the bad one from its insert.
+  const job = await fixture.setup(db, bound, bound ? undefined : stored);
+  const id = await job.enqueue('opt_out_confirmation');
   const { admin } = db;
   const read = () =>
     bound
       ? admin`select email from "user" where id = ${job.scope.user}`
       : admin`select email_normalized as email from sponsor_roster_entries where id = ${job.entry}`;
   if (bound) await admin`update "user" set email = ${stored} where id = ${job.scope.user}`;
-  else
-    await admin`update sponsor_roster_entries set email_normalized = ${stored} where id = ${job.entry}`;
   expect(await job.run()).toEqual({ claimed: 1, outcomes: { skipped: 1 } });
   expect(job.deps.sendMail).not.toHaveBeenCalled();
   expect(job.deps.sendActivation).not.toHaveBeenCalled();

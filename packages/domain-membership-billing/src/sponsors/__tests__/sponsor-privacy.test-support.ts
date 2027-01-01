@@ -54,11 +54,13 @@ export async function addEntry(
   scope: Scope,
   termId: string,
   userId: string | null,
-  hash: string
+  hash: string,
+  email?: string
 ) {
   const id = uid();
   const data = {
     ...row(scope, 'sponsor_roster_entries', true),
+    ...(email === undefined ? {} : { email_normalized: email }),
     id,
     term_id: termId,
     user_id: userId,
