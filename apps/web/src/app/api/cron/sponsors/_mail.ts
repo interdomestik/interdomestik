@@ -61,7 +61,7 @@ export function sponsorMailDeps(
         timeoutMs: 20_000,
         automatedCatcher: activation,
         deadlineMs: handoff.sendBy,
-        now: () => performance.now(),
+        deadlineNow: () => performance.now(),
         canDispatch: handoff.canSend,
       });
     },

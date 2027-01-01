@@ -63,19 +63,19 @@ export async function sendEmailOutcome(
     timeoutMs,
     automatedCatcher,
     deadlineMs,
-    now = Date.now,
+    deadlineNow = Date.now,
     canDispatch,
   }: {
     idempotencyKey: string;
     timeoutMs: number;
     automatedCatcher?: boolean;
     deadlineMs?: number;
-    now?: () => number;
+    deadlineNow?: () => number;
     canDispatch?: () => boolean;
   }
 ): Promise<DeliveryOutcome<EmailTransport>> {
-  const handoffEnd = Math.min(deadlineMs ?? Infinity, now() + timeoutMs);
-  const mayEnter = () => now() < handoffEnd && (canDispatch?.() ?? true);
+  const handoffEnd = Math.min(deadlineMs ?? Infinity, deadlineNow() + timeoutMs);
+  const mayEnter = () => deadlineNow() < handoffEnd && (canDispatch?.() ?? true);
   const to = selectMailRecipients(recipient, rendered, automatedCatcher);
   if (!to || typeof to !== 'string') {
     return {
@@ -103,7 +103,7 @@ export async function sendEmailOutcome(
   const catcher = automatedCatcher ?? true;
   if (!configuredEmailTransports(catcher).includes(transport)) return unavailable;
 
-  const remainingMs = handoffEnd - now();
+  const remainingMs = handoffEnd - deadlineNow();
   if (remainingMs <= 0 || !mayEnter()) return transportDeadlineElapsed;
 
   try {

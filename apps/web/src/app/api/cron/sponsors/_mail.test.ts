@@ -75,7 +75,7 @@ describe('sponsor mail adapter', () => {
         automatedCatcher: false,
         deadlineMs: handoff.sendBy,
         canDispatch: handoff.canSend,
-        now: expect.any(Function),
+        deadlineNow: expect.any(Function),
       }
     );
     expect(h.activate).not.toHaveBeenCalled();
