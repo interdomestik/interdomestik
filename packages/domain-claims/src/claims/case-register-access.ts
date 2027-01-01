@@ -17,6 +17,7 @@ import {
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { ROLES } from '@interdomestik/shared-auth';
 import type { z } from 'zod';
+import { withRefusalDetail } from '../refusal-detail';
 import { buildStaffClaimReadScope } from '../staff-claims/scope';
 import { claimLifecycleStatusNotIn } from './lifecycle-read-sql';
 import { registerClaimInput } from './case-register-input';
@@ -221,7 +222,7 @@ export async function lockRegisterDocuments(
   claimId: string,
   ids: readonly string[]
 ) {
-  if (ids.length === 0) return [];
+  if (ids.length === 0) return { ok: true, documents: [] } as const;
   const rows = await tx
     .select({
       id: claimDocuments.id,
@@ -238,7 +239,14 @@ export async function lockRegisterDocuments(
     )
     .orderBy(asc(claimDocuments.id))
     .for('share');
-  if (rows.length !== ids.length) return null;
+  const invalid = { ok: false, code: 'document_invalid' } as const;
+  if (rows.length !== ids.length) {
+    const found = new Set(rows.map(row => row.id));
+    const refusedDocumentId = ids.find(id => !found.has(id));
+    return refusedDocumentId === undefined
+      ? invalid
+      : withRefusalDetail(invalid, 'refusedDocumentId', refusedDocumentId);
+  }
   const [{ eligible }] = await tx
     .select({
       eligible: sql<boolean>`bool_and(public.claim_document_provenance_ok(${claimDocuments.tenantId}, ${claimDocuments.claimId}, ${claimDocuments.id}))`,
@@ -251,7 +259,7 @@ export async function lockRegisterDocuments(
         and(eq(claimDocuments.claimId, claimId), inArray(claimDocuments.id, ids))
       )
     );
-  return eligible ? rows : null;
+  return eligible ? ({ ok: true, documents: rows } as const) : invalid;
 }
 
 export async function registerDecisionTime(tx: TenantTransaction): Promise<Date> {

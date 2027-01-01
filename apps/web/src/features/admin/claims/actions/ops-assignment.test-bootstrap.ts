@@ -5,13 +5,20 @@ import { opsActionBoundaryMocks } from './ops-assignment.test-fixture';
 // Shared module mocks for the assignOwner action suites. Actions load through explicit awaited
 // imports below after mock registration. Suites import actions and assignment constants from
 // here, so a static re-export cannot capture an uninitialized action binding.
+const writeRefusal = vi.hoisted(() =>
+  vi.fn<typeof import('@/lib/audit.core').writeAuditEvent>().mockResolvedValue({ ok: true })
+);
 const mocks = {
   ...opsActionBoundaryMocks,
   directDbAccess: [] as string[],
   notifyAssigned: vi.fn(),
+  writeRefusal,
 };
 vi.mock('@/lib/audit.core', () => ({
-  writeAuditEvent: vi.fn().mockResolvedValue({ success: true }),
+  writeAuditEvent: writeRefusal,
+}));
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: mocks.withTenantContext,
 }));
 vi.mock('@interdomestik/domain-claims/claims/transition-guard', () => ({
   isClaimStatusTransitionInGraph: () => true,

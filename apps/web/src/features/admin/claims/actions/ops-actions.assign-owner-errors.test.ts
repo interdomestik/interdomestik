@@ -1,3 +1,4 @@
+import { readTenantAuthority } from '@interdomestik/database/tenant-authority';
 import { describe, expect, it } from 'vitest';
 import { assignmentActionMocks as mocks, assignOwner } from './ops-assignment.test-bootstrap';
 import {
@@ -43,6 +44,26 @@ function expectNoLeak(value: unknown) {
 const assignmentErrorLog = useAdminAssignmentTest(mocks);
 
 describe('assignOwner failure normalization', () => {
+  it('records the missing case under the administrator while keeping the assignment answer', async () => {
+    const { tx, updateSet } = createFakeTx({ claim: undefined });
+    routeTenantContext(mocks.withTenantContext, tx);
+
+    await expect(assignOwner('claim-1', 'staff-1', 'en')).resolves.toEqual({
+      success: false,
+      error: 'Claim not found or access denied',
+    });
+    expect(mocks.writeRefusal).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        actorId: 'actor-1',
+        entityId: 'adminClaims.assignOwner',
+        metadata: { code: 'NOT_FOUND', basis: 'role', subject: { type: 'claim', id: 'claim-1' } },
+      })
+    );
+    const authority = mocks.writeRefusal.mock.lastCall?.[0].authority;
+    expect(authority && readTenantAuthority(authority).tenantId).toBe('tenant-1');
+    expect(updateSet).not.toHaveBeenCalled();
+  });
+
   it('returns one generic error for a Drizzle-like audit denial and leaks nothing', async () => {
     const { tx, updateSet } = createFakeTx({ auditError: drizzleLikeError() });
     const outcomes = routeTenantContext(mocks.withTenantContext, tx);

@@ -101,10 +101,9 @@ describe('correspondence decisions', () => {
     ).toEqual(invalid);
     expect(db.transaction).not.toHaveBeenCalled();
     db.results = [admitted, [], [recovery, representation, sharing], []];
-    expect(await recordOutboundCorrespondence(session, authority, outboundWithDocument)).toEqual({
-      ok: false,
-      code: 'document_invalid',
-    });
+    const refused = await recordOutboundCorrespondence(session, authority, outboundWithDocument);
+    expect(refused).toEqual({ ok: false, code: 'document_invalid' });
+    expect(refused).toHaveProperty('refusedDocumentId', document.id);
     expect(queryWhere(3).params).toEqual([tenantId, claimId, document.id]);
     db.results = [admitted, [], [recovery, representation], [document], [{ eligible: true }], now];
     expect(await recordOutboundCorrespondence(session, authority, outboundWithDocument)).toEqual({

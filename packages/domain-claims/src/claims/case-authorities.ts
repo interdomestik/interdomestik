@@ -102,10 +102,11 @@ async function insertAuthority(context: LockedRegister, input: RecordAuthority) 
     );
   if (sameKind.some(row => !row.revokedAt)) return { ok: false, code: 'conflict' } as const;
 
-  const documents = await lockRegisterDocuments(tx, tenantId, input.claimId, [
+  const checked = await lockRegisterDocuments(tx, tenantId, input.claimId, [
     input.evidenceDocumentId,
   ]);
-  const evidence = documents?.[0];
+  if (!checked.ok) return checked;
+  const [evidence] = checked.documents;
   if (!evidence) return { ok: false, code: 'document_invalid' } as const;
   const decisionAt = await registerDecisionTime(tx);
   if (fields.grantedAt > decisionAt) return { ok: false, code: 'authority_invalid' } as const;
