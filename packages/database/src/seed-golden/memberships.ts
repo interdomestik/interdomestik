@@ -1,3 +1,4 @@
+import { e2eLifecycleInstant } from '../e2e-lifecycle-fixtures';
 import { goldenId } from '../seed-utils/seed-ids';
 import { TENANTS } from './constants';
 import { seedLifecycleMemberships } from './lifecycle-memberships';
@@ -54,8 +55,18 @@ export function buildSubscriptionsToSeed() {
   ];
 }
 
+/**
+ * One year after the base time of the seed. The e2e base time is fixed, so its year ends one day
+ * (1 January 2027 did): from then on these members keep a period that is not over.
+ */
+export function activePeriodEnd(at: SeedGoldenContext['at'], now = new Date()): Date {
+  const yearLater = at(365 * 24 * 60 * 60 * 1000);
+  return yearLater > now ? yearLater : e2eLifecycleInstant('FAR_FUTURE');
+}
+
 export async function seedMemberships(context: SeedGoldenContext) {
   const { at, db, schema } = context;
+  const currentPeriodEnd = activePeriodEnd(at);
   console.log('💳 Seeding Subscriptions...');
   await db
     .insert(schema.membershipPlans)
@@ -100,7 +111,7 @@ export async function seedMemberships(context: SeedGoldenContext) {
         agentId: goldenId(s.agent),
         branchId: s.branch,
         currentPeriodStart: at(),
-        currentPeriodEnd: at(365 * 24 * 60 * 60 * 1000),
+        currentPeriodEnd,
       })
       .onConflictDoUpdate({
         target: schema.subscriptions.id,
@@ -110,7 +121,7 @@ export async function seedMemberships(context: SeedGoldenContext) {
           planKey: s.plan,
           branchId: s.branch,
           currentPeriodStart: at(),
-          currentPeriodEnd: at(365 * 24 * 60 * 60 * 1000),
+          currentPeriodEnd,
         },
       });
 
