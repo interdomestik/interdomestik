@@ -47,8 +47,10 @@ export async function lookupSavedDraftClaim(input: unknown): Promise<SavedDraftC
     if (!matchesSavedDraftOwner(fresh)) return noClaim();
     const { tenantId, ownerUserId } = fresh.context;
     const claimId = savedDraftClaimId(tenantId, ownerUserId, parsed.data.id);
-    const result = await runAdmittedAction(fresh.authorized, () =>
-      readSavedDraftClaim(claimId, fresh.authorized.authority, ownerUserId)
+    const result = await runAdmittedAction(
+      fresh.authorized,
+      () => readSavedDraftClaim(claimId, fresh.authorized.authority, ownerUserId),
+      claimId
     );
     if (!result.success) return isRefusalCode(result.code) ? noClaim() : lookupUnavailable;
     const claim = result.data;

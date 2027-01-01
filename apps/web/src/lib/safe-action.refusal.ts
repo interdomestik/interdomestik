@@ -6,8 +6,13 @@ import * as Sentry from '@sentry/nextjs';
 import { opaqueId } from './opaque-id';
 import { hasReadableFormDataPrototype, isOwnReadable, ownValue } from './safe-action.check-def';
 import { assertPristineObjectPrototype, checkControlFlow } from './safe-action.recheck';
-import type { FailureCode } from './safe-action.failure';
-import type { ActionSubject, RecordedSubject } from './safe-action.types';
+import { FAILURE_CODES, type FailureCode } from './safe-action.failure';
+import {
+  REFUSAL_CODES,
+  type ActionSubject,
+  type RecordedSubject,
+  type RefusalTarget,
+} from './safe-action.types';
 
 const formGetAll = FormData.prototype.getAll;
 
@@ -44,38 +49,61 @@ function readRawValue(
   return value;
 }
 
+type SubjectRead = { form: boolean; actorId: string | null; snapshotted?: boolean };
+
+export function targetSubject(
+  target: RefusalTarget | undefined,
+  raw: unknown,
+  options: SubjectRead
+): RefusalTarget | undefined {
+  if (!target?.optional) return target;
+  const value = subjectValue(target.from, raw, options);
+  return typeof value === 'string' && value.trim() === '' ? undefined : target;
+}
+
+function subjectValue(from: string, raw: unknown, { form, snapshotted }: SubjectRead): unknown {
+  try {
+    return readRawValue(raw, from, form, snapshotted ?? false);
+  } catch (error) {
+    checkControlFlow(error);
+    return undefined;
+  }
+}
+
 /**
- * The target named by a refusal, read declaratively from the raw input without parsing or running
- * any refinement (design §5.1). A malformed target is `unknown`; the denial itself stands.
+ * Read the declared field without executing request code. The handler path supplies its validated
+ * input and earlier denials supply the submitted input. A malformed target is `unknown`.
  */
 export function extractSubject(
   subject: ActionSubject,
   rawInput: unknown,
-  options: { form: boolean; actorId: string | null; snapshotted?: boolean }
+  options: SubjectRead
 ): RecordedSubject {
   if (subject.type === 'none') return { type: 'none' };
   if (subject.type === 'self') return { type: 'self', id: options.actorId };
-  let value: unknown;
-  try {
-    value = readRawValue(rawInput, subject.from, options.form, options.snapshotted ?? false);
-  } catch (error) {
-    checkControlFlow(error);
-    value = undefined; // A malformed FormData receiver has no subject.
-  }
-  return {
-    type: subject.type,
-    id: opaqueId(value),
-  };
+  return { type: subject.type, id: opaqueId(subjectValue(subject.from, rawInput, options)) };
 }
 
-function recordWriteFailure(refusal: Refusal, error: unknown): void {
-  checkControlFlow(error);
-  Sentry.captureException(error);
-  console.error('[SafeAction] refusal record failed', {
+const knownCodes: ReadonlySet<string> = new Set([...REFUSAL_CODES, ...FAILURE_CODES]);
+
+function recordWriteFailure(refusal: Refusal, error: unknown, mandatory: boolean): void {
+  // The insert has no framework signal to give: whatever it throws is reported, and the denial stands.
+  const details = {
     operation: refusal.operation,
-    code: refusal.code,
+    // A legacy result may have put anything there: a report names known codes only.
+    code: knownCodes.has(refusal.code) ? refusal.code : 'other',
     errorName: safeExceptionType(ownValue(error, 'name')),
-  });
+  };
+  if (mandatory) {
+    console.error('[SafeRoute] mandatory refusal audit unavailable', {
+      ...details,
+      correlationId: crypto.randomUUID(),
+    });
+    return;
+  }
+  const message = '[SafeAction] refusal record failed';
+  Sentry.captureException(new Error(message), { extra: details });
+  console.error(message, details);
 }
 
 /**
@@ -128,13 +156,7 @@ export async function recordRefusal(
     outcome = { ok: false, error };
   }
   if (outcome?.ok !== true) {
-    if (!mandatory) recordWriteFailure(refusal, outcome?.error);
-    else {
-      console.error('[SafeRoute] mandatory refusal audit unavailable', {
-        operation: refusal.operation,
-        correlationId: crypto.randomUUID(),
-      });
-    }
+    recordWriteFailure(refusal, outcome?.error, mandatory);
     return { ok: false, error: outcome?.error };
   }
   assertPristineObjectPrototype();

@@ -1,6 +1,6 @@
 'use server';
 
-import { actionFailure, defineAction } from '@/lib/safe-action';
+import { defineAction } from '@/lib/safe-action';
 import {
   correctCorrespondenceObservation as correctObservation,
   readCorrespondenceRecipientProof as readProof,
@@ -14,12 +14,8 @@ import {
   proofObservationInput,
   proofReadInput,
 } from './recipient-proof-input';
+import { registerActionFailure } from './register-action-failure';
 import { withoutParameters } from './register-failure';
-
-function refusal(code: string) {
-  if (code === 'forbidden') return actionFailure('FORBIDDEN', undefined, { conceal: 'NOT_FOUND' });
-  return actionFailure(code);
-}
 
 export const recordOutboundCorrespondenceWithProof = defineAction({
   name: 'staffClaims.recordOutboundCorrespondenceWithProof',
@@ -31,7 +27,9 @@ export const recordOutboundCorrespondenceWithProof = defineAction({
       recordOutbound(session, authority, input),
       'dispatch proof'
     );
-    return result.ok ? { correspondenceId: result.correspondenceId } : refusal(result.code);
+    return result.ok
+      ? { correspondenceId: result.correspondenceId }
+      : registerActionFailure(result);
   },
 });
 
@@ -51,7 +49,7 @@ export const recordCorrespondenceObservation = defineAction({
       }),
       'recipient observation'
     );
-    return result.ok ? { observationId: result.observationId } : refusal(result.code);
+    return result.ok ? { observationId: result.observationId } : registerActionFailure(result);
   },
 });
 
@@ -65,7 +63,7 @@ export const correctCorrespondenceObservation = defineAction({
       correctObservation(session, authority, input),
       'recipient correction'
     );
-    return result.ok ? { observationId: result.observationId } : refusal(result.code);
+    return result.ok ? { observationId: result.observationId } : registerActionFailure(result);
   },
 });
 
@@ -79,7 +77,7 @@ export const readCorrespondenceRecipientProof = defineAction({
       readProof(session, authority, input),
       'recipient proof read'
     );
-    if (!result.ok) return refusal(result.code);
+    if (!result.ok) return registerActionFailure(result);
     if (result.state === 'unknown') {
       return { state: result.state, correspondenceId: result.correspondenceId };
     }

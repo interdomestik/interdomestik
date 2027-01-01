@@ -128,7 +128,7 @@ describe('the action guard sequence and refusal subject', () => {
     expect(mocks.write).not.toHaveBeenCalled();
   });
 
-  it('keeps the original submitted record and Date through synchronous refine and records the pre-normalised ID', async () => {
+  it('keeps the original submitted record and Date through synchronous refine and records the ID passed to the handler', async () => {
     const date = new Date(1000);
     const raw = { claimId: 'ID-A', note: 'original', date };
     const handler = vi.fn(deny);
@@ -155,7 +155,7 @@ describe('the action guard sequence and refusal subject', () => {
       { claimId: 'id-a', note: 'original', date: new Date(1000) },
       expect.anything()
     );
-    expect(mocks.write.mock.calls[0][0].metadata.subject).toEqual({ type: 'claim', id: 'ID-A' });
+    expect(mocks.write.mock.calls[0][0].metadata.subject).toEqual({ type: 'claim', id: 'id-a' });
   });
 
   it('lets the role denial win over malformed form input and reads the subject with intrinsic getAll', async () => {

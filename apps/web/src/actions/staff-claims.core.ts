@@ -1,7 +1,7 @@
 'use server';
 
 import { LOCALES } from '@/i18n/locales';
-import { defineAction } from '@/lib/safe-action';
+import { actionNormalizers, defineAction } from '@/lib/safe-action';
 import {
   saveNoFeeEvidenceCore as saveNoFeeEvidenceCommand,
   saveNoFeeEvidenceInputSchema,
@@ -116,13 +116,15 @@ export async function saveSuccessFeeCollection(
 const saveNoFeeEvidenceCore = defineAction({
   name: 'staffClaims.saveNoFeeEvidence',
   basis: { kind: 'role', roles: [ROLES.staff] },
-  input: saveNoFeeEvidenceInputSchema,
+  input: saveNoFeeEvidenceInputSchema.extend({
+    claimId: saveNoFeeEvidenceInputSchema.shape.claimId.check(actionNormalizers.trim),
+  }),
   subject: { type: 'claim', from: 'claimId' },
   async handler(input, { authority }) {
     const result = await saveNoFeeEvidenceCommand(authority, input);
     if (!result.ok) return noFeeEvidenceFailure(result.code);
     try {
-      const claimId = input.claimId.trim();
+      const { claimId } = input;
       for (const locale of LOCALES) {
         revalidatePath(`/${locale}/staff/claims/${claimId}`);
       }

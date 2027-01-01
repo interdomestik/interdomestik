@@ -1,6 +1,11 @@
 import { ROLES } from '@interdomestik/shared-auth';
 import { LOCALES } from '@/i18n/locales';
-import { actionFailure, defineAction, type ProtectedActionContext } from '@/lib/safe-action';
+import {
+  actionFailure,
+  defineAction,
+  markTargetRefused,
+  type ProtectedActionContext,
+} from '@/lib/safe-action';
 import {
   changeClaimAssignment,
   changeClaimAssignmentInputSchema,
@@ -45,7 +50,8 @@ async function changeAssignment(
   const result = await changeClaimAssignment(authority, { claimId, staffId }, { requestHeaders });
   if (!result.ok) {
     const code = result.code === 'forbidden_role' ? 'FORBIDDEN' : result.code;
-    return actionFailure(code, assignmentErrors[result.code]);
+    const failure = actionFailure(code, assignmentErrors[result.code]);
+    return code === 'not_found' ? markTargetRefused(failure) : failure;
   }
   try {
     revalidateClaim(locale, claimId);

@@ -17,10 +17,12 @@ export type PersonAccess = {
   /** Cases opened that are not assigned to this person at the time of the review. */
   casesNotAssigned: number;
   refusals: number;
+  unknownRefusals: number;
 };
 export type CaseAccessReview = {
   openings: number;
   refusals: number;
+  unknownRefusals: number;
   people: PersonAccess[];
 };
 
@@ -43,6 +45,9 @@ export async function readCaseAccessReview(
           where ${auditLog.action} = 'case.opened'
             and ${claims.staffId} is distinct from ${auditLog.actorId})::int`,
         refusals: sql<number>`count(*) filter (where ${auditLog.action} <> 'case.opened')::int`,
+        unknownRefusals: sql<number>`count(*) filter (
+          where ${auditLog.action} = 'action.refused'
+            and coalesce(${auditLog.metadata} #>> '{subject,id}', 'unknown') = 'unknown')::int`,
       })
       .from(auditLog)
       .leftJoin(claims, and(eq(auditLog.action, 'case.opened'), eq(claims.id, auditLog.entityId)))
@@ -66,6 +71,7 @@ export async function readCaseAccessReview(
   return {
     openings: people.reduce((sum, person) => sum + person.openings, 0),
     refusals: people.reduce((sum, person) => sum + person.refusals, 0),
+    unknownRefusals: people.reduce((sum, person) => sum + person.unknownRefusals, 0),
     people,
   };
 }
