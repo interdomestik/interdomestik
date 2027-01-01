@@ -125,7 +125,10 @@ function readCompanyNames(tx: TenantTransaction, tenantId: string, noticeIds: st
 export function provenNoticeKind({
   kind,
   lastErrorCode,
-}: Pick<RenewalNoticeNeedingAttention, 'kind' | 'lastErrorCode'>) {
+}: Pick<
+  RenewalNoticeNeedingAttention,
+  'kind' | 'lastErrorCode'
+>): RenewalNoticeNeedingAttention['kind'] {
   return kind === 'failed' && provesNotAccepted(lastErrorCode) ? kind : 'needs_reconciliation';
 }
 
