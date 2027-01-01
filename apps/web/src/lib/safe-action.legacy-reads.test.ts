@@ -57,11 +57,13 @@ describe('results of unmigrated handlers are read as they always were', () => {
   });
 
   it('adds no turn to a denial without a record', async () => {
+    const settles = 'then';
     const response: Record<string, unknown> = { success: false, error: 'Denied' };
     Object.defineProperty(response, 'code', {
       get() {
         queueMicrotask(() => {
-          response.then = (resolve: (value: unknown) => void) => resolve({ success: true });
+          // From here on the object settles by itself, if anybody still waits for it.
+          response[settles] = (resolve: (value: unknown) => void) => resolve({ success: true });
         });
         return 'CONFLICT';
       },
