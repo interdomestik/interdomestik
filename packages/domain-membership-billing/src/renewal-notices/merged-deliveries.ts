@@ -153,8 +153,24 @@ async function readIndividualDeliveries(
   }));
 }
 
-/** The rows of a delivery list; `failed` holds every individual notice with a definite failure. */
-export function individualDeliveryStatus(status: DeliveryPage['status']) {
+/**
+ * The `failed` rows of the list below, decided on one row that was read: with a proof code, a failed
+ * notice and an expired authorized one were not sent.
+ */
+export function individualNotSent(notice: {
+  state: string;
+  authorizedAt: string | null;
+  leaseExpired: boolean | null;
+  lastErrorCode: string | null;
+}) {
+  const { state, authorizedAt, leaseExpired, lastErrorCode } = notice;
+  if (lastErrorCode === null) return false;
+  if (state === 'failed') return provesNotAccepted(lastErrorCode);
+  const expired = state === 'claimed' && authorizedAt !== null && leaseExpired === true;
+  return expired && definiteAuthorizedRenewalFailureCodes.includes(lastErrorCode);
+}
+
+function individualDeliveryStatus(status: DeliveryPage['status']) {
   const expiredAuthorization = and(
     eq(notices.state, 'claimed'),
     isNotNull(notices.authorizedAt),

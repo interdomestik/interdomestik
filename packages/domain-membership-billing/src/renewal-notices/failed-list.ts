@@ -21,7 +21,7 @@ import { desc, isNotNull } from 'drizzle-orm';
 import { lastCoveredDay } from '../port/calendar';
 import { parseTimestamp } from '../sponsor-coverage/resolve';
 import { sqlSponsorMailState } from '../sponsors/mail-state';
-import { individualDeliveryStatus, sponsorDeliveryCause } from './merged-deliveries';
+import { individualNotSent, sponsorDeliveryCause } from './merged-deliveries';
 
 export type RenewalNoticeNeedingAttention = {
   id: string;
@@ -52,7 +52,7 @@ async function readMemberNotices(tx: TenantTransaction, tenantId: string, limit:
       attempts: notices.attempts,
       lastErrorCode: notices.lastErrorCode,
       state: notices.state,
-      definite: sql<boolean>`coalesce(${individualDeliveryStatus('failed')}, false)`,
+      leaseExpired: sql<boolean | null>`${notices.leaseUntil} <= statement_timestamp()`,
       terminalAt: notices.terminalAt,
       authorizedAt: notices.authorizedAt,
       createdAt: notices.createdAt,
@@ -69,16 +69,18 @@ async function readMemberNotices(tx: TenantTransaction, tenantId: string, limit:
     )
     .orderBy(desc(notices.createdAt))
     .limit(limit);
-  return rows.map(({ state, definite, terminalAt, authorizedAt, createdAt, ...row }): Listed => ({
-    createdAt: parseTimestamp(createdAt).getTime(),
-    notice: {
-      ...row,
-      source: 'member',
-      kind: state === 'failed' ? 'failed' : 'needs_reconciliation',
-      at: state === 'failed' ? terminalAt : authorizedAt,
-      provenNotSent: definite && provesNotAccepted(row.lastErrorCode),
-    },
-  }));
+  return rows.map(
+    ({ state, leaseExpired, terminalAt, authorizedAt, createdAt, ...row }): Listed => ({
+      createdAt: parseTimestamp(createdAt).getTime(),
+      notice: {
+        ...row,
+        source: 'member',
+        kind: state === 'failed' ? 'failed' : 'needs_reconciliation',
+        at: state === 'failed' ? terminalAt : authorizedAt,
+        provenNotSent: individualNotSent({ ...row, state, authorizedAt, leaseExpired }),
+      },
+    })
+  );
 }
 
 /** The notice before the end of a company membership keeps its delivery in the company outbox. */
