@@ -17,9 +17,23 @@ import {
   withTriggerDatabase,
   type Admin,
 } from './__tests__/seed.test-support';
+import { proveWrappedRefusals } from './__tests__/wrapped-refusals.test-support';
 import { sentry as mocks } from './__tests__/sentry.test-support';
 
-vi.mock('@sentry/nextjs', async () => (await import('./__tests__/sentry.test-support')).sentry);
+vi.mock('@sentry/nextjs', async () => ({
+  ...(await import('./__tests__/sentry.test-support')).sentry,
+  setUser: vi.fn(),
+  setTag: vi.fn(),
+}));
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
+vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: vi.fn() }));
+vi.mock('@interdomestik/domain-privacy/acceptance', async importOriginal => ({
+  ...(await importOriginal<typeof import('@interdomestik/domain-privacy/acceptance')>()),
+  readOwnAcceptanceState: () => Promise.resolve({ accepted: true }),
+}));
+vi.mock('@/lib/rate-limit', () => ({
+  enforceRateLimitForAction: () => Promise.resolve({ limited: false }),
+}));
 
 const byText = (a: string, b: string) => a.localeCompare(b);
 const DAY_MS = 86_400_000;
@@ -152,6 +166,7 @@ async function proveCaseAccessAlert(admin: Admin) {
   expect(own[0]?.metadata).toEqual({
     openings: 3,
     refusals: 6,
+    unknownRefusals: 1,
     people: [
       {
         actorId: 'staff-mk',
@@ -160,12 +175,14 @@ async function proveCaseAccessAlert(admin: Admin) {
         cases: 2,
         casesNotAssigned: 1,
         refusals: 6,
+        unknownRefusals: 1,
       },
     ],
   });
   expect(stored.find(row => row.tenant_id === KS)?.metadata).toEqual({
     openings: 0,
     refusals: 0,
+    unknownRefusals: 0,
     people: [],
   });
 }
@@ -231,6 +248,7 @@ it(
       await seedCases(admin);
       await proveOpeningRecord(admin);
       await proveCaseAccessAlert(admin);
+      await proveWrappedRefusals(admin);
       await proveRefusalLimits(admin);
     })
 );

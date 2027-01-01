@@ -15,6 +15,8 @@ import { gt, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 
 import { isVehicleTransitionEvidenceCategory } from '../claims/transition-evidence';
 import { claimDocumentVersionReferenceSql } from '../claims/transition-evidence-document-digest';
+import { withRefusalDetail } from '../refusal-detail';
+import { hasVehicleEvidenceDocument } from './vehicle-transition-evidence-documents';
 import {
   vehicleTransitionEvidenceInput,
   vehicleTransitionEvidenceKinds,
@@ -25,6 +27,11 @@ import {
   scopedVehicleCase,
   vehicleCaseScope,
 } from './vehicle-transition-evidence-scope';
+
+export {
+  readAssignedVehicleCandidateDocuments,
+  type VehicleEvidenceCandidate,
+} from './vehicle-transition-evidence-documents';
 
 const denied = { success: false, error: 'VEHICLE_EVIDENCE_REFUSED' } as const;
 
@@ -41,7 +48,8 @@ export type VehicleEvidenceItem = {
 
 type CommandOutcome =
   | { success: true; data: { evidenceId: string; claimId: string } }
-  | { success: false; error: 'VEHICLE_EVIDENCE_REFUSED' | 'VEHICLE_EVIDENCE_WRITE_FAILED' };
+  | (typeof denied & { refusedDocumentId?: string })
+  | { success: false; error: 'VEHICLE_EVIDENCE_WRITE_FAILED' };
 
 function vehicleEvidenceScope(tenantId: string, claimId: string) {
   return and(
@@ -177,6 +185,7 @@ export async function writeVehicleTransitionEvidence(
   const actor = readVehicleEvidenceAuthority(authority, command.action === 'invalidate');
   if (!authority || !actor) return denied;
 
+  let checkingRefusedDocument = false;
   try {
     // The principal context sets the actor identity the database guard reads.
     return await withPrincipalTenantContext(authority, async tx => {
@@ -186,16 +195,23 @@ export async function writeVehicleTransitionEvidence(
         command.action === 'record'
           ? await recordEvidence(tx, tenantId, principal.userId, command)
           : await invalidateEvidence(tx, tenantId, command.claimId, command.evidenceId);
-      if (!result) return denied;
+      if (!result) {
+        if (command.action !== 'record') return denied;
+        checkingRefusedDocument = true;
+        const present = await hasVehicleEvidenceDocument(tx, tenantId, command);
+        checkingRefusedDocument = false;
+        return present
+          ? denied
+          : withRefusalDetail({ ...denied }, 'refusedDocumentId', command.documentId);
+      }
       // The runtime evidence trigger writes the audit row in the same statement.
       return { success: true, data: { evidenceId: result.id, claimId: command.claimId } };
     });
   } catch {
+    if (checkingRefusedDocument) return denied;
     return { success: false, error: 'VEHICLE_EVIDENCE_WRITE_FAILED' };
   }
 }
-
-type VehicleEvidenceActor = NonNullable<ReturnType<typeof readVehicleEvidenceAuthority>>;
 
 export async function readAssignedVehicleTransitionEvidence({
   authority,
@@ -239,60 +255,5 @@ export async function readAssignedVehicleTransitionEvidence({
         ? [{ id: row.id, documentId: row.documentId, kind: row.kind, stale: !row.current }]
         : []
     );
-  });
-}
-
-export type VehicleEvidenceCandidate = { id: string; name: string; version: string };
-
-const candidateDocumentLimit = 200;
-
-// The documents the staff member may attest, each with the name shown and the version the command
-// will compare, read in ONE scoped statement: the name and the digest come from the same row
-// version, so a change between two reads cannot attach a newer digest to an older view. A document
-// that cannot be a witness (empty, unfinished, noncanonical) is absent.
-export async function readAssignedVehicleCandidateDocuments({
-  authority,
-  claimId,
-}: {
-  authority: TenantAuthority | null;
-  claimId: string;
-}): Promise<readonly VehicleEvidenceCandidate[]> {
-  const actor: VehicleEvidenceActor | null = readVehicleEvidenceAuthority(authority, false);
-  if (!authority || !actor) return [];
-  return withTenantAuthority(authority, async tx => {
-    const rows = await tx
-      .select({
-        id: claimDocuments.id,
-        name: claimDocuments.name,
-        category: claims.category,
-        version: sql<string>`${claimDocumentVersionReferenceSql()}`,
-      })
-      .from(claimDocuments)
-      .innerJoin(
-        claims,
-        and(
-          eq(claims.id, claimDocuments.claimId),
-          eq(claims.tenantId, claimDocuments.tenantId),
-          vehicleCaseScope(actor, claimId)
-        )
-      )
-      .where(
-        and(
-          eq(claimDocuments.tenantId, actor.tenantId),
-          eq(claimDocuments.claimId, claimId),
-          gt(claimDocuments.fileSize, 0),
-          isNotNull(claimDocuments.createdAt),
-          sql`public.claim_document_provenance_ok(${claimDocuments.tenantId}, ${claimDocuments.claimId}, ${claimDocuments.id})`,
-          or(
-            isNull(claimDocuments.accessTenantId),
-            eq(claimDocuments.accessTenantId, actor.tenantId)
-          )
-        )
-      )
-      .orderBy(sql`${claimDocuments.createdAt} desc nulls last`, claimDocuments.id)
-      .limit(candidateDocumentLimit);
-    return rows
-      .filter(row => isVehicleTransitionEvidenceCategory(row.category))
-      .map(row => ({ id: row.id, name: row.name, version: row.version }));
   });
 }

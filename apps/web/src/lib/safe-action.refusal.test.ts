@@ -161,7 +161,7 @@ describe('the refusal record', () => {
     }
   );
 
-  it('keeps the refusal, captures the error and logs only operation, code and error name', async () => {
+  it('keeps the refusal and reports the failed insert without its parameters', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const action = defineAction({
       name: 'claims.withdraw',
@@ -186,6 +186,14 @@ describe('the refusal record', () => {
       code: 'FORBIDDEN',
       errorName: 'PostgresError',
     });
+    expect(mocks.capture).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '[SafeAction] refusal record failed' }),
+      { extra: { operation: 'claims.withdraw', code: 'FORBIDDEN', errorName: 'PostgresError' } }
+    );
+    const captured: Error = mocks.capture.mock.calls[0][0];
+    expect([captured.message, captured.stack, captured.cause].join(' ')).not.toContain(
+      'secret parameter 42'
+    );
     const logged = JSON.stringify(errors.mock.calls);
     expect(logged).not.toContain('secret parameter');
     expect(logged).not.toContain('c-7');

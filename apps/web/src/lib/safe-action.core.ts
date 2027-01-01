@@ -9,11 +9,14 @@ import { headers as nextHeaders } from 'next/headers';
 import type { z } from 'zod';
 
 import { assertSessionContext, checkBasis } from './safe-action.basis';
-import { ACCESSOR, isOwnReadable, ownValue } from './safe-action.check-def';
+import { isOwnReadable, ownValue } from './safe-action.check-def';
 import { classifyThrown } from './safe-action.classify';
 import {
   actionFailure,
-  FAILURE_CODES,
+  copyFailure,
+  openAnswer,
+  type RefusalMark,
+  refusalCodeFor,
   toActionError,
   type ActionFailure,
 } from './safe-action.failure';
@@ -23,16 +26,21 @@ import {
   checkControlFlow,
   internalDefect,
 } from './safe-action.recheck';
-import { extractSubject, recordRefusal, type RefusalActor } from './safe-action.refusal';
+import {
+  extractSubject,
+  recordRefusal,
+  targetSubject,
+  type RefusalActor,
+} from './safe-action.refusal';
 import {
   isCountedSubjectType,
-  isRefusalCode,
   type ActionBasis,
   type ActionError,
   type ActionSubject,
   type ActionSuccess,
   type ProtectedActionContext,
   type RecordedSubject,
+  type RefusalTarget,
 } from './safe-action.types';
 
 type Authenticated =
@@ -102,7 +110,10 @@ export type Operation = {
   basis: ActionBasis | { kind: 'legacy' | 'officeOrSelf' };
   mandatoryRefusal?: boolean;
   subject: ActionSubject | null;
+  refusalTarget?: RefusalTarget;
+  lookupSubject?: RecordedSubject;
   form: boolean;
+  /** Only runAuthenticatedAction hands a handler's own result through; every other caller wraps it. */
 };
 // Read the private brand from a canonical failure so accessors and inherited brands can be rejected.
 const failureBrand = Object.getOwnPropertySymbols(actionFailure('INTERNAL_SERVER_ERROR'))[0];
@@ -118,59 +129,45 @@ function failureState(outcome: unknown): 'data' | 'failure' | 'defect' {
   return 'data';
 }
 
-// "Not found" on a case or a document is also the answer for one that is not the caller's, so it is
-// recorded like a refusal (trigger (a) of DIRECTION 6.4). The caller's answer does not change.
-function isUnseenCase({ subject }: Operation, code: string): boolean {
-  return code === 'NOT_FOUND' && isCountedSubjectType(subject?.type);
-}
-
-function refusalForAudit(
+export function refusalForAudit(
   op: Operation,
   raw: unknown,
   outcome: unknown,
-  code: string,
+  code: unknown,
   actor: RefusalActor | null,
-  snapshotted: boolean
+  snapshotted: boolean,
+  mark: RefusalMark | undefined
 ) {
-  const reason = ownValue(outcome, 'reason');
-  const refusalCode = isRefusalCode(code) ? code : FAILURE_CODES.find(key => key === code);
-  if (!op.mandatoryRefusal && !isRefusalCode(code) && !isUnseenCase(op, code)) return null;
-  const subject =
-    actor && op.subject
-      ? extractSubject(op.subject, raw, { form: op.form, actorId: actor.actorId, snapshotted })
-      : ({ type: op.subject?.type ?? 'unknown' } as RecordedSubject);
+  const options = { form: op.form, actorId: actor?.actorId ?? null, snapshotted };
+  const subject = targetSubject(op.refusalTarget, raw, options) ?? op.subject;
+  const lookup = typeof mark === 'object' ? mark : op.lookupSubject;
+  const counted = isCountedSubjectType((lookup ?? subject)?.type);
+  const refusalCode = refusalCodeFor(code, mark, counted, op.mandatoryRefusal);
+  if (!refusalCode) return null;
+  let recorded = { type: (lookup ?? subject)?.type ?? 'unknown' } as RecordedSubject;
+  if (actor && subject && !lookup) recorded = extractSubject(subject, raw, options);
+  if (actor && lookup) recorded = lookup;
+  const reason = ownValue(outcome, failureBrand) === true ? ownValue(outcome, 'reason') : undefined;
   assertPristineObjectPrototype();
   return {
     __proto__: null,
     operation: op.name,
     basis: op.basis.kind,
-    code: refusalCode ?? 'INTERNAL_SERVER_ERROR',
-    subject,
+    code: refusalCode,
+    subject: recorded,
     ...(reason === 'cross_tenant' ? ({ reason } as const) : {}),
   } as const;
-}
-
-function copyFailure(outcome: unknown, code: string, error: string): ActionFailure {
-  const options: ActionFailure = Object.assign(Object.create(null), {
-    code,
-    error,
-    [failureBrand]: true,
-  });
-  for (const key of ['conceal', 'issues', 'retryAfter'] as const) {
-    const value = ownValue(outcome, key);
-    if (value !== undefined && value !== ACCESSOR) Object.assign(options, { [key]: value });
-  }
-  return options;
 }
 
 export async function finalize<T>(
   op: Operation,
   raw: unknown,
-  outcome: T | ActionFailure,
+  given: T | ActionFailure,
   actor: RefusalActor | null,
   snapshotted = false
 ): Promise<ActionSuccess<T> | ActionError> {
   assertPristineObjectPrototype();
+  const { answer: outcome, mark } = openAnswer(given);
   const state = failureState(outcome);
   if (state === 'data') {
     const result: ActionSuccess<T> =
@@ -185,7 +182,7 @@ export async function finalize<T>(
     assertPristineObjectPrototype();
     return result;
   }
-  const refusal = refusalForAudit(op, raw, outcome, code, actor, snapshotted);
+  const refusal = refusalForAudit(op, raw, outcome, code, actor, snapshotted, mark);
   if (refusal) {
     const audit = await recordRefusal(refusal, actor, op.mandatoryRefusal);
     assertPristineObjectPrototype();
@@ -211,6 +208,7 @@ export type ProtectedDefinition<S extends z.ZodType, T> = {
   basis: Exclude<ActionBasis, { kind: 'public' }>;
   guard: InputGuard;
   subject: ActionSubject;
+  refusalTarget?: RefusalTarget;
   readOnlySession: boolean;
   handler: (input: z.output<S>, ctx: ProtectedActionContext) => Promise<T | ActionFailure>;
 };
@@ -221,7 +219,8 @@ export async function runProtected<S extends z.ZodType, T>(
   form: boolean
 ): Promise<ActionSuccess<T> | ActionError> {
   assertPristineObjectPrototype();
-  const op: Operation = { name: def.name, basis: def.basis, subject: def.subject, form };
+  const { name, basis, subject, refusalTarget } = def;
+  const op: Operation = { name, basis, subject, refusalTarget, form };
   let actor: RefusalActor | null = null;
   let outcome: T | ActionFailure;
   let snapshotted = false;
@@ -231,8 +230,7 @@ export async function runProtected<S extends z.ZodType, T>(
     );
     assertPristineObjectPrototype();
     actor = auth.actor;
-    const failure =
-      auth.kind === 'refused' ? auth.failure : checkBasis(def.basis, auth.ctx.session);
+    const failure = auth.kind === 'refused' ? auth.failure : checkBasis(basis, auth.ctx.session);
     if (auth.kind === 'refused') {
       outcome = auth.failure;
     } else if (failure) {
@@ -253,10 +251,14 @@ export async function runProtected<S extends z.ZodType, T>(
         case 'defect':
           outcome = internalDefect(def.name, guarded.reason ?? 'parsed_shape');
           break;
-        case 'value':
+        case 'value': {
           assertPristineObjectPrototype();
+          const options = { form: false, actorId: auth.actor.actorId };
+          const selected = targetSubject(refusalTarget, guarded.value, options) ?? subject;
+          op.lookupSubject = extractSubject(selected, guarded.value, options);
           outcome = await def.handler(guarded.value as z.output<S>, auth.ctx);
           assertPristineObjectPrototype();
+        }
       }
     }
   } catch (error) {
