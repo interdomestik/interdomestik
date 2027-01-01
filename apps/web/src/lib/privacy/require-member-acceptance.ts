@@ -172,7 +172,7 @@ export async function runAdmittedAction<T>(
     form: false,
     ...(requestedCase === undefined
       ? {}
-      : { lookupSubject: { type: 'claim', id: opaqueId(requestedCase) } }),
+      : { lookupSubject: { type: 'claim' as const, id: opaqueId(requestedCase) } }),
   } as const;
   let outcome: T | ActionFailure;
   try {
