@@ -20,6 +20,7 @@ type Chosen = { retained: Target & Choice & { key: string; intent: string }; pro
 export type ReviewWorld = Awaited<ReturnType<typeof portalFixture>> & {
   partial: string;
   reviewer: (actor: string, sessionId?: string) => ImportReviewPortal;
+  submitSheet: (...rows: number[]) => Promise<{ targets: Target[]; uploadKey: string }>;
   submitted: (...rows: number[]) => Promise<Target[]>;
   load: (
     portal: ImportReviewPortal,
@@ -56,12 +57,16 @@ export async function reviewFixture(
       { authority: session(s, actor, 'tenant_admin'), session: sessionId, live },
       fixture
     );
-  const submitted = async (...rows: number[]) => {
+  const submitSheet = async (...rows: number[]) => {
     const portal = as(s.staff);
     const { retained, proof } = await prepare(portal, upload(...rows));
     const { lists } = value(await portal.submit({ ...retained, proof, verified: true }));
-    return lists.map(list => ({ entity: s.entity, listId: list.listId }));
+    return {
+      targets: lists.map(list => ({ entity: s.entity, listId: list.listId })),
+      uploadKey: retained.key,
+    };
   };
+  const submitted = async (...rows: number[]) => (await submitSheet(...rows)).targets;
   const load = async (portal: ImportReviewPortal, target: Target) => {
     const found = value(await portal.review({ mode: 'load', ...target }));
     if (found.status !== 'pending') throw new Error(found.status);
@@ -82,7 +87,7 @@ export async function reviewFixture(
     const { pending, history, assigned } = value(await portal.list(PAGES));
     return { assigned, pending: pending.map(item => item.listId), history };
   };
-  return { ...base, partial, reviewer, submitted, load, choose, lists };
+  return { ...base, partial, reviewer, submitSheet, submitted, load, choose, lists };
 }
 
 export function readyOf(result: StaffImportResult<{ status: string }>): {

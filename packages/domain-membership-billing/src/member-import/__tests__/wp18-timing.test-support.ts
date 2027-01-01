@@ -1,16 +1,19 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash, type Hash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { sqlShape } from './wp18-sql-shape.test-support';
 
 type Metric = { count: number; ms: number };
-type Phase = 'fixture' | 'request' | 'replay' | 'readback' | 'lockWait' | 'lockProbe';
+type Phase =
+  'fixture' | 'fingerprint' | 'request' | 'replay' | 'readback' | 'lockWait' | 'lockProbe';
 type FixtureFingerprint = { fingerprint: string; tables: Record<string, number> };
+type Evidence = { hash: Hash; cells: number; valid: boolean; fixture?: string };
 type Group = Metric & {
   kind: 'helper' | 'matrix' | 'probe';
   name: string;
   phases: Record<Phase, Metric>;
   cases?: { completed: number; early: number; late: number; faults: number; answers: number };
-  fixture?: FixtureFingerprint;
+  evidence?: Evidence;
   sqlstates: Record<string, number>;
   waitEvents: Record<string, number>;
 };
@@ -33,6 +36,7 @@ export function startTimings() {
   const sqlTotal = metric();
   const output = {
     groups,
+    fullEvidence: process.env.WP18_RLS_FINGERPRINT === 'all',
     recordSql(group: Group | undefined, query: string, elapsed: number, state?: string) {
       const shape = sqlShape(query);
       const stats = sql.get(shape) ?? metric();
@@ -46,9 +50,13 @@ export function startTimings() {
       active = undefined;
       const emit = (row: object) =>
         process.stdout.write(JSON.stringify({ wp18RlsTimings: 1, ...row }) + '\n');
-      for (const group of groups.values()) {
-        if (group.cases)
-          emit({ ...group, cases: { cells: group.phases.fixture.count, ...group.cases } });
+      for (const { evidence, ...group } of groups.values()) {
+        const cells = group.phases.fixture.count;
+        const comparison =
+          evidence?.valid && evidence.fixture === undefined && evidence.cells === cells && cells > 0
+            ? evidence.hash.digest('hex')
+            : undefined;
+        if (group.cases) emit({ ...group, cases: { cells, ...group.cases }, comparison });
         else emit(group);
       }
       const topSql = [...sql]
@@ -90,12 +98,13 @@ function measure<T>(run: () => T, finish: (ms: number, ok: boolean) => void): T 
 export function timedGroup<T>(kind: Group['kind'], name: string, run: () => T): T {
   if (!active) return run();
   const key = `${kind}:${name}`;
-  const group = active.groups.get(key) ?? {
+  const group: Group = active.groups.get(key) ?? {
     kind,
     name,
     ...metric(),
     phases: {
       fixture: metric(),
+      fingerprint: metric(),
       request: metric(),
       replay: metric(),
       readback: metric(),
@@ -104,6 +113,14 @@ export function timedGroup<T>(kind: Group['kind'], name: string, run: () => T): 
     },
     sqlstates: {},
     waitEvents: {},
+    evidence:
+      kind === 'matrix' && active.fullEvidence
+        ? {
+            hash: createHash('sha256').update(JSON.stringify([kind, name]) + '\n'),
+            cells: 0,
+            valid: true,
+          }
+        : undefined,
   };
   active.groups.set(key, group);
   return context.run(group, () => measure(run, ms => add(group, ms)));
@@ -140,7 +157,7 @@ export function recordMatrix<
   },
 >(result: T): T {
   const group = active && context.getStore();
-  if (group?.kind === 'matrix')
+  if (group?.kind === 'matrix') {
     group.cases = {
       completed: result.cells,
       early: result.early.length,
@@ -148,15 +165,35 @@ export function recordMatrix<
       faults: result.faults.length,
       answers: result.answers.size,
     };
+    group.evidence?.hash.update(
+      JSON.stringify([
+        result.cells,
+        result.early,
+        result.late,
+        result.faults,
+        [...result.answers].sort(),
+      ]) + '\n'
+    );
+  }
   return result;
 }
 
 export function wantsFixtureSample() {
-  const group = active && context.getStore();
-  return group?.kind === 'matrix' && !group.fixture;
+  return Boolean(active && context.getStore()?.evidence);
 }
 
 export function recordFixture(fixture: FixtureFingerprint) {
-  const group = active && context.getStore();
-  if (group?.kind === 'matrix') group.fixture = fixture;
+  const evidence = active && context.getStore()?.evidence;
+  if (!evidence) return;
+  if (evidence.fixture !== undefined || fixture.tables.tenants !== 1) evidence.valid = false;
+  evidence.fixture = fixture.fingerprint;
+}
+
+export function recordCell(cell: readonly unknown[]) {
+  const evidence = active && context.getStore()?.evidence;
+  if (!evidence) return;
+  if (evidence.fixture === undefined) evidence.valid = false;
+  evidence.hash.update(JSON.stringify([evidence.cells, cell, evidence.fixture]) + '\n');
+  evidence.cells += 1;
+  evidence.fixture = undefined;
 }

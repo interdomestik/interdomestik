@@ -1,6 +1,6 @@
 import { runSequentially } from '../../../../database/test/in-order';
 import { placeName, type Mark, type Place } from '../matrix-boundaries.test-support';
-import { recordMatrix } from './wp18-timing.test-support';
+import { recordCell, recordMatrix, wantsFixtureSample } from './wp18-timing.test-support';
 
 // One matrix for both portals, in memory and on PostgreSQL: a change commits before every statement
 // of every operation. Statements are counted while an operation runs, so a new one adds its cells.
@@ -131,6 +131,7 @@ export async function runMatrix(
   /** Requests that held up or ruled out a scheduled write, so it did not commit at its statement. */
   const late: string[] = [];
   const steps = second ? [first, second] : [first];
+  const compare = wantsFixtureSample();
   const prepared = async (changes: readonly MatrixStep[]) => {
     const cell = await open();
     await runSequentially(changes, async step => {
@@ -146,8 +147,12 @@ export async function runMatrix(
     const found = new Set<string>();
     await runSequentially(states, async state => {
       const name = state.join();
-      if (!known.has(name))
-        known.set(name, plain(await (await prepared([...from, ...state])).ask()));
+      if (!known.has(name)) {
+        const changes = [...from, ...state];
+        const answer = plain(await (await prepared(changes)).ask());
+        if (compare) recordCell(['alone', changes, answer]);
+        known.set(name, answer);
+      }
       found.add(known.get(name)!);
     });
     return found;
@@ -171,20 +176,34 @@ export async function runMatrix(
   async function run(i: Place, j: Place) {
     const cell = await prepared(from);
     const before = await cell.receipts();
-    cell.schedule(
-      second
-        ? [
-            [i, first],
-            [j, second],
-          ]
-        : [[i, first]]
-    );
+    const marks: Mark[] = second
+      ? [
+          [i, first],
+          [j, second],
+        ]
+      : [[i, first]];
+    cell.schedule(marks);
     const answer = plain(await cell.ask());
     const fired = cell.fired();
-    if (fired === 0) return 0;
+    const delays = fired > 0 ? cell.late() : 0;
+    const identity = () => [
+      'scheduled',
+      from,
+      marks.map(([place, step]) => [
+        typeof place === 'number' ? place : [place.name, place.text.source, place.text.flags],
+        step,
+      ]),
+      fired,
+      delays,
+    ];
+    if (fired === 0) {
+      if (compare) recordCell([...identity(), 'unreached', answer, before]);
+      return 0;
+    }
     const at = second ? `${placeName(i)}/${placeName(j)}` : placeName(i);
+    const status = fired < steps.length ? 'early' : delays > 0 ? 'late' : 'completed';
     if (fired < steps.length) early.push(at);
-    else if (cell.late() > 0) late.push(at);
+    else if (delays > 0) late.push(at);
     else cells += 1;
     // A change that was never due explains no answer.
     const { alone, unwritten, revoked, others } = expectations[Number(fired === steps.length)];
@@ -197,6 +216,7 @@ export async function runMatrix(
     const explained =
       (recorded ? alone : unwritten).has(answer) || (operation.keyed && answer === UNKNOWN);
     const settled = await cell.receipts();
+    if (compare) recordCell([...identity(), status, answer, again, before, after, settled]);
     const facts = { before, after, settled, explained, revoked, others };
     const found = [...judge({ operation, answer, again, ...facts }), ...cell.faults()];
     faults.push(...found.map(text => `${text} | at ${at}: ${answer} then ${again}`));

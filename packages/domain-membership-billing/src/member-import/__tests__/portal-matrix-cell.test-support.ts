@@ -84,9 +84,11 @@ function matrixFixture({ db, staff, review }: World, baseline: boolean) {
 async function prepareCell(world: World, portal: 'staff' | 'review', name: string) {
   const { observer } = world;
   const baseline = process.env.WP18_RLS_FIXTURE_BASELINE === '1';
-  const sample = wantsFixtureSample() ? await sampleFixture(observer) : undefined;
+  const sample = wantsFixtureSample()
+    ? await timedPhase('fingerprint', () => sampleFixture(observer))
+    : undefined;
   const base = await matrixFixture(world, baseline);
-  const { s, fixture, live, as, upload, prepare, reviewer, submitted, load, choose } = base;
+  const { s, fixture, live, as, upload, prepare, reviewer, submitSheet, load, choose } = base;
   const staffSide = portal === 'staff';
   const [actor, other] = staffSide ? [s.staff, base.peer] : [s.decider, s.other];
   const role = staffSide ? ('staff' as const) : ('tenant_admin' as const);
@@ -107,6 +109,7 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
 
   let key: string;
   let listId = '';
+  let seededUpload: { listId: string; key: string } | undefined;
   let operations: Record<string, Ask>;
   if (staffSide) {
     const mine = as(actor);
@@ -121,8 +124,12 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
     };
   } else {
     const mine = reviewer(actor);
-    const [target] = await submitted(DIRECT);
+    const {
+      targets: [target],
+      uploadKey,
+    } = await submitSheet(DIRECT);
     listId = target.listId;
+    if (sample) seededUpload = { listId, key: uploadKey };
     const { view } = await load(mine, target);
     const { retained, proof } = await choose(mine, target, APPROVE, baseline ? undefined : view);
     key = retained.key;
@@ -136,7 +143,10 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
     };
   }
 
-  if (sample) await sample(base, scopeOf(s.staff, 'staff'), input.bytes, group);
+  if (sample)
+    await timedPhase('fingerprint', () =>
+      sample(base, scopeOf(s.staff, 'staff'), input.bytes, group, seededUpload)
+    );
 
   /** Why each scheduled write of this request did not commit where it was due. */
   let waited: string[] = [];
