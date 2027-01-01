@@ -83,8 +83,12 @@ async function cashLead(db: AdminDb, tenantId: string) {
       { authority: fixture.agentAuthority, agentId: fixture.agentId, branchId: fixture.branchId },
       { ...input, operationKey }
     );
-  const { leadId: buyer, collectionCurrency: _, ...offer } = input;
-  return { fixture, leadId, start, sale: { ...offer, buyer: { leadId: buyer } } };
+  const officeSale = ({
+    leadId: buyer,
+    collectionCurrency: _currency,
+    ...offer
+  }: typeof input) => ({ ...offer, buyer: { leadId: buyer } });
+  return { fixture, leadId, start, sale: officeSale(input) };
 }
 
 async function sharedCashKey(dbAdmin: AdminDb, first: 'office' | 'agent') {
