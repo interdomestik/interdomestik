@@ -9,7 +9,7 @@ import { GET, POST } from './route';
 const getSession = vi.hoisted(() => vi.fn());
 vi.mock('@interdomestik/database/db', () => ({
   assertRlsConnectionRoleReady: vi.fn(),
-  db: { select: () => ({ from: () => ({ limit: async () => [] }) }) },
+  db: { select: () => ({ from: () => ({ limit: () => Promise.resolve([]) }) }) },
 }));
 vi.mock('@interdomestik/database/schema/auth', () => ({ user: { id: 'id' } }));
 vi.mock('@/features/health/release-stamp', () => ({ readReleaseStamp: vi.fn() }));
