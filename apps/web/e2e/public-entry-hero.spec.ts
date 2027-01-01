@@ -1,11 +1,23 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import deHero from '../src/messages/de/hero.json';
+import deNav from '../src/messages/de/nav.json';
+import enHero from '../src/messages/en/hero.json';
+import enNav from '../src/messages/en/nav.json';
 import mkHero from '../src/messages/mk/hero.json';
+import mkNav from '../src/messages/mk/nav.json';
 import sqHero from '../src/messages/sq/hero.json';
+import sqNav from '../src/messages/sq/nav.json';
+import srHero from '../src/messages/sr/hero.json';
+import srNav from '../src/messages/sr/nav.json';
 import { declineCookies } from './fixtures/cookie-choice';
 import { openPublicHomeRow } from './fixtures/public-home-rows';
 import { routes, type Locale } from './routes';
 import { withAnonymousPage } from './utils/anonymous-context';
 import { gotoApp } from './utils/navigation';
+import { runSequentially } from './utils/run-sequentially';
+
+const heroCopy = { de: deHero, en: enHero, mk: mkHero, sq: sqHero, sr: srHero };
+const navCopy = { de: deNav, en: enNav, mk: mkNav, sq: sqNav, sr: srNav };
 
 const viewports = [
   { width: 320, height: 720 },
@@ -59,15 +71,21 @@ async function expectContrast(hero: Locator) {
 test.describe('Help Now public entry', () => {
   test('keeps truthful help-first behavior in all locales', async ({ browser }, info) => {
     await withAnonymousPage(browser, info, async page => {
-      for (const locale of ['sq', 'en', 'sr', 'mk', 'de'] as const) {
+      await runSequentially(['sq', 'en', 'sr', 'mk', 'de'] as const, async locale => {
         const hero = await openHero(page, info, locale);
-        await expect(hero.getByRole('heading', { level: 1 })).toBeVisible();
-        for (const id of ['vehicle', 'injury', 'property'] as const) {
-          await expect(hero.getByTestId(`public-entry-${id}`)).toHaveAttribute(
-            'href',
-            /#free-start-intake$/
-          );
-        }
+        const view = hero.getByTestId('public-home-view');
+        const headline = view.getByRole('heading', { level: 1 }).filter({ visible: true });
+        const benefits = view.getByRole('heading', { level: 2 }).filter({ visible: true });
+        await expect(headline).toHaveText(heroCopy[locale].hero.publicHome.title);
+        await expect(benefits).toHaveText(navCopy[locale].nav.publicHome.benefits.title);
+        await Promise.all(
+          ['vehicle', 'injury', 'property'].map(id =>
+            expect(hero.getByTestId(`public-entry-${id}`)).toHaveAttribute(
+              'href',
+              /#free-start-intake$/
+            )
+          )
+        );
         await expect(hero.getByTestId('public-entry-flight')).toHaveAttribute(
           'href',
           /#flight-guidance$/
@@ -80,12 +98,14 @@ test.describe('Help Now public entry', () => {
         const retired = hero.getByTestId('public-entry-membership');
         await expect(retired).toHaveCount(0);
         await expect(hero.locator('a[href*="/pricing"]')).toHaveCount(1);
-        // The approved first view shows the steps, accident and damage examples.
-        await expect(hero.getByRole('heading', { level: 2 })).toHaveCount(3);
-        await expect(hero.getByRole('heading', { level: 2 }).nth(1)).toHaveText(/\?$/);
+        const { stepsTitle, review } = heroCopy[locale].hero.publicHome;
+        await expect(view.getByTestId(/public-home-(steps|review)$/)).toHaveText([
+          stepsTitle,
+          review,
+        ]);
         await expect(hero).not.toContainText(/4\.9|8[.,]500|100\s?%|24\/7|guarantee|garant/i);
         await expectFits(hero);
-      }
+      });
     });
   });
 
@@ -131,7 +151,6 @@ test.describe('Help Now public entry', () => {
       await expect(card).toContainText('+383 49 900 600');
     });
   });
-
   test('opens with the plans action and reaches every choice and the emergency advice', async ({
     browser,
   }, info) => {
@@ -144,11 +163,11 @@ test.describe('Help Now public entry', () => {
       await expect(hero.getByTestId('public-home-plans')).toBeInViewport({ ratio: 1 });
       await expect(hero.getByTestId('public-entry-emergency')).toBeHidden();
       await shortcut.click();
-      for (const id of ['vehicle', 'injury', 'property', 'flight'] as const) {
+      await runSequentially(['vehicle', 'injury', 'property', 'flight'] as const, async id => {
         const entry = hero.getByTestId(`public-entry-${id}`);
         await entry.scrollIntoViewIfNeeded();
         await expect(entry).toBeInViewport({ ratio: 1 });
-      }
+      });
       const emergency = hero.getByTestId('public-entry-emergency');
       await emergency.scrollIntoViewIfNeeded();
       await expect(emergency).toBeInViewport({ ratio: 1 });
@@ -158,7 +177,6 @@ test.describe('Help Now public entry', () => {
       await expect(offer).toBeInViewport({ ratio: 1 });
     });
   });
-
   test('shows the assessment contact and sends nothing', async ({ browser }, info) => {
     await withAnonymousPage(browser, info, async page => {
       await page.setViewportSize({ width: 320, height: 720 });
@@ -198,7 +216,6 @@ test.describe('Help Now public entry', () => {
       await expect(action).toBeFocused();
     });
   });
-
   test('fits a narrow screen with doubled text', async ({ browser }, info) => {
     await withAnonymousPage(browser, info, async page => {
       await page.setViewportSize({ width: 320, height: 720 });
@@ -213,7 +230,6 @@ test.describe('Help Now public entry', () => {
       await expectFits(page.locator('html'));
     });
   });
-
   test('keeps header and Hero keyboard access', async ({ browser }, info) => {
     await withAnonymousPage(browser, info, async page => {
       const hero = await openHero(page, info);
@@ -223,7 +239,6 @@ test.describe('Help Now public entry', () => {
       await language.press('Enter');
       await expect(page.getByTestId('public-locale-option')).toHaveCount(5);
       await language.press('Escape');
-
       await openPublicHomeRow(page, 'public-entry-after-shortcut');
       const vehicle = hero.getByTestId('public-entry-vehicle');
       await vehicle.focus();
@@ -232,23 +247,27 @@ test.describe('Help Now public entry', () => {
       await expect(page).toHaveURL(/#free-start-intake$/);
     });
   });
-
   test('keeps mobile reflow, targets, contrast, and reduced motion', async ({ browser }, info) => {
     await withAnonymousPage(browser, info, async page => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      for (const viewport of viewports) {
+      await runSequentially(viewports, async viewport => {
         await page.setViewportSize(viewport);
         const locale: Locale = viewport.width === 390 ? 'mk' : 'sq';
         const hero = await openHero(page, info, locale);
         await expectFits(page.locator('html'));
         await expectFits(hero);
-        for (const action of await hero
+        const boxes = await hero
           .locator('a:visible, button:visible, summary:visible')
-          .all()) {
-          const box = await action.boundingBox();
-          expect(box?.height).toBeGreaterThanOrEqual(44);
-          expect(box?.width).toBeGreaterThanOrEqual(44);
-        }
+          .evaluateAll(actions =>
+            actions.map(action => {
+              const { width, height } = action.getBoundingClientRect();
+              return { width, height };
+            })
+          );
+        boxes.forEach(({ width, height }) => {
+          expect(height).toBeGreaterThanOrEqual(44);
+          expect(width).toBeGreaterThanOrEqual(44);
+        });
         await expectContrast(hero);
         const duration = await page
           .getByTestId('public-offer-action')
@@ -260,7 +279,7 @@ test.describe('Help Now public entry', () => {
             path: info.outputPath(`help-now-${locale}-${viewport.width}.png`),
           });
         }
-      }
+      });
     });
   });
 });

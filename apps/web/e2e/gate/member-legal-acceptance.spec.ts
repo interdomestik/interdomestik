@@ -30,7 +30,12 @@ test('a new member records both attestations before accessing the portal', async
     await page.getByTestId('login-password').fill(E2E_PASSWORD);
     await page.getByTestId('login-submit').click();
 
-    const step = page.getByTestId('acceptance-step-ready');
+    const step = page
+      .getByRole('main')
+      .filter({ visible: true })
+      .getByTestId('acceptance-step-ready')
+      .filter({ visible: true });
+    await expect(step).toHaveCount(1);
     await expect(step).toBeVisible();
     const claims = await page.request.get(rootURL(testInfo, '/api/claims'));
     expect(claims.status()).toBe(403);
@@ -47,22 +52,32 @@ test('a new member records both attestations before accessing the portal', async
     await page.getByRole('option', { name: /English/u }).click();
     await expect(page).toHaveURL(/\/en\/member(?:\/|$)/u);
     await expect(step.getByRole('heading', { name: copy.heading })).toBeVisible();
-    const evidence = [];
-    for (const { kind, version } of currentLegalDocuments) {
-      const section = step.getByTestId(`legal-document-${kind}`);
-      if ((await section.getAttribute('open')) === null) await section.locator('summary').click();
-      const blocks = section.getByTestId('legal-document-text');
-      const english = texts['legal-documents'][kind];
-      const expected = (english as Readonly<Record<string, { title: string }>>)[version];
-      await expect(blocks.first()).toBeVisible();
-      await expect(blocks.first()).toHaveText(expected.title);
-      evidence.push({
-        kind,
-        version,
-        locale: 'en',
-        digest: digestLegalDocument(await blocks.allTextContents()),
-      });
-    }
+    await expect(step).toHaveCount(1);
+    await expect(step.getByRole('checkbox', { name: copy.acceptTerms })).toBeEnabled();
+    const evidence = await Promise.all(
+      currentLegalDocuments.map(async ({ kind, version }) => {
+        const section = step.getByTestId(`legal-document-${kind}`);
+        await expect(section).toHaveCount(1);
+        // Test and open the native row in one browser task, after the form is interactive.
+        await section.evaluate(details => {
+          if (details instanceof HTMLDetailsElement && !details.open) {
+            details.querySelector('summary')?.click();
+          }
+        });
+        await expect(section).toHaveJSProperty('open', true);
+        const blocks = section.getByTestId('legal-document-text');
+        const english = texts['legal-documents'][kind];
+        const expected = (english as Readonly<Record<string, { title: string }>>)[version];
+        await expect(blocks.first()).toBeVisible();
+        await expect(blocks.first()).toHaveText(expected.title);
+        return {
+          kind,
+          version,
+          locale: 'en',
+          digest: digestLegalDocument(await blocks.allTextContents()),
+        };
+      })
+    );
     await expect(step.getByRole('button', { name: copy.continue })).toBeDisabled();
     await step.getByRole('checkbox', { name: copy.acceptTerms }).check();
     await step.getByRole('checkbox', { name: copy.acknowledgePrivacyNotice }).check();
