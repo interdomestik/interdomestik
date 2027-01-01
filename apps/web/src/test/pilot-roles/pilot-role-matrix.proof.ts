@@ -219,7 +219,8 @@ export function registerPilotRoleMatrix(market: 'ks' | 'mk') {
 
   registerStaffQueueDraftProof(f, () => ({ readers, database }));
 
-  it("shows a company's contact no roster, and no case content in the company's own list", async () => {
+  /** A company's contact sees no roster, and the company's own list holds no case content. */
+  const proveCompanyView = async () => {
     const { mintTestTenantAuthority } =
       await import('@interdomestik/database/testing/tenant-authority');
     const { listSponsorsForActor, readSponsorRoster } =
@@ -268,5 +269,6 @@ export function registerPilotRoleMatrix(market: 'ks' | 'mk') {
     const text = JSON.stringify(list);
     for (const secret of [CASE_MARKER, f.cases.submitted.claimId, f.cases.draft.claimId, f.usageId])
       expect(text).not.toContain(secret);
-  });
+  };
+  return { proveCompanyView };
 }
