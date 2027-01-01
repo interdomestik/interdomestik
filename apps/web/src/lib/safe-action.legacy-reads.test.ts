@@ -50,8 +50,8 @@ describe('results of unmigrated handlers are read as they always were', () => {
 
   it('keeps a denial whose record fails with a framework signal', async () => {
     mocks.write.mockResolvedValue({ ok: false, error: new Error('NEXT_REDIRECT') });
-    const response = markTargetRefused({ success: false, error: 'Claim not found' });
-    const denied = () => Promise.resolve(response);
+    const response = { success: false, error: 'Claim not found' };
+    const denied = () => Promise.resolve(markTargetRefused(response));
     expect(await runAuthenticatedAction(denied, claimTarget)).toBe(response);
     expect(mocks.capture).toHaveBeenCalledTimes(1);
   });
@@ -71,6 +71,23 @@ describe('results of unmigrated handlers are read as they always were', () => {
     const subjects = mocks.write.mock.calls.map(([event]) => event.metadata.subject.id);
     expect(new Set(subjects)).toEqual(new Set(['case-a', 'case-b']));
     expect(subjects).toHaveLength(2);
+  });
+
+  it('answers a marked refusal with the very object, whatever its fields look like', async () => {
+    const hidden = (value: unknown) => ({ value, enumerable: false });
+    const response = Object.freeze(
+      Object.defineProperties({ code: 'FORBIDDEN' } as { code: string; error: string }, {
+        success: hidden(false),
+        error: hidden('Denied'),
+      })
+    );
+    const marked = markTargetRefused(response, { type: 'document', id: 'doc-a' });
+    const answers = await Promise.all(
+      [1, 2].map(() => runAuthenticatedAction(() => Promise.resolve(marked), claimTarget))
+    );
+    expect(answers[0]).toBe(response);
+    expect(answers[1]).toBe(response);
+    expect(mocks.write).toHaveBeenCalledTimes(2);
   });
 
   it('never reports what a result put in the place of its code', async () => {

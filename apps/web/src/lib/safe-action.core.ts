@@ -14,7 +14,8 @@ import { classifyThrown } from './safe-action.classify';
 import {
   actionFailure,
   copyFailure,
-  takeRefusalMark,
+  openAnswer,
+  type RefusalMark,
   refusalCodeFor,
   toActionError,
   type ActionFailure,
@@ -134,10 +135,10 @@ export function refusalForAudit(
   outcome: unknown,
   code: unknown,
   actor: RefusalActor | null,
-  snapshotted: boolean
+  snapshotted: boolean,
+  mark: RefusalMark | undefined
 ) {
   const options = { form: op.form, actorId: actor?.actorId ?? null, snapshotted };
-  const mark = takeRefusalMark(outcome);
   const subject = targetSubject(op.refusalTarget, raw, options) ?? op.subject;
   const lookup = typeof mark === 'object' ? mark : op.lookupSubject;
   const counted = isCountedSubjectType((lookup ?? subject)?.type);
@@ -161,11 +162,12 @@ export function refusalForAudit(
 export async function finalize<T>(
   op: Operation,
   raw: unknown,
-  outcome: T | ActionFailure,
+  given: T | ActionFailure,
   actor: RefusalActor | null,
   snapshotted = false
 ): Promise<ActionSuccess<T> | ActionError> {
   assertPristineObjectPrototype();
+  const { answer: outcome, mark } = openAnswer(given);
   const state = failureState(outcome);
   if (state === 'data') {
     const result: ActionSuccess<T> =
@@ -180,7 +182,7 @@ export async function finalize<T>(
     assertPristineObjectPrototype();
     return result;
   }
-  const refusal = refusalForAudit(op, raw, outcome, code, actor, snapshotted);
+  const refusal = refusalForAudit(op, raw, outcome, code, actor, snapshotted, mark);
   if (refusal) {
     const audit = await recordRefusal(refusal, actor, op.mandatoryRefusal);
     assertPristineObjectPrototype();

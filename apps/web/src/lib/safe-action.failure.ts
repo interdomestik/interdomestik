@@ -12,30 +12,28 @@ import {
 const FAILURE_BRAND: unique symbol = Symbol('safe-action.failure');
 
 type LookupSubject = Extract<RecordedSubject, { id: string }>;
-type RefusalMark = LookupSubject | true;
-const refusalMarks = new WeakMap<object, RefusalMark>();
+export type RefusalMark = LookupSubject | true;
+const markedAnswers = new WeakMap<object, { answer: unknown; mark: RefusalMark }>();
 
 /**
- * Carry the lookup subject privately on either result shape. The mark belongs to one answer: it goes
- * on a copy, so requests that share one failure object cannot take or overwrite each other's target.
- * Call it inside the handler and return its result.
+ * Carry the lookup subject of a refusal beside the handler's answer. The returned value is an opaque
+ * envelope: return it from the handler and do not read it. The answer itself is neither changed nor
+ * copied, so the caller gets the handler's own object and requests may share one failure.
  */
 export function markTargetRefused<T extends { error: string }>(
   failure: T,
   subject?: LookupSubject
 ): T {
-  const marked = { ...failure };
-  if (Object.isFrozen(failure)) Object.freeze(marked);
-  refusalMarks.set(marked, subject ? { type: subject.type, id: opaqueId(subject.id) } : true);
-  return marked;
+  const mark = subject ? { type: subject.type, id: opaqueId(subject.id) } : true;
+  const envelope = Object.freeze(Object.create(null)) as T;
+  markedAnswers.set(envelope, { answer: openAnswer(failure).answer, mark });
+  return envelope;
 }
 
-/** The finalizer takes the mark off the result, so no caller of the action can read it. */
-export function takeRefusalMark(value: unknown): RefusalMark | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
-  const mark = refusalMarks.get(value);
-  refusalMarks.delete(value);
-  return mark;
+/** Every wrapper opens the handler's answer before it reads anything of it. */
+export function openAnswer(given: unknown): { answer: unknown; mark?: RefusalMark } {
+  const marked = typeof given === 'object' && given !== null ? markedAnswers.get(given) : undefined;
+  return marked ?? { answer: given };
 }
 
 export type ActionFailureOptions = {

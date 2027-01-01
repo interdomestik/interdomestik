@@ -12,7 +12,12 @@ import {
 import { denseArray, isOwnReadable, ownValue } from './safe-action.check-def';
 import { buildInputGuard } from './safe-action.guard';
 import { assertPristineObjectPrototype } from './safe-action.recheck';
-import { isActionFailure, type ActionFailure } from './safe-action.failure';
+import {
+  isActionFailure,
+  openAnswer,
+  type ActionFailure,
+  type RefusalMark,
+} from './safe-action.failure';
 import { recordRefusal, type RefusalActor } from './safe-action.refusal';
 import { ActionDefinitionError } from './safe-action.schema';
 import {
@@ -207,12 +212,13 @@ function legacyRefusal(
   op: Operation,
   raw: unknown,
   data: ActionSuccess<unknown> | ActionError,
-  actor: RefusalActor | null
+  actor: RefusalActor | null,
+  mark: RefusalMark | undefined
 ) {
   if (data.success === true) return null;
   const seen: unknown = data.code;
   const code: unknown = isRefusalCode(seen) ? data.code : seen;
-  const refusal = refusalForAudit(op, raw, data, seen, actor, false);
+  const refusal = refusalForAudit(op, raw, data, seen, actor, false, mark);
   if (!refusal) return null;
   const { operation, basis, subject } = refusal;
   // No reason here: only a branded failure may give one.
@@ -259,14 +265,15 @@ export async function runAuthenticatedAction<T>(
     outcome = auth.kind === 'refused' ? auth.failure : await handler(auth.ctx);
     assertPristineObjectPrototype();
     // A branded failure takes the one finalize path (recorded once, concealment applied).
-    if (!isActionFailure(outcome) && isPassThrough(outcome)) {
-      const refused = legacyRefusal(op, refusal?.input, outcome, actor);
+    const { answer, mark } = openAnswer(outcome);
+    if (!isActionFailure(answer) && isPassThrough(answer)) {
+      const refused = legacyRefusal(op, refusal?.input, answer, actor, mark);
       if (refused) {
         await recordRefusal(refused, actor);
         assertPristineObjectPrototype();
       }
       assertPristineObjectPrototype();
-      return outcome as ActionSuccess<T> | ActionError;
+      return answer as ActionSuccess<T> | ActionError;
     }
   } catch (error) {
     outcome = failureOfThrown(error, op.name);

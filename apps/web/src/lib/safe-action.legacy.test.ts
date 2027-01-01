@@ -16,7 +16,7 @@ vi.mock('next/navigation', async importOriginal => importOriginal());
 
 import { notFound } from 'next/navigation';
 import { actionFailure, markTargetRefused, runAuthenticatedAction } from './safe-action';
-import { takeRefusalMark } from './safe-action.failure';
+import { openAnswer } from './safe-action.failure';
 
 function thrown(error: unknown) {
   // The wrapper awaits the handler inside its try, so a synchronous throw takes the same path.
@@ -191,12 +191,15 @@ describe('runAuthenticatedAction (legacy) classification, design §4', () => {
   });
 
   it('records a code-less marked denial and preserves the pass-through by identity', async () => {
-    const response = markTargetRefused({ success: false, error: 'Claim not found' });
-    const result = await runAuthenticatedAction(() => Promise.resolve(response), {
-      name: 'claims.updateDraft',
-      target: { type: 'claim', from: 'claimId' },
-      input: { claimId: 'c-1' },
-    });
+    const response = { success: false, error: 'Claim not found' };
+    const result = await runAuthenticatedAction(
+      () => Promise.resolve(markTargetRefused(response)),
+      {
+        name: 'claims.updateDraft',
+        target: { type: 'claim', from: 'claimId' },
+        input: { claimId: 'c-1' },
+      }
+    );
     expect(result).toBe(response);
     expect(Reflect.ownKeys(result)).toEqual(['success', 'error']);
     expect(mocks.write).toHaveBeenCalledExactlyOnceWith(
@@ -208,9 +211,10 @@ describe('runAuthenticatedAction (legacy) classification, design §4', () => {
   });
 
   it('takes the private mark off the returned result', async () => {
-    const response = markTargetRefused({ success: false, error: 'Claim not found' });
-    await runAuthenticatedAction(() => Promise.resolve(response));
-    expect(takeRefusalMark(response)).toBeUndefined();
+    const response = { success: false, error: 'Claim not found' };
+    const result = await runAuthenticatedAction(() => Promise.resolve(markTargetRefused(response)));
+    expect(result).toBe(response);
+    expect(openAnswer(result)).toEqual({ answer: response });
   });
 
   it('records a refusal code that a legacy result computes', async () => {
