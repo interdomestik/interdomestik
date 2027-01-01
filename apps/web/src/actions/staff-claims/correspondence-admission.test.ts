@@ -4,6 +4,12 @@ import {
   MEMBER_A,
   STAFF_A,
 } from '@/test/safe-action-harness';
+import {
+  findCrossTenantAttempts,
+  type RefusedAccess,
+} from '@interdomestik/domain-claims/case-access';
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import { claimDocuments } from '@interdomestik/database';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -12,9 +18,15 @@ const mocks = vi.hoisted(() => ({
   inbound: vi.fn(),
   outbound: vi.fn(),
   followUp: vi.fn(),
+  cutover: vi.fn(),
+  observationDocument: vi.fn(),
+  observationInsert: vi.fn(),
 }));
 
 vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
+vi.mock('@/features/claims/upload/server/claim-upload-cutover', () => ({
+  isClaimUploadPaused: mocks.cutover,
+}));
 vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.audit }));
 vi.mock('@sentry/nextjs', () => ({ setTag: vi.fn(), setUser: vi.fn(), captureException: vi.fn() }));
 vi.mock('@interdomestik/domain-claims/claims/correspondence', async original => ({
@@ -23,12 +35,28 @@ vi.mock('@interdomestik/domain-claims/claims/correspondence', async original => 
   recordOutboundCorrespondence: mocks.outbound,
   setCorrespondenceFollowUp: mocks.followUp,
 }));
+vi.mock('@interdomestik/database/free-start-drafts', async original => ({
+  ...(await original<object>()),
+  withPrincipalTenantContext: (_authority: unknown, run: (tx: object) => Promise<unknown>) =>
+    run({
+      select: () => ({
+        from: (table: unknown) => ({
+          where: (condition: unknown) =>
+            table === claimDocuments
+              ? { for: () => mocks.observationDocument(condition) }
+              : Promise.resolve([{}]),
+        }),
+      }),
+      insert: () => ({ values: () => ({ returning: mocks.observationInsert }) }),
+    }),
+}));
 
 import {
   recordInboundCorrespondence,
   recordOutboundCorrespondence,
   setCorrespondenceFollowUp,
 } from './correspondence';
+import { recordCorrespondenceObservation } from './recipient-proof';
 
 const claimId = 'claim-fixture';
 const entry = {
@@ -122,5 +150,119 @@ describe.each(cases)('$name admission', ({ action, name, input, writer }) => {
 
     expect(writer).toHaveBeenCalledExactlyOnceWith(staff.session, staff.authority, input);
     expectRefusal(staff, name);
+  });
+});
+
+describe('inbound document refusal', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.authorize.mockResolvedValue(staff);
+    mocks.audit.mockResolvedValue({ ok: true });
+    mocks.cutover.mockResolvedValue(false);
+  });
+
+  const input = {
+    ...entry,
+    receivedDocumentIds: ['present-document', 'Document-KS', 'last-document'],
+  };
+  const invalid = '{"success":false,"error":"Request failed","code":"document_invalid"}';
+
+  function expectDocumentCrossing() {
+    expect(mocks.audit).toHaveBeenCalledOnce();
+    const { type, id } = mocks.audit.mock.calls[0][0].metadata.subject;
+    const refused: RefusedAccess = {
+      refusalId: 'refusal-1',
+      day: '2026-12-06',
+      actorId: staff.session.user.id,
+      actorRole: staff.session.user.role,
+      subject: type,
+      subjectId: id,
+      declaredForeign: false,
+    };
+    const empty = { claim: new Set([claimId]), document: new Set<string>() };
+    const [home] = findCrossTenantAttempts([
+      { tenantId: 'tenant-home', refused: [refused], visible: empty },
+      {
+        tenantId: 'tenant-other',
+        refused: [],
+        visible: { claim: new Set(), document: new Set(['Document-KS']) },
+      },
+    ]);
+    expect(home?.attempts).toEqual([refused]);
+  }
+
+  it('counts the first unavailable foreign document in the weekly review', async () => {
+    mocks.inbound.mockResolvedValue({
+      ok: false,
+      code: 'document_invalid',
+      refusedDocumentId: 'Document-KS',
+    });
+    expect(JSON.stringify(await recordInboundCorrespondence(input))).toBe(invalid);
+    expectDocumentCrossing();
+  });
+
+  function observeDocument(guardCode: string, rows: { id: string }[] = []) {
+    mocks.authorize.mockResolvedValueOnce({
+      ...staff,
+      authority: mintTestTenantAuthority(STAFF_A.tenantId, {
+        purpose: 'session',
+        userId: STAFF_A.id,
+        role: STAFF_A.role,
+      }),
+    });
+    mocks.observationDocument.mockResolvedValue(rows);
+    mocks.observationInsert.mockRejectedValue(
+      Object.assign(new Error('Unavailable'), { code: guardCode })
+    );
+    return recordCorrespondenceObservation({
+      claimId,
+      correspondenceId: entry.correlationId,
+      correlationId: entry.correlationId,
+      eventAt: entry.occurredAt,
+      kind: 'delivered',
+      attestation: 'Synthetic receipt',
+      evidence: { kind: 'document', documentId: 'Document-KS' },
+    });
+  }
+
+  it('counts a foreign observation document in the weekly review', async () => {
+    expect(JSON.stringify(await observeDocument('P1203'))).toBe(invalid);
+    expectDocumentCrossing();
+  });
+
+  it('keeps a present but ineligible observation document out of refusal records', async () => {
+    expect(JSON.stringify(await observeDocument('P1203', [{ id: 'Document-KS' }]))).toBe(invalid);
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it('keeps dispatch-proof denial ahead of the missing observation document', async () => {
+    expect(JSON.stringify(await observeDocument('P1206'))).toBe(
+      '{"success":false,"error":"Not found","code":"NOT_FOUND"}'
+    );
+    expect(mocks.audit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        metadata: { code: 'FORBIDDEN', basis: 'role', subject: { type: 'claim', id: claimId } },
+      })
+    );
+  });
+
+  it('keeps a conflicting replay ahead of the missing observation document', async () => {
+    expect(await observeDocument('P1205')).toMatchObject({ success: false, code: 'conflict' });
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it('keeps the paused cutover answer and records the concealed case refusal', async () => {
+    mocks.cutover.mockResolvedValue(true);
+    expect(JSON.stringify(await recordInboundCorrespondence(input))).toBe(
+      '{"success":false,"error":"Not found","code":"NOT_FOUND"}'
+    );
+    expect(mocks.inbound).not.toHaveBeenCalled();
+    expectRefusal(staff, 'recordInboundCorrespondence');
+  });
+
+  it('keeps the ordinary domain state answer and records nothing', async () => {
+    mocks.inbound.mockResolvedValue({ ok: false, code: 'document_invalid' });
+    expect(JSON.stringify(await recordInboundCorrespondence(input))).toBe(invalid);
+    expect(mocks.audit).not.toHaveBeenCalled();
   });
 });
