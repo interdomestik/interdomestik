@@ -114,7 +114,7 @@ export async function addPayment({ admin }: Bench, sale: string, number: string)
 }
 
 /** The verified cash of the sale's lead, linked to the sale, in the currency of its market. */
-async function addLinkedCash({ admin }: Bench, sale: string, law: SaleLaw) {
+function addLinkedCash({ admin }: Bench, sale: string, law: SaleLaw) {
   return admin.begin(async tx => {
     await tx`select set_config('app.current_tenant_id', ${tenant}, true),
       set_config('app.current_access_tenant_id', ${tenant}, true)`;
