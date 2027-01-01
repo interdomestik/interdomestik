@@ -35,7 +35,7 @@ test('B01 completed A1 verifies directly and refuses replay or divergent journal
   assert.equal(journal.entries.at(-1).tag, '0136_wp07_lead_payment_sale');
   assert.equal(
     first.expected.record.ledgerSha256,
-    '311a703d291443d2486c468ea96ca3eef9eb97afdca8140f09e93e78907d1014'
+    '01e9607b4f4b77e88871d97dd19fde37c1b924458c131019376d8b3df1de04a0'
   );
   await step(w, 'fence');
   const request = (action, count) =>
