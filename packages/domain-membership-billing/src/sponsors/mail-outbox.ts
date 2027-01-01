@@ -23,6 +23,11 @@ import { lt, lte } from 'drizzle-orm';
 import { SPONSOR_SYSTEM_ACTOR, writeSponsorAudit } from './audit';
 import type { MailSkipReason } from './mail-checks';
 
+export const OPT_OUT_CONFIRMATION_KEY = {
+  prefix: 'sponsor-entry:',
+  suffix: ':opt_out_confirmation',
+} as const;
+
 export type MailRow = typeof sponsorMailOutbox.$inferSelect;
 export type MailLease = { id: string; leaseUntil: string };
 export type MailFinish =

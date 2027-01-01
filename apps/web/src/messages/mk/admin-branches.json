@@ -164,14 +164,14 @@
         "total_agents": "Вкупно Агенти",
         "total_members": "Вкупно Членови"
       },
-      "view_dashboard_subtitle": "Оперативен и Ризичен Преглед",
+      "view_dashboard_subtitle": "Оперативен преглед и преглед на ризиците",
       "back_to_branches": "Назад кон филијали",
       "health_status_healthy": "Здрава Состојба",
       "health_status_attention": "Бара Внимание",
       "health_status_urgent": "Итно",
       "health_status_inactive": "Неактивна",
       "alerts": {
-        "title": "Оперативни Аларми",
+        "title": "Оперативни аларми",
         "no_alerts": "Нема критични аларми",
         "sla_breach_title": "Ризик од SLA Прекршување",
         "sla_breach_desc": "{count} барања ја прекршиле SLA",
@@ -191,7 +191,7 @@
         }
       },
       "agent_health": {
-        "title": "Здравје на Агенти",
+        "title": "Состојба на агентите",
         "agent": "Агент",
         "score": "Резултат",
         "open": "Отворени",
@@ -210,11 +210,11 @@
         "deadline_passed": "Поминат рок",
         "view_late_case": "Види го задоцнетиот случај",
         "no_late_cases": "Нема задоцнети случаи",
-        "summary": "Преглед на подружницата",
-        "open_cases": "Отворени случаи",
+        "summary": "Преглед на филијалата",
+        "open_cases": "Отворени случаи (со нацрти)",
         "cash_waiting": "На чекање во каса",
         "late_cases": "Задоцнети случаи",
-        "team_load": "Оптовареност на тимот",
+        "team_load": "Доделени активни случаи",
         "no_load": "Нема оптовареност"
       },
       "staff_load": {

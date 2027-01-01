@@ -116,6 +116,7 @@ export async function proveSponsorReaders({ admin }: PaymentPortDatabase) {
         id: 'company-new',
         kind: 'failed',
         lastErrorCode: 'provider_refused',
+        provenNotSent: true,
       }),
       expect.objectContaining({
         id: 'company-z',
@@ -123,11 +124,13 @@ export async function proveSponsorReaders({ admin }: PaymentPortDatabase) {
         source: 'company',
         attempts: 2,
         lastErrorCode: 'acceptance_unknown',
+        provenNotSent: false,
       }),
       expect.objectContaining({
         id: 'company-y',
         kind: 'needs_reconciliation',
         lastErrorCode: 'finish_missing',
+        provenNotSent: false,
       }),
     ])
   );

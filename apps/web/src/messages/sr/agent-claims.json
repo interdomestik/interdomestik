@@ -233,7 +233,7 @@
         "documents": "Dokumenti",
         "no_documents": "Nema otpremljenih dokumenata",
         "unknown_date": "Nepoznat datum",
-        "branch_manager_readonly_notice": "Menadžeri filijala ovde mogu da pregledaju status zahteva i kontekst člana, ali dodela, poruke i radnje nad zahtevom ostaju samo za osoblje u pilotu.",
+        "branch_manager_readonly_notice": "Menadžeri filijala imaju pristup samo za pregled. Tokom pilot-faze samo kancelarijsko osoblje može da dodeljuje predmete, šalje poruke i preduzima radnje na predmetima.",
         "staff_claim": {
           "section_title": "Zahtev",
           "status": "Stanje",
@@ -260,6 +260,7 @@
         },
         "verification_guidance": "Status predmeta je verifikacija. Konkretne obaveze prikazuju se samo u zahtevima za informacije evidentiranim za ovaj predmet.",
         "workspace": {
+          "view_overdue_cases": "Pogledajte predmete sa isteklim rokom",
           "back": "Nazad na listu predmeta",
           "nav_label": "Delovi predmeta",
           "dossier_label": "Dosije predmeta",

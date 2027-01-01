@@ -5,18 +5,23 @@ import type { PublicInformationRequest } from '@interdomestik/domain-claims';
 import enAgentClaims from '@/messages/en/agent-claims.json';
 import enClaims from '@/messages/en/claims.json';
 import enClaimsTracking from '@/messages/en/claims-tracking.json';
+import enNav from '@/messages/en/nav.json';
 import mkAgentClaims from '@/messages/mk/agent-claims.json';
 import mkClaims from '@/messages/mk/claims.json';
 import mkClaimsTracking from '@/messages/mk/claims-tracking.json';
+import mkNav from '@/messages/mk/nav.json';
 import sqAgentClaims from '@/messages/sq/agent-claims.json';
 import sqClaims from '@/messages/sq/claims.json';
 import sqClaimsTracking from '@/messages/sq/claims-tracking.json';
+import sqNav from '@/messages/sq/nav.json';
 import srAgentClaims from '@/messages/sr/agent-claims.json';
 import srClaims from '@/messages/sr/claims.json';
 import srClaimsTracking from '@/messages/sr/claims-tracking.json';
+import srNav from '@/messages/sr/nav.json';
 import deAgentClaims from '@/messages/de/agent-claims.json';
 import deClaims from '@/messages/de/claims.json';
 import deClaimsTracking from '@/messages/de/claims-tracking.json';
+import deNav from '@/messages/de/nav.json';
 
 /** Locales this route ships; request acceptance runs across all of them. */
 export const LOCALES = ['en', 'sq', 'mk', 'sr', 'de'] as const;
@@ -26,13 +31,13 @@ export type WorkspaceLocale = (typeof LOCALES)[number];
 export const TEST_TIME_ZONE = 'Europe/Belgrade';
 
 // The real shipped catalogs back every label: route copy (agent-claims), request-card copy
-// (claims) and status copy (claims-tracking). No translated mirror is authored here.
+// (claims) status copy (claims-tracking) and navigation copy (nav).
 const CATALOGS: Record<WorkspaceLocale, Record<string, unknown>> = {
-  en: { ...enAgentClaims, ...enClaims, ...enClaimsTracking },
-  sq: { ...sqAgentClaims, ...sqClaims, ...sqClaimsTracking },
-  mk: { ...mkAgentClaims, ...mkClaims, ...mkClaimsTracking },
-  sr: { ...srAgentClaims, ...srClaims, ...srClaimsTracking },
-  de: { ...deAgentClaims, ...deClaims, ...deClaimsTracking },
+  en: { ...enAgentClaims, ...enClaims, ...enClaimsTracking, ...enNav },
+  sq: { ...sqAgentClaims, ...sqClaims, ...sqClaimsTracking, ...sqNav },
+  mk: { ...mkAgentClaims, ...mkClaims, ...mkClaimsTracking, ...mkNav },
+  sr: { ...srAgentClaims, ...srClaims, ...srClaimsTracking, ...srNav },
+  de: { ...deAgentClaims, ...deClaims, ...deClaimsTracking, ...deNav },
 };
 
 /** Real message bundle for a locale; both the client provider and the server seam read it. */

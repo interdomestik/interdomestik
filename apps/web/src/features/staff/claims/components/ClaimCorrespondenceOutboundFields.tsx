@@ -6,19 +6,18 @@ import { Button } from '@interdomestik/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId } from 'react';
 import { RegisterSelect, type RegisterDocument } from './case-register-controls';
-import { validAuthorities } from './outbound-authority-options';
 
 export type SelectedDocument = RegisterDocument & { confirmedUnlisted?: boolean };
 
 export function ClaimCorrespondenceOutboundFields({
-  authorities,
+  activeAuthorities,
   documents,
   maxSharedDocuments,
   selectedDocuments,
   unlistedDocuments,
   setSelectedDocuments,
 }: Readonly<{
-  authorities: readonly CaseAuthorityEntry[];
+  activeAuthorities: readonly CaseAuthorityEntry[];
   documents: readonly RegisterDocument[];
   maxSharedDocuments: number;
   selectedDocuments: SelectedDocument[];
@@ -28,10 +27,9 @@ export function ClaimCorrespondenceOutboundFields({
   const t = useTranslations('staff-correspondence');
   const locale = useLocale();
   const pickerHint = useId();
-  const active = validAuthorities(authorities, Date.now());
-  const recovery = active.find(entry => entry.kind === 'recovery_agreement');
-  const representation = active.find(entry => entry.kind === 'power_of_attorney');
-  const consent = active.find(entry => entry.kind === 'consent_or_lawful_basis');
+  const recovery = activeAuthorities.find(entry => entry.kind === 'recovery_agreement');
+  const representation = activeAuthorities.find(entry => entry.kind === 'power_of_attorney');
+  const consent = activeAuthorities.find(entry => entry.kind === 'consent_or_lawful_basis');
 
   return (
     <>
@@ -57,9 +55,6 @@ export function ClaimCorrespondenceOutboundFields({
         </option>
         {representation && <option value={representation.id}>{representation.version}</option>}
       </RegisterSelect>
-      {(!recovery || !representation) && (
-        <p className="text-sm sm:col-span-2">{t('entry.basesRequired')}</p>
-      )}
       {(documents.length > 0 || unlistedDocuments.length > 0) && (
         <fieldset
           className="grid min-w-0 gap-1 rounded-md border p-3 sm:col-span-2"

@@ -80,10 +80,21 @@ function ObservationHistory({
           const correction = corrections.get(row.id);
           return (
             <li key={row.id} className="grid gap-2 rounded-md border p-2 text-sm">
-              <div className={cn('grid gap-1', correction && 'text-card-foreground/75')}>
-                <p className="font-medium">
-                  {t(`proof.${row.kind === 'correction' ? 'corrected' : row.kind}`)}
-                </p>
+              <div className="flex flex-wrap gap-x-2 font-medium">
+                <span>{t(`proof.${row.kind === 'correction' ? 'corrected' : row.kind}`)}</span>
+                {correction && <span className="rounded border px-1">{t('proof.corrected')}</span>}
+              </div>
+              {correction && (
+                <div className="grid gap-1">
+                  <time dateTime={correction.eventAt}>
+                    {formatPilotDateTimeWithUtc(correction.eventAt, locale, '', 'exact')}
+                  </time>
+                  <p className="whitespace-pre-wrap">{correction.correctionReason}</p>
+                </div>
+              )}
+              <div
+                className={cn('grid gap-1', correction && 'border-t pt-2 text-card-foreground/75')}
+              >
                 <time dateTime={row.eventAt}>
                   {formatPilotDateTimeWithUtc(row.eventAt, locale, '', 'exact')}
                 </time>
@@ -96,15 +107,6 @@ function ObservationHistory({
                   <p className="whitespace-pre-wrap">{row.correctionReason}</p>
                 )}
               </div>
-              {correction && (
-                <div className="grid gap-1 border-t pt-2">
-                  <p className="font-medium">{t('proof.corrected')}</p>
-                  <time dateTime={correction.eventAt}>
-                    {formatPilotDateTimeWithUtc(correction.eventAt, locale, '', 'exact')}
-                  </time>
-                  <p className="whitespace-pre-wrap">{correction.correctionReason}</p>
-                </div>
-              )}
               {row.active && onCorrect && (
                 <Button
                   type="button"

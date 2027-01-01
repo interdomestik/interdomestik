@@ -22,6 +22,7 @@ import { nanoid } from 'nanoid';
 
 import { parseTimestamp } from '../sponsor-coverage/resolve';
 import { SPONSOR_SYSTEM_ACTOR, writeSponsorAudit } from './audit';
+import { OPT_OUT_CONFIRMATION_KEY } from './mail-outbox';
 import { sponsorOptOutExpired } from './retention-plan';
 import { optOutTokenHash } from './roster-crypto';
 import type { SponsorResult } from './terms';
@@ -44,7 +45,7 @@ type Revocation = {
 type RevocationResult = number | 'refused' | 'binding_changed';
 
 function optOutConfirmationKey(entryId: string): string {
-  return `sponsor-entry:${entryId}:opt_out_confirmation`;
+  return `${OPT_OUT_CONFIRMATION_KEY.prefix}${entryId}${OPT_OUT_CONFIRMATION_KEY.suffix}`;
 }
 
 async function lockRevocationIdentity(

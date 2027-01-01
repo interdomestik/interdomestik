@@ -28,6 +28,10 @@ describe('correspondence form', () => {
       />
     );
     enterContact();
+    expect(
+      screen.getByRole('combobox', { name: copy.entry.directionLabel })
+    ).toHaveAccessibleDescription(copy.entry.basesRequired);
+    expect(screen.getByText(copy.entry.basesRequired)).toBeVisible();
     set(copy.entry.replyTo, outbound.id);
     submit(copy.entry.record);
     expect(await screen.findByRole('alert', {}, { timeout: 2_000 })).toHaveTextContent(
@@ -71,6 +75,7 @@ describe('correspondence form', () => {
     );
     set(copy.entry.directionLabel, 'outbound');
     enterContact();
+    expect(screen.queryByText(copy.entry.basesRequired)).not.toBeInTheDocument();
     set(copy.authorities.kinds.recovery_agreement, recovery.id);
     set(copy.authorities.kinds.power_of_attorney, representation.id);
     fireEvent.click(screen.getByRole('checkbox', { name: documents[0].name }));
@@ -107,6 +112,12 @@ describe('correspondence form', () => {
       />
     );
     set(copy.entry.directionLabel, 'outbound');
+    expect(
+      screen.getByRole('combobox', { name: copy.entry.directionLabel })
+    ).toHaveAccessibleDescription(copy.entry.basesRequired);
+    expect(
+      screen.getByRole('combobox', { name: copy.authorities.kinds.recovery_agreement })
+    ).toBeInvalid();
     expect(screen.getByText('Select up to 20 documents.')).toBeVisible();
     const picker = screen.getByRole('group', { name: copy.entry.documents });
     const checkboxes = within(picker).getAllByRole('checkbox');

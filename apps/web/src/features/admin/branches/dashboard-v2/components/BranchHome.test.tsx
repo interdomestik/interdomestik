@@ -55,6 +55,8 @@ describe('BranchHome', () => {
     expect(screen.queryByTestId('branch-home-load-fill')).not.toBeInTheDocument();
 
     const summary = screen.getByRole('region', { name: 'Përmbledhja e degës' });
+    const openCases = within(summary).getByTestId('branch-kpi-open-claims');
+    expect(within(openCases).getByRole('term')).toHaveTextContent('Raste të hapura (me drafte)');
     expect(within(summary).getAllByRole('link')).toHaveLength(2);
     const lateLink = within(summary).getByRole('link', { name: 'Raste të vonuara' });
     expect(lateLink).toHaveAttribute('href', '#branch-late-cases');
@@ -96,8 +98,8 @@ describe('BranchHome', () => {
     });
 
     expect(screen.getByRole('heading', { name: branchName })).toBeVisible();
-    const team = screen.getByRole('region', { name: 'Ngarkesa e ekipit' });
-    expect(screen.getByRole('link', { name: 'Ngarkesa e ekipit' })).toHaveAttribute(
+    const team = screen.getByRole('region', { name: 'Raste aktive të caktuara' });
+    expect(screen.getByRole('link', { name: 'Raste aktive të caktuara' })).toHaveAttribute(
       'href',
       '#' + team.id
     );

@@ -191,7 +191,7 @@
         }
       },
       "agent_health": {
-        "title": "Zdravlje Agenata",
+        "title": "Stanje agenata",
         "agent": "Zastupnik",
         "score": "Rezultat",
         "open": "Otvoreni",
@@ -211,10 +211,10 @@
         "view_late_case": "Pogledaj slučaj sa isteklim rokom",
         "no_late_cases": "Nema slučajeva sa isteklim rokom",
         "summary": "Pregled filijale",
-        "open_cases": "Otvoreni slučajevi",
+        "open_cases": "Otvoreni predmeti (sa nacrtima)",
         "cash_waiting": "Na čekanju na blagajni",
         "late_cases": "Slučajevi sa isteklim rokom",
-        "team_load": "Opterećenje tima",
+        "team_load": "Dodeljeni aktivni predmeti",
         "no_load": "Nema opterećenja"
       },
       "staff_load": {

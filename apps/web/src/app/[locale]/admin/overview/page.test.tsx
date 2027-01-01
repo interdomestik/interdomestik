@@ -36,7 +36,7 @@ describe('AdminOverviewPage', () => {
       screen.queryByText('Системско здравје и оперативна акумулација.')
     ).not.toBeInTheDocument();
     expect(screen.getByText('Вкупно членови')).toBeInTheDocument();
-    expect(screen.getByText('Пратено')).toBeInTheDocument();
+    expect(screen.getByText('Поднесено')).toBeInTheDocument();
     expect(phases.querySelector('summary')).toHaveTextContent('Случаи по фаза 2');
     expect(screen.getByText('Барања по филијала')).toBeInTheDocument();
     expect(screen.getByText('Филијала MK A (Главна)')).toBeInTheDocument();
