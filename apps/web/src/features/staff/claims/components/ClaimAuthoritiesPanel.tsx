@@ -1,5 +1,6 @@
 'use client';
 
+import { SECTION_AUTHORITIES } from './staff-claim-workspace-view';
 import { recordCaseAuthority, revokeCaseAuthority } from '@/actions/staff-claims/case-authorities';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import type { CaseAuthorityEntry } from '@interdomestik/domain-claims/claims/case-authorities';
@@ -244,6 +245,7 @@ export function ClaimAuthoritiesPanel({
 
   return (
     <section
+      id={SECTION_AUTHORITIES}
       aria-labelledby={title}
       className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border bg-card p-4 [overflow-wrap:anywhere]"
     >

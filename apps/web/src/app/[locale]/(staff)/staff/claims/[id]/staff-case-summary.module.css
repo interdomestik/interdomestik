@@ -29,6 +29,12 @@
   border-block-start: 1px solid hsl(var(--border));
 }
 
+@media (min-width: 900px) {
+  .facts dl > .assignee {
+    display: none;
+  }
+}
+
 .facts dt,
 .facts > p,
 .documents li span {

@@ -47,9 +47,11 @@ export function StaffCaseOverview({
   attention,
   requests,
   correspondenceLabel,
+  correspondenceOverdueLabel,
+  assignee,
   readOnlyLabel,
   locale,
-  tClaims,
+  tClaims: t,
   tEvidence,
 }: Readonly<{
   staff: boolean;
@@ -61,17 +63,19 @@ export function StaffCaseOverview({
   attention: AssignedClaimAttention | null | undefined;
   requests?: readonly PublicInformationRequest[] | null;
   correspondenceLabel: string;
+  correspondenceOverdueLabel: string;
+  assignee?: string | null;
   readOnlyLabel?: string;
   locale: string;
   tClaims: StaffCaseTranslations;
   tEvidence: Awaited<ReturnType<typeof getTranslations<'claims'>>>;
 }>) {
-  const t = tClaims;
   const phase = casePhaseFromStatus(status);
   const closed = phase === 'resolved' || phase === 'rejected';
   const active = phase !== null && !closed && phase !== 'draft';
   const deadline = active ? attention?.deadline : undefined;
   const overdue = Boolean(deadline && attention?.overdueFollowUpDueAt);
+  const correspondenceLate = overdue && deadline?.source === 'correspondence';
   const task = active ? attention?.task : undefined;
   const memberTurn = attention?.nextActor === 'member' && active;
   const assignment = active && unassigned;
@@ -115,8 +119,10 @@ export function StaffCaseOverview({
     },
     register: {
       icon: Clock,
-      summary: t('staff_queue.picture.register_task'),
-      label: t('details.picture.open_register'),
+      summary: correspondenceLate
+        ? correspondenceOverdueLabel
+        : t('staff_queue.picture.register_task'),
+      label: correspondenceLate ? correspondenceLabel : t('details.picture.open_register'),
       target: deadline ? staffDeadlineSection(deadline.source) : SECTION_PROCEDURE,
     },
     court: {
@@ -202,9 +208,8 @@ export function StaffCaseOverview({
     }
     return statusLabel;
   };
-  const displayDeadline = () => {
-    if (deadline) {
-      return {
+  const turnDeadline = deadline
+    ? {
         dueAt: deadline.dueAt,
         late: overdue,
         label: t(
@@ -212,13 +217,10 @@ export function StaffCaseOverview({
             ? 'staff_queue.picture.member_deadline'
             : 'staff_queue.picture.office_deadline'
         ),
-      };
-    }
-    if (attention === null) {
-      return null;
-    }
-    return undefined;
-  };
+      }
+    : attention === null
+      ? null
+      : undefined;
   function renderNextAction() {
     return (
       <OfficeNextAction
@@ -266,8 +268,9 @@ export function StaffCaseOverview({
       {phase !== 'draft' && renderNextAction()}
       <StaffCaseTurn
         turn={turn}
+        assignee={staff ? assignee : undefined}
         hideDeadline={active && !unassigned && !isAssignedStaff}
-        deadline={displayDeadline()}
+        deadline={turnDeadline}
         locale={locale}
         t={t}
       />

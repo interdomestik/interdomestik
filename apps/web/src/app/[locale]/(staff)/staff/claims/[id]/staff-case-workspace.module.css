@@ -172,6 +172,43 @@
   max-inline-size: 100%;
 }
 
+.workspace
+  :global([data-testid='staff-case-register'])
+  :global(:is(#staff-claim-case-basis, #staff-claim-procedure, #staff-claim-authorities)),
+.workspace
+  :global([data-testid='staff-case-register'])
+  :is(a, button, input, select, textarea, summary) {
+  scroll-margin-block: 10rem 8rem;
+}
+
+.workspace
+  :global([data-testid='staff-case-register'])
+  :is(input[type='datetime-local'], select[name='inReplyToId']) {
+  block-size: auto;
+  min-block-size: 2.75rem;
+  padding-inline: 0.25rem;
+}
+
+/* Keep native date segments on another line when enlarged text needs more room. */
+.workspace
+  :global([data-testid='staff-case-register'])
+  input[type='datetime-local']::-webkit-datetime-edit-fields-wrapper {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+}
+
+@supports (appearance: base-select) {
+  .workspace :global([data-testid='staff-case-register']) select[name='inReplyToId'],
+  .workspace
+    :global([data-testid='staff-case-register'])
+    select[name='inReplyToId']::picker(select) {
+    appearance: base-select;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .workspace :global([data-testid='staff-case-register']) button {
   block-size: auto;
   min-block-size: 2.75rem;
