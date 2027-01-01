@@ -3,7 +3,7 @@ import {
   activationInviteContract,
   inviteInput,
   request,
-} from './member-activation-invite.sponsor.contract-support';
+} from './member-activation-invite.sponsor.contract-test-support';
 import { sendSponsorActivationInvite } from './member-activation-invite';
 
 activationInviteContract(sendSponsorActivationInvite);

@@ -4,7 +4,7 @@ import {
   deliver,
   inviteInput,
   request,
-} from '@/lib/member-activation-invite.sponsor.contract-support';
+} from '@/lib/member-activation-invite.sponsor.contract-test-support';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { isEmailSuppressed } from '@interdomestik/domain-communications/email';
 import { beforeEach, expect, it, vi } from 'vitest';
