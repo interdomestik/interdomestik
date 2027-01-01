@@ -11,10 +11,6 @@ export default defineConfig({
       '@interdomestik/ui': path.resolve(__dirname, '../../packages/ui/src'),
       '@interdomestik/database': path.resolve(__dirname, '../../packages/database/src'),
       '@interdomestik/domain-ai': path.resolve(__dirname, '../../packages/domain-ai/src'),
-      '@interdomestik/domain-membership-billing/payment-port/compose': path.resolve(
-        __dirname,
-        '../../packages/domain-membership-billing/src/payment-port-compose.ts'
-      ),
       '@interdomestik/domain-membership-billing': path.resolve(
         __dirname,
         '../../packages/domain-membership-billing/src'

@@ -38,6 +38,19 @@ describe('verifyCashAttemptCore without a linked sale', () => {
     expect(hoisted.convertLeadToMember).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['another sum', { listPriceMinor: 1001n }],
+    ['another currency', { governingLaw: 'MK', amountMkdMinor: 1000n, rateQuote: 'MKD' }],
+    ['a law without a cash rule', { governingLaw: 'AL' }],
+  ])('refuses to approve when the sale asks for %s', async (_case, sale) => {
+    const [found] = row('pending');
+    hoisted.selectRows.mockResolvedValue([{ ...found, ...sale }]);
+
+    await expect(verifyCashAttemptCore(ctx, approve)).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(hoisted.updates).toEqual([]);
+    expect(hoisted.convertLeadToMember).not.toHaveBeenCalled();
+  });
+
   it('can still reject the attempt', async () => {
     hoisted.selectRows.mockResolvedValue(unlinked('pending'));
 

@@ -32,6 +32,9 @@ const pendingAttempt = {
   },
   // The same row answers the locking read of the linked sale.
   tier: 'standard',
+  governingLaw: 'XK',
+  listPriceMinor: 1000n,
+  priceCurrency: 'EUR',
   lead: { id: 'lead-1', agentId: 'agent-1', branchId: 'branch-1', status: 'payment_pending' },
   agentEmail: 'agent@example.test',
 };

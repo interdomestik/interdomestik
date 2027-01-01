@@ -39,9 +39,13 @@ async function removeSeededLeadSales(db: Parameters<typeof cleanupByPrefixes>[0]
 }
 
 /** The golden clean-up. A hosted target keeps its sales, and a lead with one then stops the reseed. */
-export async function cleanupSeededRows(...args: Parameters<typeof cleanupByPrefixes>) {
+export async function cleanupSeededRows(
+  db: Parameters<typeof cleanupByPrefixes>[0],
+  schema: Parameters<typeof cleanupByPrefixes>[1],
+  prefixes: Parameters<typeof cleanupByPrefixes>[2]
+) {
   const { DATABASE_URL, DATABASE_URL_RLS = DATABASE_URL } = process.env;
   if (readDisposableTargetClass({ ...process.env, DATABASE_URL_RLS }))
-    await removeSeededLeadSales(args[0]);
-  await cleanupByPrefixes(...args);
+    await removeSeededLeadSales(db);
+  await cleanupByPrefixes(db, schema, prefixes);
 }
