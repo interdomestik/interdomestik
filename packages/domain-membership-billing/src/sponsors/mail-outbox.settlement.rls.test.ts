@@ -128,10 +128,11 @@ type Proof = Awaited<ReturnType<typeof setup>>;
 
 async function changeAddress(tx: Tx, scope: Proof['scope'], replacement: string) {
   // Use the auth writer's table lock and compare-and-swap on the old address.
+  const previous = `${scope.user}@example.test`;
   await tx`lock table "user" in share row exclusive mode`;
   const updated = await tx`update "user" set email = ${replacement}, "emailVerified" = true
     where tenant_id = ${scope.tenant} and id = ${scope.user}
-      and email = ${`${scope.user}@example.test`} returning email`;
+      and email = ${previous} returning email`;
   expect(updated).toEqual([{ email: replacement }]);
 }
 
