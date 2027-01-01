@@ -29,8 +29,19 @@ export function createSponsorScope(tenantId = uid()): Scope {
   );
   return { tenant: tenantId, ...Object.fromEntries([...keys, ...TABLES].map(key => [key, uid()])) };
 }
-export async function insert(db: postgres.Sql | Tx, table: string, row: Row): Promise<void> {
-  await db`insert into ${db(table)} ${db(row)}`;
+export type FixtureWrite = (query: PromiseLike<unknown>) => Promise<void>;
+
+const executeWrite: FixtureWrite = async query => {
+  await query;
+};
+
+export function insert(
+  db: postgres.Sql | Tx,
+  table: string,
+  row: Row,
+  write = executeWrite
+): Promise<void> {
+  return write(db`insert into ${db(table)} ${db(row)}`);
 }
 export async function serial<T>(
   items: readonly T[],
@@ -123,17 +134,19 @@ export function row(s: Scope, table: Table, fresh = false): Row {
   return rows[table];
 }
 export async function seedSponsorRows(
-  admin: postgres.Sql,
+  admin: postgres.Sql | Tx,
   s: Scope,
-  rosterTokenHash?: string
+  rosterTokenHash?: string,
+  write?: FixtureWrite
 ): Promise<void> {
+  const save = (table: string, values: Row) => insert(admin, table, values, write);
   const entity = { legal_name: 'Test', country_code: 'XK' };
-  await insert(admin, 'tenants', { ...entity, id: s.tenant, name: s.tenant });
+  await save('tenants', { ...entity, id: s.tenant, name: s.tenant });
   const tenant = { tenant_id: s.tenant };
   const dated = { ...tenant, updated_at: START };
-  await insert(admin, 'branches', { ...tenant, id: s.branch, name: 'Test', slug: s.branch });
+  await save('branches', { ...tenant, id: s.branch, name: 'Test', slug: s.branch });
   await serial([s.user, s.staff], id =>
-    insert(admin, 'user', {
+    save('user', {
       id,
       tenant_id: s.tenant,
       name: 'Test',
@@ -144,7 +157,7 @@ export async function seedSponsorRows(
     })
   );
   await serial([s.lead, s.spareLead], id =>
-    insert(admin, 'member_leads', {
+    save('member_leads', {
       id,
       tenant_id: s.tenant,
       branch_id: s.branch,
@@ -162,15 +175,15 @@ export async function seedSponsorRows(
       updated_at: START,
     })
   );
-  await insert(admin, 'legal_entities', { ...dated, ...entity, id: s.entity });
-  await insert(admin, 'membership_plans', {
+  await save('legal_entities', { ...dated, ...entity, id: s.entity });
+  await save('membership_plans', {
     id: s.plan,
     ...dated,
     name: 'Test',
     tier: 'standard',
     price: '100.00',
   });
-  await insert(admin, 'subscriptions', {
+  await save('subscriptions', {
     id: s.subscription,
     tenant_id: s.tenant,
     user_id: s.user,
@@ -182,9 +195,9 @@ export async function seedSponsorRows(
     if (table === 'sponsor_roster_entries' && rosterTokenHash !== undefined) {
       values.optout_token_hash = rosterTokenHash;
     }
-    return insert(admin, table, values);
+    return save(table, values);
   });
-  await insert(admin, 'sponsor_term_revisions', {
+  await save('sponsor_term_revisions', {
     ...row(s, 'sponsor_term_revisions'),
     id: s.pendingRevision,
     revision: 2,
