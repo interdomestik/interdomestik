@@ -56,17 +56,16 @@ export function buildSubscriptionsToSeed() {
 }
 
 /**
- * One year after the base time of the seed. The e2e base time is fixed, so its year ends one day
- * (1 January 2027 did): from then on these members keep a period that is not over.
+ * One year after the base time of the seed. The base time of the e2e mode is fixed, so that year ends
+ * one day (1 January 2027 did): its active members keep a period without a near end.
  */
-export function activePeriodEnd(at: SeedGoldenContext['at'], now = new Date()): Date {
-  const yearLater = at(365 * 24 * 60 * 60 * 1000);
-  return yearLater > now ? yearLater : e2eLifecycleInstant('FAR_FUTURE');
+export function activePeriodEnd({ at, mode }: Pick<SeedGoldenContext, 'at' | 'mode'>): Date {
+  return mode === 'e2e' ? e2eLifecycleInstant('FAR_FUTURE') : at(365 * 24 * 60 * 60 * 1000);
 }
 
 export async function seedMemberships(context: SeedGoldenContext) {
   const { at, db, schema } = context;
-  const currentPeriodEnd = activePeriodEnd(at);
+  const currentPeriodEnd = activePeriodEnd(context);
   console.log('💳 Seeding Subscriptions...');
   await db
     .insert(schema.membershipPlans)
