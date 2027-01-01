@@ -194,6 +194,8 @@ test('advisory staff and pilot proofs receive scoped restricted fixtures and rep
     'apps/web/src/actions/free-start-drafts/claim-entitlement.rls.test.ts',
     'apps/web/src/actions/staff-claims/case-write-replay.rls.test.ts',
     'apps/web/src/lib/refusal-audit-rls.integration.test.ts',
+    'apps/web/src/test/pilot-roles/pilot-role-matrix.rls.test.ts',
+    'apps/web/src/test/pilot-roles/pilot-role-matrix-mk.rls.test.ts',
   ];
   const pilot = [
     'apps/web/src/actions/leads/pilot-lead-sales.cash.contract.test.ts',
