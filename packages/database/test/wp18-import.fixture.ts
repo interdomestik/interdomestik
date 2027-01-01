@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { DisposableClient } from '../src/disposable-client';
 import {
   insert,
-  seedSponsorScope,
+  createSponsorScope,
+  seedSponsorRows,
   serial,
   uid,
   START,
+  type FixtureWrite,
   type Row,
   type Scope,
   type Tx,
@@ -13,53 +15,75 @@ import {
 import { records, ref, digest } from './wp09-import-records.fixture';
 import { insertRecord } from './wp09-import.fixture';
 
-export async function addActor(db: DisposableClient, s: Scope, role: string) {
+export async function addActor(
+  db: DisposableClient | Tx,
+  s: Scope,
+  role: string,
+  write?: FixtureWrite
+) {
   const id = uid();
-  await insert(db, 'user', {
-    id,
-    tenant_id: s.tenant,
-    name: 'Synthetic',
-    email: id + '@example.test',
-    emailVerified: false,
-    createdAt: START,
-    updatedAt: START,
-    role,
-  });
+  await insert(
+    db,
+    'user',
+    {
+      id,
+      tenant_id: s.tenant,
+      name: 'Synthetic',
+      email: id + '@example.test',
+      emailVerified: false,
+      createdAt: START,
+      updatedAt: START,
+      role,
+    },
+    write
+  );
   return id;
 }
 
 export async function grant(
-  db: DisposableClient,
+  db: DisposableClient | Tx,
   s: Scope,
   actor: string,
   capacity: string,
   source: string | null,
-  patch: Row = {}
+  patch: Row = {},
+  write?: FixtureWrite
 ) {
   const id = uid();
-  await insert(db, 'membership_import_assignments', {
-    tenant_id: s.tenant,
-    legal_entity_id: s.entity,
-    id,
-    staff_user_id: actor,
-    capacity,
-    source_key: source,
-    sponsor_id: source ? null : s.sponsors,
-    approved_by: s.user,
-    evidence_ref: ref('assignment'),
-    valid_from: '2000-01-01T00:00:00Z',
-    valid_until: '2041-01-01T00:00:00Z',
-    ...patch,
-  });
+  await insert(
+    db,
+    'membership_import_assignments',
+    {
+      tenant_id: s.tenant,
+      legal_entity_id: s.entity,
+      id,
+      staff_user_id: actor,
+      capacity,
+      source_key: source,
+      sponsor_id: source ? null : s.sponsors,
+      approved_by: s.user,
+      evidence_ref: ref('assignment'),
+      valid_from: '2000-01-01T00:00:00Z',
+      valid_until: '2041-01-01T00:00:00Z',
+      ...patch,
+    },
+    write
+  );
   return id;
 }
 
-export async function seedImport(db: DisposableClient) {
-  const s = await seedSponsorScope(db);
-  await db`update public."user" set role='staff' where id=${s.staff}`;
-  await db`update public."user" set role='tenant_admin' where id=${s.user}`;
-  s.decider = await addActor(db, s, 'tenant_admin');
-  s.other = await addActor(db, s, 'tenant_admin');
+export type ImportSeedBatch = { tx: Tx; write: FixtureWrite };
+
+export async function seedImport(db: DisposableClient, batch?: ImportSeedBatch) {
+  const { tx = db, write } = batch ?? {};
+  const s = createSponsorScope();
+  await seedSponsorRows(tx, s, undefined, write);
+  const staff = tx`update public."user" set role='staff' where id=${s.staff}`;
+  await (write ? write(staff) : staff);
+  const admin = tx`update public."user" set role='tenant_admin' where id=${s.user}`;
+  await (write ? write(admin) : admin);
+  s.decider = await addActor(tx, s, 'tenant_admin', write);
+  s.other = await addActor(tx, s, 'tenant_admin', write);
   await serial(
     [
       ['submit', s.staff, 'import'],
@@ -67,15 +91,15 @@ export async function seedImport(db: DisposableClient) {
       ['otherGrant', s.other, 'decision'],
     ],
     async ([name, actor, capacity]) => {
-      s[name] = await grant(db, s, actor, capacity, 'direct');
-      s[name + 'Company'] = await grant(db, s, actor, capacity, null);
+      s[name] = await grant(tx, s, actor, capacity, 'direct', undefined, write);
+      s[name + 'Company'] = await grant(tx, s, actor, capacity, null, undefined, write);
     }
   );
   const year = records(s).sponsor_contract_years;
   s.year = year.id;
-  await db.begin(tx =>
-    insertRecord(tx, 'sponsor_contract_years', { ...year, starts_on: '2020-01-01' })
-  );
+  const yearRow = { ...year, starts_on: '2020-01-01' };
+  if (batch) await insertRecord(batch.tx, 'sponsor_contract_years', yearRow, write);
+  else await db.begin(tx => insertRecord(tx, 'sponsor_contract_years', yearRow));
   return s;
 }
 

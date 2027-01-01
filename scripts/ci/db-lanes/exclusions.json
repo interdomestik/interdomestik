@@ -42,6 +42,12 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
+    "file": "apps/web/e2e/claims.spec.ts",
+    "reason": "The nightly/browser-regression lane runs this Playwright spec in KS and MK against a running web application with seeded claims.",
+    "owner": "Web E2E",
+    "removeWhen": "The database inventory can verify the nightly browser selection directly."
+  },
+  {
     "file": "apps/web/e2e/door-7b/credential-artifacts.test.mjs",
     "reason": "The opt-in credential-artifact canary passes synthetic sentinels to a local Playwright subprocess. The browser fulfills both witness pages with intercepted HTML and opens no database connection.",
     "owner": "Web E2E",
@@ -474,6 +480,12 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
+    "file": "apps/web/e2e/golden/member-claim-detail-ops.spec.ts",
+    "reason": "The nightly/browser-regression lane runs this Playwright spec in KS and MK against a running web application with seeded members and claim details.",
+    "owner": "Web E2E",
+    "removeWhen": "The database inventory can verify the nightly browser selection directly."
+  },
+  {
     "file": "apps/web/e2e/golden/member-dashboard-has-claims.spec.ts",
     "reason": "The golden/member-dashboard-has-claims browser spec requires a running web application and Playwright project fixtures.",
     "owner": "Web E2E",
@@ -612,6 +624,18 @@
     "removeWhen": "A standalone proof can exercise the database behavior with the disposable PG fixture."
   },
   {
+    "file": "apps/web/e2e/staff-claim-assignment.spec.ts",
+    "reason": "The nightly/browser-regression lane runs this Playwright spec in KS and MK against a running web application with seeded staff and database fixtures for assignment and cleanup.",
+    "owner": "Web E2E",
+    "removeWhen": "The database inventory can verify the nightly browser selection directly."
+  },
+  {
+    "file": "apps/web/e2e/user-flow.spec.ts",
+    "reason": "The nightly/browser-regression lane runs this Playwright spec in KS and MK against a running web application with a disposable database for member signup, legal acceptance, subscription setup and cleanup.",
+    "owner": "Web E2E",
+    "removeWhen": "The database inventory can verify the nightly browser selection directly."
+  },
+  {
     "file": "apps/web/src/actions/member-import/review.rls.test.ts",
     "reason": "The WP-18 S2c action proof creates its own migrated database, the interdomestik_runtime_rls login and real Better Auth sessions, and needs its opt-in flag. It runs on the disposable PostgreSQL 17.12 host: WP18_ACTION_RLS_REQUIRED=1 REQUIRE_RLS_INTEGRATION=1 INTERDOMESTIK_LOCAL_E2E=1 PLAYWRIGHT=1 pnpm --filter @interdomestik/web exec vitest run --no-file-parallelism src/actions/member-import/review.rls.test.ts",
     "owner": "Membership billing",
@@ -718,6 +742,12 @@
     "reason": "This proof needs an exclusive disposable PostgreSQL 16 cluster and refuses the PostgreSQL 17.12 CI service. It runs explicitly on Z620 for each office candidate.",
     "owner": "Database migrations",
     "removeWhen": "A CI lane provides an exclusive disposable PostgreSQL 16 service."
+  },
+  {
+    "file": "packages/database/test/pg/privacy-request-log.test.ts",
+    "reason": "The standalone privacy proof must read the PostgreSQL server log on a disposable cluster with logging_collector=on. The lead runs it explicitly on that cluster.",
+    "owner": "Privacy",
+    "removeWhen": "A hosted database lane runs the proof with the log collector enabled and grants the fixture access to read its log."
   },
   {
     "file": "packages/domain-claims/src/support-handoffs/queue.detail.test.ts",

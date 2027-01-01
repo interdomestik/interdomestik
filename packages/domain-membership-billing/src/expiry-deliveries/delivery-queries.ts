@@ -104,7 +104,7 @@ async function skipLiveNotice(
 export async function lockEligiblePeriodInTx(
   tx: TenantTransaction,
   { tenantId, periodId }: ExpiryDeliveryKey
-): Promise<{ memberId: string | null; memberReturned?: boolean } | null> {
+): Promise<{ memberId: string | null; periodEnd: string; memberReturned?: boolean } | null> {
   const [notice] = await tx
     .select({
       state: notices.state,
@@ -145,11 +145,11 @@ export async function lockEligiblePeriodInTx(
     await skipLiveNotice(tx, { tenantId, periodId }, notice, reason);
     return null;
   }
-  if (member) return { memberId: member.id };
+  if (member) return { memberId: member.id, periodEnd: notice.periodEnd };
   // Never a lock here: asking for the user row after the subscription is the deadlock with an agent
   // change. This look only tells a claim that the person came back during the wait.
   const [returned] = await tx.select({ id: user.id }).from(user).where(currentMember);
-  return { memberId: null, memberReturned: returned !== undefined };
+  return { memberId: null, periodEnd: notice.periodEnd, memberReturned: returned !== undefined };
 }
 
 export async function lockDeliveryInTx(
@@ -262,7 +262,7 @@ export async function saveDeliveryInTx(
     .returning({
       authorizedAt: notices.authorizedAt,
       transportDeadline: notices.transportDeadline,
-      clock: CLOCK,
+      clock: sql<string>`(extract(epoch from statement_timestamp()) * 1000)::text`,
     });
   if (!updated) return null;
   const authorizedAt = toMs(updated.authorizedAt);

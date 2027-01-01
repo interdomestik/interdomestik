@@ -63,11 +63,13 @@ export async function sendEmailOutcome(
     timeoutMs,
     automatedCatcher,
     deadlineMs,
+    deadlineNow = Date.now,
   }: {
     idempotencyKey: string;
     timeoutMs: number;
     automatedCatcher?: boolean;
     deadlineMs?: number;
+    deadlineNow?: () => number;
   }
 ): Promise<DeliveryOutcome<EmailTransport>> {
   const to = selectMailRecipients(recipient, rendered, automatedCatcher);
@@ -96,7 +98,7 @@ export async function sendEmailOutcome(
   } as const;
   if (!configuredEmailTransports().includes(transport)) return unavailable;
 
-  const remainingMs = deadlineMs === undefined ? Infinity : deadlineMs - Date.now();
+  const remainingMs = deadlineMs === undefined ? Infinity : deadlineMs - deadlineNow();
   if (remainingMs <= 0) return transportDeadlineElapsed;
 
   try {
@@ -104,14 +106,15 @@ export async function sendEmailOutcome(
       if (transport === 'resend') {
         const apiKey = process.env.RESEND_API_KEY;
         return apiKey
-          ? sendResendOutcome(apiKey, mail, idempotencyKey, signal, deadlineMs)
+          ? sendResendOutcome(apiKey, mail, idempotencyKey, signal, deadlineMs, deadlineNow)
           : unavailable;
       }
       const target = configuredSmtpTarget(true);
       if (!target || target === 'rejected') return unavailable;
       const client = smtpTransport(target, signal);
       try {
-        if (deadlineMs !== undefined && Date.now() >= deadlineMs) return transportDeadlineElapsed;
+        if (deadlineMs !== undefined && deadlineNow() >= deadlineMs)
+          return transportDeadlineElapsed;
         const receipt = await client.sendMail(mail);
         if (!acceptedSmtpRecipient(receipt, to)) {
           return { ...smtpDeliveryFailure(undefined), retryable: false };

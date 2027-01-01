@@ -1,6 +1,6 @@
 import type { SeedEnvironment, SeedTargetClassification } from '../seed-target-classification';
 import type { SeedConfig, SeedMode } from '../seed-types';
-import { SeedRunFailure, type FirstBuildOutcome } from './codes';
+import { seedDatabaseDiagnostic, SeedRunFailure, type FirstBuildOutcome } from './codes';
 import { firstBuildTargetRefusal } from './target-binding';
 
 type CodedOutcome = Extract<FirstBuildOutcome, { reason: string }>;
@@ -133,5 +133,5 @@ export function reportLegacyResetDecision(
 
 export function reportSeedFailure(error: unknown, output: SeedCliDependencies['console']) {
   const stage = error instanceof SeedRunFailure ? error.stage : 'run';
-  output.error(`SEED_FAILED stage=${stage}`);
+  output.error(`SEED_FAILED stage=${stage}${seedDatabaseDiagnostic(error)}`);
 }

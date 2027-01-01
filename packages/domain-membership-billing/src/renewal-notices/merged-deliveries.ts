@@ -15,6 +15,7 @@ import {
 } from '@interdomestik/domain-communications/notification-deliveries';
 import { ROLES } from '@interdomestik/shared-auth';
 import { and, desc, eq, inArray, isNotNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import { sqlSponsorMailState, type SponsorMailState } from '../sponsors/mail-state';
 import { definiteAuthorizedRenewalFailureCodes } from './recovery';
 
 const ADMIN_ROLES: ReadonlySet<string> = new Set([
@@ -23,11 +24,7 @@ const ADMIN_ROLES: ReadonlySet<string> = new Set([
   ROLES.super_admin,
 ]);
 
-function readSponsorDeliveries(
-  tx: TenantTransaction,
-  tenantId: string,
-  page: Pick<DeliveryPage, 'cursor' | 'limit'>
-) {
+function readSponsorDeliveries(tx: TenantTransaction, tenantId: string, page: DeliveryPage) {
   return readOutboxDeliveries(
     tx,
     tenantId,
@@ -37,11 +34,7 @@ function readSponsorDeliveries(
   );
 }
 
-function readCompanyDeliveries(
-  tx: TenantTransaction,
-  tenantId: string,
-  page: Pick<DeliveryPage, 'cursor' | 'limit'>
-) {
+function readCompanyDeliveries(tx: TenantTransaction, tenantId: string, page: DeliveryPage) {
   return readOutboxDeliveries(
     tx,
     tenantId,
@@ -54,16 +47,17 @@ function readCompanyDeliveries(
 async function readOutboxDeliveries(
   tx: TenantTransaction,
   tenantId: string,
-  page: Pick<DeliveryPage, 'cursor' | 'limit'>,
+  page: DeliveryPage,
   rank: typeof deliveryRanks.sponsor | typeof deliveryRanks.company,
   kindFilter: SQL
 ) {
-  const { cursor } = page;
-  // PR 5 gives the sender a fenced record. Today the last code can overwrite an uncertain attempt.
+  const { cursor, status } = page;
   const rows = await tx
     .select({
       id: outbox.id,
       kind: outbox.kind,
+      state: outbox.state,
+      code: outbox.lastErrorCode,
       attempts: outbox.attempts,
       createdAt: sql<string>`to_char(${outbox.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       terminalAt: sql<string | null>`coalesce(${outbox.terminalAt}, ${outbox.leaseUntil})`,
@@ -73,10 +67,15 @@ async function readOutboxDeliveries(
       and(
         eq(outbox.tenantId, tenantId),
         kindFilter,
-        or(
-          eq(outbox.state, 'failed'),
-          and(eq(outbox.state, 'claimed'), sql`${outbox.leaseUntil} <= statement_timestamp()`)
-        ),
+        status === 'failed'
+          ? eq(outbox.state, 'failed')
+          : or(
+              eq(outbox.state, sqlSponsorMailState.unconfirmed),
+              and(
+                eq(outbox.state, sqlSponsorMailState.dispatching),
+                sql`${outbox.leaseUntil} <= statement_timestamp()`
+              )
+            ),
         cursor &&
           or(
             lt(outbox.createdAt, cursor.createdAt),
@@ -92,15 +91,20 @@ async function readOutboxDeliveries(
     )
     .orderBy(desc(outbox.createdAt), desc(sql`(${outbox.id}::text) COLLATE "C"`))
     .limit(page.limit + 1);
-  return rows.map(({ kind, ...row }) => ({
+  return rows.map(({ kind, state, code, ...row }) => ({
     ...row,
     kind: kind === 'renewal_notice' ? ('company_renewal' as const) : kind,
     rank,
     channel: 'email' as const,
     claimId: null,
     redrive: false,
-    cause: 'acceptance_unknown' as const,
+    cause: sponsorDeliveryCause(state, code),
   }));
+}
+
+export function sponsorDeliveryCause(state: SponsorMailState, code: string | null) {
+  if (state === 'failed' && provesNotAccepted(code)) return safeFailureCause(code);
+  return state === 'dispatching' ? 'finish_missing' : 'acceptance_unknown';
 }
 
 async function readIndividualDeliveries(
@@ -189,10 +193,6 @@ export async function projectBillingDeliveries(
     throw new Error('An administrator session is required for delivery reads');
   }
   const ownTenantAdmin = principal.role === ROLES.tenant_admin && tenantId === accessTenantId;
-  if (page.status === 'failed') {
-    if (!ownTenantAdmin) return [];
-    return await readIndividualDeliveries(tx, tenantId, page);
-  }
   const sponsor = await readSponsorDeliveries(tx, accessTenantId, page);
   if (!ownTenantAdmin) return sponsor;
   const individual = await readIndividualDeliveries(tx, tenantId, page);

@@ -130,8 +130,8 @@ const pins = {
 
 test('accepts an exact baseline using the real full-journal verifier', async () => {
   const queries: string[] = [];
-  assert.equal(journal.length, 134);
-  assert.equal(journal.at(-1)?.tag, '0133_wp11_delivery_outcomes');
+  assert.equal(journal.length, 136);
+  assert.equal(journal.at(-1)?.tag, '0135_wp11_sponsor_mail_outcomes');
   assert.deepEqual(await classifyJournalBaseline(fakeCatalog({}, queries), pins), {
     baseline: true,
   });
