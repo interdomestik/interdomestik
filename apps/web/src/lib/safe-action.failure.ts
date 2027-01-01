@@ -24,10 +24,7 @@ export function markTargetRefused<T extends { error: string }>(
   failure: T,
   subject?: LookupSubject
 ): T {
-  const marked: T = Object.create(
-    Object.getPrototypeOf(failure),
-    Object.getOwnPropertyDescriptors(failure)
-  );
+  const marked = { ...failure };
   if (Object.isFrozen(failure)) Object.freeze(marked);
   refusalMarks.set(marked, subject ? { type: subject.type, id: opaqueId(subject.id) } : true);
   return marked;
