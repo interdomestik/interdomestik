@@ -2,8 +2,16 @@ import {
   readTenantAuthority,
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
+import type { sendEmailOutcome } from '@interdomestik/domain-communications/email';
 
-import type { ExpiryDeliveryKey, ExpiryDeliveryRecord, ExpiryDeliveryState } from './types';
+import { skopjeDayStart } from '../port/calendar';
+import type {
+  ExpiryDeliveryKey,
+  ExpiryDeliveryRecord,
+  ExpiryDeliveryState,
+  ExpiryLease,
+  ExpirySaveContext,
+} from './types';
 
 export const LEASE_MS = 10 * 60_000;
 export const MAX_ATTEMPTS = 8;
@@ -16,6 +24,38 @@ export function refusal<Code extends string>(code: Code) {
 
 export function beforeSendFailure(code: 'transport_deadline_elapsed' | 'render_failed') {
   return { ...refusal(code), detail: code, retryable: true };
+}
+
+export function authorizationDeadline(
+  mark: number,
+  lease: ExpiryLease,
+  periodEnd: string,
+  { timeoutMs, finishReserveMs }: Pick<ExpirySaveContext, 'timeoutMs' | 'finishReserveMs'>
+) {
+  // Provider entry must stop at Skopje midnight after the last covered day.
+  return Math.min(
+    mark + timeoutMs,
+    lease.expiresAt - finishReserveMs,
+    skopjeDayStart(periodEnd, 1).getTime()
+  );
+}
+
+export function finishedDeliveryState(
+  row: ExpiryDeliveryState,
+  mark: number,
+  outcome: Awaited<ReturnType<typeof sendEmailOutcome>>
+): ExpiryDeliveryState {
+  if (outcome.ok) {
+    return {
+      ...row,
+      state: 'sent',
+      lease: null,
+      authorization: null,
+      terminalAt: mark,
+      code: null,
+    };
+  }
+  return { ...row, code: outcome.code };
 }
 
 export function deliveryKey(
