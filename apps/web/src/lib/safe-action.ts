@@ -200,21 +200,21 @@ function isPassThrough(data: unknown): data is ActionSuccess<unknown> | ActionEr
 }
 
 /**
- * A result of an unmigrated handler goes back as the handler's own object. Its fields are read as
- * they always were, so what a field throws is classified by the caller of this function.
+ * The refusal that a result of an unmigrated handler stands for, if any. The result goes back as the
+ * handler's own object and is read exactly as before: a refusal code twice, any other code once.
  */
-async function recordLegacyRefusal(
+function legacyRefusal(
   op: Operation,
   raw: unknown,
   data: ActionSuccess<unknown> | ActionError,
   actor: RefusalActor | null
 ) {
-  if (data.success === true) return;
-  const code = isRefusalCode(data.code) ? data.code : undefined;
-  const refusal = refusalForAudit(op, raw, data, code ?? ownValue(data, 'code'), actor, false);
-  if (!refusal) return;
-  await recordRefusal(refusal, actor);
-  assertPristineObjectPrototype();
+  if (data.success === true) return null;
+  const seen: unknown = data.code;
+  const code: unknown = isRefusalCode(seen) ? data.code : seen;
+  const refusal = refusalForAudit(op, raw, data, seen, actor, false);
+  if (!refusal || !isRefusalCode(seen)) return refusal;
+  return Object.assign(Object.create(null), refusal, { code }) as typeof refusal;
 }
 
 type LegacyRefusalTarget = {
@@ -253,7 +253,11 @@ export async function runAuthenticatedAction<T>(
     assertPristineObjectPrototype();
     // A branded failure takes the one finalize path (recorded once, concealment applied).
     if (!isActionFailure(outcome) && isPassThrough(outcome)) {
-      await recordLegacyRefusal(op, refusal?.input, outcome, actor);
+      const refused = legacyRefusal(op, refusal?.input, outcome, actor);
+      if (refused) {
+        await recordRefusal(refused, actor);
+        assertPristineObjectPrototype();
+      }
       assertPristineObjectPrototype();
       return outcome as ActionSuccess<T> | ActionError;
     }

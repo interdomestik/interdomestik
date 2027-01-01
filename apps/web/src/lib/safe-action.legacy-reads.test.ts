@@ -1,0 +1,72 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { authorizedSession, MEMBER_A } from '@/test/safe-action-harness';
+
+const mocks = vi.hoisted(() => ({ authorize: vi.fn(), write: vi.fn(), capture: vi.fn() }));
+
+vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.authorize }));
+vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.write }));
+vi.mock('@sentry/nextjs', () => ({
+  captureException: mocks.capture,
+  setUser: vi.fn(),
+  setTag: vi.fn(),
+}));
+vi.mock('next/navigation', async importOriginal => importOriginal());
+
+import { markTargetRefused, runAuthenticatedAction } from './safe-action';
+
+describe('results of unmigrated handlers are read as they always were', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.write.mockResolvedValue({ ok: true });
+    mocks.authorize.mockResolvedValue(authorizedSession(MEMBER_A));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  const claimTarget = {
+    name: 'claims.updateDraft',
+    target: { type: 'claim', from: 'claimId' },
+    input: { claimId: 'c-1' },
+  } as const;
+  const codes = (...values: string[]) => ({
+    success: false,
+    error: 'Denied',
+    get code() {
+      return values.length > 1 ? values.shift() : values[0];
+    },
+  });
+
+  it.each([
+    ['a refusal code that reads otherwise the second time', codes('FORBIDDEN', 'CONFLICT'), 1],
+    ['a missing case named by a getter', codes('NOT_FOUND'), 1],
+    ['a missing case named by a proxy', new Proxy(codes('NOT_FOUND'), {}), 1],
+    ['another code that would read as a refusal later', codes('CONFLICT', 'FORBIDDEN'), 0],
+  ])('reads %s as often as before', async (_name, response, records) => {
+    expect(await runAuthenticatedAction(() => Promise.resolve(response), claimTarget)).toBe(
+      response
+    );
+    expect(mocks.write).toHaveBeenCalledTimes(records);
+  });
+
+  it('keeps a denial whose record fails with a framework signal', async () => {
+    mocks.write.mockResolvedValue({ ok: false, error: new Error('NEXT_REDIRECT') });
+    const response = { success: false, error: 'Claim not found' };
+    const denied = () => Promise.resolve(markTargetRefused(response));
+    expect(await runAuthenticatedAction(denied, claimTarget)).toBe(response);
+    expect(mocks.capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds no turn to a denial without a record', async () => {
+    const response: Record<string, unknown> = { success: false, error: 'Denied' };
+    Object.defineProperty(response, 'code', {
+      get() {
+        queueMicrotask(() => {
+          response.then = (resolve: (value: unknown) => void) => resolve({ success: true });
+        });
+        return 'CONFLICT';
+      },
+    });
+    const answer = await runAuthenticatedAction(() => Promise.resolve(response));
+    expect(answer).toMatchObject({ success: false, error: 'Denied' });
+  });
+});
