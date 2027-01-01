@@ -18,6 +18,19 @@
       "redrive_conflict": "This message is no longer failed.",
       "redrive_error": "Could not send again. Try again.",
       "open_claim": "Open case {id}",
+      "renewalNotices": {
+        "title": "Renewal notices",
+        "office": "Office",
+        "held": "Held",
+        "failed": "Failed",
+        "empty": "No open notices.",
+        "heldMeaning": "It is unclear whether the member received the email.",
+        "failedMeaning": "The email was not sent to the member.",
+        "noAccount": "No account yet",
+        "error": "Error",
+        "periodEnd": "Last day of coverage",
+        "overflow": "There are more notices."
+      },
       "columns": {
         "claim": "Case",
         "channel": "Channel",
