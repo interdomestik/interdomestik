@@ -1,6 +1,5 @@
 import { runSequentially } from '../../../../database/test/in-order';
 import { placeName, type Mark, type Place } from '../matrix-boundaries.test-support';
-import { recordCell, recordMatrix, wantsFixtureSample } from './wp18-timing.test-support';
 
 // One matrix for both portals, in memory and on PostgreSQL: a change commits before every statement
 // of every operation. Statements are counted while an operation runs, so a new one adds its cells.
@@ -12,7 +11,7 @@ type Answer = Readonly<{ ok: boolean; code?: string; value?: unknown }>;
  */
 type Committed = Readonly<{ own: number; all: number; twice: boolean; state: string }>;
 export interface MatrixCell {
-  ask(phase?: 'request' | 'replay'): Promise<Answer>;
+  ask(): Promise<Answer>;
   /** Commits a change on another connection. */
   change(step: MatrixStep): Promise<void>;
   /** Commits each change before the statement of the next `ask` that its mark names. */
@@ -131,7 +130,6 @@ export async function runMatrix(
   /** Requests that held up or ruled out a scheduled write, so it did not commit at its statement. */
   const late: string[] = [];
   const steps = second ? [first, second] : [first];
-  const compare = wantsFixtureSample();
   const prepared = async (changes: readonly MatrixStep[]) => {
     const cell = await open();
     await runSequentially(changes, async step => {
@@ -147,12 +145,8 @@ export async function runMatrix(
     const found = new Set<string>();
     await runSequentially(states, async state => {
       const name = state.join();
-      if (!known.has(name)) {
-        const changes = [...from, ...state];
-        const answer = plain(await (await prepared(changes)).ask());
-        if (compare) recordCell(['alone', changes, answer]);
-        known.set(name, answer);
-      }
+      if (!known.has(name))
+        known.set(name, plain(await (await prepared([...from, ...state])).ask()));
       found.add(known.get(name)!);
     });
     return found;
@@ -176,54 +170,32 @@ export async function runMatrix(
   async function run(i: Place, j: Place) {
     const cell = await prepared(from);
     const before = await cell.receipts();
-    const marks: Mark[] = second
-      ? [
-          [i, first],
-          [j, second],
-        ]
-      : [[i, first]];
-    cell.schedule(marks);
+    cell.schedule(
+      second
+        ? [
+            [i, first],
+            [j, second],
+          ]
+        : [[i, first]]
+    );
     const answer = plain(await cell.ask());
     const fired = cell.fired();
-    const delays = fired > 0 ? cell.late() : 0;
-    const identity = () => [
-      'scheduled',
-      from,
-      marks.map(([place, step]) => [
-        typeof place === 'number' ? place : [place.name, place.text.source, place.text.flags],
-        step,
-      ]),
-      fired,
-      delays,
-    ];
-    if (fired === 0) {
-      if (compare) recordCell([...identity(), 'unreached', answer, before]);
-      return 0;
-    }
+    if (fired === 0) return 0;
     const at = second ? `${placeName(i)}/${placeName(j)}` : placeName(i);
-    let status: 'early' | 'late' | 'completed';
-    if (fired < steps.length) {
-      status = 'early';
-      early.push(at);
-    } else if (delays > 0) {
-      status = 'late';
-      late.push(at);
-    } else {
-      status = 'completed';
-      cells += 1;
-    }
+    if (fired < steps.length) early.push(at);
+    else if (cell.late() > 0) late.push(at);
+    else cells += 1;
     // A change that was never due explains no answer.
     const { alone, unwritten, revoked, others } = expectations[Number(fired === steps.length)];
     const after = await cell.receipts();
     const recorded = after.all > 0;
     if (recorded) answers.add(answer);
     cell.schedule([]);
-    const again = plain(await cell.ask('replay'));
+    const again = plain(await cell.ask());
     // Between two statements an attempt may leave its outcome open. Nothing else may be new.
     const explained =
       (recorded ? alone : unwritten).has(answer) || (operation.keyed && answer === UNKNOWN);
     const settled = await cell.receipts();
-    if (compare) recordCell([...identity(), status, answer, again, before, after, settled]);
     const facts = { before, after, settled, explained, revoked, others };
     const found = [...judge({ operation, answer, again, ...facts }), ...cell.faults()];
     faults.push(...found.map(text => `${text} | at ${at}: ${answer} then ${again}`));
@@ -233,7 +205,7 @@ export async function runMatrix(
     await runSequentially(pairs, async ([i, j]) => {
       if ((await run(i, j)) === 0) faults.push(`a boundary was never reached | ${placeName(i)}`);
     });
-    return recordMatrix({ faults, answers, cells, early, late });
+    return { faults, answers, cells, early, late };
   }
   /** The second change at every later statement, until a request ends before it. */
   async function along(i: number, j: number, fired: number): Promise<void> {
@@ -247,7 +219,7 @@ export async function runMatrix(
     await walk(i + 1);
   }
   await walk(1);
-  return recordMatrix({ faults, answers, cells, early, late });
+  return { faults, answers, cells, early, late };
 }
 
 /** One example and the number of cells for each kind of fault. */

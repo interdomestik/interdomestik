@@ -18,8 +18,6 @@ import { DIRECT, session, type Portal } from './portal-lane.test-support';
 import { APPROVE, reviewFixture, type ReviewModule } from './portal-review-fixture.test-support';
 import { decisionMac, type Scope } from '../protocol.server';
 import type { MatrixCell, MatrixStep } from './recovery-matrix.test-support';
-import { sampleFixture } from './wp18-fixture-evidence.test-support';
-import { timedPhase, wantsFixtureSample } from './wp18-timing.test-support';
 
 // One request on real PostgreSQL, with changes that commit on a second connection while it runs.
 export type World = {
@@ -58,15 +56,9 @@ export function watchStatements() {
   });
 }
 
-/** A new tenant for every cell, one prepared request, and changes on a second connection. */
-export function openCell(world: World, portal: 'staff' | 'review', name: string) {
-  return timedPhase('fixture', () => prepareCell(world, portal, name));
-}
-
-// The owner writes on one socket in the original order. Queue every statement before awaiting
-// results so postgres.js can pipeline the batch. Restricted setup starts after COMMIT.
-function matrixFixture({ db, staff, review }: World, baseline: boolean) {
-  if (baseline) return reviewFixture(db, staff, review);
+// Queue the owner's fixture writes in their original order on one connection.
+// The restricted setup starts only after the transaction commits.
+function matrixFixture({ db, staff, review }: World) {
   return db.begin(async tx => {
     const writes: PromiseLike<unknown>[] = [];
     const base = await reviewFixture(db, staff, review, {
@@ -81,23 +73,20 @@ function matrixFixture({ db, staff, review }: World, baseline: boolean) {
   });
 }
 
-async function prepareCell(world: World, portal: 'staff' | 'review', name: string) {
+/** A new tenant for every cell, one prepared request, and changes on a second connection. */
+export async function openCell(world: World, portal: 'staff' | 'review', name: string) {
   const { observer } = world;
-  const baseline = process.env.WP18_RLS_FIXTURE_BASELINE === '1';
-  const sample = wantsFixtureSample()
-    ? await timedPhase('fingerprint', () => sampleFixture(observer))
-    : undefined;
-  const base = await matrixFixture(world, baseline);
-  const { s, fixture, live, as, upload, prepare, reviewer, submitSheet, load, choose } = base;
+  const base = await matrixFixture(world);
+  const { s, fixture, live, as, upload, prepare, reviewer, submitted, load, choose } = base;
   const staffSide = portal === 'staff';
   const [actor, other] = staffSide ? [s.staff, base.peer] : [s.decider, s.other];
   const role = staffSide ? ('staff' as const) : ('tenant_admin' as const);
-  const scopeOf = (by: string, asRole: Scope['role'] = role): Scope => ({
+  const scopeOf = (by: string): Scope => ({
     tenant: s.tenant,
     entity: s.entity,
     actor: by,
-    role: asRole,
-    authority: session(s, by, asRole),
+    role,
+    authority: session(s, by, role),
     provider: fixtureEvidence(fixture, live),
     mac: importMac(s.tenant)!,
   });
@@ -109,7 +98,6 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
 
   let key: string;
   let listId = '';
-  let seededUpload: { listId: string; key: string } | undefined;
   let operations: Record<string, Ask>;
   if (staffSide) {
     const mine = as(actor);
@@ -124,14 +112,10 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
     };
   } else {
     const mine = reviewer(actor);
-    const {
-      targets: [target],
-      uploadKey,
-    } = await submitSheet(DIRECT);
+    const [target] = await submitted(DIRECT);
     listId = target.listId;
-    if (sample) seededUpload = { listId, key: uploadKey };
     const { view } = await load(mine, target);
-    const { retained, proof } = await choose(mine, target, APPROVE, baseline ? undefined : view);
+    const { retained, proof } = await choose(mine, target, APPROVE);
     key = retained.key;
     operations = {
       list: () => mine.list({ pendingPage: 1, historyPage: 1 }),
@@ -142,11 +126,6 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
       outcome: () => mine.outcome(retained),
     };
   }
-
-  if (sample)
-    await timedPhase('fingerprint', () =>
-      sample(base, scopeOf(s.staff, 'staff'), input.bytes, group, seededUpload)
-    );
 
   /** Why each scheduled write of this request did not commit where it was due. */
   let waited: string[] = [];
@@ -224,28 +203,27 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
   let events: readonly Event[] = [];
   let fired = 0;
   const cell: MatrixCell = {
-    ask: (phase = 'request') =>
-      timedPhase(phase, async () => {
-        Object.assign(gate, { follow: follow(marks), refused: [] });
-        let next = 0;
-        gate.before = async text => {
-          if (events[next]?.before.text.test(text)) {
-            const { run } = events[next];
-            next += 1;
-            fired += 1;
-            await run();
-          }
-          await runSequentially(gate.follow.before(text), async step => {
-            fired += 1;
-            await change(step);
-          });
-        };
-        try {
-          return await operations[name]();
-        } finally {
-          gate.before = null;
+    ask: async () => {
+      Object.assign(gate, { follow: follow(marks), refused: [] });
+      let next = 0;
+      gate.before = async text => {
+        if (events[next]?.before.text.test(text)) {
+          const { run } = events[next];
+          next += 1;
+          fired += 1;
+          await run();
         }
-      }),
+        await runSequentially(gate.follow.before(text), async step => {
+          fired += 1;
+          await change(step);
+        });
+      };
+      try {
+        return await operations[name]();
+      } finally {
+        gate.before = null;
+      }
+    },
     change,
     schedule: next => {
       marks = next;
@@ -255,9 +233,8 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
     },
     fired: () => fired,
     late: () => waited.length,
-    receipts: () =>
-      timedPhase('readback', async () => {
-        const [found] = await observer`select count(*)::int as all,
+    receipts: async () => {
+      const [found] = await observer`select count(*)::int as all,
         count(*) filter (where actor_id=${actor})::int as own,
         (select count(*)::int from membership_import_lists
           where tenant_id=${s.tenant} and digest=${digest}) as lists,
@@ -268,9 +245,9 @@ async function prepareCell(world: World, portal: 'staff' | 'review', name: strin
         (select count(*)::int from membership_import_receipts where tenant_id=${s.tenant}) as every
         from membership_import_receipts
         where tenant_id=${s.tenant} and digest=${digest} and operation=${column}`;
-        const twice = found.all > 1 || found.lists > 1 || found.audits !== found.every;
-        return { own: found.own, all: found.all, twice, state: found.state };
-      }),
+      const twice = found.all > 1 || found.lists > 1 || found.audits !== found.every;
+      return { own: found.own, all: found.all, twice, state: found.state };
+    },
     faults: () => [],
   };
   const on = (...next: Event[]) => {
