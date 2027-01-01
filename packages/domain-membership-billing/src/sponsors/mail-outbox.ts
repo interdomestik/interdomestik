@@ -22,6 +22,11 @@ import type { ProvenNotAccepted } from '@interdomestik/domain-communications/typ
 import { heldSponsorMailStates, sqlSponsorMailState } from './mail-state';
 import type { MailFinish, MailLease, MailPhase, MailRow, SponsorMailState } from './mail-state';
 
+export const OPT_OUT_CONFIRMATION_KEY = {
+  prefix: 'sponsor-entry:',
+  suffix: ':opt_out_confirmation',
+} as const;
+
 export type { MailFinish, MailLease, MailPhase, MailRow } from './mail-state';
 export type MailSettlementPhase = MailPhase | 'closed_activation';
 type FinishState = 'sent' | 'skipped' | 'queued' | 'failed' | 'unconfirmed';

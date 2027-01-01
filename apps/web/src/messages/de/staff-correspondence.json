@@ -133,8 +133,8 @@
       "position": "Seite {page} von {pages}"
     },
     "proof": {
-      "title": "Empfängernachweis",
-      "include": "Empfängernachweis erfassen",
+      "title": "Nachweis über Versand, Zustellung und Empfang",
+      "include": "Nachweis über Versand, Zustellung und Empfang erfassen",
       "destination": "Versandadresse",
       "addressSource": "Adressquelle",
       "policy_or_contract": "Police oder Vertrag",

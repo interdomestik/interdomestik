@@ -61,6 +61,7 @@ it(
         memberUserId: 'unreachable',
         attempts: 8,
         lastErrorCode: 'recipient_unverified',
+        provenNotSent: true,
       }),
     ]);
     // A failed notice still holds its period: no later run queues or sends another one.

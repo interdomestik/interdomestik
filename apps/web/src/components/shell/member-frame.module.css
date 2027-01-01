@@ -65,7 +65,9 @@ main.main {
 }
 
 .audience {
-  flex: none;
+  /* A long role name takes a second line before it pushes search and bell off a phone. */
+  flex: 0 1 auto;
+  line-height: 1.2;
   margin-right: auto;
   padding-left: 10px;
   border-left: 1px solid hsl(var(--border));

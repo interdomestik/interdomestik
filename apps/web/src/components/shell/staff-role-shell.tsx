@@ -50,7 +50,7 @@ export function StaffRoleShell({
   const menu: FrameMenu = {
     audience: 'staff',
     density: 'work',
-    name: tShell('staff'),
+    name: user.role === 'branch_manager' ? t('myBranch') : tShell('staff'),
     label: t('menu'),
     homeHref: HOME,
     ...entries,

@@ -133,8 +133,8 @@
       "position": "Page {page} of {pages}"
     },
     "proof": {
-      "title": "Recipient proof",
-      "include": "Record recipient proof",
+      "title": "Proof of dispatch, delivery and receipt",
+      "include": "Record proof of dispatch, delivery and receipt",
       "destination": "Dispatch address",
       "addressSource": "Address source",
       "policy_or_contract": "Policy or contract",

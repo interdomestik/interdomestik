@@ -124,14 +124,14 @@
         "total_agents": "Agjentët Totale",
         "total_members": "Anëtarët Totale"
       },
-      "view_dashboard_subtitle": "Përmbledhje Operacionale dhe e Rreziqeve",
+      "view_dashboard_subtitle": "Përmbledhje operacionale dhe e rreziqeve",
       "back_to_branches": "Kthehu te Degët",
       "health_status_healthy": "Gjendje e Shëndetshme",
       "health_status_attention": "Kërkon Vëmendje",
       "health_status_urgent": "Urgjente",
       "health_status_inactive": "Joaktive",
       "alerts": {
-        "title": "Alarmet Operacionale",
+        "title": "Alarmet operacionale",
         "no_alerts": "Nuk ka alarme kritike",
         "sla_breach_title": "Rrezik Shkelje SLA",
         "sla_breach_desc": "{count} kërkesa kanë shkelur afatin",
@@ -151,7 +151,7 @@
         }
       },
       "agent_health": {
-        "title": "Shëndeti i Agjentëve",
+        "title": "Gjendja e agjentëve",
         "agent": "Agjenti",
         "score": "Rezultati",
         "open": "Hapur",
@@ -171,10 +171,10 @@
         "view_late_case": "Shih rastin e vonuar",
         "no_late_cases": "Nuk ka raste të vonuara",
         "summary": "Përmbledhja e degës",
-        "open_cases": "Raste të hapura",
+        "open_cases": "Raste të hapura (me drafte)",
         "cash_waiting": "Në pritje në arkë",
         "late_cases": "Raste të vonuara",
-        "team_load": "Ngarkesa e ekipit",
+        "team_load": "Raste aktive të caktuara",
         "no_load": "Pa ngarkesë"
       },
       "staff_load": {

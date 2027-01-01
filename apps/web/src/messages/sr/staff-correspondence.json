@@ -133,8 +133,8 @@
       "position": "Stranica {page} od {pages}"
     },
     "proof": {
-      "title": "Dokaz za primaoca",
-      "include": "Zabeleži dokaz za primaoca",
+      "title": "Dokaz o slanju, dostavi i prijemu",
+      "include": "Evidentirajte dokaz o slanju, dostavi i prijemu",
       "destination": "Adresa slanja",
       "addressSource": "Izvor adrese",
       "policy_or_contract": "Polisa ili ugovor",

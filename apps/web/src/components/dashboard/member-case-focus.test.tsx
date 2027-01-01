@@ -81,7 +81,7 @@ describe('the one thing that leads the member home', () => {
 
   it('adds the phase to the leading request when its case summary is ready', async () => {
     await show(Promise.resolve([submitted]), { turnPromise: WITH_REQUEST }, true);
-    expect(screen.getByTestId('member-home-phase').textContent).toBe('Sent');
+    expect(screen.getByTestId('member-home-phase').textContent).toBe('Submitted');
     expect(screen.getByText(turnCopy.title)).toBeVisible();
     expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
     expect(screen.getByTestId('member-turn')).toHaveTextContent(request.requestedInformation);
@@ -104,7 +104,7 @@ describe('the one thing that leads the member home', () => {
     );
     expect(screen.getByRole('heading', { level: 2, name: 'CLM-001' })).toBeVisible();
     expect(screen.queryByText(turnCopy.title)).not.toBeInTheDocument();
-    expect(screen.getByTestId('member-home-phase').textContent).toBe('Sent');
+    expect(screen.getByTestId('member-home-phase').textContent).toBe('Submitted');
     expect(screen.queryByTestId('case-phase-small')).not.toBeInTheDocument();
     expect(screen.getByText('CLM-001')).toBeVisible();
     expect(screen.getByText(copy.home.quiet)).toBeVisible();

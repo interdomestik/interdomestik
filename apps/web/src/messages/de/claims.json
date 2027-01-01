@@ -330,7 +330,7 @@
       "phase": {
         "step": "Phase {step} von {total}",
         "label": "Fallphase",
-        "sent": "Gesendet",
+        "sent": "Eingereicht",
         "check": "Prüfung",
         "assessment": "Bewertung",
         "talks": "Gespräche",
