@@ -6,7 +6,8 @@
  */
 
 import '@testing-library/jest-dom';
-import { afterEach, beforeAll, vi } from 'vitest';
+import { createRequire } from 'node:module';
+import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 
 import { installConsoleErrorFilter } from './console-error-filter';
 
@@ -19,6 +20,29 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= 'test-anon-key';
 // ═══════════════════════════════════════════════════════════════════════════════
 // GLOBAL MOCKS
 // ═══════════════════════════════════════════════════════════════════════════════
+
+type AuthClientModule = typeof import('@/lib/auth-client');
+type SessionAtom = AuthClientModule['authClient']['$store']['atoms']['session'];
+const sessionAtoms = new Set<NonNullable<SessionAtom>>();
+
+vi.mock('@/lib/auth-client', async importOriginal => {
+  const module = await importOriginal<AuthClientModule>();
+  const session = module.authClient.$store.atoms.session;
+  if (session) sessionAtoms.add(session);
+  return module;
+});
+
+afterAll(() => {
+  if (sessionAtoms.size === 0) return;
+  // Resolve the same nanostores instance as Better Auth to use its test cleanup API.
+  const requireFromSetup = createRequire(import.meta.url);
+  const requireFromBetterAuth = createRequire(requireFromSetup.resolve('better-auth/react'));
+  const { cleanStores }: { cleanStores: (...atoms: NonNullable<SessionAtom>[]) => void } =
+    requireFromBetterAuth('nanostores');
+  // Run the real unmount callbacks before Vitest removes jsdom's window APIs.
+  cleanStores(...sessionAtoms);
+  sessionAtoms.clear();
+});
 
 // Mock Next.js navigation
 vi.mock('next/navigation', async () => ({
