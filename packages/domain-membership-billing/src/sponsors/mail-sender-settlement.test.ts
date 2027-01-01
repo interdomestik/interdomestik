@@ -93,7 +93,7 @@ it.each([true, false])(
     expect(fake.writes.at(-1)).toMatchObject({
       state: 'skipped',
       leaseUntil: null,
-      lastErrorCode: 'recipient_invalid',
+      lastErrorCode: 'recipient_missing',
     });
     expect(d.sendMail).not.toHaveBeenCalled();
     expect(d.sendActivation).not.toHaveBeenCalled();

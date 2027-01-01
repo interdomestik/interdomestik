@@ -157,7 +157,7 @@ async function readMailAccount(
 
 function storedRecipient(email: string | null | undefined) {
   if (email && !isExactEmailRecipient(email)) {
-    return { state: 'skipped', reason: 'recipient_invalid' } as const;
+    return { state: 'skipped', reason: 'recipient_missing' } as const;
   }
   return { recipient: email ?? null };
 }

@@ -67,12 +67,18 @@ describe('activation from the sponsor mail outbox', () => {
   });
 
   it('stays unsent until the mail transport has answered', async () => {
+    let notifyTransport = () => {};
     let answer = () => {};
-    h.transport.mockReturnValue(
-      new Promise(resolve => {
-        answer = () => resolve({ ok: true, transport: 'smtp' });
-      })
-    );
+    const transportStarted = new Promise<void>(resolve => {
+      notifyTransport = resolve;
+    });
+    const transportOutcome = new Promise(resolve => {
+      answer = () => resolve({ ok: true, transport: 'smtp' });
+    });
+    h.transport.mockImplementation(() => {
+      notifyTransport();
+      return transportOutcome;
+    });
     const deps = sponsorMailDeps('tenant_ks', mintTestTenantAuthority('tenant_ks'));
     if (!deps) throw new Error('No sponsor mail dependencies');
     const settled = vi.fn();
@@ -80,7 +86,7 @@ describe('activation from the sponsor mail outbox', () => {
       .sendActivation({
         account,
         locale: 'en',
-        sendBy: performance.now() + 2000,
+        sendBy: performance.now() + 60_000,
         deliver: h.transport,
       })
       .then(result => {
@@ -88,11 +94,19 @@ describe('activation from the sponsor mail outbox', () => {
         return result;
       });
 
-    await vi.waitFor(() => expect(h.transport).toHaveBeenCalledOnce());
-    await new Promise(resolve => setTimeout(resolve, 50));
-    expect(settled).not.toHaveBeenCalled();
-    expect(h.after).not.toHaveBeenCalled();
-    answer();
+    try {
+      await Promise.race([
+        transportStarted,
+        delivery.then(() => {
+          throw new Error('Activation settled before reaching the mail transport');
+        }),
+      ]);
+      expect(h.transport).toHaveBeenCalledOnce();
+      expect(settled).not.toHaveBeenCalled();
+      expect(h.after).not.toHaveBeenCalled();
+    } finally {
+      answer();
+    }
     await expect(delivery).resolves.toEqual({ ok: true, transport: 'smtp' });
   });
 });

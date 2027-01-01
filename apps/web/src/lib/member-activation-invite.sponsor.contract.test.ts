@@ -8,18 +8,33 @@ import { sendSponsorActivationInvite } from './member-activation-invite';
 
 activationInviteContract(sendSponsorActivationInvite);
 
-it('makes zero reset calls when the deadline passes before invocation', async () => {
+const reserve = 100;
+
+it.each([reserve - 1, reserve])('refuses a reset with %i ms left before the limit', async left => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-  const job = inviteInput(1);
-  vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(1);
   request.mockResolvedValue({ status: true });
 
-  await expect(sendSponsorActivationInvite(job)).resolves.toBe('unsent');
+  await expect(sendSponsorActivationInvite(inviteInput(left))).resolves.toMatchObject({
+    ok: false,
+    code: 'transport_deadline_elapsed',
+    retryable: false,
+  });
   expect(request).not.toHaveBeenCalled();
 });
 
-it.each([0, 1, 2])('rechecks issuance after %i ms of redirect construction', async delay => {
+it('checks the remaining time after its own redirect preparation', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const job = inviteInput(reserve + 1);
+  vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(1);
+  await expect(sendSponsorActivationInvite(job)).resolves.toMatchObject({
+    code: 'transport_deadline_elapsed',
+  });
+  expect(request).not.toHaveBeenCalled();
+});
+
+it('issues before the limit when the legacy helper spends the reserve building its redirect', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const job = inviteInput(reserve + 1);
   const OriginalURL = URL;
   let redirects = 0;
   vi.stubGlobal(
@@ -29,16 +44,21 @@ it.each([0, 1, 2])('rechecks issuance after %i ms of redirect construction', asy
         super(input, base);
         if (typeof input === 'string' && input.endsWith('/reset-password')) {
           redirects += 1;
-          if (redirects === 2) vi.advanceTimersByTime(delay);
+          if (redirects === 2) vi.advanceTimersByTime(reserve);
         }
       }
     }
   );
   try {
-    request.mockResolvedValue({ status: true });
-    await expect(sendSponsorActivationInvite(inviteInput(1))).resolves.toBe('unsent');
+    let issuedAt: number | undefined;
+    request.mockImplementation(() => {
+      issuedAt = performance.now();
+      return Promise.resolve({ status: true });
+    });
+    await expect(sendSponsorActivationInvite(job)).resolves.toBe('unsent');
     expect(redirects).toBe(2);
-    expect(request).toHaveBeenCalledTimes(delay === 0 ? 1 : 0);
+    expect(request).toHaveBeenCalledOnce();
+    expect(issuedAt).toBe(job.sendBy - 1);
   } finally {
     vi.unstubAllGlobals();
   }

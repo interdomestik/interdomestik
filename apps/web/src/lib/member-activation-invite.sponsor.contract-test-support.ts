@@ -159,7 +159,8 @@ export function activationInviteContract(entry: typeof sendSponsorActivationInvi
   });
   it('expires at the original credential deadline even if the callback arrives later', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-    await expect(Promise.all([invite(-1), invite(0)])).resolves.toEqual(['unsent', 'unsent']);
+    const expired = expect.objectContaining({ ok: false, code: 'transport_deadline_elapsed' });
+    await expect(Promise.all([invite(-1), invite(0)])).resolves.toEqual([expired, expired]);
     expect(request).not.toHaveBeenCalled();
     const issuance = deferred<void>();
     request.mockImplementation(({ body }) =>
@@ -178,14 +179,24 @@ export function activationInviteContract(entry: typeof sendSponsorActivationInvi
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
       const entered = deferred<() => boolean>();
       const outcome = deferred<typeof delivered>();
-      request.mockImplementation(({ body }) => callback(body.redirectTo));
+      const startCallback = deferred<void>();
+      request.mockImplementation(({ body }) =>
+        startCallback.promise.then(() => callback(body.redirectTo))
+      );
       deliver.mockImplementation(({ canSend }) => {
         entered.resolve(canSend);
         return outcome.promise;
       });
-      const job = { ...inviteInput(1), ...extra };
+      const job = { ...inviteInput(1000), ...extra };
       const pending = entry(job);
-      const canSend = await entered.promise;
+      await vi.advanceTimersByTimeAsync(999);
+      startCallback.resolve();
+      const canSend = await Promise.race([
+        entered.promise,
+        pending.then(() => {
+          throw new Error('Activation settled without entering the handoff');
+        }),
+      ]);
       expect(request).toHaveBeenCalledOnce();
       expect(canSend()).toBe(true);
       await vi.advanceTimersByTimeAsync(1);

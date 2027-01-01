@@ -15,6 +15,9 @@ import { closeUnsentActivation } from './auth/mail-delivery';
 
 type SponsorScope = Parameters<typeof withSponsorActivationScope>[0];
 
+// The legacy helper synchronously builds its own redirect before asking Better Auth for a reset.
+const RESET_REQUEST_RESERVE_MS = 100;
+
 // Prepared for the sponsor outbox. The port owns authorization and checks canSend at handoff.
 export async function sendSponsorActivationInvite(
   params: Pick<SponsorScope, 'account' | 'locale' | 'deliver' | 'sendBy'>
@@ -31,7 +34,6 @@ export async function sendSponsorActivationInvite(
     const { authOrigin } = resolveTenantEmailOrigins(tenant);
     const startedAt = performance.now();
     const deadline = Math.min(sendBy, startedAt + 60 * 60_000);
-    if (startedAt >= deadline) return 'unsent';
     const binding: SponsorScope = {
       account: { tenantId, email, subject },
       locale,
@@ -42,10 +44,17 @@ export async function sendSponsorActivationInvite(
       closed: false,
     };
     scope = binding;
-    const request = withSponsorActivationScope(binding, () => {
-      if (performance.now() >= deadline) return Promise.resolve();
-      return requestPasswordResetOnboarding({ email, tenantId, sendBy: deadline });
-    }).catch(() => console.error('Sponsor activation reset request failed'));
+    if (deadline - performance.now() <= RESET_REQUEST_RESERVE_MS) {
+      return {
+        ok: false,
+        code: 'transport_deadline_elapsed',
+        detail: 'transport_deadline_elapsed',
+        retryable: false,
+      };
+    }
+    const request = withSponsorActivationScope(binding, () =>
+      requestPasswordResetOnboarding({ email, tenantId })
+    ).catch(() => console.error('Sponsor activation reset request failed'));
     const expiry = new Promise<undefined>(resolve => {
       timer = setTimeout(resolve, Math.max(0, Math.ceil(binding.sendBy - performance.now())));
     });

@@ -97,6 +97,7 @@ test('CI RLS integration requires both integration and coverage guards', () => {
       'src/sponsors/mail-outbox.delivery.rls.test.ts',
       'src/sponsors/mail-outbox.activation-races.rls.test.ts',
       'src/sponsors/mail-outbox.readers.rls.test.ts',
+      'src/sponsors/mail-outbox.settlement.rls.test.ts',
       'src/expiry-deliveries/expiry-deliveries.rls.test.ts',
       'src/expiry-deliveries/expiry-authorization-race.rls.test.ts',
       'src/expiry-deliveries/expiry-slow-commit.rls.test.ts',
