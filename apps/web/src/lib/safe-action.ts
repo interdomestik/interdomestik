@@ -5,21 +5,25 @@ import {
   authenticate,
   failureOfThrown,
   finalize,
+  refusalForAudit,
   runProtected,
   type Operation,
 } from './safe-action.core';
 import { denseArray, isOwnReadable, ownValue } from './safe-action.check-def';
 import { buildInputGuard } from './safe-action.guard';
 import { assertPristineObjectPrototype } from './safe-action.recheck';
-import type { ActionFailure } from './safe-action.failure';
-import type { RefusalActor } from './safe-action.refusal';
+import { isActionFailure, type ActionFailure } from './safe-action.failure';
+import { recordRefusal, type RefusalActor } from './safe-action.refusal';
 import { ActionDefinitionError } from './safe-action.schema';
 import {
   isCountedSubjectType,
+  isRefusalCode,
   SUBJECT_TYPES,
   type ActionBasis,
+  type ActionError,
   type ActionResult,
   type ActionSubject,
+  type ActionSuccess,
   type CtxFor,
   type PortalRole,
   type ProtectedActionContext,
@@ -189,8 +193,29 @@ const LEGACY: Operation = {
   basis: { kind: 'legacy' },
   subject: null,
   form: false,
-  passThrough: true,
 };
+
+function isPassThrough(data: unknown): data is ActionSuccess<unknown> | ActionError {
+  return !!data && typeof data === 'object' && ('success' in data || 'error' in data);
+}
+
+/**
+ * A result of an unmigrated handler goes back as the handler's own object. Its fields are read as
+ * they always were, so what a field throws is classified by the caller of this function.
+ */
+async function recordLegacyRefusal(
+  op: Operation,
+  raw: unknown,
+  data: ActionSuccess<unknown> | ActionError,
+  actor: RefusalActor | null
+) {
+  if (data.success === true) return;
+  const code = isRefusalCode(data.code) ? data.code : undefined;
+  const refusal = refusalForAudit(op, raw, data, code ?? ownValue(data, 'code'), actor, false);
+  if (!refusal) return;
+  await recordRefusal(refusal, actor);
+  assertPristineObjectPrototype();
+}
 
 type LegacyRefusalTarget = {
   name: string;
@@ -226,6 +251,12 @@ export async function runAuthenticatedAction<T>(
     actor = auth.actor;
     outcome = auth.kind === 'refused' ? auth.failure : await handler(auth.ctx);
     assertPristineObjectPrototype();
+    // A branded failure takes the one finalize path (recorded once, concealment applied).
+    if (!isActionFailure(outcome) && isPassThrough(outcome)) {
+      await recordLegacyRefusal(op, refusal?.input, outcome, actor);
+      assertPristineObjectPrototype();
+      return outcome as ActionSuccess<T> | ActionError;
+    }
   } catch (error) {
     outcome = failureOfThrown(error, op.name);
   }

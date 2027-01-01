@@ -246,6 +246,29 @@ describe('runAuthenticatedAction (legacy) classification, design §4', () => {
     }
   );
 
+  it('passes a proxied legacy denial through and records it', async () => {
+    const response = new Proxy({ success: false, error: 'Denied', code: 'FORBIDDEN' }, {});
+    expect(await runAuthenticatedAction(() => Promise.resolve(response))).toBe(response);
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+  });
+
+  it('classifies what the second read of a refusal code throws', async () => {
+    let reads = 0;
+    const response = {
+      success: false,
+      error: 'Denied',
+      get code() {
+        if (reads++ > 0) throw new UnauthorizedError('Unauthorized');
+        return 'FORBIDDEN';
+      },
+    };
+    expect(await runAuthenticatedAction(() => Promise.resolve(response))).toMatchObject({
+      success: false,
+      code: 'UNAUTHORIZED',
+    });
+    expect(mocks.write).toHaveBeenCalledTimes(1);
+  });
+
   it('passes through an unrelated missing referral without recording it', async () => {
     const response = { success: false, code: 'NOT_FOUND', error: 'Duplicate referral not found.' };
     expect(await runAuthenticatedAction(() => Promise.resolve(response))).toBe(response);

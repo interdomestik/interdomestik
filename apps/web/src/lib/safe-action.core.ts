@@ -113,7 +113,6 @@ export type Operation = {
   lookupSubject?: RecordedSubject;
   form: boolean;
   /** Only runAuthenticatedAction hands a handler's own result through; every other caller wraps it. */
-  passThrough?: true;
 };
 // Read the private brand from a canonical failure so accessors and inherited brands can be rejected.
 const failureBrand = Object.getOwnPropertySymbols(actionFailure('INTERNAL_SERVER_ERROR'))[0];
@@ -129,7 +128,7 @@ function failureState(outcome: unknown): 'data' | 'failure' | 'defect' {
   return 'data';
 }
 
-function refusalForAudit(
+export function refusalForAudit(
   op: Operation,
   raw: unknown,
   outcome: unknown,
@@ -159,34 +158,6 @@ function refusalForAudit(
   } as const;
 }
 
-function isLegacyResult<T>(op: Operation, value: unknown): value is ActionSuccess<T> | ActionError {
-  return (
-    op.passThrough === true &&
-    !!value &&
-    typeof value === 'object' &&
-    ('success' in value || 'error' in value)
-  );
-}
-
-async function finalizeLegacyResult<T>(
-  op: Operation,
-  raw: unknown,
-  result: ActionSuccess<T> | ActionError,
-  actor: RefusalActor | null
-) {
-  try {
-    if (result.success !== true) {
-      // A legacy result is the handler's own object: its code is read as the caller reads it.
-      const refusal = refusalForAudit(op, raw, result, result.code, actor, false);
-      if (refusal) await recordRefusal(refusal, actor);
-    }
-  } catch (error) {
-    return finalize<T>(op, raw, failureOfThrown(error, op.name), actor);
-  }
-  assertPristineObjectPrototype();
-  return result;
-}
-
 export async function finalize<T>(
   op: Operation,
   raw: unknown,
@@ -197,7 +168,6 @@ export async function finalize<T>(
   assertPristineObjectPrototype();
   const state = failureState(outcome);
   if (state === 'data') {
-    if (isLegacyResult<T>(op, outcome)) return finalizeLegacyResult(op, raw, outcome, actor);
     const result: ActionSuccess<T> =
       outcome === undefined ? { success: true } : { success: true, data: outcome as T };
     assertPristineObjectPrototype();

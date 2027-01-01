@@ -204,6 +204,14 @@ it('audits a handler conflict once under the admitted claim without request cont
   expect(JSON.stringify(mocks.values.mock.calls)).not.toMatch(/private|test.pdf|%PDF/u);
 });
 
+it('replaces a denial with 503 when the audit insert throws a framework signal', async () => {
+  mocks.values.mockRejectedValueOnce(new Error('NEXT_REDIRECT'));
+  preflight.mockResolvedValueOnce(actionFailure('NOT_FOUND'));
+  await expectResponse(await post(), 503, 'SERVICE_UNAVAILABLE');
+  expect(mocks.values).toHaveBeenCalledOnce();
+  expect(console.error).toHaveBeenCalledOnce();
+});
+
 it.each(['preflight', 'validation', 'handler'])(
   'replaces a %s denial with 503 on audit failure',
   async stage => {

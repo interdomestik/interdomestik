@@ -80,7 +80,8 @@ export function extractSubject(
 }
 
 function recordWriteFailure(refusal: Refusal, error: unknown, mandatory: boolean): void {
-  checkControlFlow(error);
+  // A mandatory record has an answer of its own: nothing that the insert throws may leave here.
+  if (!mandatory) checkControlFlow(error);
   const details = {
     operation: refusal.operation,
     code: refusal.code,
