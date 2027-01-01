@@ -285,6 +285,8 @@ export async function withContentPayloadCapture<T>(
   });
   // A successful visit must preserve pending bodies before cleanup can abort their requests.
   await drainCaptures(pending);
+  // Keep the page mounted until Chromium can report the end of the observed actions.
+  await waitForActions(state);
   await releaseCapture(page, listeners, pending, state, onRoute);
   expect(state.failures, 'every matching response body was received and checked').toEqual([]);
   return result;
