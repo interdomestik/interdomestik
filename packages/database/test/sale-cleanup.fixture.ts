@@ -1,4 +1,5 @@
 import type postgres from 'postgres';
+import { inSequence } from './activity-access-rls.support';
 
 /**
  * Recorded sales are append-only, so a lead with a linked sale cannot simply be deleted. The owner
@@ -69,8 +70,12 @@ export async function removeFixtureTenantSales(client: postgres.Sql, tenantIds: 
       leads.map(lead => lead.id)
     );
     await withoutGuards(tx, offerTables, async () => {
-      for (const table of offerTables)
-        await tx`delete from ${tx('public.' + table)} where tenant_id = any(${ids}::text[])`;
+      await inSequence(
+        offerTables.map(
+          table => () =>
+            tx`delete from ${tx('public.' + table)} where tenant_id = any(${ids}::text[])`
+        )
+      );
     });
   });
 }

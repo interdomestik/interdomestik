@@ -237,32 +237,36 @@ export async function decideCash(
       })
       .returning({ id: auditLog.id });
     if (receipt?.id !== id) conflict();
-    const email =
-      mailEnabled && mailIdentity
-        ? await reserveCashMail(tx, authority, mailIdentity, target)
-        : undefined;
+    return finishDecision(changed);
 
-    if (key) {
-      const noticeId = intentId('inbox', tenantId, attemptId, key);
-      await enqueuePaymentNotice(tx, { id: noticeId, tenantId, userId: lead.agentId }, copy);
+    async function finishDecision(committed: NonNullable<typeof changed>) {
+      const email =
+        mailEnabled && mailIdentity
+          ? await reserveCashMail(tx, authority, mailIdentity, target)
+          : undefined;
+
+      if (key) {
+        const noticeId = intentId('inbox', tenantId, attemptId, key);
+        await enqueuePaymentNotice(tx, { id: noticeId, tenantId, userId: lead.agentId }, copy);
+      }
+      if (decision === 'approve') await markLeadPaid(tx, tenantId, lead.id);
+      return {
+        ...outcome,
+        status,
+        observedVersion: committed.observedVersion,
+        isResubmission: false,
+        replay: false,
+        email,
+        rejection:
+          decision === 'reject'
+            ? {
+                agentId: lead.agentId,
+                leadName: `${lead.firstName} ${lead.lastName}`,
+                amount: attempt.amount,
+                currency: attempt.currency,
+              }
+            : undefined,
+      };
     }
-    if (decision === 'approve') await markLeadPaid(tx, tenantId, lead.id);
-    return {
-      ...outcome,
-      status,
-      observedVersion: changed.observedVersion,
-      isResubmission: false,
-      replay: false,
-      email,
-      rejection:
-        decision === 'reject'
-          ? {
-              agentId: lead.agentId,
-              leadName: `${lead.firstName} ${lead.lastName}`,
-              amount: attempt.amount,
-              currency: attempt.currency,
-            }
-          : undefined,
-    };
   });
 }

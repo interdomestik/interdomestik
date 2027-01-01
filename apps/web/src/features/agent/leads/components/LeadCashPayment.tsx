@@ -54,27 +54,29 @@ function CashPaymentFeedback({ state }: Readonly<{ state: PaymentState }>) {
   const lead = useTranslations('agent.leads_pro');
   switch (state.kind) {
     case 'loading':
-      return <p role="status">{common('loading')}</p>;
+      return <output className="block">{common('loading')}</output>;
     case 'ready':
-      return state.offers.length === 0 ? <p role="status">{common('no_results')}</p> : null;
+      return state.offers.length === 0 ? (
+        <output className="block">{common('no_results')}</output>
+      ) : null;
     case 'offer_stale':
       return (
-        <p role="status" data-state="offer_stale">
+        <output className="block" data-state="offer_stale">
           {lead('cash_payment.offer_stale')}
-        </p>
+        </output>
       );
     case 'result_unconfirmed':
       return (
-        <p role="status" data-state="result_unconfirmed">
+        <output className="block" data-state="result_unconfirmed">
           {lead('cash_payment.result_unconfirmed')}
-        </p>
+        </output>
       );
     case 'read_failed':
-      return <p role="status">{common('officeList.readFailed')}</p>;
+      return <output className="block">{common('officeList.readFailed')}</output>;
     case 'refused':
-      return <p role="status">{lead('toasts.action_failed')}</p>;
+      return <output className="block">{lead('toasts.action_failed')}</output>;
     case 'closed':
-      return <p role="status">{pricing('CLOSED')}</p>;
+      return <output className="block">{pricing('CLOSED')}</output>;
     default:
       return null;
   }
