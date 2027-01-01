@@ -29,6 +29,7 @@ export function seedFailedCompany(admin: Admin, scope: Scope) {
     kind: 'renewal_notice',
     state: 'failed',
     attempts: 8,
+    last_error_code: 'smtp_unreachable',
     terminal_at: '2040-12-21T00:00:00.000Z',
   });
 }

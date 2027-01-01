@@ -1,7 +1,7 @@
 import { ERASURE_REDACTED_VALUE } from '@interdomestik/database';
 import { expect, it } from 'vitest';
 import { procedureBlock } from '../../../database/test/privacy-rights.fixture';
-import { nameRenewalNoticeRecipient } from './named-list';
+import { nameRenewalNoticeRecipient, provenNoticeKind } from './named-list';
 
 const mark = '2040-01-01T00:00:00Z';
 const named = { name: 'Test Person', accountName: 'Test Account', memberUserId: 'member' };
@@ -34,4 +34,13 @@ it('matches the user name written by the erasure procedure', () => {
   const sql = procedureBlock('erase-account');
   const writtenName = /update public\."user" t set name = '([^']+)'/u.exec(sql)?.[1];
   expect(writtenName).toBe(ERASURE_REDACTED_VALUE);
+});
+
+it.each([
+  ['failed', 'smtp_unreachable', 'failed'],
+  ['failed', null, 'needs_reconciliation'],
+  ['failed', 'provider_unavailable', 'needs_reconciliation'],
+  ['needs_reconciliation', 'smtp_unreachable', 'needs_reconciliation'],
+] as const)('%s with %s is shown as %s', (kind, lastErrorCode, expected) => {
+  expect(provenNoticeKind({ kind, lastErrorCode })).toBe(expected);
 });

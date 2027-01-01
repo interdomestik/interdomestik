@@ -16,6 +16,7 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { provesNotAccepted } from '@interdomestik/domain-communications/notification-deliveries';
 import { ROLES } from '@interdomestik/shared-auth';
 import { alias } from 'drizzle-orm/pg-core';
 
@@ -120,6 +121,14 @@ function readCompanyNames(tx: TenantTransaction, tenantId: string, noticeIds: st
     .where(and(eq(sponsorMailOutbox.tenantId, tenantId), inArray(sponsorMailOutbox.id, noticeIds)));
 }
 
+/** "Not sent" needs proof. A failed notice without it may have arrived, as the delivery list says. */
+export function provenNoticeKind({
+  kind,
+  lastErrorCode,
+}: Pick<RenewalNoticeNeedingAttention, 'kind' | 'lastErrorCode'>) {
+  return kind === 'failed' && provesNotAccepted(lastErrorCode) ? kind : 'needs_reconciliation';
+}
+
 async function nameNotices(
   tx: TenantTransaction,
   tenantId: string,
@@ -136,8 +145,8 @@ async function nameNotices(
   );
   const namesByNotice = new Map(companies.map(row => [row.id, row]));
 
-  return notices.map(({ id, source, memberUserId, kind, periodEnd, attempts }) => {
-    const basics = { kind, periodEnd, attempts };
+  return notices.map(({ id, source, memberUserId, periodEnd, attempts, ...outcome }) => {
+    const basics = { kind: provenNoticeKind(outcome), periodEnd, attempts };
     if (source === 'member') {
       const recipient = nameRenewalNoticeRecipient(namesByMember.get(memberUserId ?? ''));
       return { ...basics, company: null, ...recipient };

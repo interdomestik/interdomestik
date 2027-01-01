@@ -46,13 +46,14 @@ async function seedNamedNotices(admin: Admin) {
     last_name: 'Roster',
   };
   await insert(admin, 'sponsor_roster_entries', withoutAccount);
-  for (const [id, rosterEntryId, offset] of [
-    ['named-company', scope.sponsor_roster_entries, 2],
-    ['company-no-account', withoutAccount.id, 1],
+  for (const [id, rosterEntryId, offset, code] of [
+    ['named-company', scope.sponsor_roster_entries, 2, 'smtp_unreachable'],
+    ['company-no-account', withoutAccount.id, 1, null],
   ] as const) {
     await admin`insert into sponsor_mail_outbox
-      (id, tenant_id, roster_entry_id, kind, state, attempts, idempotency_key, terminal_at, created_at)
-      values (${id}, ${tenant}, ${rosterEntryId}, 'renewal_notice', 'failed', 4, ${id},
+      (id, tenant_id, roster_entry_id, kind, state, attempts, idempotency_key, last_error_code,
+        terminal_at, created_at)
+      values (${id}, ${tenant}, ${rosterEntryId}, 'renewal_notice', 'failed', 4, ${id}, ${code},
         now() + make_interval(hours => ${offset}), now() + make_interval(hours => ${offset}))`;
   }
   return { scope, foreign, member, memberNotice };
@@ -148,7 +149,8 @@ it(
     };
     const ownRows = [
       { ...company, person: 'Test Person', memberUserId: scope.user },
-      { ...company, person: 'Synthetic Roster', memberUserId: null },
+      // Failed without a proof code: nobody knows whether this mail arrived.
+      { ...company, kind: 'needs_reconciliation', person: 'Synthetic Roster', memberUserId: null },
       {
         kind: 'failed',
         periodEnd: day,

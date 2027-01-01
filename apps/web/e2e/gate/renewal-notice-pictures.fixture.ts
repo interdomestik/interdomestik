@@ -217,6 +217,7 @@ async function insertCompany(tx: Writer, fixture: Scope, id: string, row: Compan
     rosterEntryId: id,
     kind: 'renewal_notice',
     state: 'failed',
+    lastErrorCode: 'smtp_unreachable',
     idempotencyKey: id,
     attempts: 3,
     terminalAt: new Date().toISOString(),
