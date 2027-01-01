@@ -110,7 +110,7 @@ describe('MessageInput', () => {
 
   it.each([
     ['I dukshëm për anëtarin', 'Shënim i brendshëm · Vetëm për stafin'],
-    ['Видливо за членот', 'Интерна забелешка · Само за персоналот'],
+    ['Видливо за членот', 'Внатрешна белешка · Само за персоналот'],
   ])('shows only the active audience, starting with %s', (visible, internal) => {
     render(
       <MessageInput

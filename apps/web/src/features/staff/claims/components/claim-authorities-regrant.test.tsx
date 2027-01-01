@@ -1,4 +1,4 @@
-import { copy, show } from './claim-case-register.test-support';
+import { copy, set, show } from './claim-case-register.test-support';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ClaimAuthoritiesPanel } from './ClaimAuthoritiesPanel';
@@ -40,6 +40,12 @@ describe('re-grant of a case authority', () => {
     );
     expect(recordableKinds()).not.toContain('recovery_agreement');
     expect(recordableKinds()).not.toContain('power_of_attorney');
+    set(copy.authorities.kind, 'signed_assignment');
+    const picker = screen.getByRole('combobox', { name: copy.authorities.kind });
+    expect(picker).toHaveAccessibleDescription(copy.authorities.kinds.signed_assignment);
+    expect(
+      screen.getByText(copy.authorities.kinds.signed_assignment, { selector: 'p' })
+    ).toBeVisible();
     expect(screen.getAllByText(copy.authorities.revoke)).toHaveLength(2);
   });
 

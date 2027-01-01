@@ -151,7 +151,7 @@
         }
       },
       "agent_health": {
-        "title": "Agent Health",
+        "title": "Agent status",
         "agent": "Agent",
         "score": "Score",
         "open": "Open",
@@ -171,10 +171,10 @@
         "view_late_case": "View the overdue case",
         "no_late_cases": "No overdue cases",
         "summary": "Branch summary",
-        "open_cases": "Open cases",
+        "open_cases": "Open cases (incl. drafts)",
         "cash_waiting": "Waiting at the cash desk",
         "late_cases": "Overdue cases",
-        "team_load": "Team workload",
+        "team_load": "Assigned active cases",
         "no_load": "No workload"
       },
       "staff_load": {
