@@ -87,6 +87,30 @@ async function cashLead(db: AdminDb, tenantId: string) {
   return { fixture, leadId, start, sale: { ...offer, buyer: { leadId: buyer } } };
 }
 
+async function sharedCashKey(dbAdmin: AdminDb, first: 'office' | 'agent') {
+  const tenantId = `pilot-cash-shared-key-${randomUUID()}`;
+  try {
+    const { fixture, leadId, start, sale } = await cashLead(dbAdmin, tenantId);
+    const { collectOfficeCash } =
+      await import('../../../../../packages/domain-membership-billing/src/test/__tests__/individual-sales/office-cash.test-support');
+    const office = () =>
+      collectOfficeCash(fixture.staffAuthority, { sale, fiscalSeries: 'TEST', fiscalNumber: '1' });
+    const officeFirst = first === 'office';
+    const [winner, follower] = await contend(
+      dbAdmin,
+      holdAfterSale(dbAdmin, officeFirst ? 'membership_payments' : 'lead_payment_attempts'),
+      officeFirst ? office : () => start(),
+      officeFirst ? () => start() : office
+    );
+    const rows = await storedCash(dbAdmin, tenantId, leadId);
+    const [officeResult, agent] = officeFirst ? [winner, follower] : [follower, winner];
+    return { fixture, rows, office: officeResult, agent };
+  } finally {
+    await dbAdmin.execute(sql`delete from membership_payments where tenant_id = ${tenantId}`);
+    await cleanupPilotSalesTenants(dbAdmin, [tenantId]);
+  }
+}
+
 overlap('pilot-cash', 2);
 
 vi.mock('@/lib/notifications', () => ({
@@ -134,50 +158,26 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
     }
   }, 30_000);
 
-  it.each(['office', 'agent'] as const)(
-    'serializes agent and office cash with the same key (%s first)',
-    async first => {
-      const { dbAdmin } = contract!;
-      const tenantId = `pilot-cash-shared-key-${randomUUID()}`;
-      try {
-        const { fixture, leadId, start, sale } = await cashLead(dbAdmin, tenantId);
-        const { collectOfficeCash } =
-          await import('../../../../../packages/domain-membership-billing/src/test/__tests__/individual-sales/office-cash.test-support');
-        const office = () =>
-          collectOfficeCash(fixture.staffAuthority, {
-            sale,
-            fiscalSeries: 'TEST',
-            fiscalNumber: '1',
-          });
-        const officeFirst = first === 'office';
-        const [winner, follower] = await contend(
-          dbAdmin,
-          holdAfterSale(dbAdmin, officeFirst ? 'membership_payments' : 'lead_payment_attempts'),
-          officeFirst ? office : () => start(),
-          officeFirst ? () => start() : office
-        );
-        const rows = await storedCash(dbAdmin, tenantId, leadId);
-        expect(rows).toHaveLength(1);
-        expect(rows[0].sold_by).toBe(officeFirst ? fixture.staffId : fixture.agentId);
-        expect(officeFirst ? follower : winner).toMatchObject({
-          ok: true,
-          attemptId: rows[0].attempt_id,
-        });
-        expect(officeFirst ? winner : follower).toEqual(
-          officeFirst
-            ? expect.objectContaining({
-                ok: true,
-                receipt: expect.objectContaining({ saleId: rows[0].sale_id }),
-              })
-            : { ok: false, code: 'conflict' }
-        );
-      } finally {
-        await dbAdmin.execute(sql`delete from membership_payments where tenant_id = ${tenantId}`);
-        await cleanupPilotSalesTenants(dbAdmin, [tenantId]);
-      }
-    },
-    30_000
-  );
+  it('serializes agent and office cash with the same key (office first)', async () => {
+    const { fixture, rows, office, agent } = await sharedCashKey(contract!.dbAdmin, 'office');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sold_by).toBe(fixture.staffId);
+    expect(agent).toMatchObject({ ok: true, attemptId: rows[0].attempt_id });
+    expect(office).toEqual(
+      expect.objectContaining({
+        ok: true,
+        receipt: expect.objectContaining({ saleId: rows[0].sale_id }),
+      })
+    );
+  }, 30_000);
+
+  it('serializes agent and office cash with the same key (agent first)', async () => {
+    const { fixture, rows, office, agent } = await sharedCashKey(contract!.dbAdmin, 'agent');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].sold_by).toBe(fixture.agentId);
+    expect(agent).toMatchObject({ ok: true, attemptId: rows[0].attempt_id });
+    expect(office).toEqual({ ok: false, code: 'conflict' });
+  }, 30_000);
 
   it('makes a cash start wait for a composed replay to release its lead', async () => {
     const { dbAdmin } = contract!;

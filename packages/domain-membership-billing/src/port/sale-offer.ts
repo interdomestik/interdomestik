@@ -14,7 +14,7 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 
 import { leadCash } from './lead-cash-sale';
 import { toMkdMinor } from './money';
-import { hasLegalTerms, lockLegalEntity, lockPlan } from './plan-versions';
+import { hasLegalTerms } from './plan-versions';
 import {
   matchesSaleActor,
   saleRoles,
@@ -22,39 +22,7 @@ import {
   type SaleActor,
   type SalePrincipal,
 } from './sale-authority';
-import { getSaleOfferInputSchema } from './sale-input';
-
-export async function lockSaleRows(tx: TenantTransaction, tenantId: string, planVersionId: string) {
-  const [book] = await tx
-    .select({ id: exchangeRateBooks.id })
-    .from(exchangeRateBooks)
-    .where(
-      withTenant(
-        tenantId,
-        exchangeRateBooks.tenantId,
-        and(eq(exchangeRateBooks.base, 'EUR'), eq(exchangeRateBooks.quote, 'MKD'))
-      )
-    )
-    .for('share');
-  const [requested] = await tx
-    .select({
-      planId: membershipPlanVersions.planId,
-      entityId: membershipPlanVersions.legalEntityId,
-    })
-    .from(membershipPlanVersions)
-    .where(
-      withTenant(
-        tenantId,
-        membershipPlanVersions.tenantId,
-        eq(membershipPlanVersions.id, planVersionId)
-      )
-    );
-  if (requested) {
-    await lockPlan(tx, tenantId, requested.planId, 'share');
-    await lockLegalEntity(tx, tenantId, requested.entityId);
-  }
-  return { book, requested };
-}
+import { getSaleOfferInputSchema, type SaleInput } from './sale-input';
 
 export async function readSaleOffer(
   tx: TenantTransaction,
@@ -170,6 +138,31 @@ export async function readSaleOffer(
     governingLaw: entity.governingLaw,
     termsVersion: entity.termsVersion,
   } as const;
+}
+
+export function validateSaleOffer(
+  offer: Awaited<ReturnType<typeof readSaleOffer>>,
+  input: SaleInput,
+  book: { id: string } | undefined
+) {
+  if (!offer.ok && offer.code === 'forbidden') return offer;
+  if (
+    !offer.ok ||
+    offer.version.id !== input.planVersionId ||
+    offer.termsVersion !== input.termsVersion
+  ) {
+    return { ok: false, code: 'stale_offer' } as const;
+  }
+  const { version, rate, termsVersion, governingLaw } = offer;
+  if (!book || !rate) return { ok: false, code: 'rate_unavailable' } as const;
+  if (rate.bookId !== book.id || rate.id !== input.rateId) {
+    return { ok: false, code: 'stale_rate' } as const;
+  }
+  const amountMkdMinor = toMkdMinor(version.listPriceMinor, rate.rate);
+  if (amountMkdMinor <= 0n) return { ok: false, code: 'rate_unavailable' } as const;
+  if (amountMkdMinor !== input.amountMkdMinor) return { ok: false, code: 'invalid' } as const;
+  if (!offer.rateVerified) return { ok: false, code: 'stale_rate' } as const;
+  return { ok: true, version, rate, termsVersion, governingLaw, amountMkdMinor } as const;
 }
 
 function saleOfferPrincipal(authority: TenantAuthority, actor?: SaleActor) {

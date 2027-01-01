@@ -4,8 +4,12 @@ import { membershipSaleClaims, membershipSales } from '@interdomestik/database/s
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { DrizzleQueryError, eq, sql } from 'drizzle-orm';
 
-import type { SalePrincipal } from './sale-authority';
-import { findScopedBuyer, requestedBuyer, type LeadSaleLock, type SaleBuyer } from './sale-buyers';
+import {
+  findScopedBuyer,
+  requestedBuyer,
+  type SaleBuyer,
+  type SaleRecordingPrincipal,
+} from './sale-buyers';
 import type { SaleInput } from './sale-input';
 
 export class SaleInputRefusal extends Error {
@@ -75,10 +79,9 @@ function saleBuyer(row: SaleRow): SaleBuyer | null {
 
 export async function replaySale(
   tx: TenantTransaction,
-  principal: SalePrincipal,
+  principal: SaleRecordingPrincipal,
   operationKey: string,
-  hash: ReturnType<typeof saleHash>,
-  leadLock: LeadSaleLock
+  hash: ReturnType<typeof saleHash>
 ) {
   // The INSERT's snapshot may predate the winner's commit. Read again after it returns.
   const scope = withTenant(
@@ -88,7 +91,7 @@ export async function replaySale(
   );
   const [sale] = await tx.select().from(membershipSales).where(scope);
   const buyer = sale && saleBuyer(sale);
-  if (!buyer || !(await findScopedBuyer(tx, principal, buyer, leadLock))) {
+  if (!buyer || !(await findScopedBuyer(tx, principal, buyer, true))) {
     return { ok: false, code: 'not_found' } as const;
   }
 
@@ -107,14 +110,13 @@ class ClosedReplayRefusal extends Error {
 
 export async function replayClosedSale(
   tx: TenantTransaction,
-  principal: SalePrincipal,
-  input: SaleInput,
-  leadLock: LeadSaleLock
+  principal: SaleRecordingPrincipal,
+  input: SaleInput
 ) {
   const hash = saleHash(input, requestedBuyer(input.buyer));
   try {
     return await tx.transaction(async replayTx => {
-      const result = await replaySale(replayTx, principal, input.operationKey, hash, leadLock);
+      const result = await replaySale(replayTx, principal, input.operationKey, hash);
       // A refused replay must release the buyer lock even in a caller-owned transaction.
       if (!result.ok) {
         throw new ClosedReplayRefusal(result.code === 'not_found' ? 'CLOSED' : result.code);

@@ -14,6 +14,7 @@ import type { SalePrincipal } from './sale-authority';
 import type { SaleInput } from './sale-input';
 
 export type LeadSaleLock = 'share' | 'no key update';
+export type SaleRecordingPrincipal = SalePrincipal & { readonly leadLock: LeadSaleLock };
 
 export type SaleBuyer = { kind: 'lead' | 'member'; id: string };
 
@@ -57,11 +58,11 @@ async function findBuyer(
 
 export async function findScopedBuyer(
   tx: TenantTransaction,
-  principal: SalePrincipal,
+  principal: SaleRecordingPrincipal,
   buyer: SaleBuyer,
-  lock: LeadSaleLock | false
+  lock: boolean
 ) {
-  const row = await findBuyer(tx, principal.tenantId, buyer, lock);
+  const row = await findBuyer(tx, principal.tenantId, buyer, lock && principal.leadLock);
   if (!row) return null;
   if (principal.role === ROLES.tenant_admin) return row;
   if (!principal.branchId || principal.branchId !== row.branchId) return null;
