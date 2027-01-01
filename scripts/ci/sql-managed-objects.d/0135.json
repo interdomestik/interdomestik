@@ -1,0 +1,9 @@
+{
+  "objects": [
+    {
+      "key": "check [\"public\",\"sponsor_mail_outbox\",\"sponsor_mail_outbox_dispatching_check\"]",
+      "value": "((state <> 'dispatching'::text) OR ((lease_until IS NOT NULL) AND (last_error_code IS NULL)))",
+      "migration": "0135_wp11_sponsor_mail_outcomes"
+    }
+  ]
+}

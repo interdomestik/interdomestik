@@ -31,11 +31,11 @@ function restored({ input }, release, via = null) {
 test('B01 completed A1 verifies directly and refuses replay or divergent journals', async t => {
   const w = world(t);
   const { first, journal } = rollbackFixture();
-  assert.equal(journal.entries.length, 135);
-  assert.equal(journal.entries.at(-1).tag, '0134_wp13c_privacy_copy');
+  assert.equal(journal.entries.length, 136);
+  assert.equal(journal.entries.at(-1).tag, '0135_wp11_sponsor_mail_outcomes');
   assert.equal(
     first.expected.record.ledgerSha256,
-    'fb838d1d1be92f4f80269b1af5aaf6e67c3a47cda43de3751feeef43778341c7'
+    '60c4f71580a2cb1b180ebd54ed731db9b9395f94e534e5de0695da12b022a228'
   );
   await step(w, 'fence');
   const request = (action, count) =>
@@ -61,7 +61,7 @@ test('B02 direct verification requires all ordered entries, exact journal pins a
   await step(w, 'fence');
   const request = qualificationRequest(w, first, journal);
   const { input } = request;
-  for (const count of [114, 125, 126, 127, 128, 129, 130, 131, 132, 133]) {
+  for (const count of [114, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135]) {
     const partial = qualificationRequest(w, first, journal, { count }).input;
     hold(partial, 'VERIFY_LEDGER_INCOMPLETE');
   }

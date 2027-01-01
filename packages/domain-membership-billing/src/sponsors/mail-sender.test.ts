@@ -1,6 +1,7 @@
+import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { describe, expect, it, vi } from 'vitest';
 import { deps, fake, getAuthority, lease, mail, now, sqlQueries } from './mail-sender.test-support';
-import { claimDueMail, finishMail } from './mail-outbox';
+import { claimDueMail, finishMail, mailFinishValues } from './mail-outbox';
 import { deliverSponsorMail, runSponsorMailOutbox, sponsorMailInput } from './mail-sender';
 import { optOutToken } from './roster-crypto';
 
@@ -197,5 +198,59 @@ it.each(['sponsor_notice', 'activation'] as const)(
       expect.objectContaining({ state: 'skipped', leaseUntil: null, terminalAt: now.toISOString() })
     );
     // The transaction fake has no insert method: attempting a failure audit fails this test.
+  }
+);
+
+it.each(['facts_unavailable', 'lease_lost'] as const)(
+  'requeues the seventh send exception before an eighth attempt ending in %s',
+  async eighthOutcome => {
+    const id = 'm1';
+    const row = { id, kind: 'renewal_notice', rosterEntryId: 'e1', attempts: 7 };
+    fake.rows.push(
+      [{ id }],
+      [row],
+      [
+        {
+          entry: { id: 'e1', userId: 'u1' },
+          effectiveEnd: now.toISOString(),
+          termEnd: now.toISOString(),
+        },
+      ],
+      [{ email: 'current@example.test' }],
+      [],
+      [],
+      [row]
+    );
+    const transportError = new Error('transport interrupted');
+    const d = deps();
+    vi.mocked(d.sendMail).mockRejectedValueOnce(transportError);
+    const run = (clock: Date) =>
+      runSponsorMailOutbox(mintTestTenantAuthority('tenant-1'), d, { now: clock, limit: 1 });
+    expect(await run(now)).toEqual({ claimed: 1, outcomes: { queued: 1 } });
+    const retryAt = new Date(now.getTime() + 960 * 60_000);
+    expect(fake.writes[1]).toMatchObject({
+      state: 'queued',
+      leaseUntil: null,
+      terminalAt: null,
+      lastErrorCode: 'send_exception',
+      nextAttemptAt: retryAt.toISOString(),
+    });
+    expect(d.reportError).toHaveBeenCalledExactlyOnceWith(transportError, 'send');
+
+    if (eighthOutcome === 'facts_unavailable') {
+      expect(mailFinishValues(8, { state: 'error', code: eighthOutcome }, retryAt)).toEqual({
+        state: 'failed',
+        leaseUntil: null,
+        terminalAt: retryAt.toISOString(),
+        lastErrorCode: eighthOutcome,
+      });
+    } else {
+      vi.setSystemTime(retryAt);
+      fake.rows.push([{ id }], []);
+      expect(await run(retryAt)).toEqual({ claimed: 1, outcomes: { lease_lost: 1 } });
+      expect(fake.writes).toHaveLength(3);
+      expect(fake.writes[2]).toMatchObject({ state: 'claimed' });
+    }
+    expect(d.sendMail).toHaveBeenCalledOnce();
   }
 );
