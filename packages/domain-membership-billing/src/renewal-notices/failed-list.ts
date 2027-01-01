@@ -14,13 +14,14 @@ import {
   type TenantAuthority,
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
+import { provesNotAccepted } from '@interdomestik/domain-communications/notification-deliveries';
 import { ROLES } from '@interdomestik/shared-auth';
 import { desc, isNotNull } from 'drizzle-orm';
 
 import { lastCoveredDay } from '../port/calendar';
 import { parseTimestamp } from '../sponsor-coverage/resolve';
 import { sqlSponsorMailState } from '../sponsors/mail-state';
-import { sponsorDeliveryCause } from './merged-deliveries';
+import { individualDeliveryStatus, sponsorDeliveryCause } from './merged-deliveries';
 
 export type RenewalNoticeNeedingAttention = {
   id: string;
@@ -34,6 +35,8 @@ export type RenewalNoticeNeedingAttention = {
   /** `failed`: ended after the attempt limit. `needs_reconciliation`: authorized, never finished. */
   kind: 'failed' | 'needs_reconciliation';
   at: string | null;
+  /** The stored code proves that the mail was not accepted; without it the mail may have arrived. */
+  provenNotSent: boolean;
 };
 
 const STAFF_ROLES: ReadonlySet<string> = new Set([ROLES.staff, ROLES.tenant_admin]);
@@ -49,6 +52,7 @@ async function readMemberNotices(tx: TenantTransaction, tenantId: string, limit:
       attempts: notices.attempts,
       lastErrorCode: notices.lastErrorCode,
       state: notices.state,
+      definite: sql<boolean>`coalesce(${individualDeliveryStatus('failed')}, false)`,
       terminalAt: notices.terminalAt,
       authorizedAt: notices.authorizedAt,
       createdAt: notices.createdAt,
@@ -65,13 +69,14 @@ async function readMemberNotices(tx: TenantTransaction, tenantId: string, limit:
     )
     .orderBy(desc(notices.createdAt))
     .limit(limit);
-  return rows.map(({ state, terminalAt, authorizedAt, createdAt, ...row }): Listed => ({
+  return rows.map(({ state, definite, terminalAt, authorizedAt, createdAt, ...row }): Listed => ({
     createdAt: parseTimestamp(createdAt).getTime(),
     notice: {
       ...row,
       source: 'member',
       kind: state === 'failed' ? 'failed' : 'needs_reconciliation',
       at: state === 'failed' ? terminalAt : authorizedAt,
+      provenNotSent: definite && provesNotAccepted(row.lastErrorCode),
     },
   }));
 }
@@ -128,6 +133,7 @@ async function readCompanyNotices(tx: TenantTransaction, tenantId: string, limit
       source: 'company',
       kind: state === 'failed' ? 'failed' : 'needs_reconciliation',
       lastErrorCode: sponsorDeliveryCause(state, lastErrorCode),
+      provenNotSent: state === 'failed' && provesNotAccepted(lastErrorCode),
       periodEnd: lastCoveredDay(parseTimestamp(end)),
     },
   }));

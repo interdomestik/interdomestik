@@ -153,7 +153,8 @@ async function readIndividualDeliveries(
   }));
 }
 
-function individualDeliveryStatus(status: DeliveryPage['status']) {
+/** The rows of a delivery list; `failed` holds every individual notice with a definite failure. */
+export function individualDeliveryStatus(status: DeliveryPage['status']) {
   const expiredAuthorization = and(
     eq(notices.state, 'claimed'),
     isNotNull(notices.authorizedAt),

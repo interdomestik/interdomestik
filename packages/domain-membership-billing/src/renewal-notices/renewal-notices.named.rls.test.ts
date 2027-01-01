@@ -47,7 +47,7 @@ async function seedNamedNotices(admin: Admin) {
   };
   await insert(admin, 'sponsor_roster_entries', withoutAccount);
   for (const [id, rosterEntryId, offset, code] of [
-    ['named-company', scope.sponsor_roster_entries, 2, 'smtp_unreachable'],
+    ['named-company', scope.sponsor_roster_entries, 2, 'smtp_pre_acceptance'],
     ['company-no-account', withoutAccount.id, 1, null],
   ] as const) {
     await admin`insert into sponsor_mail_outbox
