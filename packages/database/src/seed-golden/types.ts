@@ -11,6 +11,8 @@ export type SeedGoldenSql = (typeof import('drizzle-orm'))['sql'];
 
 export interface SeedGoldenContext {
   at: SeedConfig['at'];
+  /** Named only where a mode writes something of its own. */
+  mode?: SeedConfig['mode'];
   db: SeedGoldenDb;
   schema: SeedGoldenSchema;
   sql: SeedGoldenSql;
