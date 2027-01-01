@@ -5,7 +5,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { expect, it, vi } from 'vitest';
 import { saveDeliveryInTx } from '../expiry-deliveries/delivery-queries';
 import type { ExpiryDeliveryState } from '../expiry-deliveries/types';
-import { projectBillingDeliveries } from './merged-deliveries';
+import { individualNotSent, projectBillingDeliveries } from './merged-deliveries';
 
 function reader() {
   const query = vi.fn<(table: unknown, predicate: ReturnType<PgDialect['sqlToQuery']>) => void>();
@@ -247,4 +247,20 @@ it('projects held and expired dispatching sponsor rows without exposing their co
     expect(predicate.params[0]).toBe('home');
   }
   expect(limit.mock.calls).toEqual([[2], [2], [2]]);
+});
+
+const authorized = { state: 'claimed', authorizedAt: '2026-12-01T00:00:00Z' };
+it.each([
+  ['a failed notice with a proof code', { state: 'failed' }, null, 'recipient_unverified', true],
+  ['a failed notice without a code', { state: 'failed' }, null, null, false],
+  ['a failed notice with an open code', { state: 'failed' }, null, 'timeout', false],
+  ['an expired authorized claim, refused', authorized, true, 'resend_rejected', true],
+  ['the same claim before its lease ends', authorized, false, 'resend_rejected', false],
+  ['the same claim without a lease', authorized, null, 'resend_rejected', false],
+  ['an expired claim, unknown outcome', authorized, true, 'timeout', false],
+  ['an expired claim, no proof after authorization', authorized, true, 'smtp_unreachable', false],
+  ['an expired claim never authorized', { state: 'claimed' }, true, 'resend_rejected', false],
+] as const)('says "not sent" only with proof: %s', (_case, row, leaseExpired, code, expected) => {
+  const notice = { authorizedAt: null, ...row, leaseExpired, lastErrorCode: code };
+  expect(individualNotSent(notice)).toBe(expected);
 });

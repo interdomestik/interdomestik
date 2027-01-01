@@ -18,6 +18,19 @@
       "redrive_conflict": "Ova poruka više nije neuspela.",
       "redrive_error": "Ponovno slanje nije uspelo. Pokušajte ponovo.",
       "open_claim": "Otvori slučaj {id}",
+      "renewalNotices": {
+        "title": "Obaveštenja o obnovi",
+        "office": "Kancelarija",
+        "held": "Zadržano",
+        "failed": "Neuspešno",
+        "empty": "Nema otvorenih obaveštenja.",
+        "heldMeaning": "Nije poznato da li je član primio e-poruku.",
+        "failedMeaning": "E-poruka nije poslata članu.",
+        "noAccount": "Još nema nalog",
+        "error": "Greška",
+        "periodEnd": "Poslednji dan pokrića",
+        "overflow": "Ima još obaveštenja."
+      },
       "columns": {
         "claim": "Slučaj",
         "channel": "Kanal",
