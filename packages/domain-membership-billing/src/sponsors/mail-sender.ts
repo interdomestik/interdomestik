@@ -6,13 +6,14 @@ import { provesNotAccepted } from '@interdomestik/domain-communications/types';
 
 import { inRecipientLanguage, sponsorMailInput, type SponsorMailInput } from './mail-input';
 import {
-  claimDueMail,
+  claimMailBatch,
   finishMail,
   readMailFinish,
   scheduledMailAuthority,
   type MailFinish,
   type MailLease,
   type MailPhase,
+  type MailSettlementPhase,
 } from './mail-outbox';
 import {
   approved,
@@ -88,7 +89,7 @@ async function dispatchSponsorMail(
   authorityEnd: number,
   initial: Approved,
   marked: () => void
-): Promise<Stop> {
+): Promise<Stop | { state: 'closed_activation'; cutoff: Approved['cutoff'] }> {
   if (monotonicNow() >= initial.sendBy) return stopped(initial.cutoff);
   if (initial.mail.kind !== 'activation') {
     const input = sponsorMailInput(initial.mail, inRecipientLanguage(initial.mail, deps));
@@ -111,6 +112,7 @@ async function dispatchSponsorMail(
   if (!subject) return stopped('recipient_missing');
   let callbackStop: Stop | undefined;
   let cutoff = initial.cutoff;
+  let entered = false;
   const result = await deps.sendActivation({
     account: { tenantId, email, subject },
     locale,
@@ -131,10 +133,12 @@ async function dispatchSponsorMail(
       marked();
       cutoff = auth.cutoff;
       if (!canSend() || monotonicNow() >= auth.sendBy) return noEntry;
+      entered = true;
       return deps.sendMail(to, template, { id: lease.id, sendBy: auth.sendBy, canSend }, true);
     },
   });
   if (callbackStop) return callbackStop;
+  if (result === 'held' && !entered) return { state: 'closed_activation', cutoff };
   if (result === 'unsent' && monotonicNow() < initial.sendBy) {
     return { state: 'error', code: 'render_failed', retryable: true };
   }
@@ -145,7 +149,7 @@ async function settle(
   authority: TenantAuthority,
   deps: SponsorMailDeps,
   lease: MailLease,
-  phase: MailPhase,
+  phase: MailSettlementPhase,
   result: Stop
 ) {
   if (typeof result === 'string') return result;
@@ -173,7 +177,7 @@ async function runMail(
 ) {
   const attempt: { phase: MailPhase } = { phase: 'claimed' };
   const initial = await authorize(authority, deps, lease, authorityEnd);
-  let result: Stop;
+  let result: Awaited<ReturnType<typeof dispatchSponsorMail>>;
   try {
     result = approved(initial)
       ? await dispatchSponsorMail(authority, deps, lease, authorityEnd, initial, () => {
@@ -187,9 +191,9 @@ async function runMail(
         ? { state: 'unconfirmed' }
         : { state: 'error', code: 'render_failed', retryable: true };
   }
-  // A callback can still be settling its marker when its scope closes.
-  if (typeof result === 'object' && result.state === 'unconfirmed' && attempt.phase === 'claimed') {
-    return 'unconfirmed';
+  // The closed callback cannot enter the provider even if its marker committed during settlement.
+  if (typeof result === 'object' && result.state === 'closed_activation') {
+    return settle(authority, deps, lease, 'closed_activation', stopped(result.cutoff));
   }
   return settle(authority, deps, lease, attempt.phase, result);
 }
@@ -204,8 +208,11 @@ export async function runSponsorMailOutbox(
   const m0 = monotonicNow();
   const authorityEnd =
     m0 + (scheduledMailAuthority(authority).expiresAtMs - Date.now()) - RESERVE_MS;
-  const leases = await claimDueMail(authority, options.limit);
-  const summary: SponsorMailSummary = { claimed: leases.length, outcomes: {} };
+  const { leases, exhausted } = await claimMailBatch(authority, options.limit);
+  const summary: SponsorMailSummary = {
+    claimed: leases.length,
+    outcomes: exhausted ? { failed: exhausted } : {},
+  };
   // Settle each claim before the next starts, then recheck its lease and cutoff.
   await leases.reduce<Promise<void>>(
     (previous, lease) =>

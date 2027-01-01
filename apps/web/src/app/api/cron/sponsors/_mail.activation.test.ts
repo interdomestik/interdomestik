@@ -20,7 +20,8 @@ vi.mock('@/lib/email-link-origins', () => ({
     authOrigin: 'http://localhost:3000',
   }),
 }));
-vi.mock('@interdomestik/domain-communications/email', () => ({
+vi.mock('@interdomestik/domain-communications/email', async original => ({
+  ...(await original<typeof import('@interdomestik/domain-communications/email')>()),
   isEmailSuppressed: () => false,
   configuredEmailTransports: () => ['smtp'],
   sendEmailOutcome: vi.fn(),

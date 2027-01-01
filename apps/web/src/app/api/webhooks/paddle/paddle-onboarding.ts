@@ -20,11 +20,14 @@ export function buildTenantPasswordResetRedirectUrl(tenantId: string): string {
 export async function requestPasswordResetOnboarding(params: {
   email: string;
   tenantId: string;
+  sendBy?: number;
 }): Promise<void> {
-  await auth.api.requestPasswordReset({
+  const input = {
     body: {
       email: params.email,
       redirectTo: buildTenantPasswordResetRedirectUrl(params.tenantId),
     },
-  });
+  };
+  if (params.sendBy !== undefined && performance.now() >= params.sendBy) return;
+  await auth.api.requestPasswordReset(input);
 }

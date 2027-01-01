@@ -232,7 +232,7 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         expect(await queueRenewalNotices(authority(), clock)).toBe(1);
         await admin`update sponsor_mail_outbox set state = 'claimed', attempts = 8,
           lease_until = clock_timestamp() - interval '1 second'`;
-        expect(await run()).toEqual({ claimed: 0, outcomes: {} });
+        expect(await run()).toEqual({ claimed: 0, outcomes: { failed: 1 } });
         expect(await rows()).toMatchObject([
           { state: 'failed', attempts: 8, last_error_code: 'lease_expired' },
         ]);

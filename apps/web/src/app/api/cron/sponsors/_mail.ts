@@ -9,6 +9,7 @@ import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import {
   configuredEmailTransports,
   isEmailSuppressed,
+  isExactEmailRecipient,
   sendEmailOutcome,
 } from '@interdomestik/domain-communications/email';
 import type { SponsorMailDeps } from '@interdomestik/domain-membership-billing/sponsors/mail-sender';
@@ -46,7 +47,7 @@ export function sponsorMailDeps(
       captureMessage('Sponsor mail incident', { tags: { operation: incident } }),
     sendMail: (to, template, handoff, activation = false) => {
       const [transport] = configuredEmailTransports(activation);
-      const suppressed = isEmailSuppressed(to, activation);
+      const suppressed = !isExactEmailRecipient(to) || isEmailSuppressed(to, activation);
       if (!transport || suppressed) {
         const code = suppressed ? 'email_suppressed' : 'email_unconfigured';
         return Promise.resolve({
@@ -67,7 +68,10 @@ export function sponsorMailDeps(
     },
     sendActivation: input => {
       if (input.account.tenantId !== tenant) return Promise.resolve('unsent');
-      if (isEmailSuppressed(input.account.email, true)) {
+      if (
+        !isExactEmailRecipient(input.account.email) ||
+        isEmailSuppressed(input.account.email, true)
+      ) {
         return Promise.resolve({
           ok: false,
           retryable: false,

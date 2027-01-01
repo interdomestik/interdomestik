@@ -4,6 +4,7 @@ import {
   eq,
   legalEntities,
   sponsorHandoverIntents,
+  sponsorMailOutbox,
   sponsorRosterEntries,
   sponsors,
   sponsorTerms,
@@ -13,6 +14,22 @@ import {
 import { lockSponsorEntryIdentity } from '@interdomestik/database/sponsor-locks';
 import { lockPerson } from './handover-worker';
 import type { MailRow } from './mail-outbox';
+
+export async function lockMailSiblings(tx: TenantTransaction, tenantId: string, row: MailRow) {
+  if (row.kind !== 'activation' || !row.rosterEntryId) return;
+  await tx
+    .select({ id: sponsorMailOutbox.id })
+    .from(sponsorMailOutbox)
+    .where(
+      and(
+        eq(sponsorMailOutbox.tenantId, tenantId),
+        eq(sponsorMailOutbox.rosterEntryId, row.rosterEntryId),
+        eq(sponsorMailOutbox.kind, 'activation')
+      )
+    )
+    .orderBy(asc(sponsorMailOutbox.id))
+    .for('update');
+}
 
 type EntryTarget = {
   entry: typeof sponsorRosterEntries.$inferSelect;

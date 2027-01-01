@@ -31,6 +31,7 @@ export type MailSkipReason =
   | 'locale_unavailable'
   | 'aged_mail'
   | 'email_suppressed'
+  | 'recipient_invalid'
   | 'recipient_missing'
   | 'entry_missing'
   | 'entry_unbound'

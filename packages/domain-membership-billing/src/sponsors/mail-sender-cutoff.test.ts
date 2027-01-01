@@ -8,6 +8,7 @@ import {
   lease,
   now,
   refused,
+  seedActivation,
   seedMail,
   sqlValue,
 } from './mail-sender.test-support';
@@ -38,44 +39,6 @@ function budget(dbAt: number, queryDelay: number | ((sample: number) => number) 
     vi.advanceTimersByTime(typeof queryDelay === 'number' ? queryDelay : queryDelay(sample));
     return [{ remaining, rosterFirst: roster === bound }];
   };
-}
-
-function seedActivation(end: Date, attempts = 1) {
-  const termStart = '2026-12-01T00:00:00.000Z';
-  const entry = {
-    id: 'e1',
-    termId: 't1',
-    userId: 'u1',
-    conflictDecision: 'accepted',
-    revokedAt: null,
-    optedOutAt: null as string | null,
-    startsAt: termStart,
-    outcome: 'seated',
-  };
-  seedMail({
-    row: { kind: 'activation', attempts },
-    entry,
-    coverage: [
-      {
-        userId: 'u1',
-        entry,
-        term: {
-          id: 't1',
-          sponsorId: 's1',
-          termStart,
-          termEnd: end.toISOString(),
-          terminatedEffectiveAt: null,
-          planId: 'p1',
-          planKey: 'standard',
-          legalEntityId: 'entity',
-        },
-        paidUntil: null,
-        approvedDecisionId: 'r1',
-        subscription: null,
-      },
-    ],
-  });
-  return entry;
 }
 
 describe('dispatch-time roster mail cutoff', () => {

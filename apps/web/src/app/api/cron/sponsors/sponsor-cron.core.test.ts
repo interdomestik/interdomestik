@@ -100,6 +100,21 @@ describe('sponsor cron core', () => {
     }
   );
 
+  it('fails the run when exhausted mail is closed without leasing any work', async () => {
+    const mail = { claimed: 0, outcomes: { failed: 1 } };
+    h.outbox.mockResolvedValueOnce(mail);
+    const response = await GET(authorizedRequest());
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      tenants: [
+        { tenantId: 'tenant_ks', mail, failedSteps: ['mail'], failed: true },
+        { tenantId: 'tenant_mk', failed: false },
+      ],
+    });
+  });
+
   it('returns an HTTP failure after a tenant step throws and still runs independent work', async () => {
     const error = new Error('provisioning unavailable');
     h.provisioning.mockRejectedValueOnce(error);

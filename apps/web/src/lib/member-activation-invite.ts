@@ -43,9 +43,8 @@ export async function sendSponsorActivationInvite(
     };
     scope = binding;
     const request = withSponsorActivationScope(binding, () => {
-      // The reset helper does only synchronous work before it calls auth.api.
       if (performance.now() >= deadline) return Promise.resolve();
-      return requestPasswordResetOnboarding({ email, tenantId });
+      return requestPasswordResetOnboarding({ email, tenantId, sendBy: deadline });
     }).catch(() => console.error('Sponsor activation reset request failed'));
     const expiry = new Promise<undefined>(resolve => {
       timer = setTimeout(resolve, Math.max(0, Math.ceil(binding.sendBy - performance.now())));

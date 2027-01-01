@@ -3,7 +3,6 @@ import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import {
   deferMail,
-  lockMailSiblings,
   markDispatching,
   readClaimedMail,
   readMailOrigin,
@@ -12,7 +11,7 @@ import {
   type MailLease,
 } from './mail-outbox';
 import { MailLocaleUnavailable, prepareMail, type PreparedMail } from './mail-preparation';
-import { lockMailInputs } from './mail-target';
+import { lockMailInputs, lockMailSiblings } from './mail-target';
 import type { SponsorMailDeps } from './mail-sender';
 
 export const monotonicNow = () => performance.now();
@@ -108,7 +107,7 @@ export async function authorize(
       if (!claim.admitted) {
         return (await deferMail(tx, tenantId, lease)) ? 'deferred' : 'lease_lost';
       }
-      const current = readPrepared(await prepareMail(tx, tenantId, claim.row, deps));
+      const current = readPrepared(await prepareMail(tx, tenantId, claim.row, deps, !!prior));
       if ('state' in current) return current;
       if (prior && JSON.stringify(contentKey(prior)) !== JSON.stringify(contentKey(current)))
         return stopped('recipient_changed');

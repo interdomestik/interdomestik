@@ -1,4 +1,5 @@
 import addressparser from 'nodemailer/lib/addressparser';
+import MimeNode from 'nodemailer/lib/mime-node';
 import { allowListRefusal, recipientPolicy, recordAllowListRefusal } from './recipient-allow-list';
 
 export type EmailRecipients = string | readonly string[];
@@ -35,6 +36,17 @@ export function isNonSendingEmail(mailbox: string): boolean {
   return domain === 'invalid' || domain.endsWith('.invalid');
 }
 
+const parseMailboxes = (value: string) => addressparser(value, { flatten: true });
+
+/** Exact sponsor recipients must also survive SMTP's envelope normalization. */
+export function isExactEmailRecipient(value: string): boolean {
+  if (value.length > 254 || !value.includes('@')) return false;
+  const parsed = parseMailboxes(value);
+  if (parsed.length !== 1 || parsed[0]?.address !== value) return false;
+  const envelope = new MimeNode().setHeader('to', value).getEnvelope().to;
+  return envelope.length === 1 && envelope[0] === value;
+}
+
 export function selectEmailRecipients(
   to: EmailRecipients,
   automatedCatcher = false
@@ -49,7 +61,7 @@ export function selectEmailRecipients(
   const catcherAllowed = !!target && target !== 'rejected';
   const values = typeof to === 'string' ? [to] : to;
   const recipients = values
-    .flatMap(value => addressparser(value, { flatten: true }))
+    .flatMap(parseMailboxes)
     .map(mailbox => mailbox.address)
     .filter(mailbox => {
       if (!mailbox) return false;

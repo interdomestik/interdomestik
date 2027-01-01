@@ -34,7 +34,7 @@ import {
 } from './sign-in-otp-email';
 
 export { getResendClient } from './email-delivery';
-export { isAutomatedEmail, isEmailSuppressed } from './non-sending-email';
+export { isAutomatedEmail, isEmailSuppressed, isExactEmailRecipient } from './non-sending-email';
 export {
   configuredEmailTransports,
   getSenderAddress,

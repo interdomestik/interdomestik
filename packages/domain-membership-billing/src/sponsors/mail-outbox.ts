@@ -23,9 +23,9 @@ import { heldSponsorMailStates, sqlSponsorMailState } from './mail-state';
 import type { MailFinish, MailLease, MailPhase, MailRow, SponsorMailState } from './mail-state';
 
 export type { MailFinish, MailLease, MailPhase, MailRow } from './mail-state';
+export type MailSettlementPhase = MailPhase | 'closed_activation';
 type FinishState = 'sent' | 'skipped' | 'queued' | 'failed' | 'unconfirmed';
 const clock = sql`clock_timestamp()`;
-
 export function scheduledMailAuthority(authority: TenantAuthority) {
   const descriptor = readTenantAuthority(authority);
   if (
@@ -115,8 +115,13 @@ export async function claimDueMail(
   authority: TenantAuthority,
   limit: number
 ): Promise<MailLease[]> {
+  return (await claimMailBatch(authority, limit)).leases;
+}
+
+export async function claimMailBatch(authority: TenantAuthority, limit: number) {
   const { tenantId } = scheduledMailAuthority(authority);
-  if (!Number.isSafeInteger(limit) || limit < 1) return [];
+  const empty = { leases: [], exhausted: 0 };
+  if (!Number.isSafeInteger(limit) || limit < 1) return empty;
   return await withTenantAuthority(authority, async tx => {
     const candidates = await tx
       .select({ id: sponsorMailOutbox.id })
@@ -125,7 +130,7 @@ export async function claimDueMail(
       .orderBy(asc(sponsorMailOutbox.nextAttemptAt), asc(sponsorMailOutbox.id))
       .limit(limit)
       .for('update', { skipLocked: true });
-    if (!candidates.length) return [];
+    if (!candidates.length) return empty;
     const selected = and(
       eq(sponsorMailOutbox.tenantId, tenantId),
       inArray(
@@ -152,39 +157,29 @@ export async function claimDueMail(
         leaseUntil: sql<string>`${sponsorMailOutbox.leaseUntil}::text`,
       });
     const byId = new Map(leases.map(lease => [lease.id, lease]));
-    return candidates.flatMap(({ id }) => {
-      const lease = byId.get(id);
-      return lease ? [lease] : [];
-    });
+    const ordered = candidates.flatMap(({ id }) => byId.get(id) ?? []);
+    return { leases: ordered, exhausted: exhausted.length };
   });
 }
 
-function exactClaim(tenantId: string, lease: MailLease, phase: MailPhase) {
+function exactClaim(tenantId: string, lease: MailLease, phase: MailSettlementPhase) {
+  const state = phase === 'dispatching' ? sqlSponsorMailState.dispatching : phase;
+  const phaseFilter =
+    state === 'closed_activation'
+      ? and(
+          eq(sponsorMailOutbox.kind, 'activation'),
+          inArray(sponsorMailOutbox.state, ['claimed', sqlSponsorMailState.dispatching])
+        )
+      : eq(sponsorMailOutbox.state, state);
   return and(
     eq(sponsorMailOutbox.tenantId, tenantId),
     eq(sponsorMailOutbox.id, lease.id),
-    eq(sponsorMailOutbox.state, phase === 'dispatching' ? sqlSponsorMailState.dispatching : phase),
+    phaseFilter,
     eq(sponsorMailOutbox.leaseUntil, lease.leaseUntil)
   );
 }
 
 const liveLease = () => sql`${sponsorMailOutbox.leaseUntil} > ${clock}`;
-
-export async function lockMailSiblings(tx: TenantTransaction, tenantId: string, row: MailRow) {
-  if (row.kind !== 'activation' || !row.rosterEntryId) return;
-  await tx
-    .select({ id: sponsorMailOutbox.id })
-    .from(sponsorMailOutbox)
-    .where(
-      and(
-        eq(sponsorMailOutbox.tenantId, tenantId),
-        eq(sponsorMailOutbox.rosterEntryId, row.rosterEntryId),
-        eq(sponsorMailOutbox.kind, 'activation')
-      )
-    )
-    .orderBy(asc(sponsorMailOutbox.id))
-    .for('update');
-}
 
 export async function readMailOrigin(tx: TenantTransaction, tenantId: string, lease: MailLease) {
   const [row] = await tx
@@ -240,7 +235,7 @@ async function finishRow(
   tx: TenantTransaction,
   tenantId: string,
   lease: MailLease,
-  phase: MailPhase,
+  phase: MailSettlementPhase,
   result: MailFinish
 ) {
   const exact = exactClaim(tenantId, lease, phase);
@@ -269,10 +264,11 @@ async function finishRow(
 export async function finishMail(
   authority: TenantAuthority,
   lease: MailLease,
-  phase: MailPhase,
+  phase: MailSettlementPhase,
   result: MailFinish
 ) {
   const { tenantId } = scheduledMailAuthority(authority);
+  if (phase === 'closed_activation' && result.state !== 'skipped') return 'lease_lost';
   if (phase === 'claimed' && (result.state === 'sent' || result.state === 'unconfirmed')) {
     return 'lease_lost';
   }

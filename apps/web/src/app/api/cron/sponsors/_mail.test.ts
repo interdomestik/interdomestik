@@ -3,7 +3,8 @@ import { renderSponsorMail } from '@interdomestik/domain-communications/sponsor-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({ send: vi.fn(), activate: vi.fn(), suppress: vi.fn() }));
-vi.mock('@interdomestik/domain-communications/email', () => ({
+vi.mock('@interdomestik/domain-communications/email', async original => ({
+  ...(await original<typeof import('@interdomestik/domain-communications/email')>()),
   configuredEmailTransports: () => ['smtp', 'resend'],
   sendEmailOutcome: h.send,
   isEmailSuppressed: h.suppress,

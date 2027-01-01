@@ -19,7 +19,8 @@ class MailQuery extends QueryPromise<unknown[]> {
 const fake = vi.hoisted(() => ({
   rows: [] as unknown[][],
   answerSelect: undefined as
-    ((columns: Row | undefined, params: unknown[]) => unknown[] | undefined) | undefined,
+    | ((columns: Row | undefined, params: unknown[], lock?: string) => unknown[] | undefined)
+    | undefined,
   answerWrite: undefined as ((values: Row) => unknown[] | Promise<unknown[]>) | undefined,
   answerClock: undefined as
     ((query: { sql: string; params: unknown[] }, filters: unknown[]) => unknown[]) | undefined,
@@ -40,9 +41,10 @@ vi.mock('@interdomestik/database/tenant-authority', async importOriginal => {
   };
 });
 vi.mock('@interdomestik/database/tenant-authority-context', () => {
-  const chain = (read: (params: unknown[]) => unknown[] | Promise<unknown[]>) => {
+  const chain = (read: (params: unknown[], lock?: string) => unknown[] | Promise<unknown[]>) => {
     let condition: unknown;
-    const query = Object.assign(new MailQuery(() => read(sqlValue(condition).params)), {
+    let lock: string | undefined;
+    const query = Object.assign(new MailQuery(() => read(sqlValue(condition).params, lock)), {
       from: () => query,
       innerJoin: () => query,
       leftJoin: () => query,
@@ -54,6 +56,7 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => {
       orderBy: () => query,
       limit: () => query,
       for: (strength: string, config: unknown) => {
+        lock = strength;
         fake.locks.push([strength, config]);
         return query;
       },
@@ -66,7 +69,7 @@ vi.mock('@interdomestik/database/tenant-authority-context', () => {
       fake.inTransaction = true;
       try {
         return await work({
-          select: (columns?: Row) => chain(params => selectRows(columns, params)),
+          select: (columns?: Row) => chain((params, lock) => selectRows(columns, params, lock)),
           update: () => ({
             set: (values: Row) => {
               fake.writes.push(values);
@@ -107,7 +110,7 @@ function defaultWrite(values: Row) {
   return [lease];
 }
 
-function selectRows(columns: Row | undefined, params: unknown[]) {
+function selectRows(columns: Row | undefined, params: unknown[], lock?: string) {
   if (columns?.remaining) {
     const query = sqlValue(columns.remaining);
     return fake.answerClock?.(query, params) ?? [{ remaining: 60_000, rosterFirst: false }];
@@ -120,7 +123,7 @@ function selectRows(columns: Row | undefined, params: unknown[]) {
       fake.answerClock?.(sqlValue(columns.isolation), params) ?? [{ isolation: 'read committed' }]
     );
   }
-  return fake.answerSelect?.(columns, params) ?? fake.rows.shift() ?? [];
+  return fake.answerSelect?.(columns, params, lock) ?? fake.rows.shift() ?? [];
 }
 
 export function deps(): SponsorMailDeps {
@@ -212,6 +215,44 @@ export function seedMail(options: MailSeed = {}) {
     if (!columns) return params.includes('m2') ? [] : [row];
     return [];
   };
+}
+
+export function seedActivation(end: Date, attempts = 1) {
+  const termStart = '2026-12-01T00:00:00.000Z';
+  const entry = {
+    id: 'e1',
+    termId: 't1',
+    userId: 'u1',
+    conflictDecision: 'accepted',
+    revokedAt: null,
+    optedOutAt: null as string | null,
+    startsAt: termStart,
+    outcome: 'seated',
+  };
+  seedMail({
+    row: { kind: 'activation', attempts },
+    entry,
+    coverage: [
+      {
+        userId: 'u1',
+        entry,
+        term: {
+          id: 't1',
+          sponsorId: 's1',
+          termStart,
+          termEnd: end.toISOString(),
+          terminatedEffectiveAt: null,
+          planId: 'p1',
+          planKey: 'standard',
+          legalEntityId: 'entity',
+        },
+        paidUntil: null,
+        approvedDecisionId: 'r1',
+        subscription: null,
+      },
+    ],
+  });
+  return entry;
 }
 
 export const sqlValue = (value: unknown) =>
