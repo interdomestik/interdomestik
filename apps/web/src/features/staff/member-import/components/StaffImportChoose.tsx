@@ -186,7 +186,7 @@ export function ChooseCard({
             className="text-muted-foreground [overflow-wrap:anywhere]"
             data-testid="staff-import-nine-header"
           >
-            {PRIOR_PAID_CSV_HEADER.split(',').join(' · ')}
+            {PRIOR_PAID_CSV_HEADER.replaceAll(',', ' · ')}
           </p>
           {!draft.file && <div className="mt-3">{check}</div>}
         </MemberImportDetails>

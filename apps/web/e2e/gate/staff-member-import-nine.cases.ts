@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import mk from '../../src/messages/mk/sponsors.json';
 import sq from '../../src/messages/sq/sponsors.json';
+import { runSequentially } from '../utils/run-sequentially';
 import { check, SCREEN } from './staff-member-import-check.fixture';
 import { region } from './staff-member-import-refusal.fixture';
 import { committedEffects, expect, test } from './wp18-member-import.fixture';
@@ -47,11 +48,11 @@ export function staffImportNineCases() {
     const blocked = await expectFormatOnly(page, 'staff-import-blocked');
     const lines = blocked.getByTestId('staff-import-issue-line');
     await expect(lines).toHaveText([/ 2$/u, / 3$/u, / 4$/u]);
-    for (const index of [0, 2]) {
-      await expect(lines.nth(index).locator('..').getByRole('listitem')).toHaveText(
+    await runSequentially([0, 2], index =>
+      expect(lines.nth(index).locator('..').getByRole('listitem')).toHaveText(
         `email: ${t.errors.duplicate}`
-      );
-    }
+      )
+    );
     await expect(lines.nth(1).locator('..').getByRole('listitem')).toHaveText(
       `paid_until: ${t.errors.field}`
     );
@@ -75,12 +76,13 @@ export function staffImportNineCases() {
 
   const out = process.env.VIS_OUT;
   test('pictures the nine-column choose, faulty and clean states', async ({ openAs, tenant }) => {
+    // This evidence capture requires an explicit output directory for the PNG files.
     test.skip(!out, 'Set VIS_OUT to capture the preview states');
     if (!out) return;
     await mkdir(out, { recursive: true });
     const page = await openAs('staff', SCREEN);
     const locale = tenant === 'mk' ? 'mk' : 'sq';
-    for (const width of [390, 1440]) {
+    await runSequentially([390, 1440], async width => {
       await page.setViewportSize({ width, height: 900 });
       const picture = (state: 'choose' | 'faulty' | 'clean') =>
         page.screenshot({
@@ -99,6 +101,6 @@ export function staffImportNineCases() {
       const checked = await expectFormatOnly(page, 'staff-import-format-checked');
       await picture('clean');
       await checked.getByTestId('staff-import-choose-other').click();
-    }
+    });
   });
 }

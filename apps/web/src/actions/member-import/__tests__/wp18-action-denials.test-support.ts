@@ -1,5 +1,6 @@
 import { PRIOR_PAID_CSV_HEADER } from '@interdomestik/domain-membership-billing/member-import/prior-paid-format';
 import { expect } from 'vitest';
+import { runSequentially } from '../../../../../../packages/database/test/in-order';
 import { effects, ROWS } from './wp18-action.fixture';
 import { form, ok, prepare, preview, submit, type World } from './wp18-action-world.fixture';
 
@@ -7,13 +8,15 @@ export async function denials(world: World) {
   const { db, ks, mk } = world;
   const selection = { rows: [ROWS.direct[0]] };
   // Sign everyone in first: a session row is not an import effect.
-  for (const actor of ['staff', 'direct', 'idle', 'agent', 'decider'] as const)
-    await world.as(actor, () => Promise.resolve());
+  await runSequentially(['staff', 'direct', 'idle', 'agent', 'decider'] as const, actor =>
+    world.as(actor, () => Promise.resolve())
+  );
   await world.as('staff', () => Promise.resolve(), mk);
   const before = await effects(db);
   expect(await preview(world, null, selection)).toMatchObject({ code: 'UNAUTHORIZED' });
-  for (const actor of ['agent', 'decider'] as const)
+  await runSequentially(['agent', 'decider'] as const, async actor => {
     expect(await preview(world, actor, selection), actor).toMatchObject({ code: 'FORBIDDEN' });
+  });
   expect(await preview(world, 'idle', selection)).toMatchObject({ code: 'NOT_FOUND' });
   expect(await preview(world, 'staff', { ...selection, entity: 'unknown' })).toMatchObject({
     code: 'NOT_FOUND',
@@ -78,9 +81,9 @@ export async function nineColumnDenials(world: World) {
       from
     );
 
-  for (const actor of ['staff', 'agent', 'decider', 'idle'] as const) {
-    await world.as(actor, () => Promise.resolve());
-  }
+  await runSequentially(['staff', 'agent', 'decider', 'idle'] as const, actor =>
+    world.as(actor, () => Promise.resolve())
+  );
   await world.as('staff', () => Promise.resolve(), mk);
   const before = await effects(db);
   expect(ok(await check('staff'))).toEqual({
@@ -89,9 +92,9 @@ export async function nineColumnDenials(world: World) {
     preview: { ok: true, version: 2, rowCount: 1 },
   });
   expect(await check(null)).toMatchObject({ code: 'UNAUTHORIZED' });
-  for (const actor of ['agent', 'decider'] as const) {
+  await runSequentially(['agent', 'decider'] as const, async actor => {
     expect(await check(actor)).toMatchObject({ code: 'FORBIDDEN' });
-  }
+  });
   expect(await check('idle')).toMatchObject({ code: 'NOT_FOUND' });
   expect(await check('staff', mk.fixture.entities[0].id)).toMatchObject({ code: 'NOT_FOUND' });
   expect(await check('staff', ks.fixture.entities[0].id, mk)).toMatchObject({ code: 'NOT_FOUND' });

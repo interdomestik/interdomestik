@@ -64,9 +64,10 @@ describe('staff nine-column diagnostics', () => {
       version: 2,
       file: 'FILE_INVALID',
     });
+    const record = valid + '\n';
     for (const csv of [
       `${HEADER}\n${'x'.repeat(1572864)}`,
-      `${HEADER}\n${`${valid}\n`.repeat(MAX_DATA_RECORDS + 1)}`,
+      `${HEADER}\n${record.repeat(MAX_DATA_RECORDS + 1)}`,
       `${HEADER}\n${'x,'.repeat(MAX_DATA_RECORDS * 9)}x`,
     ]) {
       expect(preview(csv)).toEqual({ ok: false, version: 2, file: 'FILE_LIMIT' });

@@ -1,3 +1,4 @@
+import { runSequentially } from '../utils/run-sequentially';
 import { dropWriteAnswer } from './held-answer.fixture';
 import {
   expectFirstCheckRefusedAfterAccountChange,
@@ -96,10 +97,11 @@ export function staffImportRecoveryCases() {
           return scrollWidth - clientWidth;
         });
         expect(overflow).toBeLessThanOrEqual(0);
-        for (const control of await region(page).getByRole('button').all()) {
+        const controls = await region(page).getByRole('button').all();
+        await runSequentially(controls, async control => {
           const box = await control.boundingBox();
           expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-        }
+        });
       };
       await expect(region(page).getByTestId('staff-import-check')).toBeEnabled();
       await fits();

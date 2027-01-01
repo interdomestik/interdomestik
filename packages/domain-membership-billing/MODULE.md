@@ -22,10 +22,7 @@ The personal commission summary read returns a list of currency totals and statu
 
 ### WP-09 09.02 staff CSV preview
 
-The staff portal's new preview checks the exact nine-column prior-paid header after its live principal and entity-assignment checks. Billing applies the approved reader and its bounds at the same server instant. The ten-column format and unknown-header refusal follow the existing path.
-
-The staff action extends its existing `status: 'format'` response. Display version 2 carries a row count on success, or physical line numbers, reason codes and approved column identifiers on refusal. File-wide failures distinguish invalid encoding, empty sheets and parser limits. A row-shape issue applies to the whole row. The response carries no cell values, canonical rows, evidence or submission credentials. The existing session viewer tag still binds the response to the open screen. The client-safe `./member-import/prior-paid-format` export supplies the literal header data and display version.
-
+The staff portal's new preview checks the exact nine-column prior-paid header after its live principal and entity-assignment checks. Billing applies the approved reader and its bounds at the same server instant. The ten-column format and unknown-header refusal follow the existing path. The staff action extends its existing `status: 'format'` response. Display version 2 carries a row count on success, or physical line numbers, reason codes and approved column identifiers on refusal. File-wide failures distinguish invalid encoding, empty sheets and parser limits. A row-shape issue applies to the whole row. The response carries no cell values, canonical rows, evidence or submission credentials. The existing session viewer tag still binds the response to the open screen. The client-safe `./member-import/prior-paid-format` export supplies the literal header data and display version.
 Security review covers the preview-only dispatch after admission, bounded parsing, the cell-free projection and absence of writes, confirmation or submission credentials. The existing ten-column submit, renew and outcome paths retain their input and semantics. Browser coverage uses the existing WP-18 SQ/MK spec and a before/after effect count. The existing WP-18 restricted-login action suite exercises session, role, entity and tenant denials. The focused Billing unit tests cover the format, limits and refusal projection.
 
 ## WP-18 S2a private prior-paid commands
@@ -40,9 +37,7 @@ Billing owns `membership_import_receipts` and the matching list audits. Replay r
 
 ## Public API
 
-`./member-import/portal` exports `hasRegisteredMemberImportFixture(tenantId)` for synthetic page
-and navigation admission. It returns only whether the same closed registry used by both portals
-contains the tenant.
+`./member-import/portal` exports `hasRegisteredMemberImportFixture(tenantId)` for synthetic page and navigation admission. It returns only whether the same closed registry used by both portals contains the tenant.
 
 `./member-import/portal` is the server-only Billing portal for the assigned staff import screen (WP-18 S2b). `openStaffImportPortal({ authority, session, live })` returns `null` for any tenant outside the closed fixture registry in `src/member-import/fixture.server.ts`, so real files and real tenants have no path in. The caller supplies the registered session authority, the live session identifier and a fresh liveness read. The portal offers `list`, `preview`, `submit` and `outcome` for `prior_paid_individual` and `prior_paid_company` fixtures only. The generic commands stay private.
 
@@ -119,14 +114,7 @@ The parser requires a collective name and reports a blank trimmed name as `COMPA
 
 ## Invariants
 
-WP-07 migration `0119_wp07_dormant_membership_periods` adds Billing's dormant
-`membership_periods` table. Each period identifies a tenant and a member of that tenant.
-The database requires finite civil dates with a non-empty half-open window
-`[starts_on, ends_before)` and excludes overlapping periods for the same tenant and member.
-The table starts empty with forced RLS and zero effective application-role privileges. It has
-no runtime caller or payment-port export. Linking payments, imports and notices to periods
-requires the separately reviewed writer and reader contracts. The database `test:rls` lane
-exercises the migration through `test/wp07-membership-periods.test.ts`.
+WP-07 migration `0119_wp07_dormant_membership_periods` adds Billing's dormant `membership_periods` table. Each period identifies a tenant and a member of that tenant. The database requires finite civil dates with a non-empty half-open window `[starts_on, ends_before)` and excludes overlapping periods for the same tenant and member. The table starts empty with forced RLS and zero effective application-role privileges. It has no runtime caller or payment-port export. Linking payments, imports and notices to periods requires the separately reviewed writer and reader contracts. The database `test:rls` lane exercises the migration through `test/wp07-membership-periods.test.ts`.
 
 WP-09 PR 1 adds dormant Billing-owned records for `membership_import_assignments`, `membership_import_lists`, `membership_import_rows`, `sponsor_contract_years`, `sponsor_contract_year_seats`, `sponsor_exit_events`, `membership_notice_obligations` and `membership_opt_out_tokens`. They record scoped assignments, exact upload and approval evidence, prior-paid proof and expiry, signed annual capacity, employer exits, and the notice and token subjects. Proof and recipient fields hold opaque references (`kind:` plus a UUID or SHA-256 hex) for the existing protected evidence model, never content. Review facts stay the empty object and the stable-identity pair unavailable until O3 approves an allow-list and identifier classes; rows are identified by the e-mail alias fingerprint or a verified member ID. Staff submit under a named `import` assignment, and a list commits with all of its rows; an admin sees and decides a list only under a separate `decision` delegation, never their own submission. One notice obligation exists per exit event, seat and purpose, and one individual notice per import row. Each import row can claim a namespaced stable identity fingerprint, an approved alias fingerprint and a verified member ID. Billing's future commands validate the complete canonical row set under the list lock before applying a decision. The WP-07 period evidence interface and its foreign key are sequenced with WP-07.
 
@@ -191,6 +179,24 @@ These rules are pure and not called; only the constant `RENEWAL_NOTICE_SCHEDULE`
 
 [Payment port contract](MODULE-payment-port.md)
 
+### PR-1a — Rates, money and calendar
+
+[Rates, money and calendar contract](MODULE-payment-port.md#pr-1a--rates-money-and-calendar)
+
+### PR-1b — Individual sales
+
+[Individual sales contract](MODULE-payment-port.md#pr-1b--individual-sales)
+
+### PR-1c — Rate verification age
+
+#### Official rate checks and sale-day pricing
+
+[Official rate checks and sale-day pricing contract](MODULE-payment-port.md#official-rate-checks-and-sale-day-pricing)
+
+### Later slices
+
+[Deferred payment port work](MODULE-payment-port.md#later-slices)
+
 ## Tests to run
 
 `pnpm --filter @interdomestik/domain-membership-billing test:unit` (the package has no `test` script: `packages/domain-membership-billing/package.json:63-67`; corrected in the closing pass, review comment R3-C05; vitest; 144 test files under `src/`, 13 of them at its top level; recounted in R3). It runs in CI inside the coverage step: `.github/workflows/ci.yml:138` (`pnpm coverage:gate`, whose `test:coverage` runs the web suite, `shared-auth` and every `domain-*` package, `package.json:86-87`; the step is skipped when coverage is reused, `ci.yml:137`). R1 MEASURED 55 test titles in the route folder, 152 in the billing webhook and receipt tests, and 5 e2e specs (`A/modules/billing-payment-to-entitlement.md:112`). Seven failure paths have **no** protecting test and handler fixtures use a payload shape the route does not produce (BIL-14, `A/modules/billing-payment-to-entitlement.md:150`); untested paths named at `:117-124` include the redelivery after a terminal error, an open lease on a non-`created` event, and refunds.
@@ -211,10 +217,4 @@ BIL-01 to BIL-14 without BIL-12, which is recorded as MAIN-11 (`A/modules/billin
 
 ### WP-11 sponsor and company delivery
 
-Part 1 reads proved refusals and holds from the 0135 outbox. The current sender only claims queued
-work and expired claims. Its roster age and lease cutoffs above still apply. The owner closes and
-drains sponsor dispatch and old readers before 0135, and keeps dispatch closed through part 2.
-The dormant retention planner excludes dispatching and unconfirmed rows from skip and deletion.
-Holds require reconciliation and can defer term purge while their foreign keys remain.
-The internal mail-state module binds the two 0135 states to the protected Drizzle column type
-for comparisons. The PostgreSQL proof checks both constraints against actual rows.
+Part 1 reads proved refusals and holds from the 0135 outbox. The current sender only claims queued work and expired claims. Its roster age and lease cutoffs above still apply. The owner closes and drains sponsor dispatch and old readers before 0135, and keeps dispatch closed through part 2. The dormant retention planner excludes dispatching and unconfirmed rows from skip and deletion. Holds require reconciliation and can defer term purge while their foreign keys remain. The internal mail-state module binds the two 0135 states to the protected Drizzle column type for comparisons. The PostgreSQL proof checks both constraints against actual rows.
