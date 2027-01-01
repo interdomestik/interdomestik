@@ -2,7 +2,7 @@
   "objects": [
     {
       "key": "function [\"public\",\"lead_payment_attempt_sale_link_guard()\"]",
-      "value": "b9f6b70a94d1719556da0e67e8b814b6",
+      "value": "f3198f9f472702bc7e48df4f304178e2",
       "migration": "0136_wp07_lead_payment_sale"
     },
     {
