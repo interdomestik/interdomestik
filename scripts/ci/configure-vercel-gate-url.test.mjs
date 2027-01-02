@@ -52,13 +52,14 @@ const stagingEnv = {
 };
 test('resolveGateUrl aliases staging to canonical gate host', async () => {
   const calls = [];
+  const expectedEnv = { ...stagingEnv };
   const result = await resolveGateUrl(
     'https://deploy.vercel.app',
     'deploy.vercel.app',
     stagingEnv,
     (...args) => calls.push(args)
   );
-  assert.deepEqual(calls, [['deploy.vercel.app', 'staging.interdomestik.com', stagingEnv]]);
+  assert.deepEqual(calls, [['deploy.vercel.app', 'staging.interdomestik.com', expectedEnv]]);
   assert.deepEqual(result, {
     gateBaseUrl: 'https://staging.interdomestik.com',
     gateHostname: 'staging.interdomestik.com',
