@@ -9,7 +9,6 @@ import {
   type PaymentPortDatabase,
 } from '../../../../../../../../packages/database/test/exchange-rates.fixture';
 import {
-  END,
   insert,
   row,
   uid,
@@ -19,11 +18,19 @@ import {
 
 export type Admin = PaymentPortDatabase['admin'];
 
-export const NOW = '2051-04-01T00:02:00.000Z';
 export const CRON_BEARER = 'sponsor-route-test-bearer';
 export const ROSTER_SECRET = 'synthetic-sponsor-route-roster-secret';
-export const LIVE_START = '2051-01-01T00:00:00.000Z';
-export const LIVE_END = '2052-01-01T00:00:00.000Z';
+
+export async function readRouteClock(admin: Admin) {
+  const [{ hourly, due }] = await admin<{ hourly: string; due: string }[]>`
+    select (date_trunc('hour', sampled, 'UTC') + interval '2 minutes')::text as hourly,
+           (sampled - interval '1 minute')::text as due
+    from (select clock_timestamp() as sampled) as route_clock`;
+  const day = (offset: number) => new Date(Date.parse(hourly) + offset * 86_400_000).toISOString();
+  return { day, hourlyNow: day(0), dueAt: new Date(due).toISOString(), liveEnd: day(90) };
+}
+
+export type RouteClock = Awaited<ReturnType<typeof readRouteClock>>;
 
 export async function grantSponsorRuntimeAccess(admin: Admin) {
   // Reproduce application grants in this scratch database. The journal provides the policies.
@@ -94,7 +101,8 @@ export async function addMail(admin: Admin, scope: Scope, entryId: string, value
     id,
     roster_entry_id: entryId,
     kind: 'opt_out_confirmation',
-    next_attempt_at: END,
+    // The business key and provider key must differ so the proof can tell them apart.
+    idempotency_key: `fixture:${id}`,
     ...values,
   });
   return id;

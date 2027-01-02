@@ -28,7 +28,11 @@ The internal `src/claim-mail/catalogues` directory defines the copy keys and req
 
 `./email` exposes `sendEmailOutcome` and `./push` exposes `sendPushOutcome` for the delivery record. Each call targets one named provider and returns a typed outcome within the caller's timeout with a sanitized error code on failure. Email accepts an optional absolute deadline and a clock on the same millisecond scale, defaulting to `Date.now`. It caps the timer by the remaining time and refuses provider entry at or after the deadline. `./email` also exports `configuredEmailTransports`.
 
+`./email` exposes `isExactEmailRecipient` for sponsor roster admission and delivery. It requires a local part and a domain with at least one character other than a dot. The supplied string must match the single parsed recipient and the SMTP envelope address exactly.
+
 `src/email-transport.ts` owns transport configuration and the single-transport email outcome path.
+
+`configuredEmailTransports()` lists only a validated loopback SMTP catcher in automated mode, or an empty list if none is available. The sponsor adapter uses an empty list for non-activation mail in automated mode even when a catcher is configured. `sendEmailOutcome` with `automatedCatcher: false` returns `email_unconfigured` for an eligible recipient in that mode before creating an SMTP client. Outside automated mode, SMTP and Resend selection is independent of the catcher option.
 
 `src/email.ts` owns provider selection and fallback for `sendEmail`. `src/email-delivery.ts` checks Resend availability, initializes its client, and returns the result when no provider is configured.
 
@@ -54,7 +58,7 @@ Claim message reads and receipts refuse an agent role before accessing claims or
 
 The expiry notice worker uses `captureVerifiedRecipientInTx` at claim and `authorizeVerifiedRecipientInTx` at dispatch. Both take the caller's read-committed tenant transaction and a live, principal-less scheduled-work authority that matches both tenant settings. After the tenant gate and billing's aggregate lock, they share-lock the current member account, then the exact locale preference. The verified mailbox and supported stored locale are required. The process-local handle binds the tenant, member, lease and both row versions. The worker uses it after claim commit and keeps recipient data out of delivery records. Recipient refusals expose only fixed codes.
 
-The single-provider email outcome path logs only the classified failure code at its SMTP, Resend and outer error boundaries.
+The single-provider email outcome path logs only the classified failure code at its SMTP, Resend and outer error boundaries. Sponsor work supplies one monotonic handoff deadline and a final scope check. SMTP and Resend check both at provider entry after setup.
 
 `src/recipient-allow-list.ts` adds the recipient policy to `selectEmailRecipients`, the one recipient filter every application send path uses. A hosted (Vercel) runtime is keyed on `INTERDOMESTIK_DEPLOY_ENV`, set in each Vercel project's settings: `production` sends as before; `staging` sends only to mailboxes `EMAIL_RECIPIENT_ALLOWLIST` names (ASCII dot-atom, case-insensitive) or to their exact domain, and an empty or invalid list refuses every recipient; an unset or unknown value refuses every send. Off Vercel, `staging` is gated the same way, other unrecognised values refuse every send, and unset, `local`, `development` and `production` are unchanged, so local development keeps its loopback catcher. Where the policy is not open, `.invalid` stays refused even through the automated catcher. A refused send ends as `email_suppressed` and logs only its reason (`deploy_env_unknown`, `allowlist_empty` or `recipient_not_allowlisted`), never the address. Claim deliveries pre-check it and record `skipped`; the expiry worker has no pre-check and records such a refusal as a terminal, non-retryable failure with `email_suppressed`.
 

@@ -53,10 +53,12 @@ function resetLinkForLocale(resetUrl: string, locale: RecipientLocale): string {
   return link.href;
 }
 
+type SponsorScope = NonNullable<ReturnType<typeof readSponsorActivationScope>>;
+
 export function sendSponsorActivationMail(
-  scope: NonNullable<ReturnType<typeof readSponsorActivationScope>>,
+  scope: SponsorScope,
   resetUrl: string
-): 'unsent' | ReturnType<NonNullable<ReturnType<typeof readSponsorActivationScope>>['deliver']> {
+): NonNullable<SponsorScope['outcome']> | ReturnType<SponsorScope['deliver']> {
   const canSend = () => !scope.closed && performance.now() < scope.sendBy;
   if (!canSend() || !scope.redirectTo) return 'unsent';
   const link = URL.parse(resetUrl);
@@ -69,10 +71,17 @@ export function sendSponsorActivationMail(
   ) {
     return 'unsent';
   }
-  const mail = renderPasswordResetEmail({
-    resetUrl: resetLinkForLocale(resetUrl, scope.locale),
-    locale: scope.locale,
-  });
+  let mail: ReturnType<typeof renderPasswordResetEmail>;
+  try {
+    mail = renderPasswordResetEmail({
+      resetUrl: resetLinkForLocale(resetUrl, scope.locale),
+      locale: scope.locale,
+    });
+  } catch {
+    console.error('Sponsor activation mail render failed');
+    if (!canSend()) return 'unsent';
+    return { ok: false, code: 'render_failed', detail: 'render_failed', retryable: true };
+  }
   if (!canSend()) return 'unsent';
   return scope.deliver({ ...mail, to: scope.account.email, sendBy: scope.sendBy, canSend });
 }

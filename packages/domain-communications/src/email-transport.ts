@@ -14,6 +14,7 @@ import {
   sendResendOutcome,
   smtpDeliveryFailure,
   transportDeadlineElapsed,
+  type EmailDeadlineStop,
 } from './email-delivery-outcome';
 import type { EmailTemplate } from './email/templates/types';
 
@@ -54,6 +55,18 @@ function acceptedSmtpRecipient(receipt: unknown, recipient: string): boolean {
   return address === recipient && mailbox.safeParse(address).success;
 }
 
+function handoffStop(at: number, deadline: number, cap: number, canDispatch?: () => boolean) {
+  // Setup can span both cutoffs. Once the caller's window has ended, preserve its reason.
+  // An unreadable limit (NaN) is no open window.
+  const beforeDeadline = at < deadline;
+  const beforeCap = at < cap;
+  if (!beforeDeadline) return transportDeadlineElapsed;
+  if (!beforeCap) return { ...transportDeadlineElapsed, deadlineCause: 'transport' } as const;
+  if (canDispatch && !canDispatch()) {
+    return { ...transportDeadlineElapsed, deadlineCause: 'scope' } as const;
+  }
+}
+
 export async function sendEmailOutcome(
   transport: EmailTransport,
   recipient: string,
@@ -64,14 +77,20 @@ export async function sendEmailOutcome(
     automatedCatcher,
     deadlineMs,
     deadlineNow = Date.now,
+    canDispatch,
   }: {
     idempotencyKey: string;
     timeoutMs: number;
     automatedCatcher?: boolean;
     deadlineMs?: number;
     deadlineNow?: () => number;
+    canDispatch?: () => boolean;
   }
-): Promise<DeliveryOutcome<EmailTransport>> {
+): Promise<DeliveryOutcome<EmailTransport> | EmailDeadlineStop> {
+  // Only a caller with its own dispatch check also counts the preparation into the time limit.
+  const cap = canDispatch ? deadlineNow() + timeoutMs : Infinity;
+  const deadline = deadlineMs ?? Infinity;
+  const refusedEntry = () => handoffStop(deadlineNow(), deadline, cap, canDispatch);
   const to = selectMailRecipients(recipient, rendered, automatedCatcher);
   if (!to || typeof to !== 'string') {
     return {
@@ -96,25 +115,28 @@ export async function sendEmailOutcome(
     code: 'email_unconfigured',
     detail: 'email_unconfigured',
   } as const;
-  if (!configuredEmailTransports().includes(transport)) return unavailable;
+  const transports = automatedCatcher === false && isAutomated() ? [] : configuredEmailTransports();
+  if (!transports.includes(transport)) return unavailable;
 
-  const remainingMs = deadlineMs === undefined ? Infinity : deadlineMs - deadlineNow();
-  if (remainingMs <= 0) return transportDeadlineElapsed;
+  const at = deadlineNow();
+  const stop = handoffStop(at, deadline, cap, canDispatch);
+  if (stop) return stop;
+  const remainingMs = Math.min(deadline, cap) - at;
 
   try {
     return await withDeliveryTimeout(Math.min(timeoutMs, remainingMs), async signal => {
       if (transport === 'resend') {
         const apiKey = process.env.RESEND_API_KEY;
         return apiKey
-          ? sendResendOutcome(apiKey, mail, idempotencyKey, signal, deadlineMs, deadlineNow)
+          ? sendResendOutcome(apiKey, mail, idempotencyKey, signal, refusedEntry)
           : unavailable;
       }
       const target = configuredSmtpTarget(true);
       if (!target || target === 'rejected') return unavailable;
       const client = smtpTransport(target, signal);
       try {
-        if (deadlineMs !== undefined && deadlineNow() >= deadlineMs)
-          return transportDeadlineElapsed;
+        const entryStop = refusedEntry();
+        if (entryStop) return entryStop;
         const receipt = await client.sendMail(mail);
         if (!acceptedSmtpRecipient(receipt, to)) {
           return { ...smtpDeliveryFailure(undefined), retryable: false };

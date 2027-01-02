@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import {
   runtimeRole,
+  paymentPortTestScheduledAuthority,
   withPaymentPortDatabase,
 } from '../../../database/test/exchange-rates.fixture';
 import { insert, row, seedSponsorScope, uid } from '../../../database/test/sponsor-test-fixture';
@@ -53,7 +54,8 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
 
       await verifySponsorOptOutPrivacy(admin, a, b, optOutByToken);
 
-      const held = await addEntry(admin, b, b.sponsor_terms, null, uid());
+      const agedTerm = await addTerm(admin, b, '2020-01-01T00:00:00Z', '2021-01-01T00:00:00Z');
+      const held = await addEntry(admin, b, agedTerm, null, uid());
       const queued = await addDelivery(admin, b, held, 'queued');
       const claimed = await addDelivery(admin, b, held, 'claimed');
       const terminal = await addDelivery(admin, b, held, 'sent');
@@ -67,13 +69,22 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       );
       const live = await addEntry(admin, b, liveTerm, b.user, uid());
       const eligible = await addDelivery(admin, b, live, 'queued');
-      const dispatching = await addDelivery(admin, b, live, 'claimed');
-      const unconfirmed = await addDelivery(admin, b, live, 'sent');
+      const dispatching = await addDelivery(admin, b, held, 'claimed');
+      const unconfirmed = await addDelivery(admin, b, held, 'sent');
       await admin`update sponsor_mail_outbox set state = 'dispatching' where id = ${dispatching}`;
       await admin`update sponsor_mail_outbox set state = 'unconfirmed' where id = ${unconfirmed}`;
-      const heldIds = [terminal, dispatching, unconfirmed];
+      await admin`update sponsor_mail_outbox set next_attempt_at = clock_timestamp() - interval '1 second'
+        where tenant_id = ${b.tenant} and state = 'queued'`;
+      await admin`update sponsor_mail_outbox set lease_until = clock_timestamp() - interval '1 second'
+        where tenant_id = ${b.tenant} and state in ('claimed', 'dispatching')`;
       const heldBefore = await roster(admin, [held]);
-      const heldMailBefore = await outbox(admin, [queued, claimed, ...heldIds]);
+      const heldMailBefore = await outbox(admin, [
+        queued,
+        claimed,
+        terminal,
+        dispatching,
+        unconfirmed,
+      ]);
       const mailNow = new Date('2051-04-01T00:00:00.000Z');
       const deps: SponsorMailDeps = {
         locale: 'en',
@@ -82,8 +93,8 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         supportEmail: 'support@example.test',
         formatDate: date => date.toISOString(),
         hasCredential: vi.fn(() => Promise.resolve(false)),
-        sendMail: vi.fn(() => Promise.resolve({ ok: true })),
-        sendActivation: vi.fn(() => Promise.resolve({ ok: true })),
+        sendMail: vi.fn(() => Promise.resolve({ ok: true, transport: 'smtp' } as const)),
+        sendActivation: vi.fn(() => Promise.resolve('unsent' as const)),
         reportError: vi.fn(),
       };
       vi.useFakeTimers({ toFake: ['Date'] });
@@ -95,33 +106,35 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
           reason: 'sponsor_retention_dormant',
         });
         expect(await roster(admin, [held])).toEqual(heldBefore);
-        expect(await outbox(admin, [queued, claimed, ...heldIds])).toEqual(heldMailBefore);
+        expect(await outbox(admin, [queued, claimed, terminal, dispatching, unconfirmed])).toEqual(
+          heldMailBefore
+        );
         const outside = mintTestTenantAuthority(b.tenant, { accessTenantId: a.tenant });
-        expect(await runSponsorMailOutbox(outside, deps, { now: mailNow, limit: 10 })).toEqual({
-          claimed: 0,
-          outcomes: {},
-        });
-        expect(await runSponsorMailOutbox(authority, deps, { now: mailNow, limit: 10 })).toEqual({
-          claimed: 4,
-          outcomes: { sent: 1, skipped: 3 },
-        });
-        expect(await runSponsorMailOutbox(authority, deps, { now: mailNow, limit: 10 })).toEqual({
-          claimed: 0,
-          outcomes: {},
-        });
+        await expect(
+          runSponsorMailOutbox(outside, deps, { now: mailNow, limit: 10 })
+        ).rejects.toThrow('scheduled home-tenant authority');
+        const run = () =>
+          runSponsorMailOutbox(paymentPortTestScheduledAuthority(b.tenant), deps, {
+            now: mailNow,
+            limit: 10,
+          });
+        expect(await run()).toEqual({ claimed: 4, outcomes: { sent: 1, skipped: 3 } });
+        expect(await run()).toEqual({ claimed: 0, outcomes: {} });
       } finally {
         vi.useRealTimers();
       }
       expect(deps.sendMail).toHaveBeenCalledExactlyOnceWith(
         `${b.user}@example.test`,
-        expect.objectContaining({ kind: 'opt_out_confirmation' }),
-        expect.any(Function)
+        expect.objectContaining({ html: expect.any(String), text: expect.any(String) }),
+        expect.objectContaining({ canSend: expect.any(Function) })
       );
       expect(deps.sendActivation).not.toHaveBeenCalled();
       expect(deps.reportError).not.toHaveBeenCalled();
       expect(await roster(admin, [held])).toEqual(heldBefore);
-      expect(await outbox(admin, heldIds)).toEqual(
-        heldMailBefore.filter(mail => heldIds.includes(String(mail.id)))
+      expect(await outbox(admin, [terminal, dispatching, unconfirmed])).toEqual(
+        heldMailBefore.filter(mail =>
+          [terminal, dispatching, unconfirmed].includes(String(mail.id))
+        )
       );
       const aged = await outbox(admin, [queued, claimed]);
       expect(aged).toHaveLength(2);

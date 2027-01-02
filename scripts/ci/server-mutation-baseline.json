@@ -348,7 +348,6 @@
         "packages/domain-membership-billing/src/sponsor-coverage/entry-start.ts#produceEntryStart#if(277250b8ab41).then#insert(sponsorMailOutbox)#bde9b285f902",
         "packages/domain-membership-billing/src/sponsor-coverage/entry-start.ts#produceEntryStarts#if(a1fdc11ffcbb).then#insert(sponsorMailOutbox)#f3faffe96909",
         "packages/domain-membership-billing/src/sponsors/handover-intent-persist.ts#persistHandoverIntent#body#update(sponsorHandoverIntents)#e56985cdeae4",
-        "packages/domain-membership-billing/src/sponsors/mail-outbox.ts#finishRow#body#update(sponsorMailOutbox)#89445ea08b55",
         "packages/domain-membership-billing/src/sponsors/mail-producers.ts#queueDailyMail#body#insert(sponsorMailOutbox)#c998b6328e24",
         "packages/domain-membership-billing/src/sponsors/terms.ts#addRevision#cb(d972b8adebeb)#1#insert(sponsorTermRevisions)#b2ea82ca63ea",
         "packages/domain-membership-billing/src/sponsors/terms.ts#createTerm#try.block/cb(d972b8adebeb)#1#insert(sponsorTermRevisions)#b2ea82ca63ea",
