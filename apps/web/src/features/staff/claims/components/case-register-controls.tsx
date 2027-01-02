@@ -221,11 +221,11 @@ export function RegisterSelect({
   label,
   children,
   className,
-  fullRow = false,
   ...props
-}: ComponentProps<'select'> & { label: string; fullRow?: boolean }) {
+}: ComponentProps<'select'> & { label: string }) {
+  // A native select shows one line only; half a row cuts a choice such as "Email" in the other languages.
   return (
-    <label className={cn(registerFieldLabel, fullRow && 'col-span-full')}>
+    <label className={cn(registerFieldLabel, 'col-span-full')}>
       {label}
       <select
         className={cn(

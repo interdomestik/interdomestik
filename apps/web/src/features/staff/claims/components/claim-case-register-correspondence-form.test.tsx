@@ -225,7 +225,7 @@ it.each([
   }
 );
 
-it('gives the contact timestamp and reply selector the full row', () => {
+it('gives the contact timestamp and every choice the full row', () => {
   show(
     <ClaimCorrespondenceForm
       claimId={claimId}
@@ -239,4 +239,5 @@ it('gives the contact timestamp and reply selector the full row', () => {
     'col-span-full'
   );
   expect(screen.getByLabelText(copy.entry.replyTo).closest('label')).toHaveClass('col-span-full');
+  expect(screen.getByLabelText(copy.entry.channel).closest('label')).toHaveClass('col-span-full');
 });

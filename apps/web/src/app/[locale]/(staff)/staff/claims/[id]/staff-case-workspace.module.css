@@ -184,7 +184,6 @@
 .workspace :global([data-testid='staff-case-register']) :is(input[type='datetime-local'], select) {
   block-size: auto;
   min-block-size: 2.75rem;
-  padding-block: 0.5rem;
   padding-inline: 0.5rem;
 }
 

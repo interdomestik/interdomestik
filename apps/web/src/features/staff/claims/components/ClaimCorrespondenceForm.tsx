@@ -162,7 +162,7 @@ export function ClaimCorrespondenceForm({
           disabled={mutation.pending || Boolean(mutation.retry)}
           className="grid min-w-0 gap-3 sm:grid-cols-2"
         >
-          <div className="grid min-w-0 content-start gap-1">
+          <div className="col-span-full grid min-w-0 content-start gap-1">
             <RegisterSelect
               label={t('entry.directionLabel')}
               name="direction"
@@ -233,7 +233,7 @@ export function ClaimCorrespondenceForm({
             <ClaimRecipientProofFields included={includeProof} onChange={setIncludeProof} />
           )}
           {direction === 'inbound' && outbound.length > 0 && (
-            <RegisterSelect label={t('entry.replyTo')} name="inReplyToId" defaultValue="" fullRow>
+            <RegisterSelect label={t('entry.replyTo')} name="inReplyToId" defaultValue="">
               <option value="">{t('entry.noReply')}</option>
               {outbound.map(entry => (
                 <option key={entry.id} value={entry.id}>
