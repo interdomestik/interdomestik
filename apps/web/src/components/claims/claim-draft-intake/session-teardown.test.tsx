@@ -30,4 +30,5 @@ it('unmounts the real auth session hook before jsdom teardown', () => {
   for (const [callback, delay, ...args] of timeouts.mock.calls) {
     if (delay) pendingUnmounts.push(() => callback(...args));
   }
+  expect(pendingUnmounts).not.toHaveLength(0);
 });
