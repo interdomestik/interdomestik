@@ -8,7 +8,6 @@ import { withDisposableClient, withDisposableCleanup } from '../src/disposable-c
 import { inspectReleaseRuntimeAcl } from '../src/release-runtime-acl';
 import { sponsorCheckpointGrants, sponsorRuntimeRole } from '../src/release-sponsor-checkpoint';
 import * as schema from '../src/schema';
-import { runSeedGoldenSteps } from '../src/seed-golden/index';
 import { createSeedConfig } from '../src/seed-types';
 import { homeActor, homeTenant, seedActors } from './claim-correspondence.fixture';
 import { runSequentially } from './in-order';
@@ -19,6 +18,7 @@ import {
 import { migrateJournal, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier, quoteSqlLiteral } from './rls-test-connection';
 import { installationCapabilityRoles } from './runtime-grants-installation-roles';
+import { runLinkedGoldenSteps } from './runtime-grants-leads.fixture';
 import { asTenant } from './runtime-grants-restricted.proof';
 import { sortColumnAcls, withPrivacyColumnReads } from './runtime-grants-privacy-acl.fixture';
 import { retained, withPrivacyCopyColumnGrants } from './runtime-grants-privacy-copy-acl.fixture';
@@ -35,7 +35,7 @@ export function credential(url: URL, role: string, password: string) {
 
 export async function seedGoldenRuntimeRows(admin: postgres.Sql) {
   const { at, mode } = createSeedConfig('e2e', new Date('2026-01-02T00:00:00.000Z'));
-  await runSeedGoldenSteps({ at, mode, db: drizzle(admin, { schema }), schema, sql });
+  await runLinkedGoldenSteps(admin, { at, mode, db: drizzle(admin, { schema }), schema, sql });
   return at();
 }
 

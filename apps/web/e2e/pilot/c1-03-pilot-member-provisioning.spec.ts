@@ -11,6 +11,7 @@ import {
 import en from '../../src/messages/en/agent.json';
 import { expect, test } from '../fixtures/auth.fixture';
 import { gotoApp } from '../utils/navigation';
+import { payCashWithOffer } from '../utils/pay-cash';
 import { removeOwnedMemberLead, type OwnedLead } from '../utils/owned-member-lead';
 
 const PILOT_TENANT_ID = 'pilot-mk';
@@ -64,7 +65,10 @@ test.describe('C1 Pilot: Agent Member Provisioning', () => {
     await leadRow.click();
     const drawer = agentPage.getByRole('dialog');
     await drawer.getByRole('button', { name: en.agent.leads_pro.more_actions }).click();
-    await drawer.getByTestId('pay-cash-button').click();
+    await payCashWithOffer(agentPage, drawer, {
+      tenantId: PILOT_TENANT_ID,
+      label: en.agent.leads_pro.actions.pay_cash,
+    });
     await expect
       .poll(async () => {
         const [current] = await db

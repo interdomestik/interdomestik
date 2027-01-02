@@ -462,6 +462,10 @@
         "pay_cash": "Pay Cash",
         "mark_lost": "Mark Lost"
       },
+      "cash_payment": {
+        "offer_stale": "The offer or exchange rate changed. Get a new offer.",
+        "result_unconfirmed": "The payment result is unconfirmed. Retry with the same offer."
+      },
       "more_actions": "More Actions",
       "timeline": {
         "title": "Timeline",

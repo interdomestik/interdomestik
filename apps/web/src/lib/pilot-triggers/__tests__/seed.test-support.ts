@@ -5,6 +5,10 @@ import {
   withPaymentPortDatabase,
   type PaymentPortDatabase,
 } from '../../../../../../packages/database/test/exchange-rates.fixture';
+import {
+  insertFixtureLeadSale,
+  insertLinkedCashAttempt,
+} from '../../../../../../packages/database/test/linked-cash-sale.fixture';
 
 export type Admin = PaymentPortDatabase['admin'];
 export const MK = 'tenant_mk';
@@ -41,7 +45,7 @@ type Payment = {
   recorder?: string;
   verifier?: string;
   transaction?: string;
-  /** In minor units of the euro, as the lead path stores it. */
+  /** In minor units of the euro, as a payment from before the sale link stores it. */
   amount?: number;
   /** The recorded sale, by default of the amount paid; null leaves the sale out. */
   sale?: Partial<Sale> | null;
@@ -80,13 +84,78 @@ async function addSale(
   });
 }
 
+type Scope = { tenantId: string; agentId: string; branchId: string };
+
+/** The converted lead a member came from. */
+async function addLead(
+  admin: Admin,
+  { tenantId, agentId, branchId }: Scope,
+  leadId: string,
+  memberId: string
+) {
+  await admin`insert into member_leads (id, tenant_id, branch_id, agent_id, first_name, last_name, email, phone,
+      status, consent_notice_version, consent_captured_at, consent_captured_by, capture_channel,
+      converted_user_id, updated_at)
+    values (${leadId}, ${tenantId}, ${branchId}, ${agentId}, 'Synthetic', 'Lead',
+      ${mailbox(leadId)}, '+38900000000', 'converted', 'lead-notice-v1', now(), ${agentId},
+      'agent_assisted', ${memberId}, now())`;
+}
+
+async function addMakerRecord(admin: Admin, tenantId: string, attemptId: string, maker: string) {
+  await admin`insert into audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id)
+    values (${`lead.cash_attempt_created:${attemptId}`}, ${tenantId}, ${maker}, 'agent',
+      'lead.cash_attempt_created', 'payment_attempt', ${attemptId})`;
+}
+
+/** A plan of a given price. Each sale below names its plan, so the sales stay apart. */
+export async function addPricedPlan(admin: Admin, tenantId: string, id: string, price: number) {
+  await admin`insert into membership_plans (id, tenant_id, name, tier, price, updated_at)
+    values (${id}, ${tenantId}, 'Synthetic plan', 'basic', ${price}, now())`;
+}
+
+/** One more recorded sale of a member, through the guards of the database and without a payment. */
+export async function addSaleOfMember(
+  admin: Admin,
+  scope: Scope,
+  { name, memberId, planId }: { name: string; memberId: string; planId: string }
+) {
+  await addLead(admin, scope, `lead-${name}`, memberId);
+  return insertFixtureLeadSale(admin, `lead-${name}`, { planId });
+}
+
+/** A member as the conversion of a verified cash sale leaves it: nothing here bypasses a guard. */
+export async function addSoldMember(
+  admin: Admin,
+  scope: Scope,
+  { name, planId, verifier }: { name: string; planId: string; verifier: string }
+) {
+  const memberId = `member-${name}`;
+  const attemptId = `attempt-${name}`;
+  await addUser(admin, memberId, scope.tenantId, 'member');
+  await addLead(admin, scope, `lead-${name}`, memberId);
+  const sale = await insertLinkedCashAttempt(admin, {
+    attemptId,
+    leadId: `lead-${name}`,
+    planId,
+    status: 'succeeded',
+    verifiedBy: verifier,
+  });
+  await addMakerRecord(admin, scope.tenantId, attemptId, scope.agentId);
+  const subscriptionId = `sub_sale_${sale.saleId}`;
+  await admin`insert into subscriptions (id, tenant_id, user_id, status, plan_id,
+      current_period_start, current_period_end)
+    values (${subscriptionId}, ${scope.tenantId}, ${memberId}, 'active', 'basic', now(),
+      now() + interval '365 days')`;
+  return { ...sale, memberId, subscriptionId };
+}
+
 /** One member with a subscription row and, where given, the payment of the lead it came from. */
 export async function addMembership(
   admin: Admin,
-  scope: { tenantId: string; agentId: string; branchId: string },
+  scope: Scope,
   { name, status = 'active', endsInDays = 365, provider, payment }: Membership
 ) {
-  const { tenantId, agentId, branchId } = scope;
+  const { tenantId } = scope;
   const memberId = `member-${name}`;
   const subscriptionId = `sub-${name}`;
   await addUser(admin, memberId, tenantId, 'member');
@@ -99,13 +168,7 @@ export async function addMembership(
   const { amount = 5000, sale = {} } = payment;
   const leadId = `lead-${name}`;
   const attemptId = `attempt-${name}`;
-  const makerId = `lead.cash_attempt_created:${attemptId}`;
-  await admin`insert into member_leads (id, tenant_id, branch_id, agent_id, first_name, last_name, email, phone,
-      status, consent_notice_version, consent_captured_at, consent_captured_by, capture_channel,
-      converted_user_id, updated_at)
-    values (${leadId}, ${tenantId}, ${branchId}, ${agentId}, 'Synthetic', 'Lead',
-      ${mailbox(leadId)}, '+38900000000', 'converted', 'lead-notice-v1', now(), ${agentId},
-      'agent_assisted', ${memberId}, now())`;
+  await addLead(admin, scope, leadId, memberId);
   await admin`insert into lead_payment_attempts (id, tenant_id, lead_id, method, status, amount,
       paddle_transaction_id, verified_by, verified_at, updated_at)
     values (${attemptId}, ${tenantId}, ${leadId}, ${payment.method}, 'succeeded', ${amount},
@@ -116,9 +179,7 @@ export async function addMembership(
     await addSale(admin, scope, name, { price: amount, currency: 'EUR', soldAt, ...sale });
   }
   if (!payment.recorder) return;
-  await admin`insert into audit_log (id, tenant_id, actor_id, actor_role, action, entity_type, entity_id)
-    values (${makerId}, ${tenantId}, ${payment.recorder}, 'agent',
-      'lead.cash_attempt_created', 'payment_attempt', ${attemptId})`;
+  await addMakerRecord(admin, tenantId, attemptId, payment.recorder);
 }
 
 export async function setNewSales(admin: Admin, tenantId: string, open: boolean, changedAt: Date) {

@@ -11,9 +11,10 @@ import { getLeadActions, toOpsStatus, type OpsActionConfig } from '@/components/
 import { useOpsSelectionParam } from '@/components/ops/useOpsSelectionParam';
 import { AgentContactsBackLink } from './agent-contacts-back-link';
 import { CreateLeadDialog } from './CreateLeadDialog';
-import { PageHead } from '@interdomestik/ui';
+import { Button, PageHead } from '@interdomestik/ui';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -25,6 +26,7 @@ import {
   type AgentLeadPro,
 } from './agent-lead-presentation';
 import { LeadProfileDetails } from './LeadProfileDetails';
+import { LeadCashPayment } from './LeadCashPayment';
 
 const LOCALIZED_STATUSES = new Set([
   'new',
@@ -53,21 +55,13 @@ export function AgentLeadsProPage({
   const t = useTranslations('agent.leads_pro');
   const tHome = useTranslations('agent.home');
   const locale = useLocale();
+  const router = useRouter();
   const localizeLeadStatus = (status: string | null | undefined) =>
     status && LOCALIZED_STATUSES.has(status) ? t(`statuses.${status}`) : t('statuses.none');
-  const localizeActionLabel = (actionId: string, fallbackLabel: string) => {
-    switch (actionId) {
-      case 'convert':
-        return t('actions.convert');
-      case 'mark_contacted':
-        return t('actions.mark_contacted');
-      case 'pay_cash':
-        return t('actions.pay_cash');
-      case 'mark_lost':
-        return t('actions.mark_lost');
-      default:
-        return fallbackLabel;
-    }
+  const actionLabels: Record<string, string> = {
+    convert: t('actions.convert'),
+    mark_contacted: t('actions.mark_contacted'),
+    mark_lost: t('actions.mark_lost'),
   };
   const tabs: OpsFilterTab[] = [
     { id: 'all', label: t('tabs.all') },
@@ -112,10 +106,6 @@ export function AgentLeadsProPage({
         } else if (id === 'mark_contacted') {
           await updateLeadStatus(selectedLead.id, 'contacted');
           toast.success(t('toasts.marked_contacted'));
-        } else if (id === 'mark_payment_pending' || id === 'pay_cash') {
-          const result = await updateLeadStatus(selectedLead.id, 'payment_pending');
-          if (result.success) toast.success(t('toasts.payment_requested'));
-          else toast.error(result.error);
         } else if (id === 'mark_lost') {
           await updateLeadStatus(selectedLead.id, 'lost');
           toast.success(t('toasts.marked_lost'));
@@ -130,7 +120,7 @@ export function AgentLeadsProPage({
 
   const mapAction = (config: OpsActionConfig) => ({
     ...config,
-    label: localizeActionLabel(config.id, config.label),
+    label: actionLabels[config.id] ?? config.label,
     onClick: () => handleAction(config.id),
     disabled: isPending || config.disabled,
   });
@@ -259,15 +249,37 @@ export function AgentLeadsProPage({
                     <ChevronDown className="h-4 w-4" />
                   )}
                 </button>
-                {showSecondary && (
-                  <div className="mt-4 animate-in slide-in-from-top-2 duration-200">
-                    <OpsActionBar
-                      secondary={secondary.map(mapAction)}
-                      className="pt-0 border-0 mt-0 [&>div]:flex-wrap [&_button]:min-h-11 [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal"
-                      align="start"
-                    />
-                  </div>
-                )}
+                <div
+                  hidden={!showSecondary}
+                  className="mt-4 animate-in slide-in-from-top-2 duration-200"
+                >
+                  <OpsActionBar className="pt-0 border-0 mt-0">
+                    <div className="flex w-full flex-wrap gap-2 [&_button]:min-h-11 [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal">
+                      {secondary
+                        .map(mapAction)
+                        .filter(action => action.visible !== false)
+                        .map(action =>
+                          action.id === 'pay_cash' ? (
+                            <LeadCashPayment
+                              key={selectedLead.id}
+                              leadId={selectedLead.id}
+                              disabled={action.disabled}
+                              onUpdate={() => router.refresh()}
+                            />
+                          ) : (
+                            <Button
+                              key={action.id}
+                              variant={action.variant ?? 'outline'}
+                              onClick={action.onClick}
+                              disabled={action.disabled}
+                            >
+                              {action.label}
+                            </Button>
+                          )
+                        )}
+                    </div>
+                  </OpsActionBar>
+                </div>
               </div>
             )}
 

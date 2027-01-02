@@ -1,10 +1,10 @@
 'use client';
 
-import { startPaymentAction } from '@/actions/leads/payment';
 import { updateLeadStatusAction } from '@/actions/leads/update';
 import { Button } from '@interdomestik/ui';
-import { Ban, CheckCircle, Clock, DollarSign, MessageSquare, UserX } from 'lucide-react';
+import { Ban, CheckCircle, Clock, MessageSquare, UserX } from 'lucide-react';
 import { toast } from 'sonner';
+import { LeadCashPayment } from './LeadCashPayment';
 
 interface LeadActionsProps {
   leadId: string;
@@ -23,22 +23,6 @@ export function LeadActions({ leadId, status, onUpdate }: LeadActionsProps) {
     }
   };
 
-  const handleCashPayment = async () => {
-    const res = await startPaymentAction({
-      leadId,
-      method: 'cash',
-      amountCents: 15000,
-      priceId: 'golden_ks_plan_basic',
-    });
-
-    if (res.success) {
-      toast.success('Cash payment recorded');
-      onUpdate();
-    } else {
-      toast.error(res.error || 'Failed to record payment');
-    }
-  };
-
   return (
     <div className="flex justify-end gap-2 items-center">
       {status === 'new' && (
@@ -49,15 +33,7 @@ export function LeadActions({ leadId, status, onUpdate }: LeadActionsProps) {
       )}
 
       {['new', 'contacted'].includes(status) && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={handleCashPayment}
-          data-testid="pay-cash-button"
-        >
-          <DollarSign className="w-3.5 h-3.5 mr-1" />
-          Pay Cash
-        </Button>
+        <LeadCashPayment key={leadId} leadId={leadId} onUpdate={onUpdate} />
       )}
 
       {['new', 'contacted'].includes(status) && (

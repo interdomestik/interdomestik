@@ -47,16 +47,21 @@ async function saleInput(context: FixtureContext) {
   }
   const offer = await parent('membership_plan_versions');
   const { id: offerId } = offer;
-  const { id: memberId } = await parent('user', { role: 'member' });
+  const leadId = context.values.lead_id;
+  const lead =
+    typeof leadId === 'string' ? await parent('member_leads', { id: leadId }, true) : undefined;
+  const buyer = lead ?? (await parent('user', { role: 'member' }));
+  const buyerKind = lead ? 'lead' : 'member';
+  const { id: buyerId } = buyer;
   assert.ok(typeof offerId === 'string', 'membership plan version fixture must have a text ID');
-  assert.ok(typeof memberId === 'string', 'member fixture must have a text user ID');
+  assert.ok(typeof buyerId === 'string', 'sale buyer fixture must have a text ID');
   const price = Number(offer.list_price_minor);
   const amount = Math.round((price * Number(rate.rate)) / 100) * 100;
   const channel = 'cash';
   const terms = 'matrix-terms';
   const [{ hash }] = await tx<{ hash: string }[]>`
     select public.membership_individual_sale_hash(
-      'member', ${memberId}, ${offerId}, ${terms}, ${rateId}, ${amount}, ${channel}
+      ${buyerKind}, ${buyerId}, ${offerId}, ${terms}, ${rateId}, ${amount}, ${channel}
     ) as hash`;
   const claim = {
     tenant_id: scope.tenant,
@@ -83,12 +88,14 @@ async function saleInput(context: FixtureContext) {
     rate_effective_on: rate.effective_on,
     amount_mkd_minor: amount,
     channel,
-    sold_by: scope.actor.id,
+    sold_by: lead?.agent_id ?? scope.actor.id,
     sold_at: STAMP,
     sold_on: window.effective_on,
     due_on: window.effective_on,
-    buyer_kind: 'member',
-    member_user_id: memberId,
+    buyer_kind: buyerKind,
+    ...(lead
+      ? { lead_id: buyerId, agent_id: lead.agent_id, branch_id: lead.branch_id }
+      : { member_user_id: buyerId }),
     list_price_minor: price,
     plan_tier: offer.tier,
     plan_members_included: offer.members_included,
@@ -224,6 +231,24 @@ export const rateAndSaleOverrides: Record<string, Override> = {
       insertDenial: { code: '23514', constraint_name: 'membership_sales_stale_rate' },
       serverColumns: ['sold_at'],
     };
+  },
+  async lead_payment_attempts({ parent, values }) {
+    const branch = await parent('branches');
+    const agent = await parent('user', { role: 'agent', branch_id: branch.id });
+    const lead = await parent('member_leads', {
+      branch_id: branch.id,
+      agent_id: agent.id,
+      status: 'payment_pending',
+    });
+    const sale = await parent('membership_sales', { lead_id: lead.id });
+    Object.assign(values, {
+      lead_id: lead.id,
+      sale_id: sale.id,
+      method: 'cash',
+      status: 'pending',
+      amount: sale.amount_mkd_minor,
+      currency: sale.rate_quote,
+    });
   },
   async membership_sale_claims(context) {
     const { claim, sale } = await saleInput(context);

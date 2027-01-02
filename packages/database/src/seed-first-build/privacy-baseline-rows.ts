@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CANONICAL_ROOT } from '../migration-corpus-root';
+import { readReleaseJournal } from '../release-journal-ledger';
 import { sha256 } from '../release-migration-journal';
 import {
   deliveryOutcomesAnchor,
@@ -23,14 +24,22 @@ const recipientMigration = readAnchoredMigration(recipientProofAnchor);
 const outcomesMigration = readAnchoredMigration(deliveryOutcomesAnchor);
 const copyMigration = readAnchoredMigration(privacyCopyAnchor);
 
-function copyRequestTextColumns() {
+function leadPaymentMigration() {
+  const entries = readReleaseJournal(CANONICAL_ROOT).filter(entry =>
+    /^\d{4}_wp07_lead_payment_sale$/u.test(entry.tag)
+  );
+  if (entries.length !== 1) throw new Error('Expected one lead payment sale migration');
+  return entries[0].sql.join('--> statement-breakpoint');
+}
+
+function inventoryTextColumns(source: string, table: string) {
   const update = /UPDATE public\.privacy_map SET text_columns = ARRAY\[([\s'_,a-z]+)\]/gu;
-  const replacements = [...copyMigration.matchAll(update)].map(([, columns]) =>
+  const replacements = [...source.matchAll(update)].map(([, columns]) =>
     columns.replace(/[\s']/gu, '').split(',')
   );
   const [columns, checked] = replacements;
   if (replacements.length !== 2 || columns?.join(',') !== checked?.join(',')) {
-    throw new Error('Privacy request column inventory update is missing or inconsistent');
+    throw new Error(`Privacy column inventory update for ${table} is missing or inconsistent`);
   }
   return columns;
 }
@@ -86,9 +95,15 @@ function readRows(
     Object.fromEntries(columns.map((column, index) => [column, fields[index]]))
   );
   if (table === 'privacy_map') {
-    const request = mapped.find(row => row.table_name === 'privacy_requests');
-    if (!request) throw new Error('Privacy request inventory row is missing');
-    request.text_columns = copyRequestTextColumns();
+    const replacements = [
+      ['privacy_requests', copyMigration],
+      ['lead_payment_attempts', leadPaymentMigration()],
+    ];
+    for (const [name, source] of replacements) {
+      const row = mapped.find(entry => entry.table_name === name);
+      if (!row) throw new Error(`Privacy inventory row for ${name} is missing`);
+      row.text_columns = inventoryTextColumns(source, name);
+    }
   }
   return freezeSnapshot(mapped);
 }

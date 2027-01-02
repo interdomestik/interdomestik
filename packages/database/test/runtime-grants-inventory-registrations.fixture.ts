@@ -170,4 +170,13 @@ export const runtimeGrantRegistrations: ReadonlyMap<string, RuntimeGrantRegistra
         'The sponsor hold changes rows and CHECKs and drops both temporary owner policies. The sponsor hold RLS proof compares table ownership, ACLs, policies and the runtime provisioner before and after 0135.',
     },
   ],
+  [
+    'packages/database/drizzle/0136_wp07_lead_payment_sale.sql',
+    {
+      kind: 'acl-replacement',
+      sha256: '480b9dfa18742e98dba344fe3962e49676a17a09a2d9bce833f2eac1d417a2b1',
+      reason:
+        'Lets the privacy owner read the sale link of a lead payment. The DO block replaces one privacy inventory row and drops its temporary owner policy.',
+    },
+  ],
 ]);
