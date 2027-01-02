@@ -57,8 +57,11 @@ function acceptedSmtpRecipient(receipt: unknown, recipient: string): boolean {
 
 function handoffStop(at: number, deadline: number, cap: number, canDispatch?: () => boolean) {
   // Setup can span both cutoffs. Once the caller's window has ended, preserve its reason.
-  if (!(at < deadline)) return transportDeadlineElapsed;
-  if (!(at < cap)) return { ...transportDeadlineElapsed, deadlineCause: 'transport' } as const;
+  // An unreadable limit (NaN) is no open window.
+  const beforeDeadline = at < deadline;
+  const beforeCap = at < cap;
+  if (!beforeDeadline) return transportDeadlineElapsed;
+  if (!beforeCap) return { ...transportDeadlineElapsed, deadlineCause: 'transport' } as const;
   if (canDispatch && !canDispatch()) {
     return { ...transportDeadlineElapsed, deadlineCause: 'scope' } as const;
   }
