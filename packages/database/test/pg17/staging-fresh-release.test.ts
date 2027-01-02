@@ -59,10 +59,10 @@ test(
         await client.end();
         const applied = await protectedRun(url);
         assert.equal(applied.status, 'migrated');
-        assert.equal(applied.journalCount, 136);
+        assert.equal(applied.journalCount, 137);
         assert.equal(
           applied.journalSha256,
-          '49140147154c80c558f4c10dad37e8cfcec130862b54e1b1e3040cc3837d04ea'
+          '6e89d1c0df9e40711cb12274065954dccfc5df8680c8243873694074ac9e99db'
         );
         assert.equal(applied.schemaFingerprint, expectedFingerprint);
         await withDisposableClient(
@@ -71,7 +71,7 @@ test(
           async client => {
             const declared = journal();
             const ledger = await readVerifiedLedger(client, declared.migrations);
-            assert.equal(ledger.length, 136);
+            assert.equal(ledger.length, 137);
             const baseline = await checkJournalBaseline(client);
             assert.deepEqual(baseline, { baseline: true });
             const first = await state(client);

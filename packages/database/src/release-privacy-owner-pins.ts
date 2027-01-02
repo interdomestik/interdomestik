@@ -161,6 +161,15 @@ export const sponsorMailOutcomesAnchor = {
   hash: '9faf27e60b67272f68c8b31ce66eab8dcd246817236b7a23418e65430a37469a',
 } as const;
 
+// 0136 lets the privacy owner read one more column, and nothing else changes in its rights.
+export const leadPaymentSaleAnchor = {
+  idx: 136,
+  tag: '0136_wp07_lead_payment_sale',
+  when: 1798784725427,
+  hash: '480b9dfa18742e98dba344fe3962e49676a17a09a2d9bce833f2eac1d417a2b1',
+} as const;
+export const privacyRightsAfter0136 = '26fd523f4eaf8abd4bb63803c6da1d38';
+
 const privacyCopyReplacements = [
   {
     signature: 'public.privacy_entry_failure(text)',

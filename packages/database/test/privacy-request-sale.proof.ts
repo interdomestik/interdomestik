@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
 import type { TestContext } from 'node:test';
 
+import { runSequentially } from './in-order';
 import { assertNoReceipt } from './privacy-request-approval.proofs';
 import { finishClearedCommand } from './privacy-request-challenge.proofs';
 import { reviewDigestOf, rowConfirmation } from './privacy-request-digest.proofs';
 import { provesConvertedContact } from './privacy-request-review-race.proofs';
-import { addPayment, lead, seedLateSale, seedSales } from './privacy-request-sale.fixture';
+import {
+  addPayment,
+  lead,
+  seedLateSale,
+  seedSales,
+  type SaleLaw,
+} from './privacy-request-sale.fixture';
 import { openAndReview, other, withPrivacyBench, type Bench } from './privacy-request.fixture';
 import { subject, tenant } from './privacy-rights-persons.fixture';
 
@@ -24,7 +31,9 @@ async function saleRequest(bench: Bench, confirm: boolean) {
   return { request, lines };
 }
 
-async function copySale(bench: Bench, confirm: boolean) {
+type LinkedCash = Awaited<ReturnType<typeof seedSales>>['cash'];
+
+async function copySale(bench: Bench, confirm: boolean, cash: LinkedCash) {
   const { request, lines } = await saleRequest(bench, confirm);
   const relations = ['membership_payments', 'membership_sales'];
   assert.deepEqual(
@@ -40,6 +49,12 @@ async function copySale(bench: Bench, confirm: boolean) {
   assert.deepEqual(
     payments.map(row => (row as { document_number: string }).document_number),
     confirm ? ['0001'] : []
+  );
+  const attempts = result.rows.find(row => row.n === 51)?.records;
+  assert.ok(attempts);
+  assert.deepEqual(
+    attempts.filter(row => (row as LinkedCash).amount === cash.amount),
+    confirm ? [cash] : []
   );
   const notices = result.rows.find(row => row.n === 55)?.records;
   assert.ok(notices);
@@ -103,13 +118,16 @@ async function refusesForeignLead(bench: Bench) {
   );
 }
 
-export async function provesConfirmedSale(t: TestContext) {
-  await withPrivacyBench(t, 'privacy_confirmed_sale', async bench => {
-    const day = await seedSales(bench);
+async function provesSaleOfMarket(t: TestContext, law: SaleLaw, currency: string) {
+  await withPrivacyBench(t, `privacy_confirmed_sale_${law.toLowerCase()}`, async bench => {
+    const { day, cash } = await seedSales(bench, law);
+    assert.equal(cash.currency, currency);
     await t.test('an unconfirmed lead counts a withheld sale and payment', () =>
-      copySale(bench, false)
+      copySale(bench, false, cash)
     );
-    await t.test('a confirmed lead brings only its sale and payment', () => copySale(bench, true));
+    await t.test('a confirmed lead brings only its sale and payment', () =>
+      copySale(bench, true, cash)
+    );
     await t.test('another tenant cannot confirm the lead or copy its sale', () =>
       refusesForeignLead(bench)
     );
@@ -123,4 +141,14 @@ export async function provesConfirmedSale(t: TestContext) {
       provesConvertedContact(bench, lead, 'membership_payments')
     );
   });
+}
+
+export async function provesConfirmedSale(t: TestContext) {
+  await runSequentially(
+    [
+      ['MK', 'MKD'],
+      ['XK', 'EUR'],
+    ] as const,
+    ([law, currency]) => t.test(`law ${law}`, child => provesSaleOfMarket(child, law, currency))
+  );
 }

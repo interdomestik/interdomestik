@@ -12,6 +12,7 @@ import { withTenantAuthority } from '@interdomestik/database/tenant-authority-co
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 
+import { leadCash } from './lead-cash-sale';
 import { toMkdMinor } from './money';
 import { hasLegalTerms } from './plan-versions';
 import {
@@ -21,7 +22,7 @@ import {
   type SaleActor,
   type SalePrincipal,
 } from './sale-authority';
-import { getSaleOfferInputSchema } from './sale-input';
+import { getSaleOfferInputSchema, type SaleInput } from './sale-input';
 
 export async function readSaleOffer(
   tx: TenantTransaction,
@@ -139,33 +140,109 @@ export async function readSaleOffer(
   } as const;
 }
 
-export async function getSaleOffer(authority: TenantAuthority, input: unknown, actor?: SaleActor) {
-  const principal = sessionPrincipal(authority, saleRoles);
-  if (!principal || (actor && !matchesSaleActor(principal, actor))) {
-    return { ok: false, code: 'forbidden' } as const;
+export function validateSaleOffer(
+  offer: Awaited<ReturnType<typeof readSaleOffer>>,
+  input: SaleInput,
+  book: { id: string } | undefined
+) {
+  if (!offer.ok && offer.code === 'forbidden') return offer;
+  if (
+    !offer.ok ||
+    offer.version.id !== input.planVersionId ||
+    offer.termsVersion !== input.termsVersion
+  ) {
+    return { ok: false, code: 'stale_offer' } as const;
   }
+  const { version, rate, termsVersion, governingLaw } = offer;
+  if (!book || !rate) return { ok: false, code: 'rate_unavailable' } as const;
+  if (rate.bookId !== book.id || rate.id !== input.rateId) {
+    return { ok: false, code: 'stale_rate' } as const;
+  }
+  const amountMkdMinor = toMkdMinor(version.listPriceMinor, rate.rate);
+  if (amountMkdMinor <= 0n) return { ok: false, code: 'rate_unavailable' } as const;
+  if (amountMkdMinor !== input.amountMkdMinor) return { ok: false, code: 'invalid' } as const;
+  if (!offer.rateVerified) return { ok: false, code: 'stale_rate' } as const;
+  return { ok: true, version, rate, termsVersion, governingLaw, amountMkdMinor } as const;
+}
+
+function saleOfferPrincipal(authority: TenantAuthority, actor?: SaleActor) {
+  const principal = sessionPrincipal(authority, saleRoles);
+  return principal && (!actor || matchesSaleActor(principal, actor)) ? principal : null;
+}
+
+async function quotePlan(tx: TenantTransaction, principal: SalePrincipal, planId: string) {
+  const result = await readSaleOffer(tx, principal, planId);
+  if (!result.ok) return result;
+  const { version, rate, governingLaw, termsVersion } = result;
+  if (!rate) return { ok: false, code: 'rate_unavailable' } as const;
+  const amountMkdMinor = toMkdMinor(version.listPriceMinor, rate.rate);
+  if (amountMkdMinor <= 0n) return { ok: false, code: 'rate_unavailable' } as const;
+  if (!result.rateVerified) return { ok: false, code: 'stale_rate' } as const;
+  const { listPriceMinor, priceCurrency } = version;
+  const cash = leadCash({
+    governingLaw,
+    listPriceMinor,
+    priceCurrency,
+    amountMkdMinor,
+    rateQuote: rate.quote,
+  });
+  return {
+    ok: true,
+    tier: version.tier,
+    offer: {
+      planVersionId: version.id,
+      listPriceMinor,
+      priceCurrency,
+      legalEntityId: version.legalEntityId,
+      termsVersion,
+      rateId: rate.id,
+      rateEffectiveOn: rate.effectiveOn,
+      amountMkdMinor,
+      /** What an agent takes from a lead for this offer; null where cash has no rule. */
+      collectionCurrency: cash?.currency ?? null,
+    },
+  } as const;
+}
+
+export async function getSaleOffer(authority: TenantAuthority, input: unknown, actor?: SaleActor) {
+  const principal = saleOfferPrincipal(authority, actor);
+  if (!principal) return { ok: false, code: 'forbidden' } as const;
   const parsed = getSaleOfferInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, code: 'invalid' } as const;
   return withTenantAuthority(authority, async tx => {
-    const result = await readSaleOffer(tx, principal, parsed.data.planId);
-    if (!result.ok) return result;
-    const { version, rate, termsVersion } = result;
-    if (!rate) return { ok: false, code: 'rate_unavailable' } as const;
-    const amountMkdMinor = toMkdMinor(version.listPriceMinor, rate.rate);
-    if (amountMkdMinor <= 0n) return { ok: false, code: 'rate_unavailable' } as const;
-    if (!result.rateVerified) return { ok: false, code: 'stale_rate' } as const;
-    return {
-      ok: true,
-      offer: {
-        planVersionId: version.id,
-        listPriceMinor: version.listPriceMinor,
-        priceCurrency: version.priceCurrency,
-        legalEntityId: version.legalEntityId,
-        termsVersion,
-        rateId: rate.id,
-        rateEffectiveOn: rate.effectiveOn,
-        amountMkdMinor,
-      },
-    } as const;
+    const result = await quotePlan(tx, principal, parsed.data.planId);
+    return result.ok ? ({ ok: true, offer: result.offer } as const) : result;
+  });
+}
+
+type QuotedPlan = Extract<Awaited<ReturnType<typeof quotePlan>>, { ok: true }>;
+
+export async function listSaleOffers(authority: TenantAuthority, actor?: SaleActor) {
+  const principal = saleOfferPrincipal(authority, actor);
+  if (!principal) return { ok: false, code: 'forbidden' } as const;
+  return withTenantAuthority(authority, async tx => {
+    const { tenantId, userId } = principal;
+    const plans = await tx
+      .select({ planId: membershipPlans.id })
+      .from(user)
+      .leftJoin(
+        membershipPlans,
+        withTenant(tenantId, membershipPlans.tenantId, eq(membershipPlans.isActive, true))
+      )
+      .where(withTenant(tenantId, user.tenantId, eq(user.id, userId)))
+      .orderBy(membershipPlans.id);
+    if (plans.length === 0) return { ok: false, code: 'forbidden' } as const;
+
+    const offers: Array<{ planId: string } & Pick<QuotedPlan, 'tier' | 'offer'>> = [];
+    for (const { planId } of plans) {
+      if (planId === null) continue;
+      const result = await quotePlan(tx, principal, planId);
+      if (result.ok) {
+        offers.push({ planId, tier: result.tier, offer: result.offer });
+      } else if (result.code !== 'not_found' && result.code !== 'stale_offer') {
+        return result;
+      }
+    }
+    return { ok: true, offers } as const;
   });
 }

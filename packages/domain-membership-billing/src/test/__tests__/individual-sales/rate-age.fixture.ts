@@ -43,6 +43,7 @@ export async function ageCandidate(
     rateId: current.id,
     rateEffectiveOn: current.effective_on,
     amountMkdMinor: toMkdMinor(version.listPriceMinor, observedRate),
+    collectionCurrency: 'MKD' as const,
   };
   return {
     input: accepted(offer, { memberUserId: f.member.id }),

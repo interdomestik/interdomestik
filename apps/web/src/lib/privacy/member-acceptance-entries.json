@@ -521,13 +521,13 @@
   },
   "actions/leads/payment.ts#startPaymentAction": {
     "disposition": "not_member_reachable",
-    "evidence": "apps/web/src/actions/leads/payment.ts:13",
-    "proof": "47609ca7f3fa"
+    "evidence": "apps/web/src/actions/leads/payment.ts:17",
+    "proof": "80f953bc6c6e"
   },
   "actions/leads/update.ts#updateLeadStatusAction": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/leads/update.ts:32",
-    "proof": "52366a28a933"
+    "proof": "6f31010fe8f0"
   },
   "actions/member-import/preview.ts#previewMemberImportFormat": {
     "disposition": "not_member_reachable",
@@ -702,6 +702,11 @@
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/actions/membership-billing/record-rate-verification.ts:10",
     "proof": "323154138cfd"
+  },
+  "actions/membership-billing/sale-offers.ts#listSaleOffers": {
+    "disposition": "not_member_reachable",
+    "evidence": "apps/web/src/actions/membership-billing/sale-offers.ts:8",
+    "proof": "8acb946c9d9c"
   },
   "actions/messages.core.ts#getMessagesForClaim": {
     "disposition": "checked",
@@ -1850,12 +1855,12 @@
   "features/agent/leads/actions.ts#convertLeadToClient": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/agent/leads/actions.ts:42",
-    "proof": "30877dfb1f79"
+    "proof": "8369d5ee6063"
   },
   "features/agent/leads/actions.ts#updateLeadStatus": {
     "disposition": "not_member_reachable",
     "evidence": "apps/web/src/features/agent/leads/actions.ts:42",
-    "proof": "00fd1883be84"
+    "proof": "0503341ecffd"
   },
   "features/agent/pos/actions.ts#registerMemberPOS": {
     "disposition": "not_member_reachable",

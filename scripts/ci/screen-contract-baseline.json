@@ -699,7 +699,6 @@
         "CHK-09|apps/web/src/features/admin/dashboard-v2/components/OpsAlertsPanel.tsx|toLocaleTimeString",
         "CHK-09|apps/web/src/features/admin/dashboard-v2/components/SecondaryPanelsGrid.tsx|toFixed",
         "CHK-09|apps/web/src/features/admin/lead-duplicates/components/LeadDuplicateReviewPanel.tsx|next-intl.dateTime",
-        "CHK-09|apps/web/src/features/admin/verification/components/VerificationStats.tsx|toLocaleString",
         "CHK-09|apps/web/src/features/admin/verification/components/VerificationTable.tsx|toLocaleString",
         "CHK-09|apps/web/src/features/agent/leads/components/AgentLeadDetailV2Page.tsx|Intl.NumberFormat",
         "CHK-09|apps/web/src/features/agent/leads/components/AgentLeadDetailV2Page.tsx|toLocaleDateString",

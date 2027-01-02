@@ -1,0 +1,14 @@
+{
+  "objects": [
+    {
+      "key": "function [\"public\",\"lead_payment_attempt_sale_link_guard()\"]",
+      "value": "f3198f9f472702bc7e48df4f304178e2",
+      "migration": "0136_wp07_lead_payment_sale"
+    },
+    {
+      "key": "trigger [\"public\",\"lead_payment_attempts\",\"lead_payment_attempt_sale_link_guard\"]",
+      "value": "CREATE TRIGGER lead_payment_attempt_sale_link_guard BEFORE INSERT OR UPDATE ON public.lead_payment_attempts FOR EACH ROW EXECUTE FUNCTION lead_payment_attempt_sale_link_guard()",
+      "migration": "0136_wp07_lead_payment_sale"
+    }
+  ]
+}

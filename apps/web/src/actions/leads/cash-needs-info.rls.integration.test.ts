@@ -23,67 +23,70 @@ describe.runIf(process.env.S8_STAFF_DETAIL_DB_PROOF === '1')(
     const setup = useCashSetup();
 
     it('compares the actual displayed microseconds, serializes edits and replays the exact intent', () =>
-      setup(async (owner, f, target) => {
-        const first = await display(f, target.attemptId);
-        expect(first).toBe(version);
-        const a = intent(target.attemptId, first);
-        const conflict = { success: false, code: 'CONFLICT' };
-        expect(await submit(a)).toMatchObject({
-          success: true,
-          data: { replay: false, status: 'needs_info' },
-        });
-        expect(await submit(intent(target.attemptId, first))).toMatchObject(conflict);
-        expect(await submit(a)).toMatchObject({ success: true, data: { replay: true } });
-        const second = await display(f, target.attemptId);
-        expect(second > first).toBe(true);
-        expect((await effects(owner, f, 1))[0]).toMatchObject({
-          actorId: f.staffId,
-          metadata: { observedVersion: first, note: a.note, committedVersion: second },
-        });
-        for (const change of [{ note: a.note.trim() }, { observedVersion: second }])
-          expect(await submit({ ...a, ...change })).toMatchObject(conflict);
-        useSession({ ...f, staffId: f.operatorId }, 'staff');
-        expect(await submit(a)).toMatchObject(conflict);
-        useSession(f, 'staff', null);
-        expect(await submit(a)).toMatchObject({ success: false });
-        useSession(f, 'staff');
-        const edit = { ...intent(target.attemptId, second), note: 'Edited' };
-        expect(await submit(edit)).toMatchObject({ success: true, data: { replay: false } });
-        expect(await submit(intent(target.attemptId, second))).toMatchObject(conflict);
-        expect((await display(f, target.attemptId)) > second).toBe(true);
-        await effects(owner, f, 2);
-        useSession(f, 'agent');
-        const { resubmitCashAttemptAction } =
-          await import('@/features/admin/verification/actions/verification');
-        expect(await resubmitCashAttemptAction({ attemptId: target.attemptId })).toMatchObject({
-          success: true,
-        });
-        useSession(f, 'staff');
-        expect(await submit(a)).toMatchObject({
-          success: true,
-          data: {
-            replay: true,
-            status: 'pending',
-            isResubmission: true,
-            observedVersion: await display(f, target.attemptId),
-          },
-        });
-        for (const status of ['rejected', 'succeeded', 'canceled'] as const) {
-          await owner
-            .update(attempts)
-            .set({ status, isResubmission: false })
-            .where(eq(attempts.id, target.attemptId));
+      setup(
+        async (owner, f, target) => {
+          const first = await display(f, target.attemptId);
+          expect(first).toBe(version);
+          const a = intent(target.attemptId, first);
+          const conflict = { success: false, code: 'CONFLICT' };
           expect(await submit(a)).toMatchObject({
             success: true,
-            data: { replay: true, status, isResubmission: false },
+            data: { replay: false, status: 'needs_info' },
           });
-          expect(
-            await submit(intent(target.attemptId, await display(f, target.attemptId)))
-          ).toMatchObject(conflict);
-        }
-        await effects(owner, f, 2);
-        expect(hooks.schedule).toHaveBeenCalledTimes(2);
-      }));
+          expect(await submit(intent(target.attemptId, first))).toMatchObject(conflict);
+          expect(await submit(a)).toMatchObject({ success: true, data: { replay: true } });
+          const second = await display(f, target.attemptId);
+          expect(second > first).toBe(true);
+          expect((await effects(owner, f, 1))[0]).toMatchObject({
+            actorId: f.staffId,
+            metadata: { observedVersion: first, note: a.note, committedVersion: second },
+          });
+          for (const change of [{ note: a.note.trim() }, { observedVersion: second }])
+            expect(await submit({ ...a, ...change })).toMatchObject(conflict);
+          useSession({ ...f, staffId: f.operatorId }, 'staff');
+          expect(await submit(a)).toMatchObject(conflict);
+          useSession(f, 'staff', null);
+          expect(await submit(a)).toMatchObject({ success: false });
+          useSession(f, 'staff');
+          const edit = { ...intent(target.attemptId, second), note: 'Edited' };
+          expect(await submit(edit)).toMatchObject({ success: true, data: { replay: false } });
+          expect(await submit(intent(target.attemptId, second))).toMatchObject(conflict);
+          expect((await display(f, target.attemptId)) > second).toBe(true);
+          await effects(owner, f, 2);
+          useSession(f, 'agent');
+          const { resubmitCashAttemptAction } =
+            await import('@/features/admin/verification/actions/verification');
+          expect(await resubmitCashAttemptAction({ attemptId: target.attemptId })).toMatchObject({
+            success: true,
+          });
+          useSession(f, 'staff');
+          expect(await submit(a)).toMatchObject({
+            success: true,
+            data: {
+              replay: true,
+              status: 'pending',
+              isResubmission: true,
+              observedVersion: await display(f, target.attemptId),
+            },
+          });
+          for (const status of ['rejected', 'succeeded', 'canceled'] as const) {
+            await owner
+              .update(attempts)
+              .set({ status, isResubmission: false })
+              .where(eq(attempts.id, target.attemptId));
+            expect(await submit(a)).toMatchObject({
+              success: true,
+              data: { replay: true, status, isResubmission: false },
+            });
+            expect(
+              await submit(intent(target.attemptId, await display(f, target.attemptId)))
+            ).toMatchObject(conflict);
+          }
+          await effects(owner, f, 2);
+          expect(hooks.schedule).toHaveBeenCalledTimes(2);
+        },
+        { linked: true }
+      ));
 
     it('accepts only same-tenant session authority for a super admin cash decision', () =>
       setup(async (owner, f, target, other) => {

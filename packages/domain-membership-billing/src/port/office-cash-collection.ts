@@ -9,7 +9,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { issueCashReceiptInput } from './payment-facts-input';
-import { recordSaleInTx } from './record-sale';
+import { recordSaleInTx } from './record-sale-in-tx';
 import { sessionPrincipal } from './sale-authority';
 import { recordSaleInputSchema } from './sale-input';
 

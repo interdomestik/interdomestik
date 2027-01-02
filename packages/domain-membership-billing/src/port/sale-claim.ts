@@ -4,8 +4,12 @@ import { membershipSaleClaims, membershipSales } from '@interdomestik/database/s
 import { withTenant } from '@interdomestik/database/tenant-security';
 import { DrizzleQueryError, eq, sql } from 'drizzle-orm';
 
-import type { SalePrincipal } from './sale-authority';
-import { findScopedBuyer, requestedBuyer, type SaleBuyer } from './sale-buyers';
+import {
+  findScopedBuyer,
+  requestedBuyer,
+  type SaleBuyer,
+  type SaleRecordingPrincipal,
+} from './sale-buyers';
 import type { SaleInput } from './sale-input';
 
 export class SaleInputRefusal extends Error {
@@ -75,7 +79,7 @@ function saleBuyer(row: SaleRow): SaleBuyer | null {
 
 export async function replaySale(
   tx: TenantTransaction,
-  principal: SalePrincipal,
+  principal: SaleRecordingPrincipal,
   operationKey: string,
   hash: ReturnType<typeof saleHash>
 ) {
@@ -106,7 +110,7 @@ class ClosedReplayRefusal extends Error {
 
 export async function replayClosedSale(
   tx: TenantTransaction,
-  principal: SalePrincipal,
+  principal: SaleRecordingPrincipal,
   input: SaleInput
 ) {
   const hash = saleHash(input, requestedBuyer(input.buyer));
