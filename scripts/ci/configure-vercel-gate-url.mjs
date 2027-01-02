@@ -211,7 +211,12 @@ async function restore() {
       await restorePreview(receipt);
       await writeRollback({ ...receipt, movement: 'restored' }, 'restored');
     } else {
-      await writeRollback(receipt, await state.restoreStagingAlias(receipt));
+      const outcome = await state.restoreStagingAlias({
+        deploymentHostname: receipt.deploymentHostname,
+        candidateHostname: receipt.candidateHostname,
+        commitSha: receipt.commitSha,
+      });
+      await writeRollback(receipt, outcome);
     }
   } catch (error) {
     await writeRollback(receipt, 'failed', error);

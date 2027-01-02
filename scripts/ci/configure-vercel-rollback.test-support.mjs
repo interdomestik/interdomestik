@@ -86,6 +86,22 @@ for (const [live, outcome, writes] of [
     assert.equal(f.outcome().outcome, outcome);
   });
 }
+test('the restore entry uses runner credentials even when a receipt includes env', t => {
+  const f = fixture(t, 'b');
+  f.put({
+    ...preimage,
+    env: {
+      GITHUB_RUN_ATTEMPT: '1',
+      VERCEL_TOKEN: 'receipt-token',
+      VERCEL_ORG_ID: 'team_ordinary',
+      VERCEL_PROJECT_ID: 'prj_other',
+    },
+  });
+  const result = f.run('restore');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(f.provider().writes, [{ id: 'a', movement: 'moved' }]);
+  assert.equal(f.outcome().outcome, 'restored');
+});
 test('the restore retry rereads provider state and preserves C', t => {
   const f = fixture(t, 'b', { driftOnRetry: true });
   f.put(preimage);

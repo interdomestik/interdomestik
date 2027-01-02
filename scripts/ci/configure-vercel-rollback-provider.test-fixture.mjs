@@ -37,6 +37,12 @@ if (process.argv[2] === '--fixture-health') {
   globalThis.fetch = (request, init) => {
     const url = new URL(request);
     const state = JSON.parse(readFileSync(file, 'utf8'));
+    if (
+      url.hostname === 'api.vercel.com' &&
+      init.headers?.authorization !== `Bearer ${process.env.VERCEL_TOKEN}`
+    ) {
+      throw new Error('provider request did not use the runner token');
+    }
     if (url.hostname === 'api.vercel.com' && init.method === 'POST') {
       return assignFixtureAlias(file, state, url, init);
     }
