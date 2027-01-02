@@ -5,6 +5,7 @@ import path from 'node:path';
 import mk from '../../src/messages/mk/sponsors.json';
 import sq from '../../src/messages/sq/sponsors.json';
 import { runSequentially } from '../utils/run-sequentially';
+import { dismissCookies } from './acq3b-ui.fixture';
 import { check, SCREEN } from './staff-member-import-check.fixture';
 import { region } from './staff-member-import-refusal.fixture';
 import { committedEffects, expect, test } from './wp18-member-import.fixture';
@@ -39,13 +40,17 @@ async function expectFormatOnly(
 /** The choose, faulty and clean states at both widths. Starts and ends on the choose card. */
 async function takePictures(page: Page, locale: keyof typeof catalogs, out: string) {
   await mkdir(out, { recursive: true });
+  await dismissCookies(page);
   await runSequentially([390, 1440], async width => {
     await page.setViewportSize({ width, height: 900 });
-    const picture = (state: 'choose' | 'faulty' | 'clean') =>
-      page.screenshot({
+    const picture = async (state: 'choose' | 'faulty' | 'clean') => {
+      // From the top, so that the fixed menu stands where a person sees it.
+      await page.evaluate(() => globalThis.scrollTo(0, 0));
+      await page.screenshot({
         path: path.join(out, `${state}-${locale}-${width}.png`),
         fullPage: true,
       });
+    };
     const template = region(page).getByTestId('staff-import-template');
     await template.locator('summary').click();
     await expect(template.getByTestId('staff-import-nine-header')).toBeVisible();
