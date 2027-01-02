@@ -158,7 +158,7 @@ async function StaffRegister({
       {canWrite && correspondence.ok && (
         <ClaimCorrespondenceForm
           claimId={claimId}
-          authorities={authorities.ok ? authorities.authorities : []}
+          authorities={authorities.ok ? authorities.authorities : null}
           documents={documentOptions}
           entries={correspondence.entries}
           maxSharedDocuments={MAX_SHARED_DOCUMENTS}

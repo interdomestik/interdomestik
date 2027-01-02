@@ -36,7 +36,7 @@
       },
       "staff_queue": {
         "picture": {
-          "search_label": "Pretraži po predmetu ili zadatku",
+          "search_label": "Pretražite po predmetu, zadatku ili broju predmeta",
           "search_placeholder": "Npr. staklo ili voda",
           "title": "Predmeti osoblja",
           "filter": {

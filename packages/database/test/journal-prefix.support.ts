@@ -34,6 +34,20 @@ export function migrateJournalThrough(
   return applyJournal(admin, migrationsFolder, readJournalThrough(migrationsFolder, boundary));
 }
 
+/** Continues a scratch fixture that exercised the boundary migration directly. */
+export function migrateJournalAfter(
+  admin: postgres.Sql,
+  migrationsFolder: string,
+  boundary: JournalBoundary
+) {
+  const applied = readJournalThrough(migrationsFolder, boundary).length;
+  return applyJournal(
+    admin,
+    migrationsFolder,
+    readMigrationFiles({ migrationsFolder }).slice(applied)
+  );
+}
+
 /**
  * Applies the predecessors of WP-11's notification migration and returns the migration for tests
  * that exercise it separately. Scratch fixtures can grant its row-lock prerequisites at this point.

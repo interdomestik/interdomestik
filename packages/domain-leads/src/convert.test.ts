@@ -1,11 +1,22 @@
-import { createTransactionHarness, mocks, tableRefs } from './convert.test-support';
+import {
+  createTransactionHarness,
+  mocks,
+  soldCashAttempt,
+  standardSale,
+  tableRefs,
+  verifiedCashAdmission,
+} from './convert.test-support';
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueuedFrom } from '../../../scripts/tests/queued-select-mock';
 import { convertLeadToMember } from './convert';
 
 describe('convertLeadToMember', () => {
-  const authority = mintTestTenantAuthority('tenant-1');
+  const authority = mintTestTenantAuthority('tenant-1', {
+    purpose: 'session',
+    userId: 'verifier-1',
+    role: 'tenant_admin',
+  });
 
   afterEach(() => {
     vi.useRealTimers();
@@ -23,6 +34,14 @@ describe('convertLeadToMember', () => {
     mocks.and.mockClear();
     mocks.asc.mockClear();
     mocks.selectResults.length = 0;
+    mocks.lockedLead.splice(0, mocks.lockedLead.length, {
+      status: 'paid',
+      convertedUserId: null,
+      branchId: 'branch-1',
+      agentId: 'agent-1',
+    });
+    mocks.db.query.leadPaymentAttempts.findFirst.mockResolvedValue(soldCashAttempt);
+    mocks.lockLeadCashSaleInTx.mockResolvedValue(standardSale);
     mocks.db.select.mockImplementation(() => ({
       from: createQueuedFrom(vi.fn, mocks.selectResults, mocks.lockedLead),
     }));
@@ -40,7 +59,6 @@ describe('convertLeadToMember', () => {
       status: 'new',
       convertedUserId: 'usr_existing',
     });
-    mocks.selectResults.push([], [], [{ id: 'tenant-standard-plan', tier: 'standard' }]);
 
     const result = await convertLeadToMember(authority, {
       leadId: 'lead-1',
@@ -53,10 +71,10 @@ describe('convertLeadToMember', () => {
     expect(mocks.withTenantContext).toHaveBeenCalledWith(authority, expect.any(Function));
   });
 
-  it('defaults lead conversion to the standard annual plan without creating read-scope binding', async () => {
+  it('converts a lead to the annual plan of its sale without creating read-scope binding', async () => {
     const now = new Date('2026-04-16T09:00:00.000Z');
-    const expectedPeriodEnd = new Date('2027-04-16T09:00:00.000Z');
-    vi.useFakeTimers();
+    const expectedPeriodEnd = new Date('2027-04-15T22:00:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(now);
 
     mocks.db.query.memberLeads.findFirst.mockResolvedValue({
@@ -70,11 +88,9 @@ describe('convertLeadToMember', () => {
       status: 'new',
       convertedUserId: null,
     });
-    mocks.selectResults.push([], [], [{ id: 'tenant-standard-plan', tier: 'standard' }]);
     mocks.issueTenantMemberNumber.mockResolvedValue({ memberNumber: 'M-1001' });
     mocks.nanoid
       .mockReturnValueOnce('user-seed')
-      .mockReturnValueOnce('subscription-seed')
       .mockReturnValueOnce('card-seed')
       .mockReturnValueOnce('card-num')
       .mockReturnValueOnce('card-qr');
@@ -86,13 +102,13 @@ describe('convertLeadToMember', () => {
 
     const result = await convertLeadToMember(authority, {
       leadId: 'lead-1',
-      admission: { kind: 'check' },
+      admission: verifiedCashAdmission,
     });
 
     expect(result).toMatchObject({
       userId: 'usr_user-seed',
       memberNumber: 'M-1001',
-      subscriptionId: 'sub_subscription-seed',
+      subscriptionId: 'sub_sale_sale-1',
     });
     // The global number is issued for the committed member, after the tenant transaction.
     expect(mocks.issueTenantMemberNumber).toHaveBeenCalledWith(authority, {
@@ -113,7 +129,7 @@ describe('convertLeadToMember', () => {
       assistedByAgentId: 'agent-1',
     });
     expect(subscriptionInsert).toMatchObject({
-      id: 'sub_subscription-seed',
+      id: 'sub_sale_sale-1',
       tenantId: 'tenant-1',
       userId: 'usr_user-seed',
       status: 'active',
@@ -153,8 +169,8 @@ describe('convertLeadToMember', () => {
 
   it('does not create an agent binding when the lead has no agent', async () => {
     const now = new Date('2026-04-16T10:00:00.000Z');
-    const expectedPeriodEnd = new Date('2027-04-16T10:00:00.000Z');
-    vi.useFakeTimers();
+    const expectedPeriodEnd = new Date('2027-04-15T22:00:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(now);
 
     mocks.db.query.memberLeads.findFirst.mockResolvedValue({
@@ -168,11 +184,20 @@ describe('convertLeadToMember', () => {
       status: 'new',
       convertedUserId: null,
     });
-    mocks.selectResults.push([], [], [{ id: 'tenant-family-plan', tier: 'family' }]);
+    mocks.lockedLead.splice(0, 1, {
+      status: 'paid',
+      convertedUserId: null,
+      branchId: 'branch-1',
+      agentId: null,
+    });
+    mocks.lockLeadCashSaleInTx.mockResolvedValue({
+      id: 'sale-2',
+      planId: 'tenant-basic-plan',
+      tier: 'basic',
+    });
     mocks.issueTenantMemberNumber.mockResolvedValue({ memberNumber: 'M-1002' });
     mocks.nanoid
       .mockReturnValueOnce('user-seed')
-      .mockReturnValueOnce('subscription-seed')
       .mockReturnValueOnce('card-seed')
       .mockReturnValueOnce('card-num')
       .mockReturnValueOnce('card-qr');
@@ -184,8 +209,7 @@ describe('convertLeadToMember', () => {
 
     await convertLeadToMember(authority, {
       leadId: 'lead-1',
-      planId: 'family',
-      admission: { kind: 'check' },
+      admission: verifiedCashAdmission,
     });
 
     const agentClientInsert = insertRecords.find(record => record.table === tableRefs.agentClients);
@@ -195,8 +219,9 @@ describe('convertLeadToMember', () => {
       record => record.table === tableRefs.subscriptions
     )?.values;
     expect(subscriptionInsert).toMatchObject({
-      planId: 'family',
-      planKey: 'tenant-family-plan',
+      id: 'sub_sale_sale-2',
+      planId: 'basic',
+      planKey: 'tenant-basic-plan',
       branchId: 'branch-1',
       currentPeriodStart: now,
       currentPeriodEnd: expectedPeriodEnd,
@@ -215,11 +240,9 @@ describe('convertLeadToMember', () => {
       status: 'new',
       convertedUserId: null,
     });
-    mocks.selectResults.push([], [], [{ id: 'tenant-standard-plan', tier: 'standard' }]);
     mocks.issueTenantMemberNumber.mockRejectedValue(new Error('counter unavailable'));
     mocks.nanoid
       .mockReturnValueOnce('user-seed')
-      .mockReturnValueOnce('subscription-seed')
       .mockReturnValueOnce('card-seed')
       .mockReturnValueOnce('card-num')
       .mockReturnValueOnce('card-qr');
@@ -229,11 +252,11 @@ describe('convertLeadToMember', () => {
     );
 
     await expect(
-      convertLeadToMember(authority, { leadId: 'lead-1', admission: { kind: 'check' } })
+      convertLeadToMember(authority, { leadId: 'lead-1', admission: verifiedCashAdmission })
     ).resolves.toMatchObject({
       userId: 'usr_user-seed',
       memberNumber: null,
-      subscriptionId: 'sub_subscription-seed',
+      subscriptionId: 'sub_sale_sale-1',
     });
   });
 

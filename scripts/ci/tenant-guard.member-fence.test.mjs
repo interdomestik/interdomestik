@@ -134,6 +134,8 @@ const delivery = `${communications}/auth-delivery.ts`;
 const auth = 'apps/web/src/lib/auth';
 const binding = `${auth}/mail-delivery-binding.ts`;
 const verification = 'apps/web/src/features/admin/verification/server/mutations';
+const invite = 'apps/web/src/lib/member-activation-invite.ts';
+const sponsorMail = 'apps/web/src/app/api/cron/sponsors/_mail.ts';
 const unrelated = 'apps/web/src/unrelated-caller.ts';
 const mintExport = "export { mintAuthDeliveryAuthority } from './auth-delivery-authority';\n";
 
@@ -147,6 +149,7 @@ const capabilities = [
   [binding, 'withSignInMailBinding', 'apps/web/src/app/api/auth/[...all]/neutral-otp-route.ts'],
   [binding, 'withActivationMailBinding', 'apps/web/src/lib/member-activation-invite.ts'],
   [binding, 'withSponsorActivationScope', 'apps/web/src/lib/member-activation-invite.ts'],
+  [invite, 'sendSponsorActivationInvite', sponsorMail],
   [binding, 'registerActivationMailBinding', `${verification}/activation-invite-outcome.ts`],
 ];
 
@@ -221,16 +224,31 @@ for (const [label, changes, unit] of wp11BundleDrifts) {
   });
 }
 
-test('the sponsor invite has no production caller, including the future cron caller', () => {
-  const invite = 'apps/web/src/lib/member-activation-invite.ts';
+test('the sponsor invite is called by the sponsor mail file only, as a direct call', () => {
   const name = 'sendSponsorActivationInvite';
-  const source = { [invite]: `export function ${name}() {}` };
-  for (const caller of [unrelated, 'apps/web/src/app/api/cron/sponsors/_mail.ts']) {
-    const result = run({
-      ...source,
-      [caller]: `import { ${name} } from '${specifier(caller, invite)}'; ${name}();`,
-    });
+  const source = {
+    [invite]: `export function ${name}() {}\n`,
+  };
+  const from = file => `import { ${name} } from '${specifier(file, invite)}';\n`;
+  const sibling = 'apps/web/src/app/api/cron/sponsors/_core.ts';
+  for (const caller of [unrelated, sibling]) {
+    const result = run({ ...source, [caller]: `${from(caller)}${name}();` });
     assertRefused(result, 'R-a', /sendSponsorActivationInvite is not available/u);
+  }
+  const stored = run({
+    ...source,
+    [sponsorMail]: `${from(sponsorMail)}export const send = ${name};`,
+  });
+  assertRefused(stored, 'R-a', /sendSponsorActivationInvite/u);
+});
+
+test('the sponsor mail file gains no other bound function', () => {
+  for (const name of ['withSponsorActivationScope', 'withActivationMailBinding']) {
+    const result = run({
+      [binding]: `export function ${name}() {}\n`,
+      [sponsorMail]: `import { ${name} } from '${specifier(sponsorMail, binding)}';\n${name}();`,
+    });
+    assertRefused(result, 'R-a', new RegExp(`${name} is not available to this file`, 'u'));
   }
 });
 

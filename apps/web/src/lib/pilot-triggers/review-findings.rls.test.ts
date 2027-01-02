@@ -11,6 +11,9 @@ import {
 import {
   addCase,
   addMembership,
+  addPricedPlan,
+  addSaleOfMember,
+  addSoldMember,
   addUser,
   auditRows,
   closeNewSales,
@@ -175,6 +178,44 @@ describe.skipIf(process.env.REQUIRE_RLS_INTEGRATION !== '1')(
       sentry.captureMessage.mockClear();
       expect(await raise('raced')).toBe(0);
       expect(sentry.captureMessage).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [MK, 'MKD'],
+      [KS, 'EUR'],
+    ])('6: in %s compares linked cash in %s only with its own sale', async (tenantId, currency) => {
+      const { runEligibilityCheck } = await import('./index');
+      const scope = scopeOf(tenantId);
+      const verifier = `verifier-${tenantId}`;
+      const planId = `plan-own-${tenantId}`;
+      const dearId = `plan-dear-${tenantId}`;
+      await addPricedPlan(admin, tenantId, planId, 120);
+      await addPricedPlan(admin, tenantId, dearId, 200);
+      const sell = (name: string) =>
+        addSoldMember(admin, scope, { name: `${name}-${tenantId}`, planId, verifier });
+      const alone = await sell('alone');
+      const beside = await sell('beside');
+      const voided = await sell('voided');
+      expect(alone.currency).toBe(currency);
+
+      // Two more sales of a member, at the same and at another price, belong to other payments.
+      const more = (name: string, memberId: string, plan: string) =>
+        addSaleOfMember(admin, scope, { name: `${name}-${tenantId}`, memberId, planId: plan });
+      await more('beside-same', beside.memberId, planId);
+      await more('beside-dear', beside.memberId, dearId);
+      // A living sale of the same price does not stand in for the voided one.
+      await more('voided-same', voided.memberId, planId);
+      await admin`update membership_sales set voided_at = now(), voided_by = ${scope.agentId},
+        void_reason = 'Synthetic void' where tenant_id = ${tenantId} and id = ${voided.saleId}`;
+
+      await runEligibilityCheck(mintPaymentPortTestIngress('cron'));
+      const rows = await auditRows(admin, 'pilot_trigger.activation_without_payment');
+      const sold = [alone, beside, voided].map(({ subscriptionId }) => subscriptionId);
+      expect(
+        rows
+          .filter(row => sold.includes(row.entity_id))
+          .map(row => [row.entity_id, row.metadata.fault])
+      ).toEqual([[voided.subscriptionId, 'sale_amount_unknown']]);
     });
 
     it('5: counts a person once in the weekly review, whatever the role', async () => {

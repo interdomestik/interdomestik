@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatClaimAmount, formatEuro } from './currency';
+import { formatClaimAmount, formatEuro, formatMinorCurrency } from './currency';
 
 describe('formatClaimAmount', () => {
   it('formats a positive EUR amount with the given locale', () => {
@@ -64,5 +64,17 @@ describe('formatEuro', () => {
 
   it('supports whole-euro totals', () => {
     expect(formatEuro(1200, 'sq', 0).replaceAll('\u00a0', ' ')).toBe('1.200 €');
+  });
+});
+
+describe('formatMinorCurrency', () => {
+  it.each([
+    ['sq', 12_000n, 'EUR', '120,00 €'],
+    ['mk', 615_000n, 'MKD', '6.150,00 MKD'],
+    ['sr', -5n, 'EUR', '-0,05 €'],
+    ['en', 12_000n, 'EUR', '€120.00'],
+    ['de', 900_719_925_474_099_301n, 'EUR', '9.007.199.254.740.993,01 €'],
+  ])('shows a stored amount to %s in the style of formatEuro', (locale, minor, code, expected) => {
+    expect(formatMinorCurrency(minor, code, locale).replaceAll('\u00a0', ' ')).toBe(expected);
   });
 });

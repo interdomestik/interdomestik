@@ -13,6 +13,9 @@ import {
 import type { SalePrincipal } from './sale-authority';
 import type { SaleInput } from './sale-input';
 
+export type LeadSaleLock = 'share' | 'no key update';
+export type SaleRecordingPrincipal = SalePrincipal & { readonly leadLock: LeadSaleLock };
+
 export type SaleBuyer = { kind: 'lead' | 'member'; id: string };
 
 export function requestedBuyer(buyer: SaleInput['buyer']): SaleBuyer {
@@ -21,7 +24,12 @@ export function requestedBuyer(buyer: SaleInput['buyer']): SaleBuyer {
     : { kind: 'member', id: buyer.memberUserId };
 }
 
-async function findBuyer(tx: TenantTransaction, tenantId: string, buyer: SaleBuyer, lock: boolean) {
+async function findBuyer(
+  tx: TenantTransaction,
+  tenantId: string,
+  buyer: SaleBuyer,
+  lock: LeadSaleLock | false
+) {
   if (buyer.kind === 'lead') {
     const query = tx
       .select({
@@ -37,7 +45,7 @@ async function findBuyer(tx: TenantTransaction, tenantId: string, buyer: SaleBuy
           and(eq(memberLeads.id, buyer.id), eq(memberLeads.leadKind, 'individual'))
         )
       );
-    const [lead] = await (lock ? query.for('share') : query);
+    const [lead] = await (lock ? query.for(lock) : query);
     return lead;
   }
   const query = tx
@@ -50,11 +58,11 @@ async function findBuyer(tx: TenantTransaction, tenantId: string, buyer: SaleBuy
 
 export async function findScopedBuyer(
   tx: TenantTransaction,
-  principal: SalePrincipal,
+  principal: SaleRecordingPrincipal,
   buyer: SaleBuyer,
   lock: boolean
 ) {
-  const row = await findBuyer(tx, principal.tenantId, buyer, lock);
+  const row = await findBuyer(tx, principal.tenantId, buyer, lock && principal.leadLock);
   if (!row) return null;
   if (principal.role === ROLES.tenant_admin) return row;
   if (!principal.branchId || principal.branchId !== row.branchId) return null;

@@ -7,7 +7,8 @@ import { DrizzleQueryError, sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recordSale, recordSaleInTx } from './record-sale';
+import { recordOnlySaleInTx, recordSale } from './record-sale';
+import { recordSaleInTx } from './record-sale-in-tx';
 import { claimSale, SaleInputRefusal } from './sale-claim';
 
 vi.mock('@interdomestik/database/pilot-switch', async importOriginal => ({
@@ -41,10 +42,11 @@ function postgresError(code: string, constraintName: string) {
   });
 }
 
-function claimTransaction(error: Error) {
+function claimTransaction(error?: Error) {
+  const returning = error ? vi.fn().mockRejectedValue(error) : vi.fn().mockResolvedValue([]);
   const insert = vi.fn().mockReturnValue({
     values: vi.fn().mockReturnValue({
-      onConflictDoNothing: vi.fn().mockReturnValue({ returning: vi.fn().mockRejectedValue(error) }),
+      onConflictDoNothing: vi.fn().mockReturnValue({ returning }),
     }),
   });
   const transaction = vi.fn((run: (tx: { insert: typeof insert }) => Promise<unknown>) =>
@@ -59,7 +61,7 @@ function claimTransaction(error: Error) {
     from: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([{ branchId: null }]) }),
   });
   const tx = { transaction, execute, select } as unknown as TenantTransaction;
-  return { tx, transaction, execute, insert };
+  return { tx, transaction, execute, insert, select };
 }
 
 describe('claimSale database errors', () => {
@@ -97,6 +99,31 @@ describe('sale command database refusal', () => {
       principal: { userId: actor.id, role, branchId: null, agentId: null },
       expiresAtMs: Number.MAX_SAFE_INTEGER,
     });
+  });
+
+  it.each([
+    [recordOnlySaleInTx, 'no key update'],
+    [recordSaleInTx, 'share'],
+  ] as const)('%p requests the %s lead replay lock after the claim', async (record, lock) => {
+    const { tx, select, insert } = claimTransaction();
+    const leadId = 'lead-1';
+    const lead = { agentId: actor.id, branchId: null, coverageUserId: null };
+    const forLock = vi.fn().mockResolvedValue([lead]);
+    const sale = { id: 'sale-1', buyerKind: 'lead', leadId, requestHash: 'digest' };
+    const preflight = Promise.resolve([lead]);
+    select
+      .mockReturnValueOnce({ from: () => ({ where: () => preflight }) })
+      .mockReturnValueOnce({ from: () => ({ where: () => Promise.resolve([sale]) }) })
+      .mockReturnValueOnce({ from: () => ({ where: () => ({ for: forLock }) }) })
+      .mockReturnValueOnce({ from: () => ({ where: () => Promise.resolve([{ matches: true }]) }) });
+
+    const authority = mintTestTenantAuthority(actor.tenantId);
+    await expect(record(tx, authority, { ...input, buyer: { leadId } }, actor)).resolves.toEqual({
+      ok: true,
+      sale: { id: sale.id, buyerKind: 'lead', leadId },
+    });
+    expect(forLock).toHaveBeenCalledExactlyOnceWith(lock);
+    expect(insert).toHaveBeenCalledBefore(forLock);
   });
 
   it.each(['recordSale', 'recordSaleInTx'])(

@@ -2,7 +2,7 @@
 
 import { updateScopedAgentLeadStatus } from '@/features/agent/leads/server/lead-actions';
 import { ROLE_AGENT } from '@/lib/roles.core';
-import { runAuthenticatedAction } from '@/lib/safe-action';
+import { actionFailure, runAuthenticatedAction } from '@/lib/safe-action';
 import { z } from 'zod';
 import { UnauthorizedError } from '@interdomestik/shared-auth/errors';
 import { leadSalesClosedFailure } from './sales-closed';
@@ -32,6 +32,7 @@ export async function updateLeadStatusAction(input: unknown) {
     if (userRole !== ROLE_AGENT || !actorAgentId || !branchId) {
       throw new UnauthorizedError('Unauthorized');
     }
+    if (status === 'payment_pending') return actionFailure('VALIDATION_ERROR');
 
     try {
       return await updateScopedAgentLeadStatus({

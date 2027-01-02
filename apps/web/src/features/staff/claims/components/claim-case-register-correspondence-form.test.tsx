@@ -114,7 +114,9 @@ describe('correspondence form', () => {
     set(copy.entry.directionLabel, 'outbound');
     expect(
       screen.getByRole('combobox', { name: copy.entry.directionLabel })
-    ).toHaveAccessibleDescription(copy.entry.basesRequired);
+    ).toHaveAccessibleDescription(
+      `Missing ${copy.authorities.kinds.recovery_agreement} ${copy.authorities.kinds.power_of_attorney} ${copy.authorities.title}`
+    );
     expect(
       screen.getByRole('combobox', { name: copy.authorities.kinds.recovery_agreement })
     ).toBeInvalid();
@@ -182,4 +184,60 @@ describe('correspondence form', () => {
       );
     }
   );
+});
+
+it.each([
+  [[], [copy.authorities.kinds.recovery_agreement, copy.authorities.kinds.power_of_attorney]],
+  [[recovery], [copy.authorities.kinds.power_of_attorney]],
+  [[representation], [copy.authorities.kinds.recovery_agreement]],
+  [
+    [recovery, { ...representation, expiresAt: occurredAt }],
+    [copy.authorities.kinds.power_of_attorney],
+  ],
+] as const)(
+  'names only missing authorities beside direction with a link',
+  (authorities, missing) => {
+    show(
+      <ClaimCorrespondenceForm
+        claimId={claimId}
+        authorities={authorities}
+        documents={[]}
+        entries={[]}
+        maxSharedDocuments={20}
+      />
+    );
+    set(copy.entry.directionLabel, 'outbound');
+    const direction = screen.getByLabelText(copy.entry.directionLabel);
+    const hint = document.getElementById(direction.getAttribute('aria-describedby') ?? '');
+    expect(hint).toHaveTextContent('Missing');
+    const described = within(hint!);
+    for (const kind of [
+      copy.authorities.kinds.recovery_agreement,
+      copy.authorities.kinds.power_of_attorney,
+    ]) {
+      if (missing.includes(kind)) expect(described.getByText(kind)).toBeVisible();
+      else expect(described.queryByText(kind)).not.toBeInTheDocument();
+    }
+    expect(described.getByRole('link', { name: copy.authorities.title })).toHaveAttribute(
+      'href',
+      '#staff-claim-authorities'
+    );
+  }
+);
+
+it('gives the contact timestamp and every choice the full row', () => {
+  show(
+    <ClaimCorrespondenceForm
+      claimId={claimId}
+      authorities={[recovery, representation]}
+      documents={[]}
+      entries={[outbound]}
+      maxSharedDocuments={20}
+    />
+  );
+  expect(screen.getByLabelText(copy.entry.occurredUtc).closest('label')).toHaveClass(
+    'col-span-full'
+  );
+  expect(screen.getByLabelText(copy.entry.replyTo).closest('label')).toHaveClass('col-span-full');
+  expect(screen.getByLabelText(copy.entry.channel).closest('label')).toHaveClass('col-span-full');
 });

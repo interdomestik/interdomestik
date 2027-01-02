@@ -1,7 +1,9 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { db, leadPaymentAttempts } from '@interdomestik/database';
+import { db, dbAdmin, leadPaymentAttempts } from '@interdomestik/database';
 import { memberLeads } from '@interdomestik/database/schema/leads';
 import { and, eq, inArray } from 'drizzle-orm';
+import { insertLinkedCashAttempt } from '../../../packages/database/test/linked-cash-sale.fixture';
+import { removeFixtureLeadSales } from '../../../packages/database/test/sale-cleanup.fixture';
 import { expect, test } from './fixtures/auth.fixture';
 import { routes } from './routes';
 import { gotoApp } from './utils/navigation';
@@ -44,6 +46,25 @@ async function setAttemptStatus(
 async function resetWatchedAttempts() {
   await setAttemptStatus(NEEDS_INFO_ATTEMPT_ID, 'pending');
   await setAttemptStatus(RESOLVED_ATTEMPT_ID, 'pending');
+}
+
+/**
+ * Only a payment with its sale can be approved, and a stored payment never changes its link. The
+ * golden row is therefore replaced by a linked one for the test and put back afterwards.
+ */
+async function withSoldAttempt(id: string, run: () => Promise<void>) {
+  const [golden] = await db
+    .select()
+    .from(leadPaymentAttempts)
+    .where(eq(leadPaymentAttempts.id, id));
+  await db.delete(leadPaymentAttempts).where(eq(leadPaymentAttempts.id, id));
+  try {
+    await insertLinkedCashAttempt(dbAdmin.$client, { attemptId: id, leadId: golden.leadId });
+    await run();
+  } finally {
+    await dbAdmin.$client.begin(tx => removeFixtureLeadSales(tx, [golden.leadId]));
+    await db.insert(leadPaymentAttempts).values(golden);
+  }
 }
 
 async function watchStep(page: Page, label: string) {
@@ -175,9 +196,9 @@ test.describe('PC04 branch cash truth', () => {
   }, testInfo) => {
     test.skip(!testInfo.project.name.includes('ks'), 'KS golden seed scenario');
 
-    await setAttemptStatus(RESOLVED_ATTEMPT_ID, 'succeeded');
+    await withSoldAttempt(RESOLVED_ATTEMPT_ID, async () => {
+      await setAttemptStatus(RESOLVED_ATTEMPT_ID, 'succeeded');
 
-    try {
       await expectOpenCashState({ count: 2, excludes: RESOLVED_ATTEMPT_ID });
 
       await openBranchList(page, testInfo, 'Open branch list after one cash attempt is resolved');
@@ -193,8 +214,6 @@ test.describe('PC04 branch cash truth', () => {
 
       await watchStep(page, 'Agent row also drops to two');
       await expectDashboardAndAgentCash(page, 2);
-    } finally {
-      await resetWatchedAttempts();
-    }
+    });
   });
 });

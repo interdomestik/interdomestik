@@ -54,7 +54,8 @@ export function useCashSetup() {
       f: Fixture,
       target: Awaited<ReturnType<typeof seedPaymentAttempt>>,
       other: Fixture
-    ) => Promise<void>
+    ) => Promise<void>,
+    { linked = false } = {}
   ) {
     const ids = [randomUUID(), randomUUID()];
     hooks.schedule.mockReset();
@@ -66,7 +67,7 @@ export function useCashSetup() {
       await owner
         .insert(userLocalePreferences)
         .values({ tenantId: f.tenantId, userId: f.agentId, locale: 'de' });
-      const target = await seedPaymentAttempt(owner, f, 'cash');
+      const target = await seedPaymentAttempt(owner, f, 'cash', { linked });
       useSession(f, 'staff');
       await run(owner, f, target, other);
     } finally {

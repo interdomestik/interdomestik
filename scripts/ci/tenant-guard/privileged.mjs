@@ -53,7 +53,10 @@ export const PRIVILEGED = new Map([
     `${AUTH_MAIL_BINDING}#withSponsorActivationScope`,
     { form: 'call', callers: [INVITE], reexports: [] },
   ],
-  [`${INVITE}#sendSponsorActivationInvite`, { form: 'call', callers: [], reexports: [] }],
+  [
+    `${INVITE}#sendSponsorActivationInvite`,
+    { form: 'call', callers: ['apps/web/src/app/api/cron/sponsors/_mail.ts'], reexports: [] },
+  ],
   [
     `${AUTH_MAIL_BINDING}#registerActivationMailBinding`,
     {

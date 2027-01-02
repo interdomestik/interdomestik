@@ -4,7 +4,8 @@ import { withTenantAuthority } from '@interdomestik/database/tenant-authority-co
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { recordSale, recordSaleInTx } from './record-sale';
+import { recordSale } from './record-sale';
+import { recordSaleInTx } from './record-sale-in-tx';
 import { publishPlanVersionInputSchema, recordSaleInputSchema } from './sale-input';
 
 vi.mock('@interdomestik/database/tenant-authority', () => ({ readTenantAuthority: vi.fn() }));

@@ -9,6 +9,7 @@ import { restricted, runtimeRole } from './wp11-notification-deliveries-rls.fixt
 
 export const home = 'outcome-home';
 export const foreign = 'outcome-foreign';
+export const outcomesHoldTag = '0133_wp11_delivery_outcomes';
 const cases = ['claimed', 'failed', 'fresh', 'redriven', 'sent', 'touched'] as const;
 const heldCases = new Set(['claimed', 'failed', 'redriven', 'touched']);
 
@@ -223,13 +224,12 @@ export async function proveLegacyHold(admin: Sql, owner: Sql, journal: string, b
   const [role] = await owner`select rolsuper or rolbypassrls as bypasses
     from pg_roles where rolname = current_user`;
   assert.equal(role?.bypasses, bypasses);
-  const tag = '0133_wp11_delivery_outcomes';
   const { entries }: { entries: { tag: string }[] } = JSON.parse(
     readFileSync(join(journal, 'meta', '_journal.json'), 'utf8')
   );
-  const index = entries.findIndex(entry => entry.tag === tag);
+  const index = entries.findIndex(entry => entry.tag === outcomesHoldTag);
   const migration = readMigrationFiles({ migrationsFolder: journal })[index];
-  assert.ok(migration, `${tag} is journaled`);
+  assert.ok(migration, `${outcomesHoldTag} is journaled`);
   assert.match(migration.sql[0] ?? '', /CREATE TABLE "notification_delivery_outcomes"/u);
   await runSequentially([home, foreign], tenant => seedLegacyRows(admin, tenant));
   const homeFreshDeliveryId = `${home}-fresh`;
