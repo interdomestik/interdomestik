@@ -8,6 +8,7 @@ import {
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import {
   configuredEmailTransports,
+  isAutomatedEmail,
   isEmailSuppressed,
   isExactEmailRecipient,
   sendEmailOutcome,
@@ -53,7 +54,7 @@ export function sponsorMailDeps(
       captureMessage('Sponsor mail incident', { tags: { operation: incident } }),
     sendMail: (to, template, handoff, activation = false) => {
       if (!isExactEmailRecipient(to)) return Promise.resolve(missingRecipient);
-      const [transport] = configuredEmailTransports(activation);
+      const [transport] = !activation && isAutomatedEmail() ? [] : configuredEmailTransports();
       const suppressed = isEmailSuppressed(to, activation);
       if (!transport || suppressed) {
         const code = suppressed ? 'email_suppressed' : 'email_unconfigured';

@@ -32,6 +32,8 @@ The internal `src/claim-mail/catalogues` directory defines the copy keys and req
 
 `src/email-transport.ts` owns transport configuration and the single-transport email outcome path.
 
+`configuredEmailTransports()` lists only a validated loopback SMTP catcher in automated mode, or an empty list if none is available. The sponsor adapter uses an empty list for non-activation mail in automated mode even when a catcher is configured. `sendEmailOutcome` with `automatedCatcher: false` returns `email_unconfigured` for an eligible recipient in that mode before creating an SMTP client. Outside automated mode, SMTP and Resend selection is independent of the catcher option.
+
 `src/email.ts` owns provider selection and fallback for `sendEmail`. `src/email-delivery.ts` checks Resend availability, initializes its client, and returns the result when no provider is configured.
 
 `src/engagement-email.ts` binds engagement templates to the shared sender. Callers continue to use the senders exported by `./email`. The email unit lane covers provider delivery. These mails are English only and unsent: the routes that reach them answer 410. The second engagement path (an Inngest sequence and a seasonal campaign with their own ledger) was removed in WP-14.

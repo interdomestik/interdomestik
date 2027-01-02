@@ -35,9 +35,9 @@ export function getSenderAddress() {
 
 export type EmailTransport = 'smtp' | 'resend';
 
-export function configuredEmailTransports(automatedCatcher = true): EmailTransport[] {
+export function configuredEmailTransports(): EmailTransport[] {
   const transports: EmailTransport[] = [];
-  const target = configuredSmtpTarget(automatedCatcher);
+  const target = configuredSmtpTarget(true);
   if (target && target !== 'rejected') transports.push('smtp');
   if (!isAutomated() && process.env.RESEND_API_KEY) transports.push('resend');
   return transports;
@@ -115,8 +115,8 @@ export async function sendEmailOutcome(
     code: 'email_unconfigured',
     detail: 'email_unconfigured',
   } as const;
-  const catcher = automatedCatcher ?? true;
-  if (!configuredEmailTransports(catcher).includes(transport)) return unavailable;
+  const transports = automatedCatcher === false && isAutomated() ? [] : configuredEmailTransports();
+  if (!transports.includes(transport)) return unavailable;
 
   const at = deadlineNow();
   const stop = handoffStop(at, deadline, cap, canDispatch);
@@ -131,7 +131,7 @@ export async function sendEmailOutcome(
           ? sendResendOutcome(apiKey, mail, idempotencyKey, signal, refusedEntry)
           : unavailable;
       }
-      const target = configuredSmtpTarget(catcher);
+      const target = configuredSmtpTarget(true);
       if (!target || target === 'rejected') return unavailable;
       const client = smtpTransport(target, signal);
       try {

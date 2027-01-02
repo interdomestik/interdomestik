@@ -1,4 +1,5 @@
 import { mintTestTenantAuthority } from '@interdomestik/database/testing/tenant-authority';
+import * as email from '@interdomestik/domain-communications/email';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { sponsorMailDeps } from './_mail';
 
@@ -16,8 +17,8 @@ vi.mock(
     ...(await original<
       typeof import('../../../../../../../packages/domain-communications/src/sign-in-otp-email')
     >()),
-    smtpTransport: () => {
-      edge.smtpSetup();
+    smtpTransport: (target: unknown) => {
+      edge.smtpSetup(target);
       return { sendMail: edge.smtp };
     },
   })
@@ -163,3 +164,47 @@ it('keeps the automated catcher limited to scoped activation', async () => {
   expect(edge.smtp).toHaveBeenCalledOnce();
   expect(edge.resend).not.toHaveBeenCalled();
 });
+
+it.each([
+  ['automated with catcher', '1', '127.0.0.1', ['smtp']],
+  ['automated without catcher', '1', '', []],
+  ['non-automated with catcher', '0', '127.0.0.1', ['smtp', 'resend']],
+  ['non-automated without catcher', '0', '', ['smtp', 'resend']],
+] as const)(
+  'routes non-activation company mail when %s',
+  async (_mode, automated, catcher, configured) => {
+    vi.stubEnv('INTERDOMESTIK_AUTOMATED', automated);
+    vi.stubEnv('E2E_SMTP_HOST', catcher);
+    vi.stubEnv('E2E_SMTP_PORT', '2525');
+    vi.stubEnv('SMTP_HOST', 'smtp.example.test');
+    vi.stubEnv('SMTP_PORT', '2526');
+    expect(email.configuredEmailTransports()).toEqual(configured);
+    const deps = sponsorMailDeps(tenant, mintTestTenantAuthority(tenant));
+    if (!deps) throw new Error('Missing sponsor mail adapter');
+    const handoff = { id: 'opaque-row', sendBy: performance.now() + 100, canSend: () => true };
+    const send = vi.spyOn(email, 'sendEmailOutcome');
+    const unavailable = {
+      ok: false,
+      retryable: true,
+      code: 'email_unconfigured',
+      detail: 'email_unconfigured',
+    };
+    const smtpHost = automated === '0' ? 'smtp.example.test' : null;
+    const outcome = smtpHost ? { ok: true, transport: 'smtp' } : unavailable;
+
+    await expect(deps.sendMail(recipient, template, handoff)).resolves.toEqual(outcome);
+    expect(send).toHaveBeenCalledTimes(smtpHost ? 1 : 0);
+    await expect(
+      email.sendEmailOutcome('smtp', recipient, template, {
+        idempotencyKey: handoff.id,
+        timeoutMs: 100,
+        automatedCatcher: false,
+      })
+    ).resolves.toEqual(outcome);
+
+    const target = expect.objectContaining({ host: smtpHost, port: 2526 });
+    expect(edge.smtpSetup.mock.calls).toEqual(smtpHost ? [[target], [target]] : []);
+    expect(edge.smtp).toHaveBeenCalledTimes(smtpHost ? 2 : 0);
+    expect(edge.resend).not.toHaveBeenCalled();
+  }
+);
