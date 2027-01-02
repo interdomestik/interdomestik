@@ -268,6 +268,8 @@ export async function proveHeadQueryPlan(f: ExchangeRateFixture) {
     from generate_series(0, 3999) as dates(day)`
   );
   await f.admin`analyze public.exchange_rates`;
+  // Read after the rows are stored: a fixed time here turned into the past and hid every row.
+  const [{ at }] = await f.admin<{ at: string }[]>`select clock_timestamp()::text as at`;
   const [{ statement }] = await f.admin<{ statement: string }[]>`
     select prosrc as statement from pg_proc
     where oid = 'public.exchange_rate_head_at(text,text,timestamptz)'::regprocedure`;
@@ -280,7 +282,7 @@ export async function proveHeadQueryPlan(f: ExchangeRateFixture) {
     const plan = await tx.unsafe('explain (analyze, buffers, costs off) ' + query, [
       f.tenantId,
       book.id,
-      '2027-01-02T05:00:00Z',
+      at,
     ]);
     const rendered = plan.map(row => row['QUERY PLAN']).join('\n');
     assert.match(

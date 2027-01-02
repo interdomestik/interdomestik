@@ -87,7 +87,8 @@ export async function prepareStaffClaimRegister({
   function readRegister(
     t: Awaited<ReturnType<typeof getTranslations<'agent-claims.claims'>>>,
     links: readonly StaffClaimSectionLink[],
-    status: string
+    status: string,
+    reference: string
   ) {
     return caseRegister(session, authority, claim, pickerDocuments, locale, {
       correspondencePage,
@@ -99,7 +100,7 @@ export async function prepareStaffClaimRegister({
         statusLabel: t('details.staff_claim.status'),
         status,
         links,
-        courtLabel: t('details.picture.court'),
+        reference: { label: t('details.workspace.reference_label'), value: reference },
       },
     });
   }
