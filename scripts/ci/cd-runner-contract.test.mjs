@@ -95,7 +95,7 @@ test('generates staging image metadata offline from exact trusted inputs', () =>
   const metadata = step(build, 'Generate deterministic image metadata');
   assert.match(metadata.run, /set -euo pipefail/u);
   assert.match(metadata.run, /GITHUB_SHA.*\^\[a-f0-9\]\{40\}\$/u);
-  assert.match(metadata.run, /REGISTRY.*ghcr\.io/u);
+  assert.ok(metadata.run.includes('[[ "${REGISTRY}" == "ghcr.io" &&'));
   assert.match(metadata.run, /IMAGE_NAME.*GITHUB_REPOSITORY/u);
   assert.match(metadata.run, /GITHUB_SERVER_URL.*https:\/\/github\.com/u);
   assert.match(metadata.run, /tags=.*REGISTRY.*IMAGE_NAME.*version/u);

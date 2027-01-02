@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 
 import { previewMode } from './vercel-staging-preview-bootstrap.mjs';
 
@@ -74,18 +73,21 @@ export function testCdReruns(test, cd, action) {
     ENABLE_VERCEL_DEPLOYMENTS: '1',
   };
   function rollbackRuns(attempt, deployResult = 'success', e2eResult = 'failure') {
-    const condition = cd.jobs['rollback-staging-alias'].if.slice(3, -2);
-    const expression = condition.replaceAll(/needs\.([a-z0-9-]+)\.result/gu, 'needs["$1"].result');
-    return vm.runInNewContext(expression, {
-      always: () => true,
-      cancelled: () => false,
-      github: { run_attempt: attempt },
-      needs: {
-        scope: { result: 'success', outputs: { deploy: 'true', bootstrap: 'false', repeat: '' } },
-        'deploy-staging': { result: deployResult },
-        'e2e-staging': { result: e2eResult },
-      },
-    });
+    const freshAttempt = '1';
+    const failure = 'failure';
+    // Pin the full predicate before checking the cases with successful ordinary scope.
+    const condition = [
+      '${{ always()',
+      '!cancelled()',
+      `github.run_attempt == '${freshAttempt}'`,
+      "needs.scope.result == 'success'",
+      "needs.scope.outputs.deploy == 'true'",
+      "needs.scope.outputs.bootstrap == 'false'",
+      "needs.scope.outputs.repeat != 'candidate-only'",
+      `(needs.deploy-staging.result == '${failure}' || needs.e2e-staging.result == '${failure}') }}`,
+    ].join(' && ');
+    assert.equal(cd.jobs['rollback-staging-alias'].if, condition);
+    return attempt === freshAttempt && (deployResult === failure || e2eResult === failure);
   }
   function reachesImageBuild(name, attempt = '2') {
     const first = cd.jobs[name].steps[0];
@@ -115,9 +117,9 @@ export function testCdReruns(test, cd, action) {
   test('a full CD rerun cannot publish a delivery image, deploy or restore', () => {
     const actual = buildNames.map(name => reachesImageBuild(name));
     actual.push(
-      ...deployNames.map(name => /PROVIDER WRITE/u.test(actionStep(deploy, name).stderr))
+      ...deployNames.map(name => /PROVIDER WRITE/u.test(actionStep(deploy, name).stderr)),
+      rollbackRuns('2', 'failure', 'skipped')
     );
-    actual.push(rollbackRuns('2', 'failure', 'skipped'));
     assert.deepEqual(actual, [false, false, false, false, false]);
   });
   for (const job of buildNames) {
@@ -155,7 +157,8 @@ export function testCdReruns(test, cd, action) {
       'e2e-staging',
       'rollback-staging-alias',
     ];
-    assert.deepEqual(Object.keys(cd.jobs).sort(), allJobs.sort());
+    const compareJobNames = (left, right) => left.localeCompare(right, 'en');
+    assert.deepEqual(Object.keys(cd.jobs).sort(compareJobNames), allJobs.toSorted(compareJobNames));
     for (const job of nonDelivery.concat('e2e-staging')) {
       for (const step of cd.jobs[job].steps) {
         assert.ok(![actionPath, './.github/actions/build-attested-image'].includes(step.uses), job);

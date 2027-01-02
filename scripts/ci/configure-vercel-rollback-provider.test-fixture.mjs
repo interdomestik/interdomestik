@@ -9,6 +9,22 @@ export const hosts = Object.fromEntries(
 const commit = id => id.repeat(40);
 const idForHost = host => Object.keys(hosts).find(id => hosts[id] === host);
 
+function assignFixtureAlias(file, state, url, init) {
+  const id = idForHost(url.pathname.split('/')[3]);
+  if (!id || JSON.parse(init.body).alias !== alias) throw new Error('invalid fixture POST');
+  const receipt = JSON.parse(readFileSync(process.env.STAGING_PREIMAGE_RECEIPT_PATH, 'utf8'));
+  state.writes.push({ id, movement: receipt.movement ?? null });
+  if (state.driftOnRetry && state.writes.length === 1) {
+    state.live = 'c';
+    writeFileSync(file, JSON.stringify(state));
+    return new Response('deployment not READY', { status: 400 });
+  }
+  state.live = id;
+  writeFileSync(file, JSON.stringify(state));
+  if (state.lostReply && state.writes.length === 1) throw new Error('POST response lost');
+  return Response.json({});
+}
+
 if (process.argv[2] === '--fixture-health') {
   const state = JSON.parse(readFileSync(process.argv[3], 'utf8'));
   const { hostname } = new URL(process.argv[4]);
@@ -22,19 +38,7 @@ if (process.argv[2] === '--fixture-health') {
     const url = new URL(request);
     const state = JSON.parse(readFileSync(file, 'utf8'));
     if (url.hostname === 'api.vercel.com' && init.method === 'POST') {
-      const id = idForHost(url.pathname.split('/')[3]);
-      if (!id || JSON.parse(init.body).alias !== alias) throw new Error('invalid fixture POST');
-      const receipt = JSON.parse(readFileSync(process.env.STAGING_PREIMAGE_RECEIPT_PATH, 'utf8'));
-      state.writes.push({ id, movement: receipt.movement ?? null });
-      if (state.driftOnRetry && state.writes.length === 1) {
-        state.live = 'c';
-        writeFileSync(file, JSON.stringify(state));
-        return new Response('deployment not READY', { status: 400 });
-      }
-      state.live = id;
-      writeFileSync(file, JSON.stringify(state));
-      if (state.lostReply && state.writes.length === 1) throw new Error('POST response lost');
-      return Response.json({});
+      return assignFixtureAlias(file, state, url, init);
     }
     if (url.hostname === 'api.vercel.com' && url.searchParams.get('teamId') === teamId) {
       if (url.pathname === `/v4/aliases/${alias}`) {
