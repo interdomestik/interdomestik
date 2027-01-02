@@ -46,7 +46,8 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
       const entry = await addSeat(scope.user, 'hash-one');
       const { listRenewalNoticesNeedingAttention } = await import('../renewal-notices');
       const { queueRenewalNotices } = await import('./mail-producers');
-      const { claimDueMail } = await import('./mail-outbox');
+      const outbox = await import('./mail-outbox');
+      const { claimDueMail, finishMail } = outbox;
       const { runSponsorMailOutbox } = await import('./mail-sender');
       // Minted at the test clock for every use: an authority expires.
       const authority = () => paymentPortTestScheduledAuthority(scope.tenant);
@@ -57,8 +58,10 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         supportEmail: 'support@example.test',
         formatDate: (date: Date) => date.toISOString().slice(0, 10),
         hasCredential: () => Promise.resolve(false),
-        sendMail: vi.fn(() => Promise.resolve({ ok: true })),
-        sendActivation: vi.fn(() => Promise.resolve({ ok: true })),
+        sendMail: vi.fn<SponsorMailDeps['sendMail']>(() =>
+          Promise.resolve({ ok: true, transport: 'smtp' })
+        ),
+        sendActivation: vi.fn<SponsorMailDeps['sendActivation']>(() => Promise.resolve('unsent')),
         reportError: vi.fn(),
       } satisfies SponsorMailDeps;
       let clock = new Date('2051-04-29T12:00:00.000Z');
@@ -67,6 +70,9 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         vi.setSystemTime(clock);
       };
       const run = () => runSponsorMailOutbox(authority(), deps, { now: clock, limit: 10 });
+      const dueNow = async () => {
+        await admin`update sponsor_mail_outbox set next_attempt_at = clock_timestamp() - interval '1 second' where state = 'queued'`;
+      };
       const rows = () => admin`select id, roster_entry_id, kind, state, attempts, last_error_code
         from sponsor_mail_outbox order by roster_entry_id, id`;
 
@@ -79,42 +85,91 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         expect(await queueRenewalNotices(authority(), clock)).toBe(1);
         expect(await queueRenewalNotices(authority(), clock)).toBe(0);
 
+        await dueNow();
         // Case 1: the run stops after its claim. Only an expired lease gives the notice back.
-        expect(await claimDueMail(authority(), clock, 10)).toHaveLength(1);
+        expect(await claimDueMail(authority(), 10)).toHaveLength(1);
         at(clock.getTime() + 9 * MINUTE);
         expect(await run()).toEqual({ claimed: 0, outcomes: {} });
         at(clock.getTime() + 2 * MINUTE);
+        await admin`update sponsor_mail_outbox set lease_until = clock_timestamp() - interval '1 second' where state = 'claimed'`;
         expect(await run()).toEqual({ claimed: 1, outcomes: { sent: 1 } });
         expect(deps.sendMail).toHaveBeenCalledExactlyOnceWith(
           `${scope.user}@example.test`,
-          expect.objectContaining({ kind: 'renewal_notice' }),
-          expect.any(Function)
+          expect.objectContaining({ html: expect.any(String), text: expect.any(String) }),
+          expect.objectContaining({ id: expect.any(String), canSend: expect.any(Function) })
         );
         expect(await rows()).toMatchObject([
           { roster_entry_id: entry, kind: 'renewal_notice', state: 'sent', attempts: 2 },
         ]);
 
+        // Only one worker can observe the committed authorization, even when it cannot finish.
+        await admin`delete from sponsor_mail_outbox`;
+        expect(await queueRenewalNotices(authority(), clock)).toBe(1);
+        await dueNow();
+        const observed = deps.sendMail.mock.calls.length;
+        deps.sendMail.mockImplementationOnce(async (_to, _template, handoff) => {
+          const [marker] =
+            await peer`select state, lease_until::text from sponsor_mail_outbox where id = ${handoff.id}`;
+          expect(marker?.state).toBe('dispatching');
+          expect(
+            await finishMail(
+              paymentPortTestScheduledAuthority(other.tenant),
+              { id: handoff.id, leaseUntil: marker?.lease_until },
+              'dispatching',
+              { state: 'sent' }
+            )
+          ).toBe('lease_lost');
+          expect(
+            await finishMail(authority(), { id: handoff.id, leaseUntil: END }, 'dispatching', {
+              state: 'sent',
+            })
+          ).toBe('lease_lost');
+          expect(await run()).toEqual({ claimed: 0, outcomes: {} });
+          const [expired] = await peer<{ lease: string }[]>`
+            update sponsor_mail_outbox set lease_until = clock_timestamp()
+            where id = ${handoff.id} returning lease_until::text as lease`;
+          expect(
+            await finishMail(
+              authority(),
+              { id: handoff.id, leaseUntil: expired.lease },
+              'dispatching',
+              { state: 'sent' }
+            )
+          ).toBe('lease_lost');
+          return { ok: true, transport: 'smtp' };
+        });
+        expect(await run()).toEqual({ claimed: 1, outcomes: { unconfirmed: 1 } });
+        expect(await run()).toEqual({ claimed: 0, outcomes: {} });
+        expect(deps.sendMail).toHaveBeenCalledTimes(observed + 1);
+        expect(await rows()).toMatchObject([{ state: 'dispatching' }]);
+        deps.sendMail.mockClear();
         // Case 3: a second run and a second enqueue after the finished run.
         at(clock.getTime() + 60 * MINUTE);
         expect(await run()).toEqual({ claimed: 0, outcomes: {} });
         expect(await queueRenewalNotices(authority(), clock)).toBe(0);
-        expect(deps.sendMail).toHaveBeenCalledOnce();
+        expect(deps.sendMail).not.toHaveBeenCalled();
 
         // Case 2: a refused send is stored, retried later and failed at the eighth attempt.
         await admin`delete from sponsor_mail_outbox`;
         expect(await queueRenewalNotices(authority(), clock)).toBe(1);
-        deps.sendMail.mockClear().mockResolvedValue({ ok: false });
+        await dueNow();
+        deps.sendMail.mockClear().mockResolvedValue({
+          ok: false,
+          code: 'smtp_pre_acceptance',
+          retryable: true,
+          detail: 'private fixture detail',
+        });
         for (const attempts of [1, 2, 3, 4, 5, 6, 7]) {
           expect(await run()).toEqual({ claimed: 1, outcomes: { queued: 1 } });
           expect(await rows()).toMatchObject([
-            { state: 'queued', attempts, last_error_code: 'send_failed' },
+            { state: 'queued', attempts, last_error_code: 'smtp_pre_acceptance' },
           ]);
           expect(await run()).toEqual({ claimed: 0, outcomes: {} });
-          await admin`update sponsor_mail_outbox set next_attempt_at = ${clock.toISOString()}`;
+          await dueNow();
         }
         expect(await run()).toEqual({ claimed: 1, outcomes: { failed: 1 } });
         expect(await rows()).toMatchObject([
-          { state: 'failed', attempts: 8, last_error_code: 'send_failed' },
+          { state: 'failed', attempts: 8, last_error_code: 'smtp_pre_acceptance' },
         ]);
         expect(await run()).toEqual({ claimed: 0, outcomes: {} });
         expect(deps.sendMail).toHaveBeenCalledTimes(8);
@@ -128,22 +183,76 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
             memberUserId: scope.user,
             periodEnd: '2051-05-31',
             attempts: 8,
-            lastErrorCode: 'acceptance_unknown',
+            lastErrorCode: 'provider_refused',
           }),
         ]);
         expect(await listed('staff', other.tenant)).toEqual([]);
         await expect(listed('member')).rejects.toThrow('Only staff');
 
+        await admin`delete from sponsor_mail_outbox`;
+        expect(await queueRenewalNotices(authority(), clock)).toBe(1);
+        await dueNow();
+        deps.sendMail.mockClear().mockResolvedValue({ ok: true, transport: 'smtp' });
+        const lostReply = vi.spyOn(outbox, 'finishMail').mockImplementationOnce(async (...args) => {
+          expect(await finishMail(...args)).toBe('sent');
+          throw new Error('lost finish reply');
+        });
+        try {
+          expect(await run()).toEqual({ claimed: 1, outcomes: { sent: 1 } });
+          expect(await run()).toEqual({ claimed: 0, outcomes: {} });
+          expect(deps.sendMail).toHaveBeenCalledOnce();
+          expect(deps.reportError).toHaveBeenCalledWith('finish_write_failed');
+        } finally {
+          lostReply.mockRestore();
+        }
+
+        await admin`delete from sponsor_mail_outbox`;
+        expect(await queueRenewalNotices(authority(), clock)).toBe(1);
+        await dueNow();
+        deps.sendMail.mockClear();
+        const lostWrite = vi
+          .spyOn(outbox, 'finishMail')
+          .mockRejectedValueOnce(new Error('lost finish'));
+        const lostRead = vi
+          .spyOn(outbox, 'readMailFinish')
+          .mockRejectedValueOnce(new Error('read unavailable'));
+        try {
+          expect(await run()).toEqual({ claimed: 1, outcomes: { unconfirmed: 1 } });
+          expect(deps.reportError).toHaveBeenCalledWith('finish_read_failed');
+          expect(await rows()).toMatchObject([{ state: 'dispatching' }]);
+          await admin`update sponsor_mail_outbox set lease_until = clock_timestamp() where state = 'dispatching'`;
+          expect(await run()).toEqual({ claimed: 0, outcomes: {} });
+          expect(deps.sendMail).toHaveBeenCalledOnce();
+        } finally {
+          lostRead.mockRestore();
+          lostWrite.mockRestore();
+        }
+
+        await admin`delete from sponsor_mail_outbox`;
+        expect(await queueRenewalNotices(authority(), clock)).toBe(1);
+        await admin`update sponsor_mail_outbox set state = 'claimed', attempts = 8,
+          lease_until = clock_timestamp() - interval '1 second'`;
+        expect(await run()).toEqual({ claimed: 0, outcomes: { failed: 1 } });
+        expect(await rows()).toMatchObject([
+          { state: 'failed', attempts: 8, last_error_code: 'lease_expired' },
+        ]);
+        expect(deps.sendMail).toHaveBeenCalledOnce();
+
         // Case 4: while one run holds an item, a second one takes the other and never waits for it.
         await admin`delete from sponsor_mail_outbox`;
         await addSeat(scope.staff, 'hash-two');
         expect(await queueRenewalNotices(authority(), clock)).toBe(2);
+        await dueNow();
         const [held, free] = (await rows()).map(row => String(row.id));
         await peer.begin(async tx => {
           await tx`select id from sponsor_mail_outbox where id = ${held} for update`;
-          expect(await claimDueMail(authority(), clock, 10)).toEqual([free]);
+          expect(await claimDueMail(authority(), 10)).toEqual([
+            expect.objectContaining({ id: free, leaseUntil: expect.any(String) }),
+          ]);
         });
-        expect(await claimDueMail(authority(), clock, 10)).toEqual([held]);
+        expect(await claimDueMail(authority(), 10)).toEqual([
+          expect.objectContaining({ id: held, leaseUntil: expect.any(String) }),
+        ]);
       } finally {
         vi.useRealTimers();
       }

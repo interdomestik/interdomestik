@@ -7,9 +7,20 @@ import {
   uid,
   type Scope,
 } from '../../../../../../../../packages/database/test/sponsor-test-fixture';
-import { addEntry, addMail, addTerm, LIVE_END, type Admin } from './sponsor-routes.test-support';
+import {
+  addEntry,
+  addMail,
+  addTerm,
+  type Admin,
+  type RouteClock,
+} from './sponsor-routes.test-support';
 
-export async function verifyOptOut(admin: Admin, scope: Scope, otherSponsorEntry: string) {
+export async function verifyOptOut(
+  admin: Admin,
+  scope: Scope,
+  otherSponsorEntry: string,
+  { day, liveEnd }: RouteClock
+) {
   const { POST } = await import('../../../public/sponsor-opt-out/route');
   const optOut = (token: string) =>
     POST(
@@ -23,25 +34,15 @@ export async function verifyOptOut(admin: Admin, scope: Scope, otherSponsorEntry
   const optOutSponsor = uid();
   await insert(admin, 'sponsors', { ...row(scope, 'sponsors', true), id: optOutSponsor });
   const optOutScope = { ...scope, sponsors: optOutSponsor };
-  const expiredTerm = await addTerm(
-    admin,
-    optOutScope,
-    '2050-01-01T00:00:00.000Z',
-    '2051-03-02T00:02:00.000Z'
-  );
-  const recentTerm = await addTerm(
-    admin,
-    optOutScope,
-    '2051-03-02T00:02:00.000Z',
-    '2051-03-31T00:02:00.000Z'
-  );
+  const expiredTerm = await addTerm(admin, optOutScope, day(-400), day(-30));
+  const recentTerm = await addTerm(admin, optOutScope, day(-30), day(-1));
   const expired = await addEntry(admin, optOutScope, expiredTerm, scope.staff);
   const valid = await addEntry(admin, optOutScope, recentTerm, scope.user);
   const legacy = await addEntry(admin, optOutScope, recentTerm, scope.staff);
   await addMail(admin, optOutScope, legacy.id, {
     idempotency_key: `sponsor-entry:${legacy.id}:opt_out_confirmation`,
   });
-  const liveTerm = await addTerm(admin, optOutScope, '2051-03-31T00:02:00.000Z', LIVE_END);
+  const liveTerm = await addTerm(admin, optOutScope, day(-1), liveEnd);
   const live = await addEntry(admin, optOutScope, liveTerm, scope.user);
   await addEntry(admin, optOutScope, liveTerm, scope.staff);
 
@@ -98,7 +99,7 @@ export async function verifyOptOut(admin: Admin, scope: Scope, otherSponsorEntry
   // With the receipt pruned and a new future roster entry in place, the
   // ended origin has only its consumption marker to stop replay from revoking the new entry.
   await admin`delete from sponsor_mail_outbox where id = ${confirmation[0].id}`;
-  const futureTerm = await addTerm(admin, optOutScope, LIVE_END, '2053-01-01T00:00:00.000Z');
+  const futureTerm = await addTerm(admin, optOutScope, liveEnd, day(365));
   await addEntry(admin, optOutScope, futureTerm, scope.user);
   await expectRefusedWithoutWrites(valid.token, 'replay after confirmation was pruned');
 }

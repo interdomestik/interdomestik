@@ -1,6 +1,25 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { e2eEmail } from '../../database/src/e2e-users';
+import { isExactEmailRecipient } from './non-sending-email';
+
+it.each(['alex@', '@example.test', 'alex@.'])('refuses an incomplete exact recipient %s', to => {
+  expect(isExactEmailRecipient(to)).toBe(false);
+});
+
+it.each([
+  'Ana.K+tag@example.com',
+  'alex@localhost',
+  'alex@other.invalid',
+  'a@b.c',
+  'a@b..c',
+  'a@.b.c',
+  'a@b.c.',
+  'ü@例.子',
+  'a'.repeat(250) + '@b.c',
+])('preserves an existing exact envelope recipient %s', to => {
+  expect(isExactEmailRecipient(to)).toBe(true);
+});
 
 const transport = vi.hoisted(() => ({
   smtp: vi.fn(),

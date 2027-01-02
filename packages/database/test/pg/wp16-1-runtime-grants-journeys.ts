@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { mintTestTenantAuthority } from '../../src/testing/tenant-authority';
+import { paymentPortTestScheduledAuthority } from '../exchange-rates.fixture';
 import { END, MID, START, type Scope, uid } from '../sponsor-seed.test-support';
 import type { ScratchClient } from './scratch-database';
 
@@ -29,7 +31,7 @@ export async function proveSponsorJourneys(owner: ScratchClient, a: Scope) {
     await import('../../../domain-membership-billing/src/sponsors/handover-staff');
   const { acknowledgeHandoverCharge } =
     await import('../../../domain-membership-billing/src/sponsors/staff-tasks');
-  const { claimDueMail, finishMail, mailLeaseUntil } =
+  const { claimDueMail, finishMail, markDispatching, scheduledMailAuthority } =
     await import('../../../domain-membership-billing/src/sponsors/mail-outbox');
   const { readPersonCoverage } =
     await import('../../../domain-membership-billing/src/sponsor-coverage/resolve');
@@ -86,7 +88,7 @@ export async function proveSponsorJourneys(owner: ScratchClient, a: Scope) {
     result(
       await uploadRoster(agentAuthority, agent, {
         termId,
-        secret: 'synthetic-wp16-disposable-fixture-only',
+        secret: randomBytes(32).toString('hex'),
         rows: [{ firstName: 'Test', lastName: 'Member', email: 'seat@example.test' }],
       })
     ).inserted,
@@ -141,18 +143,18 @@ export async function proveSponsorJourneys(owner: ScratchClient, a: Scope) {
     ),
     { acknowledged: true }
   );
-  const claimed = await claimDueMail(staffAuthority, now, 20);
-  assert.ok(claimed.includes(a.sponsor_mail_outbox));
+  await assert.rejects(claimDueMail(staffAuthority, 20), {
+    message: 'Sponsor mail requires scheduled home-tenant authority',
+  });
+  const mailAuthority = paymentPortTestScheduledAuthority(a.tenant);
+  const { tenantId } = scheduledMailAuthority(mailAuthority);
+  const claimed = await claimDueMail(mailAuthority, 20);
+  const lease = claimed.find(candidate => candidate.id === a.sponsor_mail_outbox);
+  assert.ok(lease, 'Expected a lease for the seeded sponsor notice');
+  // Commit the dispatch marker in its own tenant transaction before recording the outcome.
   assert.equal(
-    await finishMail(
-      staffAuthority,
-      {
-        id: a.sponsor_mail_outbox,
-        leaseUntil: mailLeaseUntil(now),
-      },
-      { state: 'sent' },
-      now
-    ),
-    'sent'
+    await withTenantAuthority(mailAuthority, tx => markDispatching(tx, tenantId, lease)),
+    true
   );
+  assert.equal(await finishMail(mailAuthority, lease, 'dispatching', { state: 'sent' }), 'sent');
 }

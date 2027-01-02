@@ -1,4 +1,5 @@
 import { createHash, createHmac } from 'node:crypto';
+import { isExactEmailRecipient } from '@interdomestik/domain-communications/email';
 
 /**
  * ACQ-3b roster secrets. One server secret, domain-separated by label, keys the email identity
@@ -23,7 +24,7 @@ export function readSponsorRosterSecret(env: NodeJS.ProcessEnv = process.env): s
 
 export function normalizeRosterEmail(email: string): string | null {
   const normalized = email.trim().toLowerCase();
-  return normalized.length <= 254 && isRosterEmail(normalized) ? normalized : null;
+  return isExactEmailRecipient(normalized) && isRosterEmail(normalized) ? normalized : null;
 }
 
 /** Linear scan; a domain separator needs at least one character on each side. */

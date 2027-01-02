@@ -12,11 +12,11 @@ export interface HealthCheckResult {
     deployEnv: string;
   };
   services: {
-    database: ServiceHealth;
-    redis?: ServiceHealth;
-    email?: ServiceHealth;
-    ai?: ServiceHealth;
-    push?: ServiceHealth;
+    database: PublicServiceHealth;
+    redis?: PublicServiceHealth;
+    email?: PublicServiceHealth;
+    ai?: PublicServiceHealth;
+    push?: PublicServiceHealth;
   };
   metrics: {
     uptime: number;
@@ -30,6 +30,18 @@ export interface ServiceHealth {
   responseTime?: number;
   error?: string;
   lastCheck: string;
+}
+
+export interface PublicServiceHealth extends Omit<ServiceHealth, 'error'> {
+  error?: 'DATABASE_PROBE_FAILED' | 'REDIS_PROBE_FAILED';
+}
+
+/** The health answer needs no session: a probe's own error text (host, role, address) stays inside. */
+function publicHealth(
+  { error: _internal, ...health }: ServiceHealth,
+  code: NonNullable<PublicServiceHealth['error']>
+): PublicServiceHealth {
+  return health.status === 'healthy' ? health : { ...health, error: code };
 }
 
 const startTime = Date.now();
@@ -106,8 +118,10 @@ async function checkRedisHealth(): Promise<ServiceHealth> {
 
 export async function performHealthCheck(): Promise<HealthCheckResult> {
   const services: HealthCheckResult['services'] = {
-    database: await checkDatabaseHealth(),
-    redis: process.env.UPSTASH_REDIS_REST_URL ? await checkRedisHealth() : undefined,
+    database: publicHealth(await checkDatabaseHealth(), 'DATABASE_PROBE_FAILED'),
+    redis: process.env.UPSTASH_REDIS_REST_URL
+      ? publicHealth(await checkRedisHealth(), 'REDIS_PROBE_FAILED')
+      : undefined,
     // Service health checks (simplified for now)
     email: { status: 'healthy', lastCheck: new Date().toISOString() },
     push: { status: 'healthy', lastCheck: new Date().toISOString() },
