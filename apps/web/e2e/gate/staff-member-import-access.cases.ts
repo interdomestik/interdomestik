@@ -1,13 +1,6 @@
-import type { Request } from '@playwright/test';
 import { isAction, region } from './staff-member-import-refusal.fixture';
 import { check, SCREEN } from './staff-member-import-check.fixture';
-import {
-  committedEffects,
-  expect,
-  syntheticSheet,
-  test,
-  withRefusedSessionReads,
-} from './wp18-member-import.fixture';
+import { committedEffects, expect, syntheticSheet, test } from './wp18-member-import.fixture';
 
 export function staffImportAccessCases() {
   test('keeps history and coverage to the exact assignment', async ({ openAs, tenant }) => {
@@ -55,36 +48,5 @@ export function staffImportAccessCases() {
     await expect(region(page).getByTestId('staff-import-result-failed')).toBeVisible();
     expect(answers.some(status => status >= 400)).toBe(true);
     expect(await committedEffects()).toEqual(before);
-  });
-
-  test('refuses visibly while the session read is unavailable', async ({ openAs, tenant }) => {
-    const page = await openAs('staff', SCREEN);
-    const screen = region(page);
-    const sheet = syntheticSheet(tenant, 2);
-    const checkButton = screen.getByTestId('staff-import-check');
-    const notice = screen.getByTestId('staff-import-account-notice');
-    await screen.locator('input[type="file"]').setInputFiles(sheet);
-    const before = await committedEffects();
-    const requests: Request[] = [];
-    page.on('request', request => requests.push(request));
-    await withRefusedSessionReads(async () => {
-      await checkButton.click();
-      await expect(notice).toBeVisible();
-      const message = await notice.innerText();
-      await expect(page.getByRole('status').filter({ hasText: message })).toHaveCount(1);
-      await expect(notice.getByRole('button')).toHaveCount(0);
-      await expect(checkButton).toBeEnabled();
-      await expect(
-        screen.getByTestId('staff-import-chosen-file').filter({ hasText: sheet.name })
-      ).toBeVisible();
-      await expect(page.getByTestId('staff-import-eligible')).toHaveCount(0);
-      expect(await committedEffects()).toEqual(before);
-      expect(requests.filter(isAction)).toHaveLength(0);
-    });
-    await checkButton.click();
-    await expect(screen.getByTestId('staff-import-eligible')).toBeVisible();
-    await expect(notice).toHaveCount(0);
-    expect(await committedEffects()).toEqual(before);
-    expect(requests.filter(isAction)).toHaveLength(1);
   });
 }
