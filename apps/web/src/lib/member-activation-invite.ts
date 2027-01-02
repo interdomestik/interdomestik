@@ -17,12 +17,21 @@ type SponsorScope = Parameters<typeof withSponsorActivationScope>[0];
 
 // The legacy helper synchronously builds its own redirect before asking Better Auth for a reset.
 const RESET_REQUEST_RESERVE_MS = 100;
+const resetDeadlineElapsed = {
+  ok: false,
+  code: 'transport_deadline_elapsed',
+  detail: 'transport_deadline_elapsed',
+  retryable: false,
+} as const;
+const resetScopeElapsed = { ...resetDeadlineElapsed, deadlineCause: 'scope' } as const;
 
 // Prepared for the sponsor outbox. The port owns authorization and checks canSend at handoff.
 export async function sendSponsorActivationInvite(
-  params: Pick<SponsorScope, 'account' | 'locale' | 'deliver' | 'sendBy'>
+  params: Pick<SponsorScope, 'account' | 'locale' | 'deliver' | 'sendBy'> & {
+    onScopeExpiry?: () => void;
+  }
 ): Promise<NonNullable<SponsorScope['outcome']>> {
-  const { account, locale, deliver, sendBy } = params;
+  const { account, locale, deliver, sendBy, onScopeExpiry } = params;
   const { tenantId, email, subject } = account;
   const tenant = coerceTenantId(tenantId);
   if (!tenant || tenant !== tenantId || !email || !subject || !Number.isFinite(sendBy))
@@ -44,23 +53,27 @@ export async function sendSponsorActivationInvite(
       closed: false,
     };
     scope = binding;
-    if (deadline - performance.now() <= RESET_REQUEST_RESERVE_MS) {
-      return {
-        ok: false,
-        code: 'transport_deadline_elapsed',
-        detail: 'transport_deadline_elapsed',
-        retryable: false,
-      };
+    const remaining = deadline - performance.now();
+    if (remaining <= RESET_REQUEST_RESERVE_MS) {
+      return remaining > 0 || deadline < sendBy ? resetScopeElapsed : resetDeadlineElapsed;
     }
     const request = withSponsorActivationScope(binding, () =>
       requestPasswordResetOnboarding({ email, tenantId })
     ).catch(() => console.error('Sponsor activation reset request failed'));
-    const expiry = new Promise<undefined>(resolve => {
-      timer = setTimeout(resolve, Math.max(0, Math.ceil(binding.sendBy - performance.now())));
+    const scopeExpired = Symbol('scope_expired');
+    const expiry = new Promise<typeof scopeExpired>(resolve => {
+      timer = setTimeout(
+        () => resolve(scopeExpired),
+        Math.max(0, Math.ceil(binding.sendBy - performance.now()))
+      );
     });
     const outcome = await Promise.race([request.then(() => binding.result), expiry]);
     // A generic acknowledgement only proves no delivery once the callback scope is closed.
-    return outcome ?? binding.outcome ?? (binding.result ? 'held' : 'unsent');
+    if (outcome && outcome !== scopeExpired) return outcome;
+    if (binding.outcome) return binding.outcome;
+    if (binding.result) return 'held';
+    if (outcome === scopeExpired && deadline < sendBy) onScopeExpiry?.();
+    return 'unsent';
   } catch {
     console.error('Sponsor activation reset setup failed');
     return scope?.result ? 'held' : 'unsent';

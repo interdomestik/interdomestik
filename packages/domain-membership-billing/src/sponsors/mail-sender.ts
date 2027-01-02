@@ -21,6 +21,7 @@ import {
   monotonicNow,
   stopped,
   type Approved,
+  type MailDeadline,
   type Stop,
 } from './mail-authorization';
 
@@ -33,6 +34,7 @@ type Activation = {
   account: { tenantId: string; subject: string; email: string };
   locale: RecipientLocale;
   sendBy: number;
+  onScopeExpiry?: () => void;
   deliver: (mail: EmailTemplate & Omit<MailHandoff, 'id'> & { to: string }) => Promise<SendResult>;
 };
 type Incident =
@@ -68,6 +70,7 @@ const noEntry = {
   code: 'transport_deadline_elapsed',
   detail: 'transport_deadline_elapsed',
 } as const satisfies SendResult;
+const closedScope = { ...noEntry, deadlineCause: 'scope' } as const satisfies SendResult;
 
 export function sponsorMailOutcome(
   result: SendResult | 'unsent' | 'held',
@@ -78,7 +81,9 @@ export function sponsorMailOutcome(
   if (result.ok) return { state: 'sent' };
   if (result.code === 'recipient_missing') return stopped('recipient_missing');
   if (result.code === 'email_suppressed') return stopped('email_suppressed');
-  if (result.code === 'transport_deadline_elapsed') return stopped(cutoff);
+  if (result.code === 'transport_deadline_elapsed') {
+    return stopped('deadlineCause' in result ? 'expired' : cutoff);
+  }
   if (!provesNotAccepted(result.code)) return { state: 'unconfirmed' };
   return { state: 'error', code: result.code, retryable: result.retryable };
 }
@@ -87,7 +92,7 @@ async function dispatchSponsorMail(
   authority: TenantAuthority,
   deps: SponsorMailDeps,
   lease: MailLease,
-  authorityEnd: number,
+  authorityEnd: MailDeadline,
   initial: Approved,
   marked: () => void
 ): Promise<Stop | { state: 'closed_activation'; cutoff: Approved['cutoff'] }> {
@@ -112,39 +117,41 @@ async function dispatchSponsorMail(
   const { recipient: email, userId: subject, locale } = initial.mail;
   if (!subject) return stopped('recipient_missing');
   let callbackStop: Stop | undefined;
-  let cutoff = initial.cutoff;
+  let deadline: MailDeadline = initial;
   let entered = false;
+  let scopeExpired = false;
   const result = await deps.sendActivation({
     account: { tenantId, email, subject },
     locale,
     sendBy: initial.sendBy,
+    onScopeExpiry: () => {
+      scopeExpired = true;
+    },
     deliver: async ({ to, sendBy, canSend, ...template }) => {
-      const auth = await authorize(
-        authority,
-        deps,
-        lease,
-        Math.min(initial.sendBy, sendBy),
-        initial.mail,
-        canSend
-      );
+      deadline = sendBy < initial.sendBy ? { sendBy, cutoff: 'expired' } : initial;
+      const auth = await authorize(authority, deps, lease, deadline, initial.mail, canSend);
       if (!approved(auth)) {
         callbackStop = auth;
         return noEntry;
       }
       marked();
-      cutoff = auth.cutoff;
-      if (!canSend() || monotonicNow() >= auth.sendBy) return noEntry;
+      deadline = auth;
+      if (monotonicNow() >= auth.sendBy) return noEntry;
+      if (!canSend()) return closedScope;
       entered = true;
       return deps.sendMail(to, template, { id: lease.id, sendBy: auth.sendBy, canSend }, true);
     },
   });
   if (callbackStop) return callbackStop;
   if (result === 'held' && !entered && monotonicNow() >= initial.sendBy)
-    return { state: 'closed_activation', cutoff };
-  if (result === 'unsent' && monotonicNow() < initial.sendBy) {
-    return { state: 'error', code: 'render_failed', retryable: true };
+    return { state: 'closed_activation', cutoff: deadline.cutoff };
+  if (result === 'unsent') {
+    if (scopeExpired) return stopped('expired');
+    if (monotonicNow() < initial.sendBy) {
+      return { state: 'error', code: 'render_failed', retryable: true };
+    }
   }
-  return sponsorMailOutcome(result, cutoff);
+  return sponsorMailOutcome(result, deadline.cutoff);
 }
 
 async function settle(
@@ -176,7 +183,7 @@ async function runMail(
   authority: TenantAuthority,
   deps: SponsorMailDeps,
   lease: MailLease,
-  authorityEnd: number
+  authorityEnd: MailDeadline
 ) {
   const attempt: { phase: MailPhase } = { phase: 'claimed' };
   const initial = await authorize(authority, deps, lease, authorityEnd);
@@ -214,7 +221,7 @@ export async function runSponsorMailOutbox(
   const m0 = monotonicNow();
   const { expiresAtMs } = scheduledMailAuthority(authority);
   const expiresAt = m0 + (expiresAtMs - Date.now());
-  const authorityEnd = expiresAt - RESERVE_MS;
+  const authorityEnd: MailDeadline = { sendBy: expiresAt - RESERVE_MS, cutoff: 'expired' };
   const { leases, exhausted } = await claimMailBatch(authority, options.limit);
   const summary: SponsorMailSummary = {
     claimed: leases.length,

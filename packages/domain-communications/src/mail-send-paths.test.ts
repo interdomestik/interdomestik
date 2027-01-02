@@ -171,7 +171,7 @@ describe('provider admission evidence used by the sponsor sender', () => {
         mail,
         'outbox-id',
         new AbortController().signal,
-        () => true
+        () => undefined
       );
       expect(result).toMatchObject({ ok: false, code, retryable });
       expect(fetch).toHaveBeenCalledOnce();

@@ -43,9 +43,21 @@ it.each([reserve - 1, reserve])('refuses a reset with %i ms left before the limi
   await expect(sendSponsorActivationInvite(inviteInput(left))).resolves.toMatchObject({
     ok: false,
     code: 'transport_deadline_elapsed',
+    deadlineCause: 'scope',
     retryable: false,
   });
   expect(request).not.toHaveBeenCalled();
+});
+
+it('returns the one-hour scope cutoff while the caller deadline is still live', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  request.mockReturnValue(new Promise<never>(() => {}));
+  const onScopeExpiry = vi.fn();
+  const result = sendSponsorActivationInvite({ ...inviteInput(3_600_001), onScopeExpiry });
+  await vi.advanceTimersByTimeAsync(3_600_000);
+  await expect(result).resolves.toBe('unsent');
+  expect(onScopeExpiry).toHaveBeenCalledOnce();
+  expect(deliver).not.toHaveBeenCalled();
 });
 
 it('checks the remaining time after its own redirect preparation', async () => {

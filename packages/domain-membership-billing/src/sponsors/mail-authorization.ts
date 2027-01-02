@@ -54,9 +54,9 @@ async function databaseMailBudget(
 }
 
 export type Stop = MailFinish | 'lease_lost' | 'deferred';
-type Authorization = Awaited<ReturnType<typeof databaseMailBudget>>;
+export type MailDeadline = Awaited<ReturnType<typeof databaseMailBudget>>;
 type Prepared = PreparedMail & { recipient: string };
-export type Approved = Authorization & { mail: Prepared };
+export type Approved = MailDeadline & { mail: Prepared };
 
 function contentKey(mail: Prepared) {
   const { recipient, userId, locale, kind } = mail;
@@ -86,7 +86,7 @@ export async function authorize(
   authority: TenantAuthority,
   deps: SponsorMailDeps,
   lease: MailLease,
-  bound: number,
+  bound: MailDeadline,
   prior?: Prepared,
   canSend = () => true
 ): Promise<Approved | Stop> {
@@ -112,11 +112,11 @@ export async function authorize(
       if (prior && JSON.stringify(contentKey(prior)) !== JSON.stringify(contentKey(current)))
         return stopped('recipient_changed');
       const budget = await databaseMailBudget(tx, tenantId, lease, current);
-      const sendBy = Math.min(bound, budget.sendBy);
-      const cutoff = bound < budget.sendBy ? 'expired' : budget.cutoff;
-      if (!canSend() || monotonicNow() >= sendBy) return stopped(cutoff);
+      const deadline = bound.sendBy < budget.sendBy ? bound : budget;
+      if (monotonicNow() >= deadline.sendBy) return stopped(deadline.cutoff);
+      if (!canSend()) return stopped('expired');
       if (prior && !(await markDispatching(tx, tenantId, lease))) return 'lease_lost';
-      return { mail: current, sendBy, cutoff };
+      return { mail: current, ...deadline };
     });
   } catch (error) {
     if (error instanceof MailLocaleUnavailable) {

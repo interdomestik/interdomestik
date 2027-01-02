@@ -142,7 +142,7 @@ describe('dispatch-time roster mail cutoff', () => {
 
   it('backs off an unsent activation until the eighth claim fails', async () => {
     const d = deps();
-    for (let attempts = 1; attempts <= 8; attempts += 1) {
+    const verifyClaim = async (attempts: number): Promise<void> => {
       seedActivation(new Date(now.getTime() + 60_000), attempts);
       const state = attempts < 8 ? 'queued' : 'failed';
       expect(await run(d)).toEqual({ claimed: 1, outcomes: { [state]: 1 } });
@@ -154,11 +154,13 @@ describe('dispatch-time roster mail cutoff', () => {
           sql: "clock_timestamp() + $1 * interval '1 minute'",
           params: [15 * 2 ** (attempts - 1)],
         });
+        await verifyClaim(attempts + 1);
       } else {
         expect(finish?.nextAttemptAt).toBeUndefined();
         expect(sqlValue(finish?.terminalAt).sql).toBe('clock_timestamp()');
       }
-    }
+    };
+    await verifyClaim(1);
     expect(d.sendActivation).toHaveBeenCalledTimes(8);
     expect(d.sendMail).not.toHaveBeenCalled();
     expect(fake.writes.some(write => write.state === 'dispatching')).toBe(false);
@@ -169,6 +171,18 @@ describe('dispatch-time roster mail cutoff', () => {
     const d = deps();
     vi.mocked(d.sendActivation).mockImplementationOnce(({ sendBy }) => {
       vi.advanceTimersByTime(sendBy - performance.now());
+      return Promise.resolve('unsent');
+    });
+    expect(await run(d)).toEqual({ claimed: 1, outcomes: { skipped: 1 } });
+    expect(fake.writes.at(-1)).toMatchObject({ state: 'skipped', lastErrorCode: 'expired' });
+    expect(d.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('expires an unsent activation when its scope ends before the caller deadline', async () => {
+    seedActivation(new Date(now.getTime() + 60_000));
+    const d = deps();
+    vi.mocked(d.sendActivation).mockImplementationOnce(({ onScopeExpiry }) => {
+      onScopeExpiry?.();
       return Promise.resolve('unsent');
     });
     expect(await run(d)).toEqual({ claimed: 1, outcomes: { skipped: 1 } });

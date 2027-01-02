@@ -105,13 +105,17 @@ export const transportDeadlineElapsed = {
   detail: 'transport_deadline_elapsed',
 } as const satisfies DeliveryFailure;
 
+export type EmailDeadlineStop = typeof transportDeadlineElapsed & {
+  deadlineCause: 'transport' | 'scope';
+};
+
 export async function sendResendOutcome(
   apiKey: string,
   mail: Mail,
   idempotencyKey: string,
   signal: AbortSignal,
-  mayEnter: () => boolean
-): Promise<DeliveryOutcome<'resend'>> {
+  refusedEntry: () => typeof transportDeadlineElapsed | EmailDeadlineStop | undefined
+): Promise<DeliveryOutcome<'resend'> | EmailDeadlineStop> {
   // The SDK replaces connection failures with application_error, losing the cause.
   const request: RequestInit = {
     method: 'POST',
@@ -126,7 +130,8 @@ export async function sendResendOutcome(
   };
   let response: Response;
   try {
-    if (!mayEnter()) return transportDeadlineElapsed;
+    const stop = refusedEntry();
+    if (stop) return stop;
     response = await fetch(RESEND_EMAILS_URL, request);
   } catch (error) {
     signal.throwIfAborted();
