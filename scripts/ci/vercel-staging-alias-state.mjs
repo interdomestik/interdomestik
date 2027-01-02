@@ -3,7 +3,6 @@ import path from 'node:path';
 import {
   PREVIEW_PROJECT_ID,
   canonicalDeploymentId,
-  assertPreviewIdentity,
   identifyPreview,
 } from './vercel-staging-preview-provider.mjs';
 import {
@@ -17,122 +16,49 @@ import {
 import { fetchVercelHealth } from './fetch-vercel-health.mjs';
 import { readStagingDeploymentIdentity } from './staging-deployment-identity.mjs';
 import { waitForVercelHealth } from './wait-for-vercel-health.mjs';
-export { boundedProviderText };
-export const CANONICAL_STAGING_ALIAS = 'staging.interdomestik.com';
-const ALIAS_DEFAULTS = { teamSlug: 'ecohub', attempts: 4, confirmAttempts: 12, retryMs: 5_000 };
-function requireValue(name, value) {
-  const result = String(value || '').trim();
-  if (!result) throw new Error(`${name} is required`);
-  return result;
+import {
+  aliasStagingDeployment,
+  CANONICAL_STAGING_ALIAS,
+  canonicalAlias,
+  delay,
+  deploymentHost,
+  isDeploymentHostname,
+  positiveInt,
+  readLiveStagingDeployment,
+  requireFreshCdDispatch,
+  requireValue,
+  scopedUrl,
+} from './vercel-staging-alias-provider.mjs';
+
+export { aliasStagingDeployment, boundedProviderText, CANONICAL_STAGING_ALIAS };
+export function validatePreimageReceipt(receipt, env = process.env) {
+  if (
+    receipt?.version !== 1 ||
+    receipt.alias !== CANONICAL_STAGING_ALIAS ||
+    !isDeploymentHostname(receipt.deploymentHostname) ||
+    !/^[a-f0-9]{40}$/u.test(receipt.commitSha ?? '') ||
+    !/^[1-9]\d*$/u.test(receipt.runId ?? '') ||
+    receipt.runId !== env.GITHUB_RUN_ID ||
+    !isDeploymentHostname(receipt.candidateHostname) ||
+    !/^[a-f0-9]{40}$/u.test(receipt.candidateSha ?? '') ||
+    receipt.candidateSha !== env.GITHUB_SHA ||
+    !['assigning', 'moved'].includes(receipt.movement) ||
+    receipt.aliasMoved !== (receipt.movement === 'moved')
+  )
+    throw new Error('invalid staging alias preimage receipt');
+  return receipt;
 }
-function deploymentHost(value) {
-  const host = String(value || '').toLowerCase();
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.vercel\.app$/u.test(host))
-    throw new Error('preimage must be a valid Vercel deployment hostname');
-  return host;
-}
-function canonicalAlias(value = CANONICAL_STAGING_ALIAS) {
-  if (String(value).toLowerCase() !== CANONICAL_STAGING_ALIAS)
-    throw new Error(`canonical staging alias must be ${CANONICAL_STAGING_ALIAS}`);
-  return CANONICAL_STAGING_ALIAS;
-}
-function positiveInt(value, fallback) {
-  const parsed = Number.parseInt(String(value || ''), 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
-const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-function scopedUrl(pathname, teamId) {
-  const url = new URL(`https://api.vercel.com${pathname}`);
-  url.searchParams.set('teamId', teamId);
-  return url;
-}
-function assignmentUrl(hostname) {
-  return new URL(
-    `https://api.vercel.com/v2/deployments/${encodeURIComponent(hostname)}/aliases?slug=${ALIAS_DEFAULTS.teamSlug}`
-  );
-}
-async function providerJson(response, label) {
-  const body = await response.text();
-  if (!response.ok)
-    throw new Error(`${label} failed (${response.status}): ${boundedProviderText(body)}`);
-  try {
-    const parsed = JSON.parse(body);
-    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object')
-      throw new Error('Provider response must be a JSON object');
-    return parsed;
-  } catch {
-    throw new Error(`${label} returned an invalid response`);
-  }
-}
-export async function aliasStagingDeployment(
-  deploymentHostname,
-  aliasHostname,
-  env = process.env,
-  fetchImpl = fetch,
-  waitImpl = delay
-) {
-  if (env.VERCEL_PROJECT_ID === PREVIEW_PROJECT_ID)
-    throw new Error('staging-preview-ordinary-cd-refused');
-  const token = requireValue('VERCEL_TOKEN', env.VERCEL_TOKEN);
-  const attempts = positiveInt(env.STAGING_ALIAS_ATTEMPTS, ALIAS_DEFAULTS.attempts);
-  const retryMs = positiveInt(env.STAGING_ALIAS_RETRY_MS, ALIAS_DEFAULTS.retryMs);
-  async function assign(attempt) {
-    const response = await fetchImpl(assignmentUrl(deploymentHostname), {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ alias: aliasHostname, redirect: null }),
-    });
-    if (response.ok) return;
-    const body = await response.text();
-    if (response.status === 409 && /already assigned/iu.test(body)) return;
-    const transient =
-      response.status === 400 &&
-      /(cert .*not ready|deployment .*not ready|not READY|can not be aliased)/iu.test(body);
-    if (attempt < attempts && transient) {
-      await waitImpl(retryMs);
-      return assign(attempt + 1);
-    }
-    throw new Error(
-      `Failed to assign canonical staging alias: ${response.status} ${boundedProviderText(body)}`
-    );
-  }
-  return assign(1);
-}
+
 export async function snapshotStagingAlias({
   env = process.env,
   fetchImpl = fetch,
   healthImpl = fetchVercelHealth,
   attestationImpl,
 } = {}) {
-  const alias = canonicalAlias(env.STAGING_ALIAS_DOMAIN);
-  const token = requireValue('VERCEL_TOKEN', env.VERCEL_TOKEN);
-  const teamId = requireValue('VERCEL_ORG_ID', env.VERCEL_ORG_ID);
-  const projectId = requireValue('VERCEL_PROJECT_ID', env.VERCEL_PROJECT_ID);
-  const headers = { authorization: `Bearer ${token}` };
-  const init = { headers, redirect: 'error', signal: AbortSignal.timeout(10_000) };
-  const lookup = async (route, label) =>
-    providerJson(await fetchImpl(scopedUrl(route, teamId), init), label);
-  const aliasState = await lookup(`/v4/aliases/${alias}`, 'Vercel alias lookup');
-  if (aliasState.alias !== alias) throw new Error('canonical staging alias missing');
-  if (aliasState.redirect != null || aliasState.deletedAt != null)
-    throw new Error('canonical staging alias must not redirect');
-  const deploymentId = requireValue('Vercel alias deploymentId', aliasState.deploymentId);
-  if (aliasState.projectId !== projectId)
-    throw new Error('Vercel alias project ownership mismatch');
-  const route = `/v13/deployments/${encodeURIComponent(deploymentId)}`;
-  const deployment = await lookup(route, 'Vercel deployment lookup');
-  const deploymentHostname = deploymentHost(deployment.url);
-  if (projectId === PREVIEW_PROJECT_ID)
-    assertPreviewIdentity(deployment, deploymentHostname, {
-      ...env,
-      PREVIEW_DEPLOYMENT_ID: deploymentId,
-    });
-  else if (
-    deployment.id !== deploymentId ||
-    deployment.projectId !== projectId ||
-    (deployment.teamId || deployment.team?.id) !== teamId
-  )
-    throw new Error('Vercel deployment project/team ownership mismatch');
+  const { deploymentHostname, deploymentId, projectId } = await readLiveStagingDeployment(
+    env,
+    fetchImpl
+  );
   const commitSha = await readStagingDeploymentIdentity(deploymentHostname, attestationImpl);
   let healthCommit;
   let previousHealth;
@@ -167,8 +93,8 @@ export async function confirmStagingAliasTarget({
   if (!/^[a-f0-9]{40}$/u.test(expectedCommitSha || '')) {
     throw new Error('expected staging commit must be a full lowercase SHA');
   }
-  const attempts = positiveInt(env.STAGING_ALIAS_CONFIRM_ATTEMPTS, ALIAS_DEFAULTS.confirmAttempts);
-  const retryMs = positiveInt(env.STAGING_ALIAS_RETRY_MS, ALIAS_DEFAULTS.retryMs);
+  const attempts = positiveInt(env.STAGING_ALIAS_CONFIRM_ATTEMPTS, 12);
+  const retryMs = positiveInt(env.STAGING_ALIAS_RETRY_MS, 5_000);
   async function confirm(attempt) {
     let observed;
     let providerError;
@@ -204,21 +130,35 @@ export async function confirmStagingAliasTarget({
       `canonical staging alias provider confirmation failed: ${boundedProviderText(providerError?.message) || 'unknown'}`
     );
   }
-  return confirm(1);
+  return await confirm(1);
 }
 export async function restoreStagingAlias({
   deploymentHostname,
+  candidateHostname,
   commitSha,
   env = process.env,
+  fetchImpl = fetch,
   aliasImpl = aliasStagingDeployment,
   healthImpl = waitForVercelHealth,
+  confirmImpl = confirmStagingAliasTarget,
 }) {
+  requireFreshCdDispatch(env);
   const hostname = deploymentHost(deploymentHostname);
+  const candidate = deploymentHost(candidateHostname);
   if (!/^[a-f0-9]{40}$/u.test(commitSha || '')) throw new Error('invalid preimage commit SHA');
   const alias = canonicalAlias(env.STAGING_ALIAS_DOMAIN);
   await healthImpl({ healthUrl: `https://${hostname}/api/health`, expectedCommitSha: commitSha });
-  await aliasImpl(hostname, alias, env);
-  await healthImpl({ healthUrl: `https://${alias}/api/health`, expectedCommitSha: commitSha });
+  const beforeWrite = async () => {
+    // The exposed interval starts with the live alias read and ends when the provider applies the restore.
+    // If the read returns B and someone moves staging to C during the subsequent deployment lookup, the restore can still overwrite C with A.
+    const live = await readLiveStagingDeployment(env, fetchImpl);
+    if (live.deploymentHostname === hostname) return 'not-required';
+    if (live.deploymentHostname !== candidate) return 'superseded';
+  };
+  const skipped = await aliasImpl(hostname, alias, env, fetchImpl, delay, beforeWrite);
+  if (skipped) return skipped;
+  await confirmImpl({ deploymentHostname: hostname, expectedCommitSha: commitSha, env });
+  return 'restored';
 }
 export async function writeAliasReceipt(filePath, receipt) {
   const target = requireValue('receipt path', filePath);

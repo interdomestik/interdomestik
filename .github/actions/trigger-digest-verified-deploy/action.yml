@@ -26,6 +26,7 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
+        [[ "${GITHUB_RUN_ATTEMPT:-}" == 1 ]] || { echo "::error::Fresh CD dispatch required"; exit 1; }
         missing=()
         for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
           [[ -n "${!name:-}" ]] || missing+=("${name}")
@@ -123,6 +124,7 @@ runs:
           echo "::error::Vercel output digest changed after attestation"
           exit 1
         fi
+        [[ "${GITHUB_RUN_ATTEMPT:-}" == 1 ]] || { echo "::error::Fresh CD dispatch required"; exit 1; }
         deployment_url="$(node scripts/ci/run-vercel-deploy-with-timeout.mjs --timeout-seconds "${VERCEL_DEPLOY_TIMEOUT_SECONDS:-900}" -- deploy --yes --prebuilt --archive=tgz --env "COMMIT_SHA=${COMMIT_SHA}" "${target_args[@]}")"
         base_url="${deployment_url}"
         if [[ "${base_url}" != https://* ]]; then base_url="https://${base_url}"; fi

@@ -127,7 +127,7 @@ function eligible({
       startsWith: (value, prefix) => value.startsWith(prefix),
       needs,
       inputs: { target },
-      github: { event_name: event, ref },
+      github: { event_name: event, ref, run_attempt: '1' },
     };
     const explicitStatus = /\b(?:always|cancelled|success|failure)\s*\(/u.test(expression);
     // Evaluating the real cd.yml `if` expressions is the test's purpose (owner 2026-12-15).
