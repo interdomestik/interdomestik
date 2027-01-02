@@ -11,9 +11,11 @@ import {
   protectedHealth,
   verifyRepeatInventory,
 } from './vercel-staging-preview-bootstrap.mjs';
+import { isDeploymentHostname, requireFreshCdDispatch } from './vercel-staging-alias-provider.mjs';
 import * as state from './vercel-staging-alias-state.mjs';
 
 export const aliasStagingDeployment = state.aliasStagingDeployment;
+export const validatePreimageReceipt = state.validatePreimageReceipt;
 export function cleanHostname(value) {
   const text = String(value || '').replace(/^https?:\/\//u, '');
   return text.split(/[/:]/u)[0].toLowerCase();
@@ -36,6 +38,7 @@ export async function resolveGateUrl(
   if (env.DEPLOY_ENVIRONMENT !== 'staging' || env.DEPLOY_PRODUCTION === 'true') {
     return { gateBaseUrl: baseUrl, gateHostname: hostname };
   }
+  requireFreshCdDispatch(env);
   const requested = env.STAGING_ALIAS_DOMAIN || state.CANONICAL_STAGING_ALIAS;
   const alias = requireHostname('STAGING_ALIAS_DOMAIN', requested);
   if (alias !== state.CANONICAL_STAGING_ALIAS) {
@@ -49,21 +52,6 @@ function receiptPath(name) {
   const result = process.env[name]?.trim();
   if (!result) throw new Error(`${name} is required`);
   return result;
-}
-
-export function validatePreimageReceipt(value) {
-  const hostname = requireHostname('preimage deployment hostname', value?.deploymentHostname);
-  const receipt = { ...value, deploymentHostname: hostname };
-  if (
-    receipt.version !== 1 ||
-    receipt.alias !== state.CANONICAL_STAGING_ALIAS ||
-    value?.deploymentHostname !== hostname ||
-    !receipt.deploymentHostname.endsWith('.vercel.app') ||
-    !/^[a-f0-9]{40}$/u.test(receipt.commitSha || '') ||
-    typeof receipt.aliasMoved !== 'boolean'
-  )
-    throw new Error('invalid staging alias preimage receipt');
-  return receipt;
 }
 
 function validEndpoint(endpoint) {
@@ -164,6 +152,7 @@ async function restorePreview(receipt) {
 }
 
 async function readPreimage() {
+  requireFreshCdDispatch(process.env);
   const source = await readFile(receiptPath('STAGING_PREIMAGE_RECEIPT_PATH'), 'utf8');
   const receipt = JSON.parse(source);
   if (process.env.CD_STAGING_PREVIEW_MODE === 'canonical' || receipt?.version === 2)
@@ -189,11 +178,9 @@ export async function guardRollback() {
   let receipt = { alias: state.CANONICAL_STAGING_ALIAS };
   try {
     receipt = await readPreimage();
-    // A pending receipt authorizes reconciliation only. The provider must still point at the candidate.
-    const reconcile = receipt.version === 2 || receipt.aliasMoved;
-    if (!reconcile) await writeRollback(receipt, 'not-required');
-    process.stdout.write(`should_restore=${reconcile}\n`);
-    return reconcile;
+    // A pending receipt permits reconciliation against the live provider state.
+    process.stdout.write('should_restore=true\n');
+    return true;
   } catch (error) {
     if (
       error?.code === 'ENOENT' &&
@@ -201,6 +188,9 @@ export async function guardRollback() {
       process.env.STAGING_ALIAS_MOVED_SIGNAL !== 'true'
     ) {
       await writeRollback(receipt, 'not-required');
+      console.warn(
+        'If the preimage is missing and movement was unconfirmed, `not-required` does not establish that staging stayed unchanged. Verify provider state before a fresh dispatch.'
+      );
       process.stdout.write('should_restore=false\n');
       return false;
     }
@@ -219,12 +209,15 @@ async function restore() {
     receipt = await readPreimage();
     if (receipt.version === 2) {
       await restorePreview(receipt);
-      receipt.movement = 'restored';
+      await writeRollback({ ...receipt, movement: 'restored' }, 'restored');
     } else {
-      if (!receipt.aliasMoved) throw new Error('staging alias movement was not confirmed');
-      await state.restoreStagingAlias(receipt);
+      const outcome = await state.restoreStagingAlias({
+        deploymentHostname: receipt.deploymentHostname,
+        candidateHostname: receipt.candidateHostname,
+        commitSha: receipt.commitSha,
+      });
+      await writeRollback(receipt, outcome);
     }
-    await writeRollback(receipt, 'restored');
   } catch (error) {
     await writeRollback(receipt, 'failed', error);
     throw error;
@@ -233,35 +226,44 @@ async function restore() {
 
 async function deploy() {
   const baseUrl = process.argv[2];
-  const hostname = requireHostname('deployment hostname', process.argv[3]);
+  const rawHostname = process.argv[3];
+  const hostname = requireHostname('deployment hostname', rawHostname);
   if (!baseUrl?.startsWith('https://')) throw new Error('base URL must use https');
   let receipt;
   let aliasImpl = aliasStagingDeployment;
   if (process.env.DEPLOY_ENVIRONMENT === 'staging' && process.env.DEPLOY_PRODUCTION !== 'true') {
+    requireFreshCdDispatch(process.env);
     const expectedCommitSha = process.env.COMMIT_SHA;
-    if (!/^[a-f0-9]{40}$/u.test(expectedCommitSha || '')) {
-      throw new Error('COMMIT_SHA must be a full lowercase SHA');
-    }
+    if (!isDeploymentHostname(rawHostname) || expectedCommitSha !== process.env.GITHUB_SHA)
+      throw new Error('Staging candidate must have an exact immutable hostname and run SHA');
     const preimage = await state.prepareStagingAlias({ baseUrl, hostname, expectedCommitSha });
     const target = receiptPath('STAGING_PREIMAGE_RECEIPT_PATH');
-    receipt = { alias: state.CANONICAL_STAGING_ALIAS, ...preimage, aliasMoved: false };
+    receipt = validatePreimageReceipt({
+      ...preimage,
+      version: 1,
+      alias: state.CANONICAL_STAGING_ALIAS,
+      aliasMoved: false,
+      runId: process.env.GITHUB_RUN_ID,
+      candidateHostname: hostname,
+      candidateSha: expectedCommitSha,
+      movement: 'assigning',
+    });
     await state.writeAliasReceipt(target, receipt);
     console.error(`Staging alias preimage: ${preimage.deploymentHostname} ${preimage.commitSha}`);
     aliasImpl = async (...args) => {
       await aliasStagingDeployment(...args);
-      receipt = { ...receipt, aliasMoved: true };
+      receipt = { ...receipt, aliasMoved: true, movement: 'moved' };
       await state.writeAliasReceipt(target, receipt);
       const assigned = await state.confirmStagingAliasTarget({
         deploymentHostname: args[0],
         expectedCommitSha,
         env: args[2],
       });
-      receipt = {
+      await state.writeAliasReceipt(target, {
         ...receipt,
         assignedDeploymentHostname: assigned.deploymentHostname,
         assignedCommitSha: assigned.commitSha,
-      };
-      await state.writeAliasReceipt(target, receipt);
+      });
     };
   }
   const gate = await resolveGateUrl(baseUrl, hostname, process.env, aliasImpl);

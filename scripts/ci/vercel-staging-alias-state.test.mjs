@@ -17,7 +17,7 @@ const METADATA = {
   sourceImageDigest: `sha256:${'1'.repeat(64)}`,
   vercelOutputDigest: `sha256:${'2'.repeat(64)}`,
 };
-const attestationImpl = async () => JSON.stringify(METADATA);
+const attestationImpl = () => JSON.stringify(METADATA);
 const DEPLOYMENT_ID = 'dpl_previous';
 const HOST = 'interdomestik-web-old-ecohub.vercel.app';
 const ALIAS_NAME = CANONICAL_STAGING_ALIAS;
@@ -28,6 +28,7 @@ const ENV = {
   VERCEL_ORG_ID: TEAM_ID,
   VERCEL_PROJECT_ID: PROJECT_ID,
   VERCEL_TOKEN: 'token-secret',
+  GITHUB_RUN_ATTEMPT: '1',
 };
 const ALIAS_STATE = { alias: ALIAS_NAME, deploymentId: DEPLOYMENT_ID, projectId: PROJECT_ID };
 const DEPLOYMENT = { id: DEPLOYMENT_ID, projectId: PROJECT_ID, teamId: TEAM_ID, url: HOST };
@@ -72,7 +73,7 @@ function snapshotFetch({ alias = ALIAS_STATE, deployment = DEPLOYMENT } = {}) {
   const calls = [];
   return {
     calls,
-    fetchImpl: async (url, init) => {
+    fetchImpl: (url, init) => {
       calls.push({ url: String(url), init });
       if (String(url).includes('/v4/aliases/')) return response(alias);
       if (String(url).includes('/v13/deployments/')) return response(deployment);
@@ -82,20 +83,28 @@ function snapshotFetch({ alias = ALIAS_STATE, deployment = DEPLOYMENT } = {}) {
 }
 function restoreFixture(failOnHealth = 0) {
   const calls = [];
+  const candidateHostname = 'interdomestik-web-candidate-ecohub.vercel.app';
   let healthChecks = 0;
+  function healthImpl({ healthUrl, expectedCommitSha }) {
+    healthChecks += 1;
+    calls.push(`health:${healthUrl}:${expectedCommitSha}`);
+    if (healthChecks === failOnHealth) throw new Error('Deployed build provenance mismatch');
+  }
   return {
     calls,
     options: {
       commitSha: COMMIT,
       deploymentHostname: HOST,
+      candidateHostname,
       env: ENV,
-      aliasImpl: async (hostname, alias, env) =>
-        calls.push(`alias:${hostname}:${alias}:${env === ENV}`),
-      healthImpl: async ({ healthUrl, expectedCommitSha }) => {
-        healthChecks += 1;
-        calls.push(`health:${healthUrl}:${expectedCommitSha}`);
-        if (healthChecks === failOnHealth) throw new Error('Deployed build provenance mismatch');
+      fetchImpl: snapshotFetch({ deployment: { ...DEPLOYMENT, url: candidateHostname } }).fetchImpl,
+      aliasImpl: async (hostname, alias, env, _fetch, _wait, beforeWrite) => {
+        assert.equal(await beforeWrite(), undefined);
+        calls.push(`alias:${hostname}:${alias}:${env === ENV}`);
       },
+      healthImpl,
+      confirmImpl: ({ expectedCommitSha }) =>
+        healthImpl({ healthUrl: `https://${ALIAS_NAME}/api/health`, expectedCommitSha }),
     },
   };
 }
@@ -105,7 +114,7 @@ test('snapshot authenticates alias/deployment ownership and captures exact commi
     env: ENV,
     fetchImpl: fixture.fetchImpl,
     attestationImpl,
-    healthImpl: async ({ healthUrl }) => {
+    healthImpl: ({ healthUrl }) => {
       assert.equal(healthUrl, `https://${HOST}/api/health`);
       return JSON.stringify({ build: { commitSha: COMMIT } });
     },
@@ -161,7 +170,7 @@ test('snapshot records malformed old health as unavailable instead of blocking r
       env: ENV,
       fetchImpl: fixture.fetchImpl,
       attestationImpl,
-      healthImpl: async () => body,
+      healthImpl: () => body,
     });
     assert.equal(result.commitSha, COMMIT);
     assert.equal(result.previousHealth.status, 'unavailable');
@@ -171,8 +180,7 @@ test('provider errors are bounded and redact secrets', async () => {
   await assert.rejects(
     snapshotStagingAlias({
       env: ENV,
-      fetchImpl: async () =>
-        response(`token=${ENV.VERCEL_TOKEN} ${'provider-noise '.repeat(200)}`, 503),
+      fetchImpl: () => response(`token=${ENV.VERCEL_TOKEN} ${'provider-noise '.repeat(200)}`, 503),
     }),
     error => {
       assert.doesNotMatch(error.message, new RegExp(ENV.VERCEL_TOKEN));
@@ -199,9 +207,9 @@ test('confirmation retries provider mapping lag and returns the exact target', a
     deploymentHostname: HOST,
     expectedCommitSha: COMMIT,
     env: { ...ENV, STAGING_ALIAS_CONFIRM_ATTEMPTS: '2', STAGING_ALIAS_RETRY_MS: '1' },
-    snapshotImpl: async () => snapshots.shift(),
-    healthImpl: async () => {},
-    waitImpl: async ms => waits.push(ms),
+    snapshotImpl: () => snapshots.shift(),
+    healthImpl: () => {},
+    waitImpl: ms => waits.push(ms),
   });
   assert.deepEqual(result, { deploymentHostname: HOST, commitSha: COMMIT });
   assert.deepEqual(waits, [1]);
@@ -214,7 +222,7 @@ test('confirmation fails closed with bounded public mapping evidence', async () 
       deploymentHostname: HOST,
       expectedCommitSha: COMMIT,
       env: { ...ENV, STAGING_ALIAS_CONFIRM_ATTEMPTS: '1' },
-      snapshotImpl: async () => ({ deploymentHostname: staleHost, commitSha: staleCommit }),
+      snapshotImpl: () => ({ deploymentHostname: staleHost, commitSha: staleCommit }),
     }),
     error => {
       assert.match(error.message, new RegExp(`${staleHost} ${staleCommit}`, 'u'));
@@ -248,14 +256,8 @@ test('snapshot preserves owned immutable identity even when the old runtime is u
   const result = await snapshotStagingAlias({
     env: ENV,
     fetchImpl: fixture.fetchImpl,
-    attestationImpl: async () =>
-      JSON.stringify({
-        environment: 'staging',
-        commitSha: COMMIT,
-        sourceImageDigest: `sha256:${'1'.repeat(64)}`,
-        vercelOutputDigest: `sha256:${'2'.repeat(64)}`,
-      }),
-    healthImpl: async () => {
+    attestationImpl,
+    healthImpl: () => {
       throw new Error('Health endpoint returned 503');
     },
   });
@@ -277,8 +279,8 @@ test('snapshot rejects malformed or non-staging metadata and conflicting runtime
       snapshotStagingAlias({
         env: ENV,
         fetchImpl: fixture.fetchImpl,
-        attestationImpl: async () => JSON.stringify(metadata),
-        healthImpl: async () => {
+        attestationImpl: () => JSON.stringify(metadata),
+        healthImpl: () => {
           throw new Error('503');
         },
       }),
@@ -291,7 +293,7 @@ test('snapshot rejects malformed or non-staging metadata and conflicting runtime
       env: ENV,
       fetchImpl: fixture.fetchImpl,
       attestationImpl,
-      healthImpl: async () => JSON.stringify({ build: { commitSha: 'b'.repeat(40) } }),
+      healthImpl: () => JSON.stringify({ build: { commitSha: 'b'.repeat(40) } }),
     }),
     /commit mismatch/u
   );

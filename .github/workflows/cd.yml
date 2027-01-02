@@ -114,6 +114,7 @@ jobs:
     permissions: { contents: read, packages: write, id-token: write, attestations: write }
     outputs: { source_id: '${{ steps.meta.outputs.source_id }}', backend_revision: '${{ steps.meta.outputs.backend_revision }}', image_tag: '${{ steps.meta.outputs.version }}', image_digest: '${{ steps.build.outputs.digest }}' }
     steps:
+      - { name: Require fresh CD dispatch, shell: bash, run: '[[ "${GITHUB_RUN_ATTEMPT:-}" == 1 ]] || { echo "::error::Fresh CD dispatch required"; exit 1; }' }
       - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
       - { name: Set up Docker Buildx, uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f, with: { driver: docker-container } } # v3
       - name: Generate deterministic image metadata
@@ -240,7 +241,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with: { name: 'staging-verification-${{ github.run_id }}', path: '${{ env.EVIDENCE_DIR }}/**', if-no-files-found: error, retention-days: 14 }
   rollback-staging-alias:
-    if: ${{ always() && !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' && needs.scope.outputs.repeat != 'candidate-only' && (needs.deploy-staging.result == 'failure' || needs.e2e-staging.result == 'failure') }}
+    if: ${{ always() && !cancelled() && github.run_attempt == '1' && needs.scope.result == 'success' && needs.scope.outputs.deploy == 'true' && needs.scope.outputs.bootstrap == 'false' && needs.scope.outputs.repeat != 'candidate-only' && (needs.deploy-staging.result == 'failure' || needs.e2e-staging.result == 'failure') }}
     needs: [scope, build-staging, deploy-staging, e2e-staging]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -292,6 +293,7 @@ jobs:
     permissions: { contents: read, packages: write, id-token: write, attestations: write }
     outputs: { image_tag: '${{ steps.meta.outputs.version }}', image_digest: '${{ steps.build.outputs.digest }}' }
     steps:
+      - { name: Require fresh CD dispatch, shell: bash, run: '[[ "${GITHUB_RUN_ATTEMPT:-}" == 1 ]] || { echo "::error::Fresh CD dispatch required"; exit 1; }' }
       - { uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd } # v4
       - { name: Set up Docker Buildx, uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f, with: { driver: docker-container } } # v3
       - { name: Log in to the Container registry, uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9,

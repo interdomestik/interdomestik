@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import './configure-vercel-rollback.test-support.mjs';
 
 import { movePreview } from './vercel-staging-alias-state.mjs';
 import {
@@ -43,21 +44,22 @@ test('resolveGateUrl keeps non-staging deploys on deployment host', async () => 
   });
 });
 
+const stagingEnv = {
+  DEPLOY_ENVIRONMENT: 'staging',
+  DEPLOY_PRODUCTION: 'false',
+  VERCEL_TOKEN: 'token',
+  GITHUB_RUN_ATTEMPT: '1',
+};
 test('resolveGateUrl aliases staging to canonical gate host', async () => {
   const calls = [];
+  const expectedEnv = { ...stagingEnv };
   const result = await resolveGateUrl(
     'https://deploy.vercel.app',
     'deploy.vercel.app',
-    { DEPLOY_ENVIRONMENT: 'staging', DEPLOY_PRODUCTION: 'false', VERCEL_TOKEN: 'token' },
+    stagingEnv,
     (...args) => calls.push(args)
   );
-  assert.deepEqual(calls, [
-    [
-      'deploy.vercel.app',
-      'staging.interdomestik.com',
-      { DEPLOY_ENVIRONMENT: 'staging', DEPLOY_PRODUCTION: 'false', VERCEL_TOKEN: 'token' },
-    ],
-  ]);
+  assert.deepEqual(calls, [['deploy.vercel.app', 'staging.interdomestik.com', expectedEnv]]);
   assert.deepEqual(result, {
     gateBaseUrl: 'https://staging.interdomestik.com',
     gateHostname: 'staging.interdomestik.com',
@@ -67,14 +69,9 @@ test('resolveGateUrl aliases staging to canonical gate host', async () => {
 test('resolveGateUrl fails closed when staging alias assignment fails', async () => {
   await assert.rejects(
     () =>
-      resolveGateUrl(
-        'https://deploy.vercel.app',
-        'deploy.vercel.app',
-        { DEPLOY_ENVIRONMENT: 'staging', DEPLOY_PRODUCTION: 'false', VERCEL_TOKEN: 'token' },
-        async () => {
-          throw new Error('Failed to assign canonical staging alias: 400');
-        }
-      ),
+      resolveGateUrl('https://deploy.vercel.app', 'deploy.vercel.app', stagingEnv, () => {
+        throw new Error('Failed to assign canonical staging alias: 400');
+      }),
     /Failed to assign canonical staging alias: 400/u
   );
 });
@@ -84,8 +81,8 @@ test('aliasStagingDeployment assigns aliases through the Vercel REST API', async
   await aliasStagingDeployment(
     'deploy.vercel.app',
     'staging.interdomestik.com',
-    { VERCEL_TOKEN: 'token' },
-    async (url, init) => {
+    { VERCEL_TOKEN: 'token', GITHUB_RUN_ATTEMPT: '1' },
+    (url, init) => {
       calls.push({ url: String(url), init });
       return new Response('', { status: 200 });
     }
@@ -114,10 +111,11 @@ test('aliasStagingDeployment retries transient Vercel alias readiness failures',
     {
       VERCEL_TOKEN: 'token',
       STAGING_ALIAS_ATTEMPTS: '2',
+      GITHUB_RUN_ATTEMPT: '1',
       STAGING_ALIAS_RETRY_MS: '1',
     },
-    async () => statuses.shift(),
-    async ms => waits.push(ms)
+    () => statuses.shift(),
+    ms => waits.push(ms)
   );
 
   assert.deepEqual(waits, [1]);
@@ -129,8 +127,8 @@ test('aliasStagingDeployment includes response body on hard alias failure', asyn
       aliasStagingDeployment(
         'deploy.vercel.app',
         'staging.interdomestik.com',
-        { VERCEL_TOKEN: 'token', STAGING_ALIAS_ATTEMPTS: '1' },
-        async () => new Response('The supplied alias is invalid', { status: 400 })
+        { VERCEL_TOKEN: 'token', STAGING_ALIAS_ATTEMPTS: '1', GITHUB_RUN_ATTEMPT: '1' },
+        () => new Response('The supplied alias is invalid', { status: 400 })
       ),
     /Failed to assign canonical staging alias: 400 The supplied alias is invalid/u
   );
