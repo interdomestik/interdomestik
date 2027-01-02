@@ -86,21 +86,29 @@ export function StaffMemberImportHistory({
   dispatch,
   asking,
 }: Props & Readonly<{ asking: boolean }>) {
-  const t = useTranslations('sponsors.memberImportStaff.history');
+  const t = useTranslations('sponsors.memberImportStaff');
   const id = useId();
   const { lists: list, pages: page, read } = state.scope;
   if (!list) return null;
   const busy = read === 'refreshing';
+  const empty = list.submissions.length === 0;
   return (
     <section aria-labelledby={id} aria-busy={busy || asking} className="w-full min-w-0 space-y-4">
-      <h2 id={id}>{t('title')}</h2>
-      {list.submissions.length === 0 ? (
-        <MemberImportEmpty testId="staff-import-history-empty">{t('empty')}</MemberImportEmpty>
-      ) : (
-        <Items state={state} dispatch={dispatch} items={list.submissions} />
+      <h2 id={id}>{t('history.title')}</h2>
+      {!empty && <Items state={state} dispatch={dispatch} items={list.submissions} />}
+      {empty && busy && (
+        <p data-testid="staff-import-history-pending" className="type-small">
+          {t('refreshing')}
+        </p>
+      )}
+      {/* An unresolved write may already stand on the server: nobody may call that empty. */}
+      {empty && read === 'ready' && !state.owed && (
+        <MemberImportEmpty testId="staff-import-history-empty">
+          {t('history.empty')}
+        </MemberImportEmpty>
       )}
       <MemberImportPages<Event>
-        label={t('title')}
+        label={t('history.title')}
         page={page}
         more={list.hasMore}
         busy={busy || asking}

@@ -75,24 +75,29 @@ export function MemberImportReviewHistory({
   dispatch,
   asking,
 }: Readonly<{ state: State; dispatch: ImportAct<Event>; asking: boolean }>) {
-  const t = useTranslations('sponsors.memberImportReview.history');
+  const t = useTranslations('sponsors.memberImportReview');
   const id = useId();
   const { lists, pages, read } = state.scope;
   if (!lists?.assigned) return null;
+  const refreshing = read === 'refreshing';
+  const empty = lists.history.length === 0;
   return (
-    <section
-      aria-labelledby={id}
-      aria-busy={read === 'refreshing'}
-      className="w-full min-w-0 space-y-4"
-    >
-      <h2 id={id}>{t('title')}</h2>
-      {lists.history.length === 0 ? (
-        <MemberImportEmpty testId="import-review-history-empty">{t('empty')}</MemberImportEmpty>
-      ) : (
-        <Items state={state} items={lists.history} />
+    <section aria-labelledby={id} aria-busy={refreshing} className="w-full min-w-0 space-y-4">
+      <h2 id={id}>{t('history.title')}</h2>
+      {!empty && <Items state={state} items={lists.history} />}
+      {empty && refreshing && (
+        <p data-testid="import-review-history-pending" className="type-small">
+          {t('refreshing')}
+        </p>
+      )}
+      {/* An unresolved write may already stand on the server: nobody may call that empty. */}
+      {empty && read === 'ready' && !state.owed && (
+        <MemberImportEmpty testId="import-review-history-empty">
+          {t('history.empty')}
+        </MemberImportEmpty>
       )}
       <MemberImportPages<Event>
-        label={t('title')}
+        label={t('history.title')}
         page={pages.historyPage}
         more={lists.moreHistory}
         busy={asking || read !== 'ready'}

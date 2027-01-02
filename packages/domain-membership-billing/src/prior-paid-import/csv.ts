@@ -1,15 +1,20 @@
 import { Buffer } from 'node:buffer';
+import { PRIOR_PAID_CSV_HEADER } from '../member-import/prior-paid-format';
+
+export { PRIOR_PAID_CSV_HEADER } from '../member-import/prior-paid-format';
 
 const MAX_RECORD_BYTES = 2 * 1024;
 const MAX_CELL_BYTES = 1024;
 const FORBIDDEN_CELL_TEXT = /[\p{Cc}\p{Bidi_Control}\u2028\u2029\uFEFF]/u;
 const FORMULA_START = /^[=+@-]/u;
 
-export const PRIOR_PAID_CSV_HEADER =
-  'first_name,last_name,email,member_type,company_code,company_name,contract_number,paid_until,language';
 const headers = PRIOR_PAID_CSV_HEADER.split(',');
 export const CSV_WIDTH = headers.length;
 export const MAX_DATA_RECORDS = 2_000;
+
+export function matchesPriorPaidHeader(text: string): boolean {
+  return (text.startsWith('\uFEFF') ? text.slice(1) : text) === PRIOR_PAID_CSV_HEADER;
+}
 
 export type CsvCell = { value: string | null; nonblank: boolean };
 

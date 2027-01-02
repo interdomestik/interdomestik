@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { executeImport, openScope } from './commands.server';
 import { contentDigests } from './evidence.server';
-import { completePopulation } from './fixture-population.server';
+import { checkStaffImport } from './staff-check.server';
 import { fixtureEvidence, registeredFixture, type ImportFixture } from './fixture.server';
 import {
   issueFreshness,
@@ -13,13 +13,7 @@ import {
   shownGroups,
 } from './proof.server';
 import { commandCode, recovery } from './recovery.server';
-import {
-  Refusal,
-  requireFact,
-  type PortalCheck,
-  type PortalGroup,
-  type Scope,
-} from './protocol.server';
+import { Refusal, requireFact, type Scope } from './protocol.server';
 import {
   answers,
   listSchema,
@@ -51,46 +45,6 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
     return scope;
   }
 
-  /**
-   * `verify` runs on the population read after the waits of the attempt, before any insert. A
-   * refusal recorded here precedes every write, so the attempt certainly had no effect.
-   */
-  function check(
-    s: Scope,
-    predecessor: string | null,
-    verify?: (portal: PortalCheck, groups: readonly PortalGroup[]) => void
-  ) {
-    let refusal: Refusal | null = null;
-    function comparison(groups: readonly PortalGroup[]) {
-      const { sources, capacity } = completePopulation(fixture, s.mac, portal.population);
-      verify?.(portal, groups);
-      const years = new Set(groups.map(group => group.target.year));
-      return { sources, capacity: capacity.filter(item => years.has(item.companyYear)) };
-    }
-    const portal: PortalCheck = {
-      predecessor,
-      population: null,
-      compare(replay, groups) {
-        const observation = 'principal-transaction';
-        try {
-          const { sources, capacity } = comparison(groups);
-          const sourcePopulation = sources.map(({ key, reservations }) => ({
-            key,
-            reservationCount: reservations.length,
-          }));
-          return {
-            expected: { observation, sourcePopulation },
-            observed: { observation, replay, sources, capacity },
-          };
-        } catch (error) {
-          refusal = error instanceof Refusal ? error : new Refusal('import_unavailable');
-          throw refusal;
-        }
-      },
-    };
-    return { portal, refusal: () => refusal };
-  }
-
   // Load database access only after configuration, input and session checks.
   const reads = () => import('./portal-reads.server');
 
@@ -112,12 +66,13 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
 
   async function evaluate(
     s: Scope,
-    q: { bytes: Uint8Array; predecessor: string | null },
+    q: { bytes: Uint8Array; predecessor: string | null; mode?: 'new' },
     request: { key: string; file: string }
   ) {
     const { evaluateUpload } = await reads();
-    const { portal } = check(s, q.predecessor);
-    return evaluateUpload({ ...s, portal }, fixture, { ...request, bytes: q.bytes });
+    const { portal } = checkStaffImport(fixture, s, q.predecessor);
+    const mode = q.mode === 'new' ? { mode: q.mode } : {};
+    return evaluateUpload({ ...s, portal }, fixture, { ...request, bytes: q.bytes, ...mode });
   }
   type Eligible = Extract<Awaited<ReturnType<typeof evaluate>>, { status: 'eligible' }>;
 
@@ -203,12 +158,17 @@ export function staffImportPortal(context: PortalContext, fixture: ImportFixture
       return refused(error);
     }
 
-    const { portal, refusal: checked } = check(s, q.predecessor, (current, groups) => {
-      const shown = shownGroups(s.entity, current, groups);
-      requireFact(intent.binds(shown));
-      requireFact(current.population, 'import_unavailable');
-      requireFreshness(s, intent.token, shown, q.proof, current.population.at);
-    });
+    const { portal, refusal: checked } = checkStaffImport(
+      fixture,
+      s,
+      q.predecessor,
+      (current, groups) => {
+        const shown = shownGroups(s.entity, current, groups);
+        requireFact(intent.binds(shown));
+        requireFact(current.population, 'import_unavailable');
+        requireFreshness(s, intent.token, shown, q.proof, current.population.at);
+      }
+    );
     const { entity, key, bytes } = q;
     const result = await executeImport(
       authority,

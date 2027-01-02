@@ -148,6 +148,7 @@ export const MANAGED_CASES = [
   'recognizes the same sheet when it is uploaded again, and writes nothing',
   'reports a person of an earlier list before anything is written',
   'shows each faulty row by its line and offers no submission',
+  'shows all faulty nine-column lines and checks the replacement in format-only mode',
   'recovers a lost acknowledgement by checking the outcome, with no second write',
   'leaves no chosen file visible when another person signs in',
   'forgets one person when another signs in under the open screen',

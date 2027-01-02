@@ -1,6 +1,7 @@
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
 import { z } from 'zod';
 import type { FixtureLabel } from './fixture.server';
+import type { PriorPaidFormatPreview } from './prior-paid-preview';
 import type { PreviewDiagnostics } from './preview-diagnostics';
 import { freshnessPattern, intentPattern, viewerTag } from './proof.server';
 import { id, Refusal, requireFact, type SyntheticEvidence } from './protocol.server';
@@ -39,7 +40,7 @@ export type RecordedImport = Readonly<{
 }>;
 export type StaffImportPreview =
   | RecordedImport
-  | Readonly<{ status: 'format'; preview: PreviewDiagnostics }>
+  | Readonly<{ status: 'format'; preview: PreviewDiagnostics | PriorPaidFormatPreview }>
   | Readonly<{
       status: 'eligible';
       key: string;

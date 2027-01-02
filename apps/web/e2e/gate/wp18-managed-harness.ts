@@ -6,6 +6,8 @@
 //   E2E_DATABASE_URL=<superuser on an empty PostgreSQL 17.12 cluster, 127.0.0.1 with a port> \
 //     node --import tsx e2e/gate/wp18-managed-harness.ts [--list] --project=gate-ks-sq \
 //     e2e/gate/staff-member-import.spec.ts
+//
+// VIS_OUT=<absolute folder> also keeps the pictures of the nine-column preview there.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -66,9 +68,9 @@ function runnerEnvironment(
   { identity, runtimeUrl }: Logins,
   settings: Readonly<Record<string, string>>
 ): NodeJS.ProcessEnv {
-  const inherited = ['PATH', 'HOME', 'TMPDIR', 'LANG', 'PLAYWRIGHT_BROWSERS_PATH'].flatMap(name =>
-    process.env[name] ? [[name, process.env[name]]] : []
-  );
+  // VIS_OUT is the picture folder of the nine-column case. The launcher gives it to no app.
+  const names = ['PATH', 'HOME', 'TMPDIR', 'LANG', 'PLAYWRIGHT_BROWSERS_PATH', 'VIS_OUT'];
+  const inherited = names.flatMap(name => (process.env[name] ? [[name, process.env[name]]] : []));
   return {
     ...Object.fromEntries(inherited),
     NODE_ENV: 'test',

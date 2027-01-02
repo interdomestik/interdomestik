@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PRIOR_PAID_CSV_HEADER } from '../prior-paid-import/csv';
 import { prepareGroups } from './evidence.server';
 import { fixtureSheet } from './fixture.server';
 import { evaluateUpload } from './portal-reads.server';
@@ -118,4 +119,31 @@ describe('content that was already uploaded', () => {
     await uploaded('another', 'rejected');
     expect(await evaluate('rejected')).toMatchObject({ status: 'existing_upload' });
   });
+});
+
+it('dispatches nine columns only for a new preview and after entity admission', async () => {
+  const bytes = new TextEncoder().encode(
+    PRIOR_PAID_CSV_HEADER + '\nGiven,Family,one@example.test,individual,,,ref,2040-12-31,sq'
+  );
+  const portal: PortalCheck = {
+    predecessor: null,
+    population: null,
+    compare: () => {
+      throw new Error('format-only preview reached comparison');
+    },
+  };
+  const request = { bytes, key: 'attempted', file: 'file', mode: 'new' as const };
+  const evaluate = (q: typeof request | Omit<typeof request, 'mode'>) =>
+    evaluateUpload({ ...scope(), portal }, fixture, q);
+  const v1Refusal = {
+    status: 'format',
+    preview: { ok: false, lines: [{ line: 1, issues: [{ code: 'header' }] }] },
+  };
+  expect(await evaluate({ bytes, key: 'attempted', file: 'file' })).toEqual(v1Refusal);
+  await expect(evaluate(request)).resolves.toEqual({
+    status: 'format',
+    preview: { ok: true, version: 2, rowCount: 1 },
+  });
+  mocks.population = { ...population(), assignments: [] };
+  await expect(evaluate(request)).rejects.toMatchObject({ code: 'forbidden' });
 });

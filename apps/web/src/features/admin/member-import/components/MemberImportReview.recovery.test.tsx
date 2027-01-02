@@ -22,6 +22,7 @@ import {
   renew,
   turnPage,
   settle,
+  shared,
   unknown,
 } from './MemberImportReview.test-support';
 
@@ -35,6 +36,46 @@ const original = {
   key: 'key-1',
   intent: 'intent-1',
 };
+
+it('keeps empty history pending until the recorded approval is listed', async () => {
+  const user = await open();
+  const answer = deferred();
+  mocks.list.mockReturnValueOnce(answer.promise);
+  mocks.decide.mockResolvedValueOnce(recorded('approved'));
+  await user.click(screen.getByTestId('import-review-approve'));
+  await confirm(user);
+  expect(await screen.findByTestId('import-review-result-recorded')).toHaveAttribute(
+    'data-tone',
+    'success'
+  );
+  const history = screen.getByRole('region', { name: copy.history.title });
+  expect(history).toHaveAttribute('aria-busy', 'true');
+  expect(within(history).queryByText(copy.history.empty)).not.toBeInTheDocument();
+  expect(within(history).getByText(copy.refreshing)).toBeVisible();
+  await settle(answer, lists([], [past()]));
+  expect(history).toHaveAttribute('aria-busy', 'false');
+  expect(within(history).queryByText(copy.refreshing)).not.toBeInTheDocument();
+  const row = within(history).getByTestId('import-review-history-row');
+  expect(row).toHaveTextContent(shared.status.approved);
+});
+
+it('does not call the history empty when it could not be read after an approval', async () => {
+  const user = await open();
+  mocks.list.mockRejectedValueOnce(new Error('connection lost'));
+  mocks.decide.mockResolvedValueOnce(recorded('approved'));
+  await user.click(screen.getByTestId('import-review-approve'));
+  await confirm(user);
+  const retry = await screen.findByTestId('import-review-uncertain');
+  expect(screen.getByTestId('import-review-result-recorded')).toBeVisible();
+  const history = screen.getByRole('region', { name: copy.history.title });
+  expect(within(history).queryByText(copy.history.empty)).not.toBeInTheDocument();
+  expect(within(history).queryByText(copy.refreshing)).not.toBeInTheDocument();
+  mocks.list.mockResolvedValueOnce(lists([], [past()]));
+  await user.click(within(retry).getByRole('button'));
+  expect(await within(history).findByTestId('import-review-history-row')).toHaveTextContent(
+    shared.status.approved
+  );
+});
 
 describe('a refused decision', () => {
   it.each([
@@ -77,6 +118,12 @@ describe('an unconfirmed decision', () => {
     expect(within(card).getByRole('heading')).toHaveFocus();
     expect(screen.queryByTestId('import-review-renew')).not.toBeInTheDocument();
     expect(screen.queryByTestId('import-review-open')).not.toBeInTheDocument();
+  });
+
+  it('is not beside an empty history, which would say that nothing was decided', async () => {
+    await lose();
+    expect(screen.getByTestId('import-review-unknown')).toBeVisible();
+    expect(screen.queryByTestId('import-review-history-empty')).not.toBeInTheDocument();
   });
 
   it('renews the original request and confirms exactly that again', async () => {
