@@ -16,8 +16,7 @@ const WORKSPACE_ROWS = {
   Documents: '#staff-claim-documents',
   'Office contact': '[data-testid="office-agent-contact-panel"]',
   'Case basis': '#staff-claim-case-basis',
-  Authorities:
-    '[data-testid="staff-case-register"] details details > div > section:not([id])[aria-labelledby]',
+  Authorities: '[data-testid="staff-case-register"] #staff-claim-authorities[aria-labelledby]',
   'Court and procedure': '#staff-claim-procedure',
   'Case context': '#staff-claim-context',
   'Status history': '#staff-status-history',

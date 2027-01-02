@@ -201,13 +201,16 @@ export function RegisterSubmit({
   );
 }
 
+const registerFieldLabel =
+  'grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm font-medium [overflow-wrap:anywhere]';
+
 export function RegisterInput({
   label,
   className,
   ...props
 }: ComponentProps<typeof Input> & { label: string }) {
   return (
-    <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm font-medium [overflow-wrap:anywhere]">
+    <label className={cn(registerFieldLabel, props.type === 'datetime-local' && 'col-span-full')}>
       {label}
       <Input className={cn('min-w-0 max-w-full', className)} {...props} />
     </label>
@@ -220,8 +223,9 @@ export function RegisterSelect({
   className,
   ...props
 }: ComponentProps<'select'> & { label: string }) {
+  // A native select shows one line only; half a row cuts a choice such as "Email" in the other languages.
   return (
-    <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm font-medium [overflow-wrap:anywhere]">
+    <label className={cn(registerFieldLabel, 'col-span-full')}>
       {label}
       <select
         className={cn(

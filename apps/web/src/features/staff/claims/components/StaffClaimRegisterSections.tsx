@@ -17,11 +17,11 @@ export type RegisterPresentation = Readonly<{
   statusLabel: string;
   status: string;
   links: readonly StaffClaimSectionLink[];
-  courtLabel?: string;
+  reference: Readonly<{ label: string; value: string }>;
 }>;
 
 export function StaffClaimRegisterSections({
-  presentation: { basisLabel, errorLabel, procedureLabel, statusLabel, status, links, courtLabel },
+  presentation: { basisLabel, errorLabel, procedureLabel, statusLabel, status, links, reference },
   fields,
   authorities,
   children,
@@ -71,22 +71,17 @@ export function StaffClaimRegisterSections({
     </>
   );
 
-  const procedureRow = (
-    <StaffClaimSection
-      icon={Landmark}
-      label={courtLabel ?? procedureLabel}
-      childErrorLabel={errorLabel}
-    >
+  return (
+    <StaffClaimSection icon={Landmark} label={procedureLabel} childErrorLabel={errorLabel}>
+      <div
+        className="sticky top-24 z-10 mb-3 flex flex-wrap gap-x-2 rounded-md border bg-card px-2 py-1 text-sm [overflow-wrap:anywhere]"
+        data-testid="staff-register-reference"
+      >
+        <span>{reference.label}</span>
+        <strong className="min-w-0">{reference.value}</strong>
+      </div>
       {procedure}
-      {courtLabel && <div className="mt-3 space-y-3">{record}</div>}
+      <div className="mt-3 space-y-3">{record}</div>
     </StaffClaimSection>
-  );
-  return courtLabel ? (
-    procedureRow
-  ) : (
-    <>
-      {record}
-      {procedureRow}
-    </>
   );
 }

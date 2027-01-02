@@ -1,3 +1,4 @@
+import claims from '@/messages/en/agent-claims.json';
 import catalog from '@/messages/en/staff-correspondence.json';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -47,7 +48,7 @@ vi.mock('@/actions/staff-claims/correspondence', () => ({
 export const copy = catalog['staff-correspondence'];
 export function show(view: ReactNode) {
   const wrap = (child: ReactNode) => (
-    <NextIntlClientProvider locale="en" messages={catalog}>
+    <NextIntlClientProvider locale="en" messages={{ ...catalog, ...claims }}>
       {child}
     </NextIntlClientProvider>
   );

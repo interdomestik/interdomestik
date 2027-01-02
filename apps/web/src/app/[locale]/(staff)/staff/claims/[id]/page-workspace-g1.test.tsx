@@ -1,5 +1,5 @@
 import './page-vehicle-mocks.setup';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   LOCALES,
@@ -55,6 +55,35 @@ describe('G1 staff claim basis and procedure', () => {
         name: claimText(locale, 'details.workspace.requests'),
       })
     ).toHaveAttribute('href', '#staff-claim-requests');
+  });
+
+  it('opens the procedure from its link under the procedure label on a submitted case', async () => {
+    await mockClaimOnce({ status: 'submitted' });
+    await renderWorkspacePage('sq');
+
+    const procedure = document.getElementById('staff-claim-procedure');
+    const row = procedure?.closest('details');
+    const link = screen
+      .getByTestId('staff-claim-workspace-nav')
+      .querySelector('[href="#staff-claim-procedure"]')!;
+    expect(row).not.toHaveAttribute('open');
+    fireEvent.click(link, { detail: 0 });
+    expect(row).toHaveAttribute('open');
+    expect(row?.querySelector('summary')).toHaveTextContent(
+      claimText('sq', 'details.workspace.procedure')
+    );
+    expect(link).toHaveAttribute('href', '#staff-claim-procedure');
+  });
+
+  it('keeps the existing case reference in the open register', async () => {
+    await renderWorkspacePage('mk');
+
+    const procedure = document.getElementById('staff-claim-procedure');
+    const row = procedure?.closest('details');
+    const reference = within(row as HTMLElement).getByTestId('staff-register-reference');
+    expect(reference).toHaveTextContent(claimText('mk', 'details.workspace.reference_label'));
+    expect(reference).toHaveTextContent('KS-0001');
+    expect(reference.compareDocumentPosition(procedure!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('omits basis and procedure for branch managers', async () => {
