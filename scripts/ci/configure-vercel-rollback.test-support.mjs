@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -10,8 +10,9 @@ import { aliasStagingDeployment } from './vercel-staging-alias-state.mjs';
 import { alias, hosts } from './configure-vercel-rollback-provider.test-fixture.mjs';
 
 const configure = fileURLToPath(new URL('./configure-vercel-gate-url.mjs', import.meta.url));
-const provider = fileURLToPath(
-  new URL('./configure-vercel-rollback-provider.test-fixture.mjs', import.meta.url)
+const providerFixture = new URL(
+  './configure-vercel-rollback-provider.test-fixture.mjs',
+  import.meta.url
 );
 const candidateSha = 'b'.repeat(40);
 const preimage = {
@@ -28,13 +29,15 @@ const preimage = {
 function fixture(t, live, options = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'ordinary-cd-proof-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const provider = path.join(dir, 'provider.mjs');
   const state = path.join(dir, 'provider.json');
   const receipt = path.join(dir, 'preimage.json');
   const outcome = path.join(dir, 'rollback.json');
+  copyFileSync(providerFixture, provider);
   writeFileSync(state, JSON.stringify({ live, writes: [], ...options }));
   writeFileSync(
     path.join(dir, 'curl'),
-    `#!/bin/bash\nexec "${process.execPath}" "${provider}" --fixture-health "${state}" "${'\${@: -1}'}"\n`,
+    `#!/bin/bash\nexec "${process.execPath}" "${provider}" --fixture-health "${'${@: -1}'}"\n`,
     { mode: 0o700 }
   );
   const load = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -50,7 +53,7 @@ function fixture(t, live, options = {}) {
         timeout: 5000,
         env: {
           PATH: dir,
-          TEST_PROVIDER_STATE: state,
+          TEST_PROVIDER_STATE: '1',
           GITHUB_RUN_ID: '13',
           GITHUB_RUN_ATTEMPT: '1',
           GITHUB_SHA: candidateSha,
@@ -73,10 +76,10 @@ function fixture(t, live, options = {}) {
     },
   };
 }
-for (const [live, outcome, writes] of [
-  ['a', 'not-required', []],
-  ['b', 'restored', [{ id: 'a', movement: 'moved' }]],
-  ['c', 'superseded', []],
+for (const { live, outcome, writes } of [
+  { live: 'a', outcome: 'not-required', writes: [] },
+  { live: 'b', outcome: 'restored', writes: [{ id: 'a', movement: 'moved' }] },
+  { live: 'c', outcome: 'superseded', writes: [] },
 ]) {
   test(`attempt one reconciles live ${live.toUpperCase()} as ${outcome}`, t => {
     const f = fixture(t, live);

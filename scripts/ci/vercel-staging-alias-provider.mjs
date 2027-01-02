@@ -58,7 +58,7 @@ export async function aliasStagingDeployment(
   env = process.env,
   fetchImpl = fetch,
   waitImpl = delay,
-  beforeWrite
+  beforeWrite = null
 ) {
   if (env.VERCEL_PROJECT_ID === PREVIEW_PROJECT_ID)
     throw new Error('staging-preview-ordinary-cd-refused');
