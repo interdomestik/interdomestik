@@ -37,6 +37,6 @@ describe('getHealthApiCore', () => {
 
     expect(result.status).toBe('unhealthy');
     expect(result.statusCode).toBe(503);
-    expect(result.error).toBe('DB Down');
+    expect(result.error === 'HEALTH_PROBE_FAILED', 'error').toBe(true);
   });
 });

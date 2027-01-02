@@ -68,8 +68,14 @@ describe('performHealthCheck', () => {
     }
   });
 
-  it('rejects unsafe Redis REST URLs without performing fetch', async () => {
-    process.env.UPSTASH_REDIS_REST_URL = 'http://127.0.0.1:6379';
+  // The answer no longer says which rule refused, so each rule gets a URL that only it refuses.
+  it.each([
+    ['protocol and host', 'http://127.0.0.1:6379'],
+    ['protocol', 'http://mock.upstash.io'],
+    ['credentials', 'https://name:word@mock.upstash.io'],
+    ['host', 'https://upstash.io.example.test'],
+  ])('rejects unsafe Redis REST URLs without performing fetch: %s', async (_rule, url) => {
+    process.env.UPSTASH_REDIS_REST_URL = url;
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
 
@@ -80,6 +86,8 @@ describe('performHealthCheck', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(result.status).toBe('degraded');
     expect(result.services.redis?.status).toBe('unhealthy');
-    expect(result.services.redis?.error).toMatch(/Invalid Upstash Redis REST URL/i);
+    expect(result.services.redis?.error === 'REDIS_PROBE_FAILED', 'services.redis.error').toBe(
+      true
+    );
   });
 });
