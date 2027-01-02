@@ -5,7 +5,6 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { notInArray, type SQL } from 'drizzle-orm';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
-import { startPayment } from './payment';
 import { assertLeadSalesOpen } from './sales-admission';
 
 type LeadScopeCondition = SQL<unknown>;
@@ -61,6 +60,7 @@ export async function updateScopedAgentLeadStatus(params: {
   status: LeadStatus;
 }) {
   const { notes, scope, status } = params;
+  if (status === 'payment_pending') throw new Error('Invalid lead status');
   const scopedWhere = buildAgentLeadWhere(scope);
   // db-access-guard: tenant-scoped -- reason: tenantId from validated function parameter at current DB boundary
   const lead = await withTenantAuthority(scope.authority, tx =>
@@ -76,23 +76,6 @@ export async function updateScopedAgentLeadStatus(params: {
   // whose cash payment is in verification or verified.
   if (isCashLocked(lead.status, status)) {
     throw cashLockedError();
-  }
-
-  if (status === 'payment_pending') {
-    await startPayment(
-      {
-        agentId: scope.agentId,
-        authority: scope.authority,
-        branchId: scope.branchId,
-      },
-      {
-        leadId: scope.leadId,
-        method: 'cash',
-        amountCents: 15_000,
-        priceId: 'default_membership',
-      }
-    );
-    return { success: true as const };
   }
 
   let updatedNotes = lead.notes;

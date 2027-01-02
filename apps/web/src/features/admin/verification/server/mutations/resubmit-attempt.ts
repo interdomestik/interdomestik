@@ -49,7 +49,10 @@ export async function resubmitCashAttemptCore(
     }
 
     // C. Validation
-    if (attempt.status !== 'needs_info' && attempt.status !== 'rejected') {
+    if (
+      attempt.saleId === null ||
+      (attempt.status !== 'needs_info' && attempt.status !== 'rejected')
+    ) {
       throw new Error(`Cannot resubmit verification with status: ${attempt.status}`);
     }
     await assertLeadSalesOpen(tx, tenantId);

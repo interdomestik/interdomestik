@@ -462,6 +462,10 @@
         "pay_cash": "Plati gotovinom",
         "mark_lost": "Označi kao izgubljen"
       },
+      "cash_payment": {
+        "offer_stale": "Ponuda ili kurs se promenio. Zatraži novu ponudu.",
+        "result_unconfirmed": "Ishod plaćanja nije potvrđen. Pokušaj ponovo sa istom ponudom."
+      },
       "more_actions": "Još akcija",
       "timeline": {
         "title": "Vremenska linija",

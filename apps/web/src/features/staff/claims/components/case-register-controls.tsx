@@ -13,6 +13,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
+import { RegisterUtcInput } from './register-utc-input';
 
 export type RegisterDocument = { id: string; name: string };
 
@@ -201,13 +202,27 @@ export function RegisterSubmit({
   );
 }
 
+const registerFieldLabel =
+  'grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm font-medium [overflow-wrap:anywhere]';
+
 export function RegisterInput({
   label,
   className,
   ...props
 }: ComponentProps<typeof Input> & { label: string }) {
+  // Every date-time of the register is sent through formTimestamp, which reads it as UTC.
+  if (props.type === 'datetime-local') {
+    return (
+      <RegisterUtcInput
+        label={label}
+        labelClassName={cn(registerFieldLabel, 'col-span-full')}
+        className={className}
+        {...props}
+      />
+    );
+  }
   return (
-    <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm font-medium [overflow-wrap:anywhere]">
+    <label className={registerFieldLabel}>
       {label}
       <Input className={cn('min-w-0 max-w-full', className)} {...props} />
     </label>
@@ -220,8 +235,9 @@ export function RegisterSelect({
   className,
   ...props
 }: ComponentProps<'select'> & { label: string }) {
+  // A native select shows one line only; half a row cuts a choice such as "Email" in the other languages.
   return (
-    <label className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm font-medium [overflow-wrap:anywhere]">
+    <label className={cn(registerFieldLabel, 'col-span-full')}>
       {label}
       <select
         className={cn(

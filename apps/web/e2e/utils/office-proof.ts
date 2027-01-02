@@ -2,13 +2,19 @@ import { db, eq, leadPaymentAttempts, memberLeads } from '@interdomestik/databas
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { routes, type Locale } from '../routes';
 import { gotoApp } from './navigation';
-import { insertOwnedMemberLead, removeOwnedMemberLead, type OwnedLead } from './owned-member-lead';
+import {
+  insertOwnedMemberLead,
+  insertOwnedSaleCash,
+  removeOwnedMemberLead,
+  type OwnedLead,
+} from './owned-member-lead';
 
 /** Shared steps of the office proof specs (office review 3, section 4). */
 export function tenantOf(info: TestInfo): 'ks' | 'mk' {
   return info.project.name.startsWith('mk') || info.project.name.includes('-mk') ? 'mk' : 'ks';
 }
 
+/** A pending payment without a sale: for the proofs that only list, refuse or leave it. */
 export async function ownedPendingCash(info: TestInfo, prefix: string): Promise<OwnedLead> {
   const lead = await insertOwnedMemberLead(tenantOf(info), prefix, 'Office proof');
   try {
@@ -28,6 +34,18 @@ export async function ownedPendingCash(info: TestInfo, prefix: string): Promise<
       .update(memberLeads)
       .set({ status: 'payment_pending' })
       .where(eq(memberLeads.id, lead.id));
+  } catch (error) {
+    await removeOwnedMemberLead(lead);
+    throw error;
+  }
+  return lead;
+}
+
+/** The pending payment of a recorded sale: the only kind that an operator can approve. */
+export async function ownedSaleCash(info: TestInfo, prefix: string): Promise<OwnedLead> {
+  const lead = await insertOwnedMemberLead(tenantOf(info), prefix, 'Office proof');
+  try {
+    await insertOwnedSaleCash(lead);
   } catch (error) {
     await removeOwnedMemberLead(lead);
     throw error;

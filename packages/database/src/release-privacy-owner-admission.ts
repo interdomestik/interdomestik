@@ -3,6 +3,7 @@ import { expressionToken } from './release-k1-catalog';
 import type { JournalEntry } from './release-migration-journal';
 import {
   deliveryOutcomesAnchor,
+  leadPaymentSaleAnchor,
   privacyCapabilityRoles,
   privacyOwnerRoutines,
   privacyOwnerRoutinesAfter0134,
@@ -14,6 +15,7 @@ import {
   privacyRightsAfter0132,
   privacyRightsAfter0133,
   privacyRightsAfter0134,
+  privacyRightsAfter0136,
   recipientProofAnchor,
   sponsorMailOutcomesAnchor,
 } from './release-privacy-owner-pins';
@@ -28,6 +30,7 @@ export function checkPrivacyOwnerAnchors(entries: readonly JournalEntry[]) {
     deliveryOutcomesAnchor,
     privacyCopyAnchor,
     sponsorMailOutcomesAnchor,
+    leadPaymentSaleAnchor,
   ]) {
     if (entries.length <= idx) return;
     const entry = entries[idx];
@@ -37,7 +40,7 @@ export function checkPrivacyOwnerAnchors(entries: readonly JournalEntry[]) {
 }
 
 export function checkPrivacyOwnerPrefix(count: number, ledgerCount: number, mapRevision: number) {
-  if (ledgerCount > sponsorMailOutcomesAnchor.idx + 1) throw new Error(inconsistent);
+  if (ledgerCount > leadPaymentSaleAnchor.idx + 1) throw new Error(inconsistent);
   const routines =
     ledgerCount > privacyCopyAnchor.idx ? privacyOwnerRoutinesAfter0134 : privacyOwnerRoutines;
   const expected = ledgerCount <= privacyRequestsAnchor.idx ? 0 : routines.length;
@@ -110,7 +113,7 @@ export function queryPrivacyRights(sql: MigrationExecutionSql) {
 }
 
 export async function verifyPrivacyOwnerRights(sql: MigrationExecutionSql, ledgerCount: number) {
-  if (ledgerCount > sponsorMailOutcomesAnchor.idx + 1) throw new Error(inconsistent);
+  if (ledgerCount > leadPaymentSaleAnchor.idx + 1) throw new Error(inconsistent);
   const [observed] = await queryPrivacyRights(sql);
   const beforePrivacy = ledgerCount <= privacyRequestsAnchor.idx;
   let pin = privacyRightsAfter0131;
@@ -118,6 +121,7 @@ export async function verifyPrivacyOwnerRights(sql: MigrationExecutionSql, ledge
   if (ledgerCount === recipientProofAnchor.idx + 1) pin = privacyRightsAfter0132;
   if (ledgerCount === deliveryOutcomesAnchor.idx + 1) pin = privacyRightsAfter0133;
   if (ledgerCount > privacyCopyAnchor.idx) pin = privacyRightsAfter0134;
+  if (ledgerCount > leadPaymentSaleAnchor.idx) pin = privacyRightsAfter0136;
   const privacy_acl_rejected = beforePrivacy
     ? observed?.role_count !== 0
     : observed?.role_count !== privacyCapabilityRoles.length || observed.rights !== pin;

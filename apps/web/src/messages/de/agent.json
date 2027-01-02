@@ -462,6 +462,10 @@
         "pay_cash": "Bar bezahlen",
         "mark_lost": "Als verloren markieren"
       },
+      "cash_payment": {
+        "offer_stale": "Das Angebot oder der Wechselkurs hat sich geändert. Hol ein neues Angebot ein.",
+        "result_unconfirmed": "Das Zahlungsergebnis wurde nicht bestätigt. Versuch es mit demselben Angebot erneut."
+      },
       "more_actions": "Weitere Aktionen",
       "timeline": {
         "title": "Zeitverlauf",

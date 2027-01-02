@@ -15,6 +15,7 @@ import {
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { isNull, or, sql } from 'drizzle-orm';
 
+import { leadCash } from '../port/lead-cash-sale';
 import { GROUP_SPONSOR_PROVIDER } from '../sponsor-coverage/evaluate';
 import { effectiveCoverageMembers } from '../sponsor-coverage/resolve';
 import {
@@ -52,6 +53,7 @@ async function readPayments(tx: TenantTransaction, tenantId: string, memberIds: 
   const rows = await tx
     .select({
       memberId: memberLeads.convertedUserId,
+      saleId: leadPaymentAttempts.saleId,
       method: leadPaymentAttempts.method,
       amountMinor: leadPaymentAttempts.amount,
       currency: leadPaymentAttempts.currency,
@@ -96,9 +98,18 @@ async function readSales(tx: TenantTransaction, tenantId: string, memberIds: str
     .select({
       memberId: membershipSales.memberUserId,
       convertedId: memberLeads.convertedUserId,
-      priceMinor: membershipSales.priceMinor,
-      currency: membershipSales.priceCurrency,
-      soldAt: membershipSales.soldAt,
+      sale: {
+        id: membershipSales.id,
+        kind: membershipSales.kind,
+        channel: membershipSales.channel,
+        governingLaw: membershipSales.governingLaw,
+        priceMinor: membershipSales.priceMinor,
+        listPriceMinor: membershipSales.listPriceMinor,
+        priceCurrency: membershipSales.priceCurrency,
+        amountMkdMinor: membershipSales.amountMkdMinor,
+        rateQuote: membershipSales.rateQuote,
+        soldAt: membershipSales.soldAt,
+      },
     })
     .from(membershipSales)
     .leftJoin(
@@ -118,11 +129,17 @@ async function readSales(tx: TenantTransaction, tenantId: string, memberIds: str
         )
       )
     );
-  for (const { memberId, convertedId, soldAt, ...sale } of rows) {
+  for (const { memberId, convertedId, sale } of rows) {
     const buyerId = memberId ?? convertedId;
     if (!buyerId) continue;
     const facts = sales.get(buyerId) ?? [];
-    facts.push({ ...sale, soldAt: new Date(soldAt) });
+    facts.push({
+      id: sale.id,
+      priceMinor: sale.priceMinor,
+      currency: sale.priceCurrency,
+      cash: sale.kind === 'individual' && sale.channel === 'cash' ? leadCash(sale) : null,
+      soldAt: new Date(sale.soldAt),
+    });
     sales.set(buyerId, facts);
   }
   return sales;

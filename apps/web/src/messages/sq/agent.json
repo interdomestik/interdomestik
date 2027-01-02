@@ -462,6 +462,10 @@
         "pay_cash": "Paguaj me para në dorë",
         "mark_lost": "Shëno si i humbur"
       },
+      "cash_payment": {
+        "offer_stale": "Oferta ose kursi ka ndryshuar. Merr një ofertë të re.",
+        "result_unconfirmed": "Rezultati i pagesës nuk u konfirmua. Provo përsëri me të njëjtën ofertë."
+      },
       "more_actions": "Më shumë veprime",
       "timeline": {
         "title": "Kronologjia",

@@ -23,6 +23,7 @@ import {
 } from './schema-rate-book-transition.mjs';
 import { parseSettledImage, SETTLED_IMAGE } from './settled-schema-image.mjs';
 import { hasReceiptMigration } from './storage-receipt-prerequisite.mjs';
+import { projectLeadSale } from './wp07-lead-sale-transition.mjs';
 import { proveWp08SchemaTransition } from './wp08-schema-transition.mjs';
 
 const BARREL = `${SCHEMA_DIR}index.ts`;
@@ -231,6 +232,7 @@ function prepareAdmissionImages(
     transitionRecord = RATE_BOOK_TRANSITION,
     inboundRecord = INBOUND_TRANSITION,
     settledRecord = SETTLED_IMAGE,
+    leadSaleRecord,
   }
 ) {
   const rateBook = parseRateBookTransition(transitionRecord);
@@ -243,13 +245,18 @@ function prepareAdmissionImages(
   const settled = schemaTransitionImage(anchor, rateBook, inbound) === 'inbound';
   const floor = settled ? settledFloor(anchor, input?.floor, settledRecord) : null;
   if (floor?.reason) return floor;
-  const base = image(input?.base, 'base');
-  if (base.reason) return base;
-  const candidate = image(input?.candidate, 'candidate');
-  if (candidate.reason) return candidate;
+  const landed = image(input?.base, 'base');
+  if (landed.reason) return landed;
+  const checkout = image(input?.candidate, 'candidate');
+  if (checkout.reason) return checkout;
+  const projected = projectLeadSale(anchor, landed, checkout, leadSaleRecord);
+  if (projected.reason) return projected;
+  const base = projected.base === landed ? landed : image(projected.base, 'base');
+  const candidate =
+    projected.candidate === checkout ? checkout : image(projected.candidate, 'candidate');
   for (const tree of [base, candidate])
     tree.transition = settled ? null : schemaTransitionImage(tree, rateBook, inbound);
-  return { anchor, floor, base, candidate, rateBook, settled };
+  return { anchor, floor, base, candidate, checkout, rateBook, settled };
 }
 
 export function proveSchemaAdmission(input, pins, scanGraph, sources, record, options = {}) {
@@ -259,7 +266,7 @@ export function proveSchemaAdmission(input, pins, scanGraph, sources, record, op
   if (recordProblem) return fail(recordProblem);
   const images = prepareAdmissionImages(input, pins, options);
   if (images.reason) return fail(images.reason);
-  const { anchor, floor, base, candidate, rateBook, settled } = images;
+  const { anchor, floor, base, candidate, checkout, rateBook, settled } = images;
   const inventories = new Map();
   const inventoryOf = (tree, role) => {
     if (!inventories.has(tree.allSources))
@@ -275,7 +282,7 @@ export function proveSchemaAdmission(input, pins, scanGraph, sources, record, op
     compare(base, candidate, anchor, { ...comparison, role: 'candidate' }) ??
     (rateBookTransition(null, base.transition, true, rateBook) &&
       compare(anchor, candidate, anchor, { ...comparison, role: 'next base', floor: null })) ??
-    checkoutProblem(candidate, scanGraph, sources);
+    checkoutProblem(checkout, scanGraph, sources);
   if (reason) return fail(reason);
   const storageReceiptBase =
     (settled ? hasReceiptMigration(anchor) : base.transition === 'inbound') &&

@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { expect, it, vi } from 'vitest';
 import { openRequest, submittedRequest } from './page-workspace-request-fixture';
 import { StaffCaseDocuments } from './staff-case-summary';
+import styles from './staff-case-summary.module.css';
 import { StaffCaseOverview } from './staff-case-overview';
 
 type OverviewProps = ComponentProps<typeof StaffCaseOverview>;
@@ -23,6 +24,7 @@ async function show(overrides: Partial<OverviewProps> = {}) {
       memberName="Example Member"
       attention={undefined}
       correspondenceLabel="Correspondence register"
+      correspondenceOverdueLabel="Follow-up overdue"
       locale="en"
       tClaims={await getTranslations('agent-claims.claims')}
       tEvidence={await getTranslations('claims')}
@@ -156,4 +158,35 @@ it('keeps requested and reviewed evidence visible after the documents read fails
   expect(summary.getByText('details.picture.missing')).toBeVisible();
   expect(summary.getByText('details.picture.review')).toBeVisible();
   expect(summary.getByRole('status')).toHaveTextContent('details.picture.read_failed');
+});
+
+it.each([
+  ['correspondence', '#staff-claim-procedure', 'Follow-up overdue', 'Correspondence register'],
+  [
+    'case_register',
+    '#staff-claim-case-basis',
+    'staff_queue.picture.register_task',
+    'details.picture.open_register',
+  ],
+  [
+    'member_request',
+    '#staff-claim-requests',
+    'staff_queue.picture.register_task',
+    'details.picture.open_register',
+  ],
+] as const)('names the overdue register action for %s', async (source, href, title, link) => {
+  const card = await show({
+    attention: { ...overdue, task: 'register', deadline: { ...overdue.deadline, source } },
+  });
+
+  expect(card.getByRole('heading', { name: title })).toBeVisible();
+  expect(card.getByRole('link', { name: link })).toHaveAttribute('href', href);
+});
+
+it('shows the name already supplied for staff beside the turn', async () => {
+  await show({ assignee: 'Example Handler' });
+
+  const turn = within(screen.getByTestId('staff-case-turn'));
+  expect(turn.getByText('staff_actions.assignment.current_assignee')).toBeVisible();
+  expect(turn.getByText('Example Handler').parentElement).toHaveClass(styles.assignee);
 });

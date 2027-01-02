@@ -59,7 +59,7 @@ function start(key: E2ECashStateKey) {
   const source = buildCashStatesToSeed().find(row => row.attempt.id === fixture.attemptId);
   if (!source) throw new Error(`Missing cash catalogue fixture: ${key}`);
   const lead = { ...copy.row(source.lead), email: copy.email(source.lead.email) };
-  const attempt = { ...copy.row(source.attempt), leadId: lead.id };
+  const attempt = { ...copy.row(source.attempt), leadId: lead.id, saleId: 'sale-1' };
   const authority = mintTestTenantAuthority(lead.tenantId);
   const ctx = {
     authority,
@@ -118,6 +118,22 @@ describe('cash resubmission from isolated catalogue rows (mocked DB)', () => {
     expect(hoisted.updateWhere).not.toHaveBeenCalled();
     expect(hoisted.insertValues).not.toHaveBeenCalled();
   });
+
+  it.each(['NEEDS_INFO', 'REJECTED'] as const)(
+    'refuses an unlinked %s attempt like any other refused resubmission',
+    async key => {
+      const { attempt, lead, ctx, versionToken } = start(key);
+      hoisted.selectRows.mockResolvedValueOnce([
+        { attempt: { ...attempt, saleId: null }, lead, versionToken },
+      ]);
+      await expect(resubmitCashAttemptCore(ctx, { attemptId: attempt.id })).rejects.toThrow(
+        `Cannot resubmit verification with status: ${attempt.status}`
+      );
+      expect(hoisted.assertNewSalesOpen).not.toHaveBeenCalled();
+      expect(hoisted.updateWhere).not.toHaveBeenCalled();
+      expect(hoisted.insertValues).not.toHaveBeenCalled();
+    }
+  );
 
   it('keeps the assigned-agent check under the session tenant authority', async () => {
     const { attempt, lead, ctx } = start('NEEDS_INFO');

@@ -1,5 +1,11 @@
 # MODULE — `packages/database`
 
+## Lead payments and their sale (WP-07, migration 0136)
+
+`lead_payment_attempts.sale_id` links a payment to its sale by a composite foreign key and never changes. The trigger `lead_payment_attempt_sale_link_guard` runs with the rights of the caller. It refuses a new payment without a sale, except from the owner of the table, and refuses every approval that cannot lock the live matching cash sale. The matching money follows the frozen law of the sale: `XK` the list price in EUR, `MK` the denar amount in MKD, any other law none. An owner without `BYPASSRLS` must bind the tenant first, because `membership_sales` has forced row-level security. The privacy owner reads `sale_id`, since its review follows every foreign key of a readable table.
+
+`test/linked-cash-sale.fixture.ts` is the one way for a test to store a payment that can be approved, in the currency of the tenant's market, and publishes the sale offer it needs; `test/sale-cleanup.fixture.ts` removes it again from a disposable database. A local reseed first removes recorded sales that an interrupted run left with the seeded agents.
+
 ## WP-12 recipient proof (0132)
 
 Claims owns four forced-RLS relations. `claim_document_upload_times` stamps the database clock after a document insert. Its tenant/document foreign key cascades on deletion, so reusing an uncited ID starts a new upload time. The side relation keeps `claimDocuments` byte-identical to main for existing readers and leaves pre-0132 documents without a proven time. A sealed dispatch manifest keeps its own copy.

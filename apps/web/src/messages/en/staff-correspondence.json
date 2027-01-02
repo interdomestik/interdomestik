@@ -3,6 +3,8 @@
     "choose": "Select an option",
     "citedDocument": "Cited document",
     "notRecorded": "Not recorded",
+    "utcInputHelp": "Enter the date and time in UTC. If you have the local time, convert it to UTC for the moment of the event.",
+    "utcInputLocalPreview": "Local date and time: {dateTime}",
     "feedback": {
       "loading": "Loading case records…",
       "saving": "Saving…",

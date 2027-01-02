@@ -1,8 +1,9 @@
-import { db, eq, leadPaymentAttempts, memberLeads } from '@interdomestik/database';
+import { db, eq, memberLeads } from '@interdomestik/database';
 import { expect, test } from '../fixtures/auth.fixture';
 import { gotoApp } from '../utils/navigation';
 import {
   insertOwnedMemberLead,
+  insertOwnedSaleCash,
   removeOwnedMemberLead,
   type OwnedLead,
 } from '../utils/owned-member-lead';
@@ -53,18 +54,7 @@ test.describe('ACQ-2b2 member activation invite', () => {
         .from(memberLeads)
         .where(eq(memberLeads.id, owned.id));
       // Fixture setup: the approval and what follows it are under test, not lead entry or cash.
-      await db.insert(leadPaymentAttempts).values({
-        id: `${owned.id}_attempt`,
-        tenantId,
-        leadId: owned.id,
-        method: 'cash',
-        status: 'pending',
-        amount: 15000,
-      });
-      await db
-        .update(memberLeads)
-        .set({ status: 'payment_pending' })
-        .where(eq(memberLeads.id, owned.id));
+      await insertOwnedSaleCash(owned);
 
       const query = new URLSearchParams({ query: owned.email });
       await gotoApp(adminPage, `/admin/leads?${query}`, testInfo, {

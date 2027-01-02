@@ -80,7 +80,6 @@ export default async function StaffClaimDetailsPage({
   const informationRequests = await getInformationRequests(session, authority, id).catch(
     () => null
   );
-
   const { isStaff, isAssignedStaff, contactRequests, noFeeEvidence } = await loadRoleScopedReads(
     session.user,
     authority,
@@ -106,7 +105,6 @@ export default async function StaffClaimDetailsPage({
     isAssignedStaff,
     pages,
   });
-  // The information-request card owns real member duties; generic phase copy stays neutral.
   const slaPhaseLabel = isVerificationGuidancePhase(claimStatus, slaPhase)
     ? tClaims('details.verification_guidance')
     : tClaims(`details.sla_phase.${slaPhase}`);
@@ -141,7 +139,8 @@ export default async function StaffClaimDetailsPage({
     tClaims,
     errorLabel: tCommon('errors.generic'),
   });
-  const register = await readRegister(tClaims, sections, statusLabel);
+  const dossier = buildDossier(detail.claim, locale, isStaff, null, tClaims);
+  const register = await readRegister(tClaims, sections, statusLabel, dossier.reference);
   const messages = isStaff ? (
     <StaffCaseMessages
       publicLabel={tClaims('details.picture.message')}
@@ -168,11 +167,12 @@ export default async function StaffClaimDetailsPage({
       }}
     />
   ) : null;
-  const latest = statusHistory[0];
-  const noteStatus = latest?.toStatus ? toClaimStatus(latest.toStatus) : claimStatus;
-  const publicNote =
-    latest?.note ||
-    (noteStatus === 'resolved' ? tEvidence('memberCase.phase.resolved') : tStatus(noteStatus));
+  function caseNote() {
+    const latest = statusHistory[0];
+    const status = latest?.toStatus ? toClaimStatus(latest.toStatus) : claimStatus;
+    if (latest?.note) return latest.note;
+    return status === 'resolved' ? tEvidence('memberCase.phase.resolved') : tStatus(status);
+  }
   return (
     <StaffClaimSectionScope
       key={id}
@@ -185,7 +185,7 @@ export default async function StaffClaimDetailsPage({
         back={{ locale, claimId: id, role: session.user.role }}
         branchHome={await staffCaseBranchHome(locale, session.user)}
         backLabel={tClaims('details.workspace.back')}
-        dossier={buildDossier(detail.claim, locale, isStaff, null, tClaims)}
+        dossier={dossier}
         caseTitle={detail.claim.title?.trim()}
         collapseIndex
         navLabel={tClaims('details.workspace.nav_label')}
@@ -206,6 +206,8 @@ export default async function StaffClaimDetailsPage({
             statusLabel={statusLabel}
             memberName={detail.member.fullName}
             correspondenceLabel={tCorrespondence('title')}
+            correspondenceOverdueLabel={tCorrespondence('overdue')}
+            assignee={isStaff ? currentAssigneeLabel : undefined}
             attention={attention}
             requests={informationRequests}
             locale={locale}
@@ -215,7 +217,7 @@ export default async function StaffClaimDetailsPage({
           {isAssignedStaff && (
             <StaffCaseDocuments requests={informationRequests} documents={documents} t={tClaims} />
           )}
-          <StaffCaseNote note={publicNote} t={tClaims} />
+          <StaffCaseNote note={caseNote()} t={tClaims} />
         </div>
         <div className={styles.record}>
           {isStaff ? (

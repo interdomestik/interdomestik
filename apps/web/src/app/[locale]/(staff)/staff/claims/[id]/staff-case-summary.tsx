@@ -10,12 +10,14 @@ export type StaffCaseTranslations = Awaited<
 
 export function StaffCaseTurn({
   turn,
+  assignee,
   deadline,
   hideDeadline = false,
   locale,
   t,
 }: Readonly<{
   turn: { label: string; icon: LucideIcon };
+  assignee?: string | null;
   deadline: { label: string; dueAt: string; late: boolean } | null | undefined;
   hideDeadline?: boolean;
   locale: string;
@@ -31,6 +33,12 @@ export function StaffCaseTurn({
             {turn.label}
           </dd>
         </div>
+        {assignee && (
+          <div className={styles.assignee}>
+            <dt>{t('staff_actions.assignment.current_assignee')}</dt>
+            <dd>{assignee}</dd>
+          </div>
+        )}
         {deadline && (
           <div data-testid="staff-claim-deadline">
             <dt>{deadline.label}</dt>

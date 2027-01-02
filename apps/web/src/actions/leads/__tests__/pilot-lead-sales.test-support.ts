@@ -7,6 +7,11 @@ import type { TenantTransaction } from '@interdomestik/database/tenant';
 import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
+import { insertLinkedCashAttempt } from '../../../../../../packages/database/test/linked-cash-sale.fixture';
+import {
+  collectedCash,
+  publishFixtureSaleOffer,
+} from '../../../../../../packages/database/test/sale-offer.fixture';
 import {
   cleanupPilotSalesTenants,
   seedPilotSalesTenant,
@@ -90,6 +95,25 @@ async function seedLead(
   return leadId;
 }
 
+/** The agent's submission of the offer in force for one lead. */
+async function acceptedCash(dbAdmin: AdminDb, { tenantId, planKey }: Fixture, leadId: string) {
+  const offer = await publishFixtureSaleOffer(dbAdmin.$client, tenantId, planKey);
+  return {
+    leadId,
+    planVersionId: offer.plan_version_id,
+    termsVersion: offer.terms_version,
+    rateId: offer.rate_id,
+    amountMkdMinor: BigInt(offer.amount_mkd_minor),
+    collectionCurrency: collectedCash(offer).currency,
+    channel: 'cash' as const,
+    operationKey: randomUUID(),
+  };
+}
+
+/**
+ * `linked` gives the attempt a real sale, which an approval, a conversion and a resubmission need.
+ * Without it the owner stores a payment from before the sale link.
+ */
 async function seedPaymentAttempt(
   dbAdmin: AdminDb,
   fixture: Fixture,
@@ -98,14 +122,26 @@ async function seedPaymentAttempt(
     leadStatus = 'payment_pending',
     method = 'cash',
     status = 'pending',
+    linked = false,
   }: {
     leadStatus?: (typeof memberLeads.$inferInsert)['status'];
     method?: 'card' | 'cash';
     status?: 'pending' | 'rejected';
+    linked?: boolean;
   } = {}
 ) {
   const leadId = await seedLead(dbAdmin, fixture, `${suffix}-lead`, leadStatus);
   const attemptId = `${fixture.tenantId}-${suffix}-attempt`;
+  const updatedAt = sql`timestamp '2026-01-02 00:00:00.123456'`;
+  if (linked) {
+    const link = { attemptId, leadId, planId: fixture.planKey, status };
+    await insertLinkedCashAttempt(dbAdmin.$client, link);
+    await dbAdmin
+      .update(leadPaymentAttempts)
+      .set({ updatedAt })
+      .where(eq(leadPaymentAttempts.id, attemptId));
+    return { leadId, attemptId };
+  }
   await dbAdmin.insert(leadPaymentAttempts).values({
     id: attemptId,
     tenantId: fixture.tenantId,
@@ -113,13 +149,13 @@ async function seedPaymentAttempt(
     method,
     status,
     amount: 2000,
-    updatedAt: sql`timestamp '2026-01-02 00:00:00.123456'`,
+    updatedAt,
   });
   return { leadId, attemptId };
 }
 
 export { paymentAttemptState } from './pilot-cash-state.test-support';
-export { request, seedLead, seedPaymentAttempt, useSession };
+export { acceptedCash, request, seedLead, seedPaymentAttempt, useSession };
 
 async function withCashActors(db: AdminDb, run: (home: Fixture, other: Fixture) => Promise<void>) {
   const ids = [`cash-denial-home-${randomUUID()}`, `cash-denial-other-${randomUUID()}`];
@@ -136,9 +172,10 @@ export function registerCashDenialCases(getAdminDb: () => AdminDb) {
   it('refuses another tenant cash attempt for both approval and resubmission without effects', async () => {
     const db = getAdminDb();
     await withCashActors(db, async (home, other) => {
-      const pending = await seedPaymentAttempt(db, other, 'foreign-pending');
+      const pending = await seedPaymentAttempt(db, other, 'foreign-pending', { linked: true });
       const rejected = await seedPaymentAttempt(db, other, 'foreign-rejected', {
         status: 'rejected',
+        linked: true,
       });
       const before = await cashState(db, [home.tenantId, other.tenantId]);
       const { verifyCashAttemptAction, resubmitCashAttemptAction } =
@@ -168,7 +205,7 @@ export function registerCashDenialCases(getAdminDb: () => AdminDb) {
   it('refuses wrong and missing staff branches and allows the same tenant own branch', async () => {
     const db = getAdminDb();
     await withCashActors(db, async (home, other) => {
-      const target = await seedPaymentAttempt(db, home, 'branch');
+      const target = await seedPaymentAttempt(db, home, 'branch', { linked: true });
       const wrongBranch = `${home.tenantId}-other-branch`;
       await db
         .insert(branches)
@@ -209,7 +246,10 @@ export function registerCashDenialCases(getAdminDb: () => AdminDb) {
   it('refuses an unassigned same tenant agent and admits the assigned agent', async () => {
     const db = getAdminDb();
     await withCashActors(db, async (home, other) => {
-      const target = await seedPaymentAttempt(db, home, 'assigned', { status: 'rejected' });
+      const target = await seedPaymentAttempt(db, home, 'assigned', {
+        status: 'rejected',
+        linked: true,
+      });
       const peerId = `${home.tenantId}-peer-agent`;
       await db.insert(user).values({
         id: peerId,
