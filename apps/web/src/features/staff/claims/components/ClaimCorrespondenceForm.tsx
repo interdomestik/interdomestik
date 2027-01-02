@@ -32,7 +32,7 @@ import { validAuthorities } from './outbound-authority-options';
 import { ClaimReceivedDocumentPicker } from './ClaimReceivedDocumentPicker';
 import { ClaimRecipientProofFields } from './ClaimRecipientProofFields';
 import { useRecipientProofSelection } from './ClaimRecipientProofPanel';
-import { SECTION_AUTHORITIES } from './staff-claim-workspace-view';
+import { SECTION_AUTHORITIES } from './staff-claim-authorities-anchor';
 
 const parties = ['insurer', 'bureau', 'other'] as const;
 const channels = ['email', 'post', 'phone', 'portal', 'other'] as const;

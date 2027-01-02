@@ -9,7 +9,6 @@ export const SECTION_HANDLING = 'staff-claim-handling';
 export const SECTION_REQUESTS = 'staff-claim-requests';
 export const SECTION_DOCUMENTS = 'staff-claim-documents';
 export const SECTION_MESSAGES = 'staff-claim-messages';
-export const SECTION_AUTHORITIES = 'staff-claim-authorities';
 export const SECTION_CASE_BASIS = 'staff-claim-case-basis';
 export const SECTION_PROCEDURE = 'staff-claim-procedure';
 export const SECTION_CONTEXT = 'staff-claim-context';

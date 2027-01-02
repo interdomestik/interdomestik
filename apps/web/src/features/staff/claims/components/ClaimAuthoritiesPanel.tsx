@@ -1,6 +1,6 @@
 'use client';
 
-import { SECTION_AUTHORITIES } from './staff-claim-workspace-view';
+import { SECTION_AUTHORITIES } from './staff-claim-authorities-anchor';
 import { recordCaseAuthority, revokeCaseAuthority } from '@/actions/staff-claims/case-authorities';
 import { formatPilotDateTime } from '@/lib/utils/date';
 import type { CaseAuthorityEntry } from '@interdomestik/domain-claims/claims/case-authorities';
