@@ -34,8 +34,8 @@ export function credential(url: URL, role: string, password: string) {
 }
 
 export async function seedGoldenRuntimeRows(admin: postgres.Sql) {
-  const { at } = createSeedConfig('golden', new Date('2026-01-02T00:00:00.000Z'));
-  await runSeedGoldenSteps({ at, db: drizzle(admin, { schema }), schema, sql });
+  const { at, mode } = createSeedConfig('e2e', new Date('2026-01-02T00:00:00.000Z'));
+  await runSeedGoldenSteps({ at, mode, db: drizzle(admin, { schema }), schema, sql });
   return at();
 }
 
