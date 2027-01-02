@@ -13,6 +13,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
+import { RegisterUtcInput } from './register-utc-input';
 
 export type RegisterDocument = { id: string; name: string };
 
@@ -209,8 +210,19 @@ export function RegisterInput({
   className,
   ...props
 }: ComponentProps<typeof Input> & { label: string }) {
+  // Every date-time of the register is sent through formTimestamp, which reads it as UTC.
+  if (props.type === 'datetime-local') {
+    return (
+      <RegisterUtcInput
+        label={label}
+        labelClassName={cn(registerFieldLabel, 'col-span-full')}
+        className={className}
+        {...props}
+      />
+    );
+  }
   return (
-    <label className={cn(registerFieldLabel, props.type === 'datetime-local' && 'col-span-full')}>
+    <label className={registerFieldLabel}>
       {label}
       <Input className={cn('min-w-0 max-w-full', className)} {...props} />
     </label>

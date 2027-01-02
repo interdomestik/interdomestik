@@ -3,6 +3,8 @@
     "choose": "Izaberite opciju",
     "citedDocument": "Citirani dokument",
     "notRecorded": "Nije evidentirano",
+    "utcInputHelp": "Unesite datum i vreme u UTC. Ako imate lokalno vreme, preračunajte ga u UTC za trenutak događaja.",
+    "utcInputLocalPreview": "Lokalni datum i vreme: {dateTime}",
     "feedback": {
       "loading": "Učitavanje evidencije predmeta…",
       "saving": "Čuvanje…",
