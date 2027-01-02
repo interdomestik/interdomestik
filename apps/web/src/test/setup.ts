@@ -6,7 +6,6 @@
  */
 
 import '@testing-library/jest-dom';
-import { createRequire } from 'node:module';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 
 import { installConsoleErrorFilter } from './console-error-filter';
@@ -22,25 +21,40 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= 'test-anon-key';
 // ═══════════════════════════════════════════════════════════════════════════════
 
 type AuthClientModule = typeof import('@/lib/auth-client');
-type SessionAtom = AuthClientModule['authClient']['$store']['atoms']['session'];
-const sessionAtoms = new Set<NonNullable<SessionAtom>>();
+type SessionAtom = NonNullable<AuthClientModule['authClient']['$store']['atoms']['session']>;
+const sessionAtoms = new Set<SessionAtom>();
+let cleanSessionStores: ((...atoms: SessionAtom[]) => void) | undefined;
+const { clearTimeout, clearInterval, removeEventListener } =
+  Object.getOwnPropertyDescriptors(globalThis);
 
 vi.mock('@/lib/auth-client', async importOriginal => {
-  const module = await importOriginal<AuthClientModule>();
-  const session = module.authClient.$store.atoms.session;
-  if (session) sessionAtoms.add(session);
-  return module;
+  const authClientModule = await importOriginal<AuthClientModule>();
+  const session = authClientModule.authClient.$store.atoms.session;
+  if (session) {
+    // Resolve the same ESM instance of Nano Stores that Better Auth uses.
+    const authEntry = import.meta.resolve('better-auth/react');
+    const nanoStoresEntry = import.meta.resolve('nanostores', authEntry);
+    const { cleanStores }: { cleanStores: (...atoms: SessionAtom[]) => void } = await import(
+      nanoStoresEntry
+    );
+    cleanSessionStores = cleanStores;
+    sessionAtoms.add(session);
+  }
+  return authClientModule;
 });
 
 afterAll(() => {
-  if (sessionAtoms.size === 0) return;
-  // Resolve the same nanostores instance as Better Auth to use its test cleanup API.
-  const requireFromSetup = createRequire(import.meta.url);
-  const requireFromBetterAuth = createRequire(requireFromSetup.resolve('better-auth/react'));
-  const { cleanStores }: { cleanStores: (...atoms: NonNullable<SessionAtom>[]) => void } =
-    requireFromBetterAuth('nanostores');
-  // Run the real unmount callbacks before Vitest removes jsdom's window APIs.
-  cleanStores(...sessionAtoms);
+  if (!cleanSessionStores) return;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  // A spy or stub layered with fake timers can restore an earlier fake. Use the original APIs.
+  Object.defineProperties(globalThis, {
+    clearTimeout,
+    clearInterval,
+    ...(removeEventListener && { removeEventListener }),
+  });
+  cleanSessionStores(...sessionAtoms);
   sessionAtoms.clear();
 });
 
