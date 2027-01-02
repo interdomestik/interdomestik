@@ -4,7 +4,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
-import './cd-deploy-env-secret-scan.test-support.mjs';
 import { testCdReruns } from './cd-rerun.test-support.mjs';
 import {
   hasE2EApiPlaceholder,
@@ -17,7 +16,6 @@ const readWorkflow = read;
 const readRepoText = file => fs.readFileSync(path.join(root, file), 'utf8');
 const cd = read('.github/workflows/cd.yml');
 const action = read('.github/actions/trigger-digest-verified-deploy/action.yml');
-const configure = readRepoText('scripts/ci/configure-vercel-gate-url.mjs');
 const rollback = cd.jobs['rollback-staging-alias'];
 const rollbackIf = rollback.if;
 const findStep = (steps, name) => steps.find(step => step?.name === name);
@@ -87,30 +85,6 @@ test('deploy exports rollback controls and immutable candidate identity without 
       '${{ steps.vercel.outputs.gate_hostname || steps.promote.outputs.gate_hostname }}',
   });
 });
-test('preimage is uploaded before checks and atomically confirms alias movement', () => {
-  const steps = cd.jobs['deploy-staging'].steps;
-  const upload = findStep(steps, 'Upload staging alias preimage receipt');
-  const download = findStep(rollback.steps, 'Download staging alias preimage receipt');
-  const deployReceipt = cd.jobs['deploy-staging'].env.STAGING_PREIMAGE_RECEIPT_PATH;
-  const downloadedReceipt = `${download.with.path}/${path.posix.basename(deployReceipt)}`;
-  const deployIndex = stepIndex(steps, 'Deploy Staging to Vercel');
-  const uploadIndex = stepIndex(steps, upload.name);
-  const healthIndex = stepIndex(steps, 'Verify Staging Health and Provenance');
-  assert.ok(deployIndex < uploadIndex && uploadIndex < healthIndex);
-  assert.equal(upload.with.name, download.with.name);
-  assert.equal(upload.with.name, 'staging-alias-preimage-${{ github.run_id }}');
-  assert.equal(upload.with.overwrite, undefined);
-  assert.equal(upload.with.path, '${{ env.STAGING_PREIMAGE_RECEIPT_PATH }}');
-  assert.equal(rollback.env.STAGING_PREIMAGE_RECEIPT_PATH, downloadedReceipt);
-  assert.match(upload.if, /always\(\)/u);
-  assert.doesNotMatch(upload.if, /alias_moved/u);
-  assert.equal(upload.with['if-no-files-found'], 'ignore');
-  const snapshot = configure.indexOf('aliasMoved: false');
-  const assignment = configure.indexOf('await aliasStagingDeployment', snapshot);
-  const moved = configure.indexOf('aliasMoved: true', assignment);
-  const confirmation = configure.indexOf('await state.confirmStagingAliasTarget', moved);
-  assert.ok(snapshot < assignment && assignment < moved && moved < confirmation);
-});
 test('post-alias red deploy job restores from an acknowledged receipt', () => {
   assert.equal(scheduled({ deploy: 'failure', e2e: 'skipped' }), true);
   assert.equal(validatePreimageReceipt(receipt(true), receiptEnv).aliasMoved, true);
@@ -122,10 +96,13 @@ test('unconfirmed alias movement is carried to the token-free guard', () => {
   assert.equal(validatePreimageReceipt(receipt(false), receiptEnv).aliasMoved, false);
   assert.throws(
     () =>
-      validatePreimageReceipt({
-        ...receipt(false),
-        deploymentHostname: 'https://interdomestik-old.vercel.app/path',
-      }, receiptEnv),
+      validatePreimageReceipt(
+        {
+          ...receipt(false),
+          deploymentHostname: 'https://interdomestik-old.vercel.app/path',
+        },
+        receiptEnv
+      ),
     /invalid staging alias preimage receipt/u
   );
   const guard = findStep(rollback.steps, 'Validate staging alias rollback authority');
@@ -269,6 +246,43 @@ test('CI audit job runs the scripts/ci contract suite', () => {
   assert.match(auditRunStep.run, /\bpnpm check:e2e-contracts\b/);
   assert.match(auditRunStep.run, /\bpnpm lint:production-warnings\b/);
   assert.equal(standaloneBudgetSteps.length, 0);
+});
+test('Secret Scan is the sole blocking gitleaks surface for PR and mainline while Security stays pnpm-audit-only', () => {
+  const secretScanWorkflow = readWorkflow('.github/workflows/secret-scan.yml');
+  const securityWorkflow = readWorkflow('.github/workflows/security.yml');
+  assert.deepEqual(secretScanWorkflow.on.schedule, [{ cron: '0 6 * * 1' }]);
+  assert.deepEqual(secretScanWorkflow.on.push.branches, ['main', 'master', 'rc/**', 'release/**']);
+  assert.deepEqual(secretScanWorkflow.on.pull_request.branches, ['**']);
+
+  const gitleaksJob = secretScanWorkflow.jobs.gitleaks;
+  assert.equal(gitleaksJob['runs-on'], 'ubuntu-latest');
+  assert.equal(gitleaksJob.if, undefined);
+  assert.ok(findStep(gitleaksJob.steps, 'Install gitleaks CLI'));
+  const runStep = findStep(gitleaksJob.steps, 'Run gitleaks (blocking)');
+  assert.ok(runStep);
+  assert.match(runStep.run, /log_opts="--all"/);
+  assert.match(
+    runStep.run,
+    /if \[\[ "\$\{GITHUB_EVENT_NAME\}" == "pull_request" && -n "\$\{GITHUB_BASE_SHA:-\}" && -n "\$\{GITHUB_HEAD_SHA:-\}" \]\]; then/
+  );
+  assert.match(runStep.run, /log_opts="\$\{GITHUB_BASE_SHA\}\.\.\$\{GITHUB_HEAD_SHA\}"/);
+  assert.match(
+    runStep.run,
+    /elif \[\[ "\$\{GITHUB_EVENT_NAME\}" == "push" && -n "\$\{GITHUB_BEFORE_SHA:-\}" && "\$\{GITHUB_BEFORE_SHA\}" != "0000000000000000000000000000000000000000" \]\]; then/
+  );
+  assert.match(runStep.run, /log_opts="\$\{GITHUB_BEFORE_SHA\}\.\.\$\{GITHUB_SHA\}"/);
+  assert.equal(runStep.run.includes('log_opts="-n 1"'), false);
+  assert.ok(findStep(gitleaksJob.steps, 'Upload gitleaks report artifact'));
+
+  const securityAuditJob = securityWorkflow.jobs['pnpm-audit'];
+  assert.ok(securityAuditJob);
+  for (const name of [
+    'Install gitleaks CLI',
+    'Run gitleaks (blocking)',
+    'Upload gitleaks report artifact',
+  ]) {
+    assert.equal(findStep(securityAuditJob.steps, name), undefined);
+  }
 });
 
 testCdReruns(test, cd, action);

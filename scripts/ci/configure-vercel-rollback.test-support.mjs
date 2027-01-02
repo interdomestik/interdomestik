@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { aliasStagingDeployment } from './vercel-staging-alias-state.mjs';
 import { alias, hosts } from './configure-vercel-rollback-provider.test-fixture.mjs';
 
 const configure = fileURLToPath(new URL('./configure-vercel-gate-url.mjs', import.meta.url));
@@ -167,4 +168,29 @@ test('old, foreign and inexact receipts refuse reconciliation before provider wr
     }
     assert.deepEqual(f.provider().writes, []);
   }
+});
+
+test('ordinary POST checks the attempt again after a retryable response', async () => {
+  const env = {
+    VERCEL_TOKEN: 'fixture',
+    VERCEL_PROJECT_ID: 'prj_ordinary',
+    GITHUB_RUN_ATTEMPT: '1',
+    STAGING_ALIAS_ATTEMPTS: '2',
+  };
+  const signals = [];
+  const posting = aliasStagingDeployment(
+    hosts.b,
+    alias,
+    env,
+    (_url, init) => {
+      signals.push(init.signal);
+      return new Response('deployment not READY', { status: 400 });
+    },
+    () => {
+      env.GITHUB_RUN_ATTEMPT = '2';
+    }
+  );
+  await assert.rejects(posting, /Fresh CD dispatch required/u);
+  assert.equal(signals.length, 1);
+  assert.ok(signals[0] instanceof AbortSignal);
 });

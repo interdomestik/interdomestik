@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import vm from 'node:vm';
 
 import { previewMode } from './vercel-staging-preview-bootstrap.mjs';
@@ -26,6 +28,38 @@ function bash(script, env) {
 }
 
 export function testCdReruns(test, cd, action) {
+  test('preimage is uploaded before checks and atomically confirms alias movement', () => {
+    const steps = cd.jobs['deploy-staging'].steps;
+    const rollback = cd.jobs['rollback-staging-alias'];
+    const findStep = (items, name) => items.find(step => step?.name === name);
+    const stepIndex = (items, name) => items.findIndex(step => step?.name === name);
+    const upload = findStep(steps, 'Upload staging alias preimage receipt');
+    const download = findStep(rollback.steps, 'Download staging alias preimage receipt');
+    const deployReceipt = cd.jobs['deploy-staging'].env.STAGING_PREIMAGE_RECEIPT_PATH;
+    const downloadedReceipt = `${download.with.path}/${path.posix.basename(deployReceipt)}`;
+    const deployIndex = stepIndex(steps, 'Deploy Staging to Vercel');
+    const uploadIndex = stepIndex(steps, upload.name);
+    const healthIndex = stepIndex(steps, 'Verify Staging Health and Provenance');
+    assert.ok(deployIndex < uploadIndex && uploadIndex < healthIndex);
+    assert.equal(upload.with.name, download.with.name);
+    assert.equal(upload.with.name, 'staging-alias-preimage-${{ github.run_id }}');
+    assert.equal(upload.with.overwrite, undefined);
+    assert.equal(upload.with.path, '${{ env.STAGING_PREIMAGE_RECEIPT_PATH }}');
+    assert.equal(rollback.env.STAGING_PREIMAGE_RECEIPT_PATH, downloadedReceipt);
+    assert.match(upload.if, /always\(\)/u);
+    assert.doesNotMatch(upload.if, /alias_moved/u);
+    assert.equal(upload.with['if-no-files-found'], 'ignore');
+    const configure = readFileSync(
+      new URL('./configure-vercel-gate-url.mjs', import.meta.url),
+      'utf8'
+    );
+    const snapshot = configure.indexOf('aliasMoved: false');
+    const assignment = configure.indexOf('await aliasStagingDeployment', snapshot);
+    const moved = configure.indexOf('aliasMoved: true', assignment);
+    const confirmation = configure.indexOf('await state.confirmStagingAliasTarget', moved);
+    assert.ok(snapshot < assignment && assignment < moved && moved < confirmation);
+  });
+
   const validate = action.runs.steps.find(step => step.name === 'Validate Vercel configuration');
   const deploy = action.runs.steps.find(step => step.name === 'Deploy Vercel artifact');
   const env = {
