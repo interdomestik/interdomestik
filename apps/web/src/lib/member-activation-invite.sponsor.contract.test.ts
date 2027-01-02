@@ -1,187 +1,137 @@
-import { authProviders } from './auth/providers';
-import { releaseResetMailIfCurrent } from './auth/different-email-recovery-store';
-import { sendSponsorActivationInvite } from './member-activation-invite';
-import * as onboarding from '@/app/api/webhooks/paddle/paddle-onboarding';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-
-const [request, generic] = vi.hoisted(() => [vi.fn(), vi.fn()]);
-vi.mock('@/lib/auth', () => ({ auth: { api: { requestPasswordReset: request } } }));
-vi.mock('@interdomestik/database/db', () => ({ dbAdmin: {} }));
-vi.mock('./auth/different-email-recovery-store', () => ({ releaseResetMailIfCurrent: vi.fn() }));
-vi.mock('@interdomestik/domain-communications/email', async original => ({
-  ...(await original<typeof import('@interdomestik/domain-communications/email')>()),
-  sendPasswordResetEmail: generic,
-}));
-const origin = 'http://ida.localhost:3000';
-const account = { id: 'member-1', tenantId: 'tenant_mk', email: 'member@example.test' };
-const delivered = { ok: true, transport: 'smtp' } as const;
-const deliver = vi.fn().mockResolvedValue(delivered);
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(settle => {
-    resolve = settle;
-  });
-  return { promise, resolve };
-}
-const callback = (redirectTo: string, user = account, base = origin) =>
-  authProviders.emailAndPassword.sendResetPassword({
-    user,
-    token: 'synthetic',
-    url: base + '/api/auth/reset-password/synthetic?callbackURL=' + encodeURIComponent(redirectTo),
-  });
-const inviteInput = (ms = 2000) => ({
-  account: { tenantId: account.tenantId, email: account.email, subject: account.id },
-  locale: 'de' as const,
-  sendBy: performance.now() + ms,
+import { expect, it, vi } from 'vitest';
+import { renderPasswordResetEmail } from '@interdomestik/domain-communications/auth-delivery';
+import {
+  activationInviteContract,
+  callback,
   deliver,
-});
-const invite = (ms?: number) => sendSponsorActivationInvite(inviteInput(ms));
+  inviteInput,
+  provider,
+  release,
+  request,
+} from './member-activation-invite.sponsor.contract-test-support';
+import { sendSponsorActivationInvite } from './member-activation-invite';
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  vi.stubEnv('BETTER_AUTH_URL', origin);
-  vi.stubEnv('MK_HOST', '');
-  vi.mocked(releaseResetMailIfCurrent).mockResolvedValue(true);
-  deliver.mockResolvedValue(delivered);
-});
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.useRealTimers();
-  vi.unstubAllEnvs();
-  expect(generic).not.toHaveBeenCalled();
+vi.mock('@interdomestik/domain-communications/auth-delivery', { spy: true });
+
+activationInviteContract(sendSponsorActivationInvite);
+
+const reserve = 100;
+
+it('returns a proven retryable render failure with 60 seconds left', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.mocked(renderPasswordResetEmail).mockImplementationOnce(() => {
+    throw new Error('Synthetic render exception');
+  });
+  request.mockImplementation(({ body }) => callback(body.redirectTo));
+
+  await expect(sendSponsorActivationInvite(inviteInput(60_000))).resolves.toMatchObject({
+    ok: false,
+    code: 'render_failed',
+    retryable: true,
+  });
+  expect(renderPasswordResetEmail).toHaveBeenCalledOnce();
+  expect(deliver).not.toHaveBeenCalled();
+  expect(provider).not.toHaveBeenCalled();
+  expect(JSON.stringify(log.mock.calls)).not.toContain('synthetic');
 });
 
-it('uses one localized callback outcome even with overlapping callbacks', async () => {
-  const reachedFence = deferred<boolean>();
-  vi.mocked(releaseResetMailIfCurrent).mockImplementation(() => {
-    reachedFence.resolve(true);
-    return reachedFence.promise;
-  });
-  request.mockImplementation(async ({ body }) => {
-    const first = callback(body.redirectTo);
-    await Promise.race([first, reachedFence.promise]);
-    await Promise.all([first, callback(body.redirectTo)]);
-  });
-  await expect(invite()).resolves.toEqual(delivered);
-  expect(deliver).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({
-      to: account.email,
-      html: expect.stringContaining('%2Fde%2Freset-password'),
-    })
-  );
-});
-it.each<[Partial<typeof account>, string, boolean?]>([
-  [{ tenantId: 'tenant_ks' }, origin],
-  [{ id: 'other-member' }, origin],
-  [{ email: 'other@example.test' }, origin],
-  [{}, 'invalid-origin'],
-  [{}, 'https://foreign.example.test'],
-  [{}, origin, false],
-])('denies an inadmissible callback %j from %s', async (changes, base, current = true) => {
-  vi.mocked(releaseResetMailIfCurrent).mockResolvedValue(current);
-  request.mockImplementation(({ body }) =>
-    callback(body.redirectTo, { ...account, ...changes }, base)
-  );
-  await expect(invite()).resolves.toBe('unsent');
-  expect(deliver).not.toHaveBeenCalled();
-});
-it('closes on generic acknowledgement and ignores a callback still in that scope', async () => {
-  const afterResponse = deferred<void>();
-  let late: Promise<void> | undefined;
-  request.mockImplementation(({ body }) => {
-    late = afterResponse.promise.then(() => callback(body.redirectTo));
-    return { status: true };
-  });
-  await expect(invite()).resolves.toBe('unsent');
-  afterResponse.resolve();
-  await late;
-  expect(deliver).not.toHaveBeenCalled();
-});
-it('returns unsent for an unknown account despite a caller-supplied resolved result', async () => {
-  const input = inviteInput();
-  const email = 'unknown@example.test';
-  const job = {
-    ...input,
-    account: { ...input.account, email },
-    result: Promise.resolve(delivered),
-  };
+it.each([reserve - 1, reserve])('refuses a reset with %i ms left before the limit', async left => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
   request.mockResolvedValue({ status: true });
 
-  await expect(sendSponsorActivationInvite(job)).resolves.toBe('unsent');
-  expect(request).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ body: expect.objectContaining({ email }) })
-  );
-  expect(deliver).not.toHaveBeenCalled();
-});
-it('uses its own callback scope even when the job supplies extra scope and account fields', async () => {
-  const input = inviteInput();
-  const readExtra = vi.fn();
-  const job = {
-    ...input,
-    account: {
-      ...input.account,
-      get extra() {
-        readExtra();
-        return true;
-      },
-    },
-    get closed() {
-      readExtra();
-      return true;
-    },
-    get redirectTo() {
-      readExtra();
-      return 'https://foreign.example.test/reset';
-    },
-    get authOrigin() {
-      readExtra();
-      return 'https://foreign.example.test';
-    },
-  };
-  request.mockImplementation(({ body }) => callback(body.redirectTo));
-
-  await expect(sendSponsorActivationInvite(job)).resolves.toEqual(delivered);
-  expect(deliver).toHaveBeenCalledOnce();
-  expect(readExtra).not.toHaveBeenCalled();
-});
-it('denies a callback whose redirect differs from the preflight redirect', async () => {
-  vi.spyOn(onboarding, 'buildTenantPasswordResetRedirectUrl').mockReturnValue(origin + '/');
-  request.mockImplementation(({ body }) => callback(body.redirectTo));
-  await expect(invite()).resolves.toBe('unsent');
-  expect(deliver).not.toHaveBeenCalled();
-});
-it('expires at the original credential deadline even if the callback arrives later', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-  await expect(Promise.all([invite(-1), invite(0)])).resolves.toEqual(['unsent', 'unsent']);
+  await expect(sendSponsorActivationInvite(inviteInput(left))).resolves.toMatchObject({
+    ok: false,
+    code: 'transport_deadline_elapsed',
+    deadlineCause: 'scope',
+    retryable: false,
+  });
   expect(request).not.toHaveBeenCalled();
-  const issuance = deferred<void>();
-  request.mockImplementation(({ body }) => issuance.promise.then(() => callback(body.redirectTo)));
-  const pending = invite(61 * 60_000);
-  await vi.advanceTimersByTimeAsync(60 * 60_000);
-  issuance.resolve();
-  await expect(pending).resolves.toBe('unsent');
-  await request.mock.results[0].value;
+});
+
+it('returns the one-hour scope cutoff while the caller deadline is still live', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  request.mockReturnValue(new Promise<never>(() => {}));
+  const onScopeExpiry = vi.fn();
+  const result = sendSponsorActivationInvite({ ...inviteInput(3_600_001), onScopeExpiry });
+  await vi.advanceTimersByTimeAsync(3_600_000);
+  await expect(result).resolves.toBe('unsent');
+  expect(onScopeExpiry).toHaveBeenCalledOnce();
   expect(deliver).not.toHaveBeenCalled();
 });
-it.each([{}, { outcome: 'unsent' as const }])(
-  'holds and revokes a pending handoff started 1 ms before expiry with extras %j',
-  async extra => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-    const entered = deferred<() => boolean>();
-    const outcome = deferred<typeof delivered>();
-    request.mockImplementation(({ body }) => callback(body.redirectTo));
-    deliver.mockImplementation(({ canSend }) => {
-      entered.resolve(canSend);
-      return outcome.promise;
+
+it('checks the remaining time after its own redirect preparation', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const job = inviteInput(reserve + 1);
+  vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(1);
+  await expect(sendSponsorActivationInvite(job)).resolves.toMatchObject({
+    code: 'transport_deadline_elapsed',
+  });
+  expect(request).not.toHaveBeenCalled();
+});
+
+function stallLegacyRedirect(stall: number) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  const OriginalURL = URL;
+  let redirects = 0;
+  vi.stubGlobal(
+    'URL',
+    class extends OriginalURL {
+      constructor(input: string | URL, base?: string | URL) {
+        super(input, base);
+        if (typeof input === 'string' && input.endsWith('/reset-password')) {
+          redirects += 1;
+          if (redirects === 2) vi.advanceTimersByTime(stall);
+        }
+      }
+    }
+  );
+  return () => redirects;
+}
+
+it('issues before the limit when the legacy helper spends the reserve building its redirect', async () => {
+  const redirects = stallLegacyRedirect(reserve);
+  const job = inviteInput(reserve + 1);
+  try {
+    let issuedAt: number | undefined;
+    request.mockImplementation(() => {
+      issuedAt = performance.now();
+      return Promise.resolve({ status: true });
     });
-    const job = { ...inviteInput(1), ...extra };
-    const pending = sendSponsorActivationInvite(job);
-    const canSend = await entered.promise;
+    await expect(sendSponsorActivationInvite(job)).resolves.toBe('unsent');
+    expect(redirects()).toBe(2);
     expect(request).toHaveBeenCalledOnce();
-    expect(canSend()).toBe(true);
-    await vi.advanceTimersByTimeAsync(1);
-    await expect(pending).resolves.toBe('held');
-    expect(canSend()).toBe(false);
-    outcome.resolve(delivered);
+    expect(issuedAt).toBe(job.sendBy - 1);
+  } finally {
+    vi.unstubAllGlobals();
   }
-);
+});
+
+it('issues after a stall beyond the reserve without delivering or exposing the token', async () => {
+  const redirects = stallLegacyRedirect(reserve + 5);
+  const job = inviteInput(reserve + 1);
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  const print = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  try {
+    let issuedAt: number | undefined;
+    request.mockImplementation(({ body }) => {
+      issuedAt = performance.now();
+      return callback(body.redirectTo);
+    });
+    const result = await sendSponsorActivationInvite(job);
+    expect(redirects()).toBe(2);
+    expect(issuedAt).toBe(job.sendBy + 4);
+    expect(request).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
+    expect(result).toBe('unsent');
+    expect(deliver).not.toHaveBeenCalled();
+    expect(provider).not.toHaveBeenCalled();
+    expect(
+      JSON.stringify([result, log.mock.calls, warn.mock.calls, info.mock.calls, print.mock.calls])
+    ).not.toContain('synthetic');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

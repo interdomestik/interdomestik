@@ -1,15 +1,19 @@
 import {
   and,
+  sql,
   eq,
   sponsorHandoverIntents,
+  sponsorMailOutbox,
   type TenantTransaction,
   user,
 } from '@interdomestik/database';
 import { resolveRecipientLocale } from '@interdomestik/domain-communications/recipient-locale';
+import { isExactEmailRecipient } from '@interdomestik/domain-communications/email';
 import { type CoverageEntry, deriveEntryIntervals, entryEnd } from '../sponsor-coverage/evaluate';
 import { parseTimestamp, readPersonCoverage } from '../sponsor-coverage/resolve';
 import { checkSponsorMail, type SponsorMailCheck } from './mail-checks';
-import { readEntryTarget, type MailFinish, type MailRow } from './mail-outbox';
+import type { MailFinish, MailRow } from './mail-outbox';
+import { readEntryTarget } from './mail-target';
 import { nonSponsorGrantsAccess } from './mail-producers';
 import { readProvisioningFacts } from './provisioning-facts';
 import { sponsorRosterRetentionDeadline } from './retention-plan';
@@ -28,6 +32,8 @@ export type PreparedMail = {
   end: Date | null;
   check: SponsorMailCheck;
   retentionDeadline: Date | null;
+  sourceEnd?: Date | null;
+  userId?: string | null;
 };
 
 async function readMailIntent(
@@ -60,7 +66,7 @@ function hasActivationCredential(
   return deps.hasCredential(userId);
 }
 
-function readMailLocale(
+async function readMailLocale(
   tx: TenantTransaction,
   tenantId: string,
   userId: string | null,
@@ -69,8 +75,21 @@ function readMailLocale(
   deps: SponsorMailDeps
 ): Promise<SponsorMailDeps['locale']> {
   // A skipped delivery writes nothing, so a failing language read must not undo the skip.
-  if (!check.send || !userId || !userExists) return Promise.resolve(deps.locale);
-  return resolveRecipientLocale(tx, tenantId, userId);
+  if (!check.send || !userId || !userExists) return deps.locale;
+  try {
+    return await resolveRecipientLocale(tx, tenantId, userId);
+  } catch (error) {
+    throw new MailLocaleUnavailable('locale_unavailable', { cause: error });
+  }
+}
+
+async function readMailClock(tx: TenantTransaction, tenantId: string, id: string) {
+  const [sample] = await tx
+    .select({ at: sql<string>`clock_timestamp()::text` })
+    .from(sponsorMailOutbox)
+    .where(and(eq(sponsorMailOutbox.tenantId, tenantId), eq(sponsorMailOutbox.id, id)));
+  if (!sample) throw new Error('Sponsor mail clock unavailable');
+  return parseTimestamp(sample.at);
 }
 
 function assertMailOrigin(
@@ -90,34 +109,86 @@ function preparedMailEnd(
   return target ? parseTimestamp(target.effectiveEnd) : null;
 }
 
+export class MailLocaleUnavailable extends Error {}
+
+function liveWindowEnd(kind: MailRow['kind'], end: Date | null, intervalEnd?: Date) {
+  switch (kind) {
+    case 'handover_pending':
+    case 'renewal_notice':
+      return end;
+    case 'activation':
+    case 'handover_confirmed':
+    case 'sponsor_notice':
+      return intervalEnd ?? end;
+    default:
+      return null;
+  }
+}
+
+function preparedSourceEnd(
+  kind: MailRow['kind'],
+  end: Date | null,
+  intervalEnd: Date | undefined,
+  target: Awaited<ReturnType<typeof readEntryTarget>>
+) {
+  const liveEnd = liveWindowEnd(kind, end, intervalEnd);
+  const optOutEnd =
+    kind === 'sponsor_notice' && target
+      ? new Date(parseTimestamp(target.effectiveEnd).getTime() + 30 * 86_400_000)
+      : null;
+  const sourceEnds = [liveEnd, optOutEnd].filter((date): date is Date => date !== null);
+  return sourceEnds.length ? new Date(Math.min(...sourceEnds.map(date => date.getTime()))) : null;
+}
+
+async function readMailAccount(
+  tx: TenantTransaction,
+  tenantId: string,
+  userId: string,
+  authorizing: boolean
+) {
+  const query = tx
+    .select({ email: user.email })
+    .from(user)
+    .where(and(eq(user.tenantId, tenantId), eq(user.id, userId)));
+  // Person and outbox locks come first. ROW SHARE is compatible with recovery's table lock.
+  const [account] = await (authorizing ? query.for('share') : query);
+  return account;
+}
+
+function storedRecipient(email: string | null | undefined) {
+  if (email && !isExactEmailRecipient(email)) {
+    return { state: 'skipped', reason: 'recipient_missing' } as const;
+  }
+  return { recipient: email ?? null };
+}
+
 export async function prepareMail(
   tx: TenantTransaction,
   tenantId: string,
   row: MailRow,
   deps: SponsorMailDeps,
-  now: Date
+  authorizing: boolean
 ): Promise<PreparedMail | MailFinish> {
   const target = row.rosterEntryId ? await readEntryTarget(tx, tenantId, row.rosterEntryId) : null;
   assertMailOrigin(row.rosterEntryId, target);
   const retentionDeadline = target ? sponsorRosterRetentionDeadline(target.termEnd) : null;
-  if (retentionDeadline && retentionDeadline <= new Date()) {
-    return { state: 'skipped', reason: 'aged_mail' };
-  }
   const userId = target?.entry.userId ?? row.userId;
-  const [account] = userId
-    ? await tx
-        .select({ email: user.email })
-        .from(user)
-        .where(and(eq(user.tenantId, tenantId), eq(user.id, userId)))
-    : [];
+  const account = userId ? await readMailAccount(tx, tenantId, userId, authorizing) : undefined;
+  const address = storedRecipient(userId ? account?.email : target?.entry.emailNormalized);
+  if (address.state) return address;
+  const { recipient } = address;
   const person = account && userId ? await readPersonCoverage(tx, tenantId, userId) : null;
   const entry = person?.entries.find(item => item.id === row.rosterEntryId) ?? null;
-  const recipient = userId ? (account?.email ?? null) : (target?.entry.emailNormalized ?? null);
   const unbound =
     target && !userId ? await readProvisioningFacts(tx, tenantId, target.entry.id) : null;
   const intent = await readMailIntent(tx, tenantId, row.handoverIntentId, userId);
   const entries = person?.entries ?? [];
   const interval = entry ? deriveEntryIntervals(entries).get(entry.id) : null;
+  const hasCredential = await hasActivationCredential(row.kind, userId, !!account, deps);
+  const checkedAt = await readMailClock(tx, tenantId, row.id);
+  if (retentionDeadline && retentionDeadline <= checkedAt) {
+    return { state: 'skipped', reason: 'aged_mail' };
+  }
   const check = checkSponsorMail(
     row.kind,
     {
@@ -134,12 +205,14 @@ export async function prepareMail(
       dispatchPeriodEndsAt: target?.dispatchPeriodEndsAt
         ? parseTimestamp(target.dispatchPeriodEndsAt)
         : null,
-      hasCredential: await hasActivationCredential(row.kind, userId, !!account, deps),
-      nonSponsorCovered: nonSponsorGrantsAccess(person?.subscription ?? null, now),
+      hasCredential,
+      nonSponsorCovered: nonSponsorGrantsAccess(person?.subscription ?? null, checkedAt),
     },
-    now
+    checkedAt
   );
   const locale = await readMailLocale(tx, tenantId, userId, !!account, check, deps);
+  const end = preparedMailEnd(entry, target);
+  const sourceEnd = preparedSourceEnd(row.kind, end, interval?.end, target);
   return {
     locale,
     kind: row.kind,
@@ -149,7 +222,9 @@ export async function prepareMail(
     companyName: target?.companyName ?? '',
     entityName: target?.entityName ?? target?.legalEntityId ?? '',
     start: interval?.start ?? null,
-    end: preparedMailEnd(entry, target),
+    end,
+    sourceEnd,
+    userId,
     check,
     retentionDeadline,
   };
