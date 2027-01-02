@@ -4,6 +4,7 @@ import {
   buildConvertedMembershipToSeed,
 } from '../src/seed-golden/cash-states';
 import { TENANTS } from '../src/seed-golden/constants';
+import { runSeedGoldenSteps, seedGoldenModules } from '../src/seed-golden/index';
 import { buildLeadsToSeed } from '../src/seed-golden/leads';
 import type { SeedGoldenContext } from '../src/seed-golden/types';
 import { agentCapturedLead } from '../src/seed-utils/lead-consent';
@@ -11,11 +12,15 @@ import { goldenId } from '../src/seed-utils/seed-ids';
 import { runSequentially } from './in-order';
 import { insertFixtureLeadSale } from './linked-cash-sale.fixture';
 
+export function runLinkedGoldenSteps(admin: postgres.Sql, context: SeedGoldenContext) {
+  return runSeedGoldenSteps(context, {
+    ...seedGoldenModules,
+    leads: leadContext => seedLinkedGoldenLeads(admin, leadContext),
+  });
+}
+
 /** Keeps the golden lead states while seeding them as writes under the current schema. */
-export async function seedLinkedGoldenLeads(
-  admin: postgres.Sql,
-  { at, db, schema }: SeedGoldenContext
-) {
+async function seedLinkedGoldenLeads(admin: postgres.Sql, { at, db, schema }: SeedGoldenContext) {
   type Lead = typeof schema.memberLeads.$inferInsert;
   type Attempt = Omit<typeof schema.leadPaymentAttempts.$inferInsert, 'amount' | 'currency'>;
 
