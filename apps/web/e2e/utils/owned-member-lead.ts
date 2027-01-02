@@ -1,14 +1,15 @@
 import {
   db,
+  dbAdmin,
   E2E_USERS,
   eq,
   leadPaymentAttempts,
   memberLeads,
-  membershipCards,
-  subscriptions,
   user,
 } from '@interdomestik/database';
 import { expect } from '@playwright/test';
+import { insertLinkedCashAttempt } from '../../../../packages/database/test/linked-cash-sale.fixture';
+import { removeFixtureLeadSales } from '../../../../packages/database/test/sale-cleanup.fixture';
 
 export type OwnedLead = { id: string; email: string };
 
@@ -48,6 +49,18 @@ export async function insertOwnedMemberLead(
     captureChannel: 'agent_assisted',
   });
   return { id, email };
+}
+
+/**
+ * The pending cash payment of an owned lead, as the agent's submission leaves it: linked to a
+ * recorded sale, so that it can be approved. Tests that only list or refuse a payment insert an
+ * unlinked row instead.
+ */
+export async function insertOwnedSaleCash({ id }: OwnedLead): Promise<string> {
+  const attemptId = `${id}_attempt`;
+  await insertLinkedCashAttempt(dbAdmin.$client, { attemptId, leadId: id });
+  await db.update(memberLeads).set({ status: 'payment_pending' }).where(eq(memberLeads.id, id));
+  return attemptId;
 }
 
 const convertedMemberId = (lead: OwnedLead) => `${lead.id}_member`;
@@ -91,23 +104,21 @@ export async function activateConvertedMember(lead: OwnedLead): Promise<void> {
 }
 
 /**
- * Removes an owned lead and every row the app derived from it: its payment attempts and, when it
- * was converted, the member's card, subscription and user. One transaction, so a failure leaves the
- * graph whole for the next attempt instead of half-deleted.
+ * Removes an owned lead and every row the app derived from it: its payment attempts, the recorded
+ * sale they are linked to and, when it was converted, the member's card, subscription and user. One
+ * transaction, so a failure leaves the graph whole for the next attempt instead of half-deleted.
  */
 export async function removeOwnedMemberLead(lead: OwnedLead | undefined): Promise<void> {
   if (!lead) return;
-  await db.transaction(async tx => {
-    const [row] = await tx
-      .select({ convertedUserId: memberLeads.convertedUserId })
-      .from(memberLeads)
-      .where(eq(memberLeads.id, lead.id));
-    await tx.delete(leadPaymentAttempts).where(eq(leadPaymentAttempts.leadId, lead.id));
-    await tx.delete(memberLeads).where(eq(memberLeads.id, lead.id));
-    const memberId = row?.convertedUserId;
+  await dbAdmin.$client.begin(async tx => {
+    const [row] = await tx<{ member_id: string | null }[]>`
+      select converted_user_id as member_id from member_leads where id = ${lead.id}`;
+    await removeFixtureLeadSales(tx, [lead.id]);
+    await tx`delete from member_leads where id = ${lead.id}`;
+    const memberId = row?.member_id;
     if (!memberId) return;
-    await tx.delete(membershipCards).where(eq(membershipCards.userId, memberId));
-    await tx.delete(subscriptions).where(eq(subscriptions.userId, memberId));
-    await tx.delete(user).where(eq(user.id, memberId));
+    await tx`delete from membership_cards where user_id = ${memberId}`;
+    await tx`delete from subscriptions where user_id = ${memberId}`;
+    await tx`delete from "user" where id = ${memberId}`;
   });
 }

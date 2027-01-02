@@ -20,7 +20,7 @@ import {
 import { CLAIM_VERSION, type BlockedDecision } from '../seed-first-build/codes';
 import { buildReceipt, logReceipt, type SeedReceipt } from '../seed-receipt';
 import type { SeedConfig } from '../seed-types';
-import { cleanupByPrefixes } from '../seed-utils/cleanup';
+import { cleanupSeededRows } from '../seed-utils/lead-sales';
 import { seedAgentAssignments } from './agent-assignments';
 import { seedAgentSettings, insertAgentSettings } from './agent-settings';
 import { seedClaims } from './claims';
@@ -43,7 +43,7 @@ export type { SeedGoldenModules } from './types';
 
 export const seedGoldenModules: SeedGoldenModules = {
   cleanup: async ({ db, schema }) => {
-    await cleanupByPrefixes(db, schema, ['golden_', 'pack_ks_', 'member_']);
+    await cleanupSeededRows(db, schema, ['golden_', 'pack_ks_', 'member_']);
     await db
       .delete(schema.claims)
       .where(inArray(schema.claims.claimNumber, ['CLM-MK-2026-000001', 'CLM-XK-2026-800001']));

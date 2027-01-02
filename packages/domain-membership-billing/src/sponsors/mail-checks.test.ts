@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { mailFinishValues } from './mail-outbox';
+import { fake, getAuthority, lease, sqlValue } from './mail-sender.test-support';
+import { finishMail } from './mail-outbox';
 
 import type { CoverageEntry } from '../sponsor-coverage/evaluate';
 import { checkSponsorMail, hasContinuingSuccessor, type SponsorMailFacts } from './mail-checks';
@@ -211,31 +212,56 @@ describe('kind-specific send checks', () => {
 });
 
 describe('mail completion policy', () => {
-  const now = day(1);
-  it('backs off 15 minutes doubling to a day and stops on failure eight', () => {
+  it('backs off 15 minutes doubling to a day and stops on failure eight', async () => {
     for (const [attempts, minutes] of [
       [1, 15],
       [2, 30],
       [7, 960],
     ]) {
+      fake.rows.push([{ attempts, id: lease.id }]);
       expect(
-        mailFinishValues(attempts, { state: 'error', code: 'send_failed' }, now)
-      ).toMatchObject({
-        state: 'queued',
-        terminalAt: null,
-        nextAttemptAt: new Date(now.getTime() + minutes * 60_000).toISOString(),
-      });
+        await finishMail(getAuthority(), lease, 'dispatching', {
+          state: 'error',
+          code: 'smtp_pre_acceptance',
+          retryable: true,
+        })
+      ).toBe('queued');
+      expect(fake.writes.at(-1)).toMatchObject({ state: 'queued', terminalAt: null });
+      expect(sqlValue(fake.writes.at(-1)?.nextAttemptAt)).toMatchObject({ params: [minutes] });
     }
-    expect(mailFinishValues(8, { state: 'error', code: 'send_failed' }, now)).toEqual({
+    fake.rows.push([{ attempts: 8, id: lease.id }]);
+    expect(
+      await finishMail(getAuthority(), lease, 'dispatching', {
+        state: 'error',
+        code: 'smtp_pre_acceptance',
+        retryable: true,
+      })
+    ).toBe('failed');
+    expect(fake.writes.at(-1)).toMatchObject({
       state: 'failed',
-      terminalAt: now.toISOString(),
       leaseUntil: null,
-      lastErrorCode: 'send_failed',
+      lastErrorCode: 'smtp_pre_acceptance',
     });
-    expect(mailFinishValues(1, { state: 'skipped', reason: 'entry_revoked' }, now)).toMatchObject({
+    expect(sqlValue(fake.writes.at(-1)?.terminalAt).sql).toBe('clock_timestamp()');
+    fake.rows.push([{ attempts: 1, id: lease.id }]);
+    await finishMail(getAuthority(), lease, 'claimed', {
       state: 'skipped',
-      terminalAt: now.toISOString(),
-      lastErrorCode: 'entry_revoked',
+      reason: 'entry_revoked',
+    });
+    expect(fake.writes.at(-1)).toMatchObject({ state: 'skipped', lastErrorCode: 'entry_revoked' });
+    expect(sqlValue(fake.writes.at(-1)?.terminalAt).sql).toBe('clock_timestamp()');
+  });
+
+  it('stops a live company notice and a pending handover at their respective ends', () => {
+    expect(checkSponsorMail('renewal_notice', facts(), day(30))).toEqual({ send: true });
+    expect(checkSponsorMail('renewal_notice', facts(), day(31))).toEqual({
+      send: false,
+      reason: 'entry_ended',
+    });
+    expect(checkSponsorMail('handover_pending', facts(), day(3))).toEqual({ send: true });
+    expect(checkSponsorMail('handover_pending', facts(), day(31))).toEqual({
+      send: false,
+      reason: 'handover_not_live',
     });
   });
 });

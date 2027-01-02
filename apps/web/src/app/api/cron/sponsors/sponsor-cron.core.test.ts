@@ -77,7 +77,7 @@ describe('sponsor cron core', () => {
     });
   };
 
-  it.each(['finish_failed', 'queued', 'failed', 'lease_lost'])(
+  it.each(['finish_failed', 'queued', 'failed', 'lease_lost', 'not_started', 'unconfirmed'])(
     'reports %s mail outcomes as HTTP failures and continues other tenants',
     async outcome => {
       h.outbox.mockResolvedValueOnce({ claimed: 2, outcomes: { [outcome]: 1, sent: 1 } });
@@ -99,6 +99,21 @@ describe('sponsor cron core', () => {
       expect(h.outbox).toHaveBeenCalledTimes(2);
     }
   );
+
+  it('fails the run when exhausted mail is closed without leasing any work', async () => {
+    const mail = { claimed: 0, outcomes: { failed: 1 } };
+    h.outbox.mockResolvedValueOnce(mail);
+    const response = await GET(authorizedRequest());
+
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      success: false,
+      tenants: [
+        { tenantId: 'tenant_ks', mail, failedSteps: ['mail'], failed: true },
+        { tenantId: 'tenant_mk', failed: false },
+      ],
+    });
+  });
 
   it('returns an HTTP failure after a tenant step throws and still runs independent work', async () => {
     const error = new Error('provisioning unavailable');

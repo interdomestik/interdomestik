@@ -12,15 +12,17 @@ const book = 'privacy-sale-rate-book';
 const termsVersion = 'test-v1';
 const priceMinor = 1000;
 
+/** The law of the selling entity decides the currency of a lead's cash. */
+export type SaleLaw = 'MK' | 'XK';
 type Buyer = { kind: 'lead' | 'member'; id: string };
 
-async function seedPlan(tx: postgres.TransactionSql) {
+async function seedPlan(tx: postgres.TransactionSql, law: SaleLaw) {
   const entityId = randomUUID();
   const planId = randomUUID();
   const planVersionId = randomUUID();
   await tx`insert into public.legal_entities
     (id, tenant_id, legal_name, country_code, governing_law, terms_version)
-    values (${entityId}, ${tenant}, 'Test sale entity', 'MK', 'MK', ${termsVersion})`;
+    values (${entityId}, ${tenant}, 'Test sale entity', ${law}, ${law}, ${termsVersion})`;
   await tx`insert into public.membership_plans
     (id, tenant_id, name, tier, interval, currency, price, members_included, is_active, updated_at)
     values (${planId}, ${tenant}, 'Test sale plan', 'basic', 'year', 'EUR',
@@ -33,11 +35,17 @@ async function seedPlan(tx: postgres.TransactionSql) {
   return { entityId, planId, planVersionId };
 }
 
-function insertSale({ admin }: Bench, day: string, branchId: string | null, buyer: Buyer) {
+function insertSale(
+  { admin }: Bench,
+  day: string,
+  branchId: string | null,
+  buyer: Buyer,
+  law: SaleLaw = 'MK'
+) {
   const operationKey = randomUUID();
   const saleId = randomUUID();
   return admin.begin('isolation level read committed', async tx => {
-    const { entityId, planId, planVersionId } = await seedPlan(tx);
+    const { entityId, planId, planVersionId } = await seedPlan(tx, law);
     const leadId = buyer.kind === 'lead' ? buyer.id : null;
     const memberId = buyer.kind === 'member' ? buyer.id : null;
     const [attribution] = leadId
@@ -79,7 +87,7 @@ function insertSale({ admin }: Bench, day: string, branchId: string | null, buye
           price_currency, price_minor, list_price_minor, plan_tier, plan_members_included,
           rate_id, rate_book_id, rate, rate_base, rate_quote, rate_effective_on, amount_mkd_minor,
           channel, sold_by, operation_key, request_hash, buyer_kind, lead_id, member_user_id, agent_id, branch_id)
-      select ${saleId}, r.tenant_id, 'individual', ${planVersionId}, ${planId}, ${entityId}, 'MK',
+      select ${saleId}, r.tenant_id, 'individual', ${planVersionId}, ${planId}, ${entityId}, ${law},
         ${termsVersion}, 'EUR', ${priceMinor}::bigint, ${priceMinor}::bigint, 'basic', 1,
         r.id, r.book_id, r.rate, r.base, r.quote, r.effective_on, ${rate.amount_mkd_minor}::bigint,
         'cash', ${staff}, ${operationKey}, ${request_hash}, ${buyer.kind},
@@ -102,6 +110,23 @@ export async function addPayment({ admin }: Bench, sale: string, number: string)
         amount_mkd_minor, ${staff}, 'internal_receipt', 1, 'OFFICE', ${number}, ${branch}, 'REG-01', ${number}
       from public.membership_sales where id = ${sale}`;
     assert.equal(result.count, 1);
+  });
+}
+
+/** The verified cash of the sale's lead, linked to the sale, in the currency of its market. */
+function addLinkedCash({ admin }: Bench, sale: string, law: SaleLaw) {
+  return admin.begin(async tx => {
+    await tx`select set_config('app.current_tenant_id', ${tenant}, true),
+      set_config('app.current_access_tenant_id', ${tenant}, true)`;
+    const [cash] = await tx<{ amount: number; currency: string }[]>`
+      insert into public.lead_payment_attempts
+        (id, tenant_id, lead_id, sale_id, method, status, amount, currency, updated_at)
+      select 'privacy-sale-linked-cash', tenant_id, lead_id, id, 'cash', 'succeeded',
+        (case when ${law} = 'XK' then list_price_minor else amount_mkd_minor end)::int,
+        case when ${law} = 'XK' then 'EUR' else 'MKD' end, now()
+      from public.membership_sales where id = ${sale}
+      returning amount, currency`;
+    return { ...cash, method: 'cash', status: 'succeeded' };
   });
 }
 
@@ -128,7 +153,7 @@ export async function seedLateSale(bench: Bench, day: string, id: string) {
   return insertSale(bench, day, branch, { kind: 'lead', id });
 }
 
-export async function seedSales(bench: Bench) {
+export async function seedSales(bench: Bench, law: SaleLaw) {
   const { admin } = bench;
   await cloneLead(bench, lead);
   const day = await admin.begin(async tx => {
@@ -149,7 +174,7 @@ export async function seedSales(bench: Bench) {
       returning effective_on::text`;
     return effective_on;
   });
-  const own = await insertSale(bench, day, branch, { kind: 'lead', id: lead });
+  const own = await insertSale(bench, day, branch, { kind: 'lead', id: lead }, law);
   const competing = await insertSale(bench, day, branch, {
     kind: 'lead',
     id: sharedPrefix + 'lead',
@@ -160,5 +185,5 @@ export async function seedSales(bench: Bench) {
   await addPayment(bench, own, '0001');
   await addPayment(bench, competing, '0002');
   await addPayment(bench, owned, '0003');
-  return day;
+  return { day, cash: await addLinkedCash(bench, own, law) };
 }

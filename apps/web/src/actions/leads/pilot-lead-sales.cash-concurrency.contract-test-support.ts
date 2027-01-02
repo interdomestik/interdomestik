@@ -119,7 +119,9 @@ export function registerCashConcurrencyCases(getAdminDb: () => AdminDb) {
         const fixture = await seedPilotSalesTenant(dbAdmin, tenantId, true);
         const { resubmitCashAttemptAction, verifyCashAttemptAction } =
           await import('@/features/admin/verification/actions/verification');
-        const target = await seedPaymentAttempt(dbAdmin, fixture, 'race');
+        const target = await seedPaymentAttempt(dbAdmin, fixture, 'race', {
+          linked: first === 'approve' || first === 'resubmit',
+        });
         const sameStatus = status === 'needs_info' && first === second;
         const replay = first === second && !sameStatus;
         const key = randomUUID();
@@ -246,6 +248,7 @@ export function registerCashConcurrencyCases(getAdminDb: () => AdminDb) {
       const fixture = await seedPilotSalesTenant(dbAdmin, tenantId, true);
       const target = await seedPaymentAttempt(dbAdmin, fixture, 'precision', {
         status: 'rejected',
+        linked: true,
       });
       await dbAdmin
         .update(leadPaymentAttempts)

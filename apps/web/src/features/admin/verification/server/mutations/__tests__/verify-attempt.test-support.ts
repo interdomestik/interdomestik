@@ -128,10 +128,23 @@ function contextFor(role: string, branchId: string | null = null): ProtectedActi
 }
 const ctx = contextFor('tenant_admin');
 
+/** `tier`, law and price let the same row answer the locking read of the linked Kosovo sale. */
 function row(status: string, leadStatus = 'payment_pending', method = 'cash') {
   return [
     {
-      attempt: { id: 'att-1', leadId: 'lead-1', status, method, amount: 1000, currency: 'EUR' },
+      attempt: {
+        id: 'att-1',
+        leadId: 'lead-1',
+        saleId: 'sale-1' as string | null,
+        status,
+        method,
+        amount: 1000,
+        currency: 'EUR',
+      },
+      tier: 'standard',
+      governingLaw: 'XK',
+      listPriceMinor: 1000n,
+      priceCurrency: 'EUR',
       versionToken: '2026-11-23 09:30:00.123456',
       lead: {
         id: 'lead-1',

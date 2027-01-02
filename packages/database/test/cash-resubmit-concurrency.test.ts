@@ -11,11 +11,14 @@ import {
   branches,
   leadPaymentAttempts,
   memberLeads,
+  membershipPlans,
   tenants,
   tenantSettings,
   user,
 } from '../src/schema';
 import { buildCashStatesToSeed } from '../src/seed-golden/cash-states';
+import { insertLinkedCashAttempt } from './linked-cash-sale.fixture';
+import { removeFixtureTenantSales } from './sale-cleanup.fixture';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
 import { quoteIdentifier, TEST_DB_ROLE } from './rls-test-connection';
 import { openS8RestrictedSession } from './s8-claim-restricted-rls.fixture';
@@ -44,6 +47,7 @@ test('cash resubmission commits exactly once and rolls back after an audit failu
   const branchId = fixture.newId('cash_resubmit_branch');
   const agentId = fixture.newId('cash_resubmit_agent');
   const verifierId = fixture.newId('cash_resubmit_verifier');
+  const planId = fixture.newId('cash_resubmit_plan');
   const lead = {
     ...source.lead,
     id: fixture.newId('cash_resubmit_lead'),
@@ -140,7 +144,21 @@ test('cash resubmission commits exactly once and rolls back after an audit failu
       }))
     );
     await adminDb.insert(memberLeads).values(lead);
-    await adminDb.insert(leadPaymentAttempts).values(attempt);
+    await adminDb
+      .insert(membershipPlans)
+      .values({ id: planId, tenantId, name: planId, tier: 'basic', price: '10.00' });
+    // Only a payment with its sale can be submitted again.
+    const { amount, currency } = await insertLinkedCashAttempt(adminDb.$client, {
+      attemptId: attempt.id,
+      leadId: lead.id,
+      status: attempt.status,
+    });
+    assert.equal(currency, 'EUR', 'the agent of a Kosovo tenant takes euros');
+    const linked = { ...attempt, amount, currency };
+    await adminDb
+      .update(leadPaymentAttempts)
+      .set(linked)
+      .where(eq(leadPaymentAttempts.id, attempt.id));
     // Import after the harness configures the app's restricted pool. No mutation is mocked.
     const { resubmitCashAttemptCore } =
       await import('../../../apps/web/src/features/admin/verification/server/mutations/resubmit-attempt');
@@ -174,7 +192,9 @@ test('cash resubmission commits exactly once and rolls back after an audit failu
         assert.deepEqual(await storedAttempt(), before, 'all updated fields rolled back');
         assert.deepEqual(await audits(), [], 'no partial audit survived');
         assert.deepEqual(await resubmit('clean retry'), { success: true });
-        assert.equal((await storedAttempt()).status, 'pending');
+        const resubmitted = await storedAttempt();
+        assert.equal(resubmitted.status, 'pending');
+        assert.deepEqual([resubmitted.amount, resubmitted.currency], [amount, currency]);
         assert.equal((await audits()).length, 1);
       }
     );
@@ -182,7 +202,7 @@ test('cash resubmission commits exactly once and rolls back after an audit failu
     // Restore only this test-owned copy for the controlled race.
     await adminDb
       .update(leadPaymentAttempts)
-      .set(attempt)
+      .set(linked)
       .where(eq(leadPaymentAttempts.id, attempt.id));
     await adminDb.delete(auditLog).where(eq(auditLog.entityId, attempt.id));
     await t.test('both UPDATEs contend in PostgreSQL; exactly one wins and audits', async () => {
@@ -243,9 +263,11 @@ test('cash resubmission commits exactly once and rolls back after an audit failu
     });
   } finally {
     await adminDb.delete(auditLog).where(eq(auditLog.entityId, attempt.id));
+    await removeFixtureTenantSales(adminDb.$client, [tenantId]);
     await adminDb.delete(leadPaymentAttempts).where(eq(leadPaymentAttempts.id, attempt.id));
     await adminDb.delete(memberLeads).where(eq(memberLeads.id, lead.id));
-    await adminDb.delete(user).where(sql`${user.id} in (${agentId}, ${verifierId})`);
+    await adminDb.delete(membershipPlans).where(eq(membershipPlans.id, planId));
+    await adminDb.delete(user).where(eq(user.tenantId, tenantId));
     await adminDb.delete(branches).where(eq(branches.id, branchId));
     await adminDb.delete(tenantSettings).where(eq(tenantSettings.id, switchId));
     await adminDb.delete(tenants).where(eq(tenants.id, tenantId));

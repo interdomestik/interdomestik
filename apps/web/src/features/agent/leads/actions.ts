@@ -1,7 +1,7 @@
 'use server';
 
 import { leadSalesClosedFailure } from '@/actions/leads/sales-closed';
-import { toActionError } from '@/lib/safe-action.failure';
+import { actionFailure, toActionError } from '@/lib/safe-action.failure';
 import { authorizeSessionTenant } from '@/lib/tenant-authority.server';
 import { updateScopedAgentLeadStatus, type AgentLeadScope } from './server/lead-actions';
 import { memberLeads } from '@interdomestik/database';
@@ -57,8 +57,10 @@ async function resolveAgentLeadScope(leadId: string): Promise<AgentLeadScope> {
  */
 export async function updateLeadStatus(leadId: string, status: string) {
   try {
+    const scope = await resolveAgentLeadScope(leadId);
+    if (status === 'payment_pending') return toActionError(actionFailure('VALIDATION_ERROR'));
     const result = await updateScopedAgentLeadStatus({
-      scope: await resolveAgentLeadScope(leadId),
+      scope,
       status: assertLeadStatus(status),
     });
     revalidatePath('/[locale]/(app)/agent/leads');

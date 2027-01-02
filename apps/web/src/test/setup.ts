@@ -6,7 +6,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { afterEach, beforeAll, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 
 import { installConsoleErrorFilter } from './console-error-filter';
 
@@ -19,6 +19,44 @@ process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= 'test-anon-key';
 // ═══════════════════════════════════════════════════════════════════════════════
 // GLOBAL MOCKS
 // ═══════════════════════════════════════════════════════════════════════════════
+
+type AuthClientModule = typeof import('@/lib/auth-client');
+type SessionAtom = NonNullable<AuthClientModule['authClient']['$store']['atoms']['session']>;
+const sessionAtoms = new Set<SessionAtom>();
+let cleanSessionStores: ((...atoms: SessionAtom[]) => void) | undefined;
+const { clearTimeout, clearInterval, removeEventListener } =
+  Object.getOwnPropertyDescriptors(globalThis);
+
+vi.mock('@/lib/auth-client', async importOriginal => {
+  const authClientModule = await importOriginal<AuthClientModule>();
+  const session = authClientModule.authClient.$store.atoms.session;
+  if (session) {
+    // Resolve the same ESM instance of Nano Stores that Better Auth uses.
+    const authEntry = import.meta.resolve('better-auth/react');
+    const nanoStoresEntry = import.meta.resolve('nanostores', authEntry);
+    const { cleanStores }: { cleanStores: (...atoms: SessionAtom[]) => void } = await import(
+      nanoStoresEntry
+    );
+    cleanSessionStores = cleanStores;
+    sessionAtoms.add(session);
+  }
+  return authClientModule;
+});
+
+afterAll(() => {
+  if (!cleanSessionStores) return;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  // A spy or stub layered with fake timers can restore an earlier fake. Use the original APIs.
+  Object.defineProperties(globalThis, {
+    clearTimeout,
+    clearInterval,
+    ...(removeEventListener && { removeEventListener }),
+  });
+  cleanSessionStores(...sessionAtoms);
+  sessionAtoms.clear();
+});
 
 // Mock Next.js navigation
 vi.mock('next/navigation', async () => ({

@@ -48,6 +48,14 @@ describe('renderPaymentVerificationEmail', () => {
       expect(mail.text).not.toMatch(/Status: Rejected|Amount|View in Dashboard|Interdomestik Team/);
   });
 
+  it.each([
+    [12_000, 'EUR', /120,00\s€/u],
+    [615_000, 'MKD', /6\.150,00\s(?:MKD|den)/u],
+  ])('names the recorded amount %s in %s', (amount, currency, expected) => {
+    const mail = renderPaymentVerificationEmail({ ...props, amount, currency, locale: 'de' });
+    expect(mail.text).toMatch(expected);
+  });
+
   it('escapes the recorded name and note and links to a whole address', () => {
     const mail = renderPaymentVerificationEmail(props);
     expect(mail.html).not.toContain('<b>');

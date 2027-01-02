@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Sql } from 'postgres';
 import { mintTestTenantAuthority } from '../src/testing/tenant-authority';
 import { runSequentially } from './in-order';
+import { insertFixtureLeadSale } from './linked-cash-sale.fixture';
 import { proveCashOutcomeAudits } from './wp11-cash-audit.proof';
 import { foreign, home } from './wp11-delivery-outcomes-hold.proof';
 import { restricted } from './wp11-notification-deliveries-rls.fixture';
@@ -30,8 +31,11 @@ async function seedCash(admin: Sql) {
       consent_notice_version, consent_captured_at, capture_channel, updated_at)
     values (${leadId}, ${home}, ${branchId}, ${agentId}, 'Test', 'Lead', 'cash-lead@example.test',
       '000', 'payment_pending', 'fixture-v1', now(), 'public_form', now())`;
-  await admin`insert into lead_payment_attempts (id, tenant_id, lead_id, method, status, amount, updated_at)
-    values (${attemptId}, ${home}, ${leadId}, 'cash', 'pending', 1000, ${version}::timestamp)`;
+  const { saleId, amount, currency } = await insertFixtureLeadSale(admin, leadId);
+  await admin`insert into lead_payment_attempts
+    (id, tenant_id, lead_id, sale_id, method, status, amount, currency, updated_at)
+    values (${attemptId}, ${home}, ${leadId}, ${saleId}, 'cash', 'pending',
+      ${amount}, ${currency}, ${version}::timestamp)`;
 }
 
 function cashSnapshot(admin: Sql) {

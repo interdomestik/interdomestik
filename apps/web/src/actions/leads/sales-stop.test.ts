@@ -8,6 +8,7 @@ import { updateLeadStatusAction } from './update';
 
 const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
+  recordOnlySaleInTx: vi.fn(),
   transaction: vi.fn(),
   audit: vi.fn(),
   revalidate: vi.fn(),
@@ -24,6 +25,12 @@ vi.mock('@/lib/tenant-authority.server', () => ({ authorizeSessionTenant: mocks.
 vi.mock('@/lib/audit.core', () => ({ writeAuditEvent: mocks.audit }));
 vi.mock('@interdomestik/database/tenant-authority-context', () => ({
   withTenantAuthority: mocks.transaction,
+}));
+vi.mock('@interdomestik/domain-membership-billing/payment-port-compose', async original => ({
+  ...(await original<
+    typeof import('@interdomestik/domain-membership-billing/payment-port-compose')
+  >()),
+  recordOnlySaleInTx: mocks.recordOnlySaleInTx,
 }));
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidate }));
 vi.mock('next-intl/server', () => ({
@@ -44,9 +51,13 @@ function agentSession() {
 }
 const payment = {
   leadId: 'lead-a',
-  method: 'cash',
-  priceId: 'default_membership',
-  amountCents: 15000,
+  channel: 'cash',
+  planVersionId: 'version-1',
+  termsVersion: 'v1',
+  rateId: 'rate-1',
+  amountMkdMinor: 922500n,
+  collectionCurrency: 'EUR',
+  operationKey: 'key-1',
 };
 const saleActions = [
   {
@@ -54,18 +65,6 @@ const saleActions = [
     call: () => startPaymentAction(payment),
     status: 'payment_pending',
     revalidates: false,
-  },
-  {
-    name: 'updateLeadStatusAction for payment',
-    call: () => updateLeadStatusAction({ leadId: payment.leadId, status: 'payment_pending' }),
-    status: 'payment_pending',
-    revalidates: false,
-  },
-  {
-    name: 'agent updateLeadStatus for payment',
-    call: () => updateLeadStatus(payment.leadId, 'payment_pending'),
-    status: 'payment_pending',
-    revalidates: true,
   },
   {
     name: 'updateLeadStatusAction for conversion',
@@ -87,6 +86,17 @@ const saleActions = [
   },
 ] as const;
 
+const statusOnlyPaymentActions = [
+  {
+    name: 'updateLeadStatusAction',
+    call: () => updateLeadStatusAction({ leadId: payment.leadId, status: 'payment_pending' }),
+  },
+  {
+    name: 'agent updateLeadStatus',
+    call: () => updateLeadStatus(payment.leadId, 'payment_pending'),
+  },
+];
+
 describe('member lead sales actions', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -94,6 +104,17 @@ describe('member lead sales actions', () => {
     mocks.audit.mockResolvedValue({ ok: true });
     mocks.findLead.mockResolvedValue({ id: payment.leadId, status: 'contacted', notes: null });
     mocks.lockSwitch.mockResolvedValue([{ value: { enabled: false, revision: 1 } }]);
+    mocks.recordOnlySaleInTx.mockResolvedValue({
+      ok: true,
+      sale: {
+        id: 'sale-a',
+        governingLaw: 'XK',
+        listPriceMinor: 15000n,
+        priceCurrency: 'EUR',
+        amountMkdMinor: 922500n,
+        rateQuote: 'MKD',
+      },
+    });
     mocks.update.mockReturnValue({ set: mocks.updateValues });
     mocks.updateValues.mockReturnValue({
       where: () => ({ returning: async () => [{ id: payment.leadId }] }),
@@ -108,7 +129,10 @@ describe('member lead sales actions', () => {
       work({
         query: { memberLeads: { findFirst: mocks.findLead } },
         select: () => ({
-          from: () => ({ where: () => ({ limit: () => ({ for: mocks.lockSwitch }) }) }),
+          from: (table: unknown) => ({
+            where: () =>
+              table === leadPaymentAttempts ? [] : { limit: () => ({ for: mocks.lockSwitch }) },
+          }),
         }),
         update: mocks.update,
         insert: mocks.insert,
@@ -151,6 +175,9 @@ describe('member lead sales actions', () => {
           leadId: payment.leadId,
           tenantId: agent.tenantId,
           method: 'cash',
+          saleId: 'sale-a',
+          amount: 15000,
+          currency: 'EUR',
           status: 'pending',
         })
       );
@@ -169,10 +196,27 @@ describe('member lead sales actions', () => {
     expect(mocks.revalidate).toHaveBeenCalledTimes(revalidates ? 1 : 0);
   });
 
+  it.each(statusOnlyPaymentActions)(
+    '$name refuses status-only payment for either switch state',
+    async ({ call }) => {
+      for (const enabled of [true, false]) {
+        mocks.lockSwitch.mockResolvedValue([{ value: { enabled, revision: 2 } }]);
+        expect(await call()).toMatchObject({ success: false, code: 'VALIDATION_ERROR' });
+      }
+      expect(mocks.transaction).not.toHaveBeenCalled();
+      expect(mocks.update).not.toHaveBeenCalled();
+      expect(mocks.insert).not.toHaveBeenCalled();
+      expect(mocks.audit).not.toHaveBeenCalled();
+      expect(mocks.revalidate).not.toHaveBeenCalled();
+    }
+  );
+
   it('denies a non-agent before opening any lead transaction', async () => {
     mocks.authorize.mockResolvedValue(authorizedSession(STAFF_A));
 
-    const responses = await Promise.allSettled(saleActions.map(({ call }) => call()));
+    const responses = await Promise.allSettled(
+      [...saleActions, ...statusOnlyPaymentActions].map(({ call }) => call())
+    );
 
     for (const response of responses) {
       if (response.status === 'fulfilled') {

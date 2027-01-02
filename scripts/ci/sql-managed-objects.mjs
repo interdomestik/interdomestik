@@ -12,6 +12,7 @@ export const SQL_REGISTRY_FILES = Object.freeze([
   `${SQL_SHARD_DIR}/0133.json`,
   `${SQL_SHARD_DIR}/0134.json`,
   `${SQL_SHARD_DIR}/0135.json`,
+  `${SQL_SHARD_DIR}/0136.json`,
 ]);
 
 function readShard(root, file) {

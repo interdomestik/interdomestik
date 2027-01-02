@@ -51,7 +51,9 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
         });
         const [link] =
           await f.db`select l.decision,l.decided_by=r.actor_user_id as actor_equal,l.decided_at=r.occurred_at as time_equal,l.digest=r.digest as digest_equal,
-      (select count(*)::int from b2a.row_versions) as rows from public.membership_import_lists l
+      (select count(*)::int from b2a.row_versions) as rows,
+      (select member_user_id from public.membership_import_rows where id=${f.row}) as imported_member
+      from public.membership_import_lists l
       join public.membership_prior_paid_list_revisions r on r.list_id=l.id where l.id=${f.list}`;
         expect(link).toEqual({
           decision: 'approved',
@@ -59,7 +61,17 @@ it.runIf(process.env.BILLING_RLS_INTEGRATION === '1')(
           time_equal: true,
           digest_equal: true,
           rows: 1,
+          imported_member: expect.any(String),
         });
+        const sold = await f.runtime.begin(async tx => {
+          await tx`select set_config('app.current_tenant_id', ${f.tenant}, true),
+            set_config('app.current_access_tenant_id', ${f.tenant}, true)`;
+          return tx`select s.id from public.membership_sales s
+            left join public.member_leads l on (l.tenant_id,l.id)=(s.tenant_id,s.lead_id)
+            where s.tenant_id=${f.tenant} and
+              ${link.imported_member} in (s.member_user_id, l.converted_user_id)`;
+        });
+        expect(sold).toHaveLength(0);
       })
     );
   },

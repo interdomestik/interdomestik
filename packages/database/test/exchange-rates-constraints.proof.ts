@@ -14,7 +14,6 @@ import {
   type ExchangeRateFixture,
 } from './exchange-rates.fixture';
 import { TEST_DB_ROLE } from './rls-test-connection';
-import { paymentFactTables } from './wp08-payment-facts.tables';
 
 async function attemptTruncate(
   tx: postgres.TransactionSql,
@@ -144,11 +143,6 @@ export async function proveExchangeRateConstraints(
     'append-only triggers refuse TRUNCATE CASCADE with foreign keys in place',
     async () => {
       const sale = await seedRateLinkedSale(fixture, bookId);
-      // Let this scratch role reach the rate trigger even when CASCADE discovers the
-      // dormant payment children. The real runtime role still has no such privilege.
-      await runSequentially(paymentFactTables, async table => {
-        await admin`grant truncate on public.${admin(table)} to ${admin(TEST_DB_ROLE)}`;
-      });
 
       const countRows = () => admin<
         {
@@ -176,9 +170,14 @@ export async function proveExchangeRateConstraints(
       assert.equal(before.verifications, 1, 'the sale must have an exact-rate verification');
 
       await runSequentially(['exchange_rates', 'exchange_rate_books'] as const, async table => {
-        // PostgreSQL fires the named table's BEFORE TRUNCATE trigger before the cascaded ones.
         await assert.rejects(
           restricted(admin, tenantId, tx => attemptTruncate(tx, table, 'cascade'), TEST_DB_ROLE),
+          { code: '42501' }
+        );
+        // The scratch admin can reach the trigger after PostgreSQL checks every CASCADE privilege.
+        // PostgreSQL fires the named table's BEFORE TRUNCATE trigger before the cascaded ones.
+        await assert.rejects(
+          admin.begin(tx => attemptTruncate(tx, table, 'cascade')),
           { code: '23514', message: `${table} is append-only` }
         );
         const [after] = await countRows();

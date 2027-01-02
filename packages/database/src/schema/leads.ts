@@ -2,14 +2,17 @@ import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { user } from './auth';
+import { membershipSales } from './membership-sales';
 import { branches } from './rbac';
 import { tenants } from './tenants';
 
@@ -120,6 +123,7 @@ export const leadPaymentAttempts = pgTable(
     leadId: text('lead_id')
       .notNull()
       .references(() => memberLeads.id),
+    saleId: text('sale_id'),
 
     method: text('method', { enum: ['card', 'cash'] }).notNull(),
     status: text('status', {
@@ -154,6 +158,12 @@ export const leadPaymentAttempts = pgTable(
       .notNull(),
   },
   table => [
+    unique('lead_payment_attempts_tenant_sale_uq').on(table.tenantId, table.saleId),
+    foreignKey({
+      name: 'lead_payment_attempts_sale_fk',
+      columns: [table.tenantId, table.leadId, table.saleId],
+      foreignColumns: [membershipSales.tenantId, membershipSales.leadId, membershipSales.id],
+    }),
     index('idx_lead_payments_lead').on(table.leadId),
     index('idx_lead_payments_tenant').on(table.tenantId),
     // Performance index for cash pending KPI

@@ -36,7 +36,7 @@
       },
       "staff_queue": {
         "picture": {
-          "search_label": "Nach Fall oder Aufgabe suchen",
+          "search_label": "Nach Fall, Aufgabe oder Fallnummer suchen",
           "search_placeholder": "Z. B. Glas oder Wasser",
           "title": "Fälle des Teams",
           "filter": {

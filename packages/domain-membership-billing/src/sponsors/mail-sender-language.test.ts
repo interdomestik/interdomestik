@@ -1,25 +1,23 @@
 import { renderSponsorMail } from '@interdomestik/domain-communications/sponsor-mail';
 import { describe, expect, it, vi } from 'vitest';
-import { deps, fake, getAuthority, mail, now } from './mail-sender.test-support';
-import { deliverSponsorMail, runSponsorMailOutbox } from './mail-sender';
+import { deps, fake, getAuthority, mail, now, seedMail } from './mail-sender.test-support';
+import { runSponsorMailOutbox, sponsorMailInput } from './mail-sender';
+import { inRecipientLanguage } from './mail-input';
 import { optOutToken } from './roster-crypto';
 
 describe('language of the company mails', () => {
-  it("writes texts, dates and links in the recipient's language, not the tenant's", async () => {
+  it("writes texts, dates and links in the recipient's language, not the tenant's", () => {
     const d = deps();
     d.formatDate = (date, locale) => `${locale} ${date.getUTCFullYear()}`;
-    expect(await deliverSponsorMail(mail({ locale: 'mk' }), d)).toEqual({ state: 'sent' });
-    expect(d.sendMail).toHaveBeenCalledExactlyOnceWith(
-      'current@example.test',
-      expect.objectContaining({
-        locale: 'mk',
-        startDate: 'mk 2027',
-        // The last covered day of a cover that stops at the start of 1 January 2028.
-        termEnd: 'mk 2027',
-        loginUrl: 'https://tenant.example/mk/login',
-      }),
-      expect.any(Function)
-    );
+    const fixture = mail({ locale: 'mk' });
+    const input = sponsorMailInput(fixture, inRecipientLanguage(fixture, d));
+    expect(input).toMatchObject({
+      locale: 'mk',
+      startDate: 'mk 2027',
+      termEnd: 'mk 2027',
+      loginUrl: 'https://tenant.example/mk/login',
+    });
+    expect(renderSponsorMail(input).html).toContain('<html lang="mk">');
   });
 
   // Activation is absent: it is the password-reset mail of the auth helper, not built here.
@@ -38,12 +36,10 @@ describe('language of the company mails', () => {
         ] as const
       ).map(([kind, pages]) => ({ locale, kind, pages }))
     )
-  )("links the $kind mail to pages in the recipient's language: $locale", async row => {
+  )("links the $kind mail to pages in the recipient's language: $locale", row => {
     const d = { ...deps(), locale: 'sq' as const };
-    expect(await deliverSponsorMail(mail({ kind: row.kind, locale: row.locale }), d)).toEqual({
-      state: 'sent',
-    });
-    const [, input] = vi.mocked(d.sendMail).mock.calls[0] ?? [];
+    const fixture = mail({ kind: row.kind, locale: row.locale });
+    const input = sponsorMailInput(fixture, inRecipientLanguage(fixture, d));
     const links = Object.entries(input ?? {}).flatMap(([name, value]) =>
       name.endsWith('Url') ? [String(value)] : []
     );
@@ -66,30 +62,51 @@ describe('language of the company mails', () => {
       { id: 'm1', locale: 'mk', email: 'mk@example.test' },
       { id: 'm2', locale: 'sq', email: 'sq@example.test' },
     ];
-    fake.rows.push(targets.map(({ id }) => ({ id })));
-    for (const { id, locale, email } of targets) {
-      const row = { id, userId: id, kind: 'membership_end_offer', attempts: 1 };
-      fake.rows.push([row], [{ email }], [], [{ locale }], [row]);
-    }
+    seedMail({ second: true });
+    const fallback = fake.answerSelect;
+    let current = targets[0];
+    fake.answerSelect = (columns, params) => {
+      if (!columns && params.includes('claimed')) {
+        current = targets.find(item => params.includes(item.id)) ?? current;
+      }
+      const claim = {
+        id: current.id,
+        kind: 'opt_out_confirmation',
+        rosterEntryId: 'e1',
+        attempts: 1,
+      };
+      if (!columns) return [claim];
+      if (columns.admitted) return [{ row: claim, admitted: true }];
+      if (columns.email) return [{ email: current.email }];
+      if (columns.locale) return [{ locale: current.locale }];
+      if (columns.effectiveEnd) {
+        const [target] = (fallback?.(columns, params) ?? []) as [
+          { entry: Record<string, unknown> },
+        ];
+        return [{ ...target, entry: { ...target.entry, userId: current.id } }];
+      }
+      return fallback?.(columns, params);
+    };
     const d = { ...deps(), locale: 'sq' as const };
     expect(await runSponsorMailOutbox(getAuthority(), d, { now, limit: 2 })).toEqual({
       claimed: 2,
       outcomes: { sent: 2 },
     });
-    const sent = vi.mocked(d.sendMail).mock.calls.map(([to, input]) => [to, input.locale]);
-    expect(sent).toEqual(targets.map(({ email, locale }) => [email, locale]));
+    expect(
+      vi
+        .mocked(d.sendMail)
+        .mock.calls.map(([to, input]) => [to, /<html lang="(\w+)">/u.exec(input.html)?.[1]])
+    ).toEqual(targets.map(({ email, locale }) => [email, locale]));
   });
 
   it("writes to an address without an account in the tenant's language", async () => {
-    const row = { id: 'm1', kind: 'opt_out_confirmation', rosterEntryId: 'e1', attempts: 1 };
-    const entryTarget = {
-      entry: { id: 'e1', userId: null, emailNormalized: 'invited@example.test' },
-      effectiveEnd: now.toISOString(),
-      termEnd: now.toISOString(),
-    };
-    // Claim, row, entry, provisioning facts (none), then the completion read.
-    fake.rows.push([{ id: 'm1' }], [row], [entryTarget], [], [row]);
-    // Neither the fixed language of the fake adapter nor the default of tenant-1.
+    const localeRead = vi.fn((): never => {
+      throw new Error('No account preference may be read');
+    });
+    seedMail({
+      entry: { userId: null, emailHmac: 'synthetic', emailNormalized: 'invited@example.test' },
+      localeError: localeRead,
+    });
     const d = { ...deps(), locale: 'mk' as const };
     expect(await runSponsorMailOutbox(getAuthority(), d, { now, limit: 1 })).toEqual({
       claimed: 1,
@@ -97,35 +114,21 @@ describe('language of the company mails', () => {
     });
     expect(d.sendMail).toHaveBeenCalledExactlyOnceWith(
       'invited@example.test',
-      expect.objectContaining({ locale: 'mk' }),
-      expect.any(Function)
+      expect.objectContaining({ html: expect.stringContaining('<html lang="mk">') }),
+      expect.objectContaining({ canSend: expect.any(Function) })
     );
+    expect(localeRead).not.toHaveBeenCalled();
   });
 
   it('skips a revoked renewal without reading a language, even when that read would fail', async () => {
-    const row = { id: 'm1', kind: 'renewal_notice', rosterEntryId: 'e1', attempts: 1 };
-    const entryTarget = {
-      entry: { id: 'e1', userId: 'u1', revokedAt: now.toISOString() },
-      effectiveEnd: now.toISOString(),
-      termEnd: now.toISOString(),
-    };
-    // Claim, row, entry, account, coverage, then the completion read.
-    fake.rows.push(
-      [{ id: 'm1' }],
-      [row],
-      [entryTarget],
-      [{ email: 'current@example.test' }],
-      [],
-      [row]
-    );
-    const languageRead = vi.fn();
-    fake.answerSelect = columns => {
-      if (columns && 'locale' in columns) {
-        languageRead();
-        throw new Error('language_unavailable');
-      }
-      return undefined;
-    };
+    const languageRead = vi.fn((): never => {
+      throw new Error('language_unavailable');
+    });
+    seedMail({
+      row: { kind: 'renewal_notice' },
+      entry: { revokedAt: now.toISOString() },
+      localeError: languageRead,
+    });
     const d = deps();
     expect(await runSponsorMailOutbox(getAuthority(), d, { now, limit: 1 })).toEqual({
       claimed: 1,
@@ -136,6 +139,21 @@ describe('language of the company mails', () => {
     );
     expect(languageRead).not.toHaveBeenCalled();
     expect(d.reportError).not.toHaveBeenCalled();
+    expect(d.sendMail).not.toHaveBeenCalled();
+  });
+  it('closes an eligible delivery when the language read fails', async () => {
+    seedMail({
+      localeError: () => {
+        throw new Error('synthetic unavailable preference');
+      },
+    });
+    const d = deps();
+    expect(await runSponsorMailOutbox(getAuthority(), d, { now, limit: 1 })).toEqual({
+      claimed: 1,
+      outcomes: { skipped: 1 },
+    });
+    expect(fake.writes.at(-1)).toMatchObject({ lastErrorCode: 'locale_unavailable' });
+    expect(d.reportError).toHaveBeenCalledExactlyOnceWith('locale_unavailable');
     expect(d.sendMail).not.toHaveBeenCalled();
   });
 });

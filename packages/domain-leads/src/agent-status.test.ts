@@ -92,16 +92,13 @@ describe('updateScopedAgentLeadStatus', () => {
     expect(hoisted.updateWhere).not.toHaveBeenCalled();
   });
 
-  it('starts the cash payment with the authority tenant for payment_pending', async () => {
+  it('refuses status-only payment_pending without a lead update or payment', async () => {
     hoisted.findFirst.mockResolvedValue({ id: 'lead-1', notes: null });
 
-    await updateScopedAgentLeadStatus({ scope, status: 'payment_pending' });
-
-    expect(hoisted.startPayment).toHaveBeenCalledWith(
-      { agentId: 'agent-1', authority, branchId: 'branch-1' },
-      expect.objectContaining({ leadId: 'lead-1', method: 'cash' })
+    await expect(updateScopedAgentLeadStatus({ scope, status: 'payment_pending' })).rejects.toThrow(
+      'Invalid lead status'
     );
-    expect(hoisted.startPayment.mock.calls[0][0].authority).toBe(authority);
+    expect(hoisted.startPayment).not.toHaveBeenCalled();
     expect(hoisted.updateWhere).not.toHaveBeenCalled();
   });
 

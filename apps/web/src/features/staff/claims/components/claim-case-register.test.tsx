@@ -174,3 +174,11 @@ describe('authorizations', () => {
     ).toBeVisible();
   });
 });
+
+it('gives both authority timestamps the full row', () => {
+  show(<ClaimAuthoritiesPanel claimId={claimId} authorities={[]} documents={documents} canWrite />);
+
+  for (const label of [copy.authorities.grantedUtc, copy.authorities.expiresUtc]) {
+    expect(screen.getByLabelText(label).closest('label')).toHaveClass('col-span-full');
+  }
+});

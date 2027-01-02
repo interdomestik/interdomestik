@@ -1,20 +1,31 @@
 import { mailSupportAddress } from '@/lib/mail-support-address';
-import { sendMemberActivationInvite } from '@/lib/member-activation-invite';
+import { sendSponsorActivationInvite } from '@/lib/member-activation-invite';
 import {
   coerceTenantId,
   preferredLocaleForTenant,
   resolveTenantAppOrigin,
 } from '@/lib/tenant/tenant-hosts';
 import type { TenantAuthority } from '@interdomestik/database/tenant-authority';
-import { sendEmail } from '@interdomestik/domain-communications/email';
-import { renderSponsorMail } from '@interdomestik/domain-communications/sponsor-mail';
+import {
+  configuredEmailTransports,
+  isAutomatedEmail,
+  isEmailSuppressed,
+  isExactEmailRecipient,
+  sendEmailOutcome,
+} from '@interdomestik/domain-communications/email';
 import type { SponsorMailDeps } from '@interdomestik/domain-membership-billing/sponsors/mail-sender';
 import { readSponsorRosterSecret } from '@interdomestik/domain-membership-billing/sponsors/roster-crypto';
 import { sponsorCredentialCheck } from '@interdomestik/domain-membership-billing/sponsors/sponsor-jobs';
-import { captureException } from '@sentry/nextjs';
+import { captureMessage } from '@sentry/nextjs';
 
 // Every pilot tenant is in Central European time; term dates are shown as calendar dates there.
 const DISPLAY_TIME_ZONE = 'Europe/Belgrade';
+const missingRecipient = {
+  ok: false,
+  retryable: false,
+  code: 'recipient_missing',
+  detail: 'recipient_missing',
+} as const;
 
 /**
  * The tenant's dependencies for the ACQ-3b sponsor mail sender (§3.8). Returns null when the tenant
@@ -39,24 +50,42 @@ export function sponsorMailDeps(
     appUrl: resolveTenantAppOrigin(tenant),
     supportEmail: mailSupportAddress(),
     hasCredential: sponsorCredentialCheck(authority),
-    reportError: (error, stage) =>
-      captureException(error, { tags: { operation: `sponsor.mail.${stage}` } }),
-    sendMail: async (to, input, dispatchBlock) => {
-      let blocked: ReturnType<typeof dispatchBlock> = null;
-      const result = await sendEmail(to, renderSponsorMail(input), {
-        canDispatch: () => {
-          blocked = dispatchBlock();
-          return blocked === null;
-        },
+    reportError: incident =>
+      captureMessage('Sponsor mail incident', { tags: { operation: incident } }),
+    sendMail: (to, template, handoff, activation = false) => {
+      if (!isExactEmailRecipient(to)) return Promise.resolve(missingRecipient);
+      const [transport] = !activation && isAutomatedEmail() ? [] : configuredEmailTransports();
+      const suppressed = isEmailSuppressed(to, activation);
+      if (!transport || suppressed) {
+        const code = suppressed ? 'email_suppressed' : 'email_unconfigured';
+        return Promise.resolve({
+          ok: false,
+          retryable: code === 'email_unconfigured',
+          code,
+          detail: code,
+        });
+      }
+      return sendEmailOutcome(transport, to, template, {
+        idempotencyKey: handoff.id,
+        timeoutMs: 20_000,
+        automatedCatcher: activation,
+        deadlineMs: handoff.sendBy,
+        deadlineNow: () => performance.now(),
+        canDispatch: handoff.canSend,
       });
-      if (blocked) return { ok: false, code: blocked };
-      if (result.suppressed || (!result.success && result.error === 'email_suppressed'))
-        return { ok: false, code: 'email_suppressed' };
-      return result.success ? { ok: true } : { ok: false, code: 'send_failed' };
     },
-    sendActivation: async email => {
-      const result = await sendMemberActivationInvite({ email, tenantId: tenant });
-      return result.sent ? { ok: true } : { ok: false, code: result.reason };
+    sendActivation: input => {
+      if (input.account.tenantId !== tenant) return Promise.resolve('unsent');
+      if (!isExactEmailRecipient(input.account.email)) return Promise.resolve(missingRecipient);
+      if (isEmailSuppressed(input.account.email, true)) {
+        return Promise.resolve({
+          ok: false,
+          retryable: false,
+          code: 'email_suppressed',
+          detail: 'email_suppressed',
+        });
+      }
+      return sendSponsorActivationInvite(input);
     },
   };
 }
