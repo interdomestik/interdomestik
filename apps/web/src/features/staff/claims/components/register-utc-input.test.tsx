@@ -91,6 +91,28 @@ describe('the local time of a UTC control', () => {
     expect(live).toBeEmptyDOMElement();
   });
 
+  it('announces the local time of a value that stands from the start', () => {
+    vi.useFakeTimers();
+    const { container } = show(control('2026-01-02T14:30:49.125'));
+    const live = container.querySelector('[aria-live]')!;
+    expect(live).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(live).toHaveTextContent(local('01/02/2026 15:30'));
+  });
+
+  it('waits again when another instant shows the same local time', () => {
+    vi.useFakeTimers();
+    const { container } = show(control());
+    const live = container.querySelector('[aria-live]')!;
+    set(label, '2026-10-25T00:30');
+    act(() => vi.advanceTimersByTime(850));
+    set(label, '2026-10-25T01:30');
+    act(() => vi.advanceTimersByTime(900));
+    expect(live).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(100));
+    expect(live).toHaveTextContent(local('10/25/2026 02:30'));
+  });
+
   it.each([
     ['sq', sq, 'Data dhe ora lokale: 15.07.2026 14:30'],
     ['mk', mk, 'Локален датум и време: 15.07.2026 14:30'],

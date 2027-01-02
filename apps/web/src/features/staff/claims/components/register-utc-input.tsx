@@ -25,7 +25,8 @@ export function RegisterUtcInput({
   const value = props.value === undefined ? typed : String(props.value);
   const dateTime = formatPilotDateTime(value, locale, '');
   const preview = dateTime && t('utcInputLocalPreview', { dateTime });
-  const [announced, setAnnounced] = useState(preview);
+  // Filled only by the pause below: a live region speaks a change, not the text it starts with.
+  const [announced, setAnnounced] = useState('');
 
   useEffect(() => {
     const control = input.current;
@@ -44,7 +45,8 @@ export function RegisterUtcInput({
       clearTimeout(timer);
       setAnnounced('');
     };
-  }, [preview]);
+    // Two instants of the autumn hour show one local time; each edit starts the pause again.
+  }, [preview, value]);
 
   return (
     <div className="col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1 text-sm [overflow-wrap:anywhere]">
