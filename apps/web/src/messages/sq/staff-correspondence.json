@@ -3,6 +3,8 @@
     "choose": "Zgjidhni një mundësi",
     "citedDocument": "Dokument i cituar",
     "notRecorded": "Pa të dhëna",
+    "utcInputHelp": "Shënoni datën dhe orën në UTC. Nëse e keni orën lokale, konvertojeni në UTC për çastin e ngjarjes.",
+    "utcInputLocalPreview": "Data dhe ora lokale: {dateTime}",
     "feedback": {
       "loading": "Po ngarkohen të dhënat e rastit…",
       "saving": "Po ruhet…",

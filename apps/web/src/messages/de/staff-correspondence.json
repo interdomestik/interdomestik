@@ -3,6 +3,8 @@
     "choose": "Option auswählen",
     "citedDocument": "Zitiertes Dokument",
     "notRecorded": "Nicht erfasst",
+    "utcInputHelp": "Geben Sie Datum und Uhrzeit in UTC ein. Wenn Ihnen die Ortszeit vorliegt, rechnen Sie sie für den Zeitpunkt des Ereignisses in UTC um.",
+    "utcInputLocalPreview": "Datum und Uhrzeit in Ortszeit: {dateTime}",
     "feedback": {
       "loading": "Falldaten werden geladen …",
       "saving": "Wird gespeichert …",

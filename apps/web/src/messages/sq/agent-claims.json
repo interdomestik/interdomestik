@@ -36,7 +36,7 @@
       },
       "staff_queue": {
         "picture": {
-          "search_label": "Kërko sipas rastit ose detyrës",
+          "search_label": "Kërkoni sipas rastit, detyrës ose numrit të rastit",
           "search_placeholder": "P.sh. xham ose ujë",
           "title": "Rastet e stafit",
           "filter": {
