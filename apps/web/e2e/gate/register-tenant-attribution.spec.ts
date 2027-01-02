@@ -7,12 +7,13 @@ import {
   memberLeads,
   user,
 } from '@interdomestik/database';
+import type { FixtureSaleOffer } from '../../../../packages/database/test/sale-offer.fixture';
 import en from '../../src/messages/en/agent.json';
 import mk from '../../src/messages/mk/agent.json';
 import sq from '../../src/messages/sq/agent.json';
 import { approveCash } from '../utils/approve-cash';
 import { gotoApp } from '../utils/navigation';
-import { payCashWithOffer } from '../utils/pay-cash';
+import { payCashWithOffer, prepareCashOffer } from '../utils/pay-cash';
 import { removeOwnedMemberLead } from '../utils/owned-member-lead';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
@@ -134,7 +135,7 @@ const tenantBaseUrl = (target: TenantRegistrationTarget): string =>
 // The replacement enrollment journey (ACQ-2, owner D1 a): consented lead, then Pay Cash.
 async function recordLeadAndTakeCash(
   page: Page,
-  target: TenantRegistrationTarget,
+  target: TenantRegistrationTarget & { offer: FixtureSaleOffer },
   email: string,
   label: string
 ): Promise<string> {
@@ -163,7 +164,7 @@ async function recordLeadAndTakeCash(
   const texts = LEAD_TEXTS[target.locale];
   await drawer.getByRole('button', { name: texts.more_actions }).click();
   await payCashWithOffer(page, drawer, {
-    tenantId: target.expectedTenantId,
+    offer: target.offer,
     label: texts.actions.pay_cash,
   });
   await expect
@@ -204,9 +205,15 @@ test.describe('Registration tenant attribution', () => {
     };
 
     try {
+      const targets = await Promise.all(
+        buildTenantTargets().map(async target => ({
+          ...target,
+          offer: await prepareCashOffer(target.expectedTenantId),
+        }))
+      );
       // Every flow settles before the assertions or the cleanup run, so nothing still writes.
       const flows = await Promise.allSettled(
-        buildTenantTargets().flatMap((target, tenantIndex) =>
+        targets.flatMap((target, tenantIndex) =>
           Array.from({ length: 2 }, async (_, requestIndex) => {
             const ip = `10.20.${tenantIndex}.${requestIndex + 10}`;
             const page = await loginActor(await newContext(target, ip), target);
