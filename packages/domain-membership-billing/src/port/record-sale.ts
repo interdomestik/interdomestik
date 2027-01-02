@@ -12,21 +12,16 @@ import { withTenant } from '@interdomestik/database/tenant-security';
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
-import { toMkdMinor } from './money';
 import { lockLegalEntity, lockPlan } from './plan-versions';
-import {
-  matchesSaleActor,
-  saleRoles,
-  sessionPrincipal,
-  type SaleActor,
-  type SalePrincipal,
-} from './sale-authority';
+import { matchesSaleActor, saleRoles, sessionPrincipal, type SaleActor } from './sale-authority';
 import {
   buyerCoverageFailure,
   findScopedBuyer,
   lockBuyerSubscriptions,
   requestedBuyer,
+  type LeadSaleLock,
   type SaleBuyer,
+  type SaleRecordingPrincipal as SalePrincipal,
 } from './sale-buyers';
 import {
   claimSale,
@@ -37,11 +32,14 @@ import {
   saleResult,
 } from './sale-claim';
 import { recordSaleInputSchema, validateSaleBuyer, type SaleInput } from './sale-input';
-import { readSaleOffer } from './sale-offer';
+import { readSaleOffer, validateSaleOffer } from './sale-offer';
 
-const activeSaleTransactions = new WeakSet<TenantTransaction>();
-
-function prepareSale(authority: TenantAuthority, input: unknown, actor: SaleActor) {
+function prepareSale(
+  authority: TenantAuthority,
+  input: unknown,
+  actor: SaleActor,
+  requestedLeadLock: LeadSaleLock
+) {
   const principal = sessionPrincipal(authority, saleRoles);
   if (!principal || !matchesSaleActor(principal, actor))
     return { ok: false, code: 'forbidden' } as const;
@@ -50,52 +48,66 @@ function prepareSale(authority: TenantAuthority, input: unknown, actor: SaleActo
 
   const buyer = validateSaleBuyer(parsed.data.buyer);
   if (!buyer.ok) return { ok: false, code: 'invalid' } as const;
-  return { ok: true, principal, input: { ...parsed.data, buyer: buyer.buyer } } as const;
+  const leadLock = parsed.data.channel === 'cash' ? requestedLeadLock : 'share';
+  return {
+    ok: true,
+    principal: { ...principal, leadLock },
+    input: { ...parsed.data, buyer: buyer.buyer },
+  } as const;
 }
 
-type RecordSaleResult =
+export type RecordSaleResult =
   | Awaited<ReturnType<typeof saveSaleWithClosure>>
   | Extract<ReturnType<typeof prepareSale>, { ok: false }>
   | { ok: false; code: 'invalid'; issues: SaleInputRefusal['issues'] };
+
+function refusedInput(error: unknown): RecordSaleResult {
+  if (!(error instanceof SaleInputRefusal)) throw error;
+  return { ok: false, code: 'invalid', issues: error.issues };
+}
 
 export async function recordSale(
   authority: TenantAuthority,
   input: unknown,
   actor: SaleActor
 ): Promise<RecordSaleResult> {
-  const sale = prepareSale(authority, input, actor);
+  const sale = prepareSale(authority, input, actor, 'share');
   if (!sale.ok) return sale;
   try {
     return await withTenantAuthority(authority, tx =>
       saveSaleWithClosure(tx, sale.principal, sale.input)
     );
   } catch (error) {
-    if (error instanceof SaleInputRefusal) {
-      return { ok: false, code: 'invalid', issues: error.issues };
-    }
-    throw error;
+    return refusedInput(error);
   }
 }
 
-export async function recordSaleInTx(
+/**
+ * The one sale of a transaction that its caller opens for this purpose and awaits. A caller that
+ * could start a second sale in the same transaction uses `recordSaleInTx`, which refuses overlap.
+ */
+export function recordOnlySaleInTx(
   tx: TenantTransaction,
   authority: TenantAuthority,
   input: unknown,
   actor: SaleActor
 ): Promise<RecordSaleResult> {
-  if (activeSaleTransactions.has(tx)) return { ok: false, code: 'invalid' } as const;
-  const sale = prepareSale(authority, input, actor);
+  return recordSaleWithBuyerLock(tx, authority, input, actor, 'no key update');
+}
+
+export async function recordSaleWithBuyerLock(
+  tx: TenantTransaction,
+  authority: TenantAuthority,
+  input: unknown,
+  actor: SaleActor,
+  leadLock: LeadSaleLock
+): Promise<RecordSaleResult> {
+  const sale = prepareSale(authority, input, actor, leadLock);
   if (!sale.ok) return sale;
-  activeSaleTransactions.add(tx);
   try {
     return await saveSaleWithClosure(tx, sale.principal, sale.input);
   } catch (error) {
-    if (error instanceof SaleInputRefusal) {
-      return { ok: false, code: 'invalid', issues: error.issues };
-    }
-    throw error;
-  } finally {
-    activeSaleTransactions.delete(tx);
+    return refusedInput(error);
   }
 }
 
@@ -188,31 +200,6 @@ async function lockSaleRows(tx: TenantTransaction, tenantId: string, planVersion
     await lockLegalEntity(tx, tenantId, requested.entityId);
   }
   return { book, requested };
-}
-
-function validateSaleOffer(
-  offer: Awaited<ReturnType<typeof readSaleOffer>>,
-  input: SaleInput,
-  book: { id: string } | undefined
-) {
-  if (!offer.ok && offer.code === 'forbidden') return offer;
-  if (
-    !offer.ok ||
-    offer.version.id !== input.planVersionId ||
-    offer.termsVersion !== input.termsVersion
-  ) {
-    return { ok: false, code: 'stale_offer' } as const;
-  }
-  const { version, rate, termsVersion, governingLaw } = offer;
-  if (!book || !rate) return { ok: false, code: 'rate_unavailable' } as const;
-  if (rate.bookId !== book.id || rate.id !== input.rateId) {
-    return { ok: false, code: 'stale_rate' } as const;
-  }
-  const amountMkdMinor = toMkdMinor(version.listPriceMinor, rate.rate);
-  if (amountMkdMinor <= 0n) return { ok: false, code: 'rate_unavailable' } as const;
-  if (amountMkdMinor !== input.amountMkdMinor) return { ok: false, code: 'invalid' } as const;
-  if (!offer.rateVerified) return { ok: false, code: 'stale_rate' } as const;
-  return { ok: true, version, rate, termsVersion, governingLaw, amountMkdMinor } as const;
 }
 
 async function insertSale(

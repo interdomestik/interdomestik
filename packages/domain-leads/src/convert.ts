@@ -1,12 +1,11 @@
-import { and, eq, issueTenantMemberNumber } from '@interdomestik/database';
+import { and, eq, issueTenantMemberNumber, type TenantTransaction } from '@interdomestik/database';
 import {
-  createActiveAnnualMembershipFulfillment,
   createAgentAssistedOwnershipAttribution,
   createCashAnnualMembershipFulfillment,
-  resolveCanonicalMembershipPlanState,
   revokeAgentClientReadScope,
 } from '@interdomestik/domain-membership-billing';
 import { lastCoveredDay } from '@interdomestik/domain-membership-billing/membership-calendar';
+import { lockLeadCashSaleInTx } from '@interdomestik/domain-membership-billing/payment-port-compose';
 import {
   leadPaymentAttempts,
   memberLeads,
@@ -20,6 +19,7 @@ import {
 } from '@interdomestik/database/tenant-authority';
 import { withTenantAuthority } from '@interdomestik/database/tenant-authority-context';
 import { nanoid } from 'nanoid';
+import { cashOperator, requireCashOperatorAccess } from './cash-operator';
 import { MemberEmailConflictError } from './member-email-conflict';
 import { assertLeadSalesOpen } from './sales-admission';
 
@@ -58,13 +58,37 @@ function isLeadAlreadyConverted(lead: LeadConversionState): boolean {
   return lead.convertedUserId != null || lead.status === 'converted';
 }
 
-function resolveLeadConversionPlanId(planId?: string): string {
-  const normalizedPlanId = planId?.trim();
-  if (!normalizedPlanId || normalizedPlanId === 'monthly_std') {
-    return 'standard';
-  }
+async function verifiedCashSale(
+  tx: TenantTransaction,
+  tenantId: string,
+  leadId: string,
+  attemptId: string
+) {
+  const attempt = await tx.query.leadPaymentAttempts.findFirst({
+    columns: {
+      leadId: true,
+      method: true,
+      status: true,
+      verifiedBy: true,
+      verifiedAt: true,
+      saleId: true,
+      amount: true,
+      currency: true,
+    },
+    where: and(eq(leadPaymentAttempts.tenantId, tenantId), eq(leadPaymentAttempts.id, attemptId)),
+  });
+  if (
+    attempt?.leadId !== leadId ||
+    attempt.method !== 'cash' ||
+    attempt.status !== 'succeeded' ||
+    !attempt.verifiedBy ||
+    !attempt.verifiedAt
+  )
+    throw new Error('Lead payment is not verified');
 
-  return normalizedPlanId;
+  const sale = await lockLeadCashSaleInTx(tx, tenantId, attempt);
+  if (!sale) throw new Error('Lead payment is not verified');
+  return sale;
 }
 
 export async function hasTenantLeadForConversion(
@@ -85,11 +109,11 @@ export async function hasTenantLeadForConversion(
 
 export async function convertLeadToMember(
   authority: TenantAuthority,
-  args: { leadId: string; planId?: string; admission: LeadConversionAdmission }
+  args: { leadId: string; admission: LeadConversionAdmission }
 ): Promise<ConvertLeadResult | null> {
   const { admission, leadId } = args;
   const { tenantId } = readTenantAuthority(authority);
-  const planId = resolveLeadConversionPlanId(args.planId);
+  const operator = admission?.kind === 'verified_cash' ? cashOperator(authority) : null;
 
   const lead = await withTenantAuthority(authority, tx =>
     tx.query.memberLeads.findFirst({
@@ -100,67 +124,48 @@ export async function convertLeadToMember(
   if (!lead) throw new Error('Lead not found');
   // A lead row outside the authority's tenant is never converted.
   if (lead.tenantId !== tenantId) throw new Error('Lead not found');
+  if (operator) requireCashOperatorAccess(operator, lead);
   if (isLeadAlreadyConverted(lead)) return null; // Already done (idempotency)
 
   const userId = `usr_${nanoid()}`;
   const email = lead.email.trim().toLowerCase();
   const now = new Date();
-  const canonicalPlanState = await resolveCanonicalMembershipPlanState({
-    authority,
-    planId,
-  });
-  // Only a cash sale ends at Skopje midnight; a provider sale keeps its own calculation.
-  const createFulfillment =
-    admission?.kind === 'verified_cash'
-      ? createCashAnnualMembershipFulfillment
-      : createActiveAnnualMembershipFulfillment;
-  const annualMembershipState = createFulfillment(
-    canonicalPlanState.planId,
-    now,
-    canonicalPlanState.planKey
-  );
-
   // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values or where clause
   const converted = await withTenantAuthority(authority, async tx => {
     // A concurrent approval of the same lead waits here and then sees it converted, so a replay
     // returns no result instead of reporting the member it just created as an email conflict.
     // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values or where clause
     const [locked] = await tx
-      .select({ status: memberLeads.status, convertedUserId: memberLeads.convertedUserId })
+      .select({
+        status: memberLeads.status,
+        convertedUserId: memberLeads.convertedUserId,
+        branchId: memberLeads.branchId,
+        agentId: memberLeads.agentId,
+      })
       .from(memberLeads)
       .where(and(eq(memberLeads.id, leadId), eq(memberLeads.tenantId, tenantId)))
       .for('update');
-    if (!locked || isLeadAlreadyConverted(locked)) return null;
+    if (!locked) return null;
+    if (operator) requireCashOperatorAccess(operator, locked);
+    if (isLeadAlreadyConverted(locked)) return null;
 
-    switch (admission?.kind) {
-      case 'check':
-        await assertLeadSalesOpen(tx, tenantId);
-        break;
-      case 'verified_cash': {
-        if (locked.status !== 'paid') {
-          throw new Error('Lead payment is not verified');
-        }
-        // db-access-guard: tenant-scoped -- reason: evidence must belong to the locked lead and the authority tenant
-        const attempt = await tx.query.leadPaymentAttempts.findFirst({
-          columns: { leadId: true, method: true, status: true, verifiedBy: true },
-          where: and(
-            eq(leadPaymentAttempts.tenantId, tenantId),
-            eq(leadPaymentAttempts.id, admission.attemptId)
-          ),
-        });
-        if (
-          attempt?.leadId !== leadId ||
-          attempt.method !== 'cash' ||
-          attempt.status !== 'succeeded' ||
-          !attempt.verifiedBy
-        ) {
-          throw new Error('Lead payment is not verified');
-        }
-        break;
-      }
-      default:
-        throw new Error('Lead conversion admission is required');
+    if (admission?.kind === 'check') {
+      await assertLeadSalesOpen(tx, tenantId);
+      throw new Error('Lead payment is not verified');
     }
+    if (admission?.kind !== 'verified_cash')
+      throw new Error('Lead conversion admission is required');
+    if (locked.status !== 'paid') throw new Error('Lead payment is not verified');
+    const sale = await verifiedCashSale(tx, tenantId, leadId, admission.attemptId);
+    const annualMembershipState = createCashAnnualMembershipFulfillment(
+      sale.tier,
+      now,
+      sale.planId
+    );
+
+    const ownership = locked.agentId
+      ? createAgentAssistedOwnershipAttribution(locked.agentId)
+      : undefined;
 
     // A. Insert User with role='member'
     // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values or where clause
@@ -172,21 +177,23 @@ export async function convertLeadToMember(
       role: 'member',
       // Unverified: conversion does not prove the mailbox; the invite lets the member set a password (ACQ-2b2).
       emailVerified: false,
-      ...(lead.agentId ? createAgentAssistedOwnershipAttribution(lead.agentId) : {}),
+      agentId: ownership?.agentId,
+      createdBy: ownership?.createdBy,
+      assistedByAgentId: ownership?.assistedByAgentId,
       createdAt: now,
       updatedAt: now,
-      branchId: lead.branchId,
+      branchId: locked.branchId,
     });
 
     // C. Create Subscription
-    const subscriptionId = `sub_${nanoid()}`;
+    const subscriptionId = `sub_sale_${sale.id}`;
     // db-access-guard: tenant-scoped -- reason: tenant proof is enforced inside transaction by values or where clause
     await tx.insert(subscriptions).values({
       id: subscriptionId,
       tenantId: tenantId,
       userId,
-      agentId: lead.agentId,
-      branchId: lead.branchId,
+      agentId: locked.agentId,
+      branchId: locked.branchId,
       ...annualMembershipState,
       createdAt: now,
       updatedAt: now,
@@ -213,9 +220,13 @@ export async function convertLeadToMember(
     await tx
       .update(memberLeads)
       .set({ status: 'converted', convertedUserId: userId, updatedAt: now })
-      .where(eq(memberLeads.id, leadId));
+      .where(and(eq(memberLeads.id, leadId), eq(memberLeads.tenantId, tenantId)));
 
-    return { userId, subscriptionId };
+    return {
+      userId,
+      subscriptionId,
+      lastCoveredDay: lastCoveredDay(annualMembershipState.currentPeriodEnd),
+    };
   }).catch(error => {
     // The transaction has rolled back: no user, subscription or card of this attempt remains.
     if (isMemberEmailUniqueViolation(error)) throw new MemberEmailConflictError();
@@ -235,6 +246,5 @@ export async function convertLeadToMember(
     ...converted,
     email,
     memberNumber: issued?.memberNumber ?? null,
-    lastCoveredDay: lastCoveredDay(annualMembershipState.currentPeriodEnd),
   };
 }

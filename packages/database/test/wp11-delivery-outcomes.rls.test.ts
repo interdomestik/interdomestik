@@ -9,12 +9,18 @@ import { withE2eRuntimeGrants } from './e2e-runtime-role.fixture';
 import { sponsorCheckpointGrants } from '../src/release-sponsor-checkpoint';
 import { runSequentially } from './in-order';
 import {
+  migrateJournalAfter,
   migrateJournalBeforeNotificationDeliveries,
   migrateJournalThrough,
 } from './journal-prefix.support';
 import { scratchServerMissing, withScratchDatabase } from './pg/scratch-database';
 import { quoteIdentifier } from './rls-test-connection';
-import { foreign, home, proveLegacyHold } from './wp11-delivery-outcomes-hold.proof';
+import {
+  foreign,
+  home,
+  outcomesHoldTag,
+  proveLegacyHold,
+} from './wp11-delivery-outcomes-hold.proof';
 import { proveOutcomeCommands } from './wp11-delivery-outcomes-commands.proof';
 import {
   assertForeignOutcomeHidden,
@@ -184,6 +190,7 @@ test('WP-11 outcome rights, privacy classification and exact lease under Postgre
       await migrateJournalThrough(admin, outcomeJournal, '0132_wp12_recipient_proof');
       await proveCutoverCount(admin);
       await proveLegacyHold(admin, admin, outcomeJournal, true);
+      await migrateJournalAfter(admin, outcomeJournal, outcomesHoldTag);
       await proveRights((tenant, work) => restricted(admin, tenant, work));
       await proveVerificationKindDenied(admin);
       await withNotificationRuntime(admin, async () => {

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { issueOfficeBankInvoice } from './office-bank-invoice';
 import { collectOfficeCash } from './office-cash-collection';
-import { recordSaleInTx } from './record-sale';
+import { recordSaleInTx } from './record-sale-in-tx';
 
 vi.mock('@interdomestik/database/free-start-drafts', () => ({
   withPrincipalTenantContext: vi.fn(),
@@ -15,7 +15,7 @@ vi.mock('@interdomestik/database/pilot-switch', async importOriginal => ({
   ...(await importOriginal<typeof import('@interdomestik/database/pilot-switch')>()),
   assertNewSalesOpen: vi.fn(),
 }));
-vi.mock('./record-sale', () => ({ recordSaleInTx: vi.fn() }));
+vi.mock('./record-sale-in-tx', () => ({ recordSaleInTx: vi.fn() }));
 
 const tenantId = 'tenant-1';
 const officeId = 'office-1';

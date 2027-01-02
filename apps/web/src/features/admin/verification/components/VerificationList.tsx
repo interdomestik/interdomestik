@@ -74,8 +74,6 @@ export function VerificationList({
     return requests.filter(r => r.branchId === branchFilter);
   }, [requests, branchFilter]);
 
-  const totalAmount = filteredRequests.reduce((sum, r) => sum + r.amount, 0);
-
   const [selectedVersion, setSelectedVersion] = useState<string>();
   const submitDecision = useCashDecision(t, () => {
     setActionDialogOpen(false);
@@ -117,7 +115,7 @@ export function VerificationList({
   return (
     <div className="space-y-6">
       {/* Stats */}
-      <VerificationStats count={filteredRequests.length} totalAmount={totalAmount} />
+      <VerificationStats requests={filteredRequests} />
 
       <div className="flex flex-col gap-4">
         <Tabs defaultValue={initialParams.view} onValueChange={handleTabChange} className="w-full">

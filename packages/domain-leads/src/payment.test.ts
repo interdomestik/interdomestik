@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   and: vi.fn((...args: unknown[]) => ({ op: 'and', args })),
   assertNewSalesOpen: vi.fn(),
+  recordOnlySaleInTx: vi.fn(),
+  existing: vi.fn(),
   auditReturning: vi.fn(),
   auditValues: vi.fn(),
   eq: vi.fn((left: unknown, right: unknown) => ({ op: 'eq', left, right })),
@@ -19,8 +21,20 @@ const mocks = vi.hoisted(() => ({
   withTenantContext: vi.fn(),
 }));
 
-vi.mock('@interdomestik/database', () => ({
-  withTenantContext: mocks.withTenantContext,
+vi.mock('@interdomestik/database/tenant-authority-context', () => ({
+  withTenantAuthority: mocks.withTenantContext,
+}));
+
+vi.mock('@interdomestik/domain-membership-billing/payment-port-compose', async original => ({
+  ...(await original<
+    typeof import('@interdomestik/domain-membership-billing/payment-port-compose')
+  >()),
+  recordOnlySaleInTx: mocks.recordOnlySaleInTx,
+}));
+
+vi.mock('@interdomestik/database/tenant-security', () => ({
+  withTenant: (tenantId: string, column: string, condition: unknown) =>
+    mocks.and(mocks.eq(column, tenantId), condition),
 }));
 
 vi.mock('@interdomestik/database/pilot-switch', async importOriginal => ({
@@ -28,9 +42,16 @@ vi.mock('@interdomestik/database/pilot-switch', async importOriginal => ({
   assertNewSalesOpen: mocks.assertNewSalesOpen,
 }));
 
-vi.mock('@interdomestik/database/schema', () => ({
+vi.mock('@interdomestik/database/schema', async original => ({
+  ...(await original<typeof import('@interdomestik/database/schema')>()),
   auditLog: { id: 'audit_log.id' },
-  leadPaymentAttempts: 'lead_payment_attempts',
+  leadPaymentAttempts: {
+    id: 'attempt.id',
+    tenantId: 'attempt.tenantId',
+    saleId: 'attempt.saleId',
+    leadId: 'attempt.leadId',
+    status: 'attempt.status',
+  },
   memberLeads: {
     id: 'member_leads.id',
     tenantId: 'member_leads.tenant_id',
@@ -40,7 +61,8 @@ vi.mock('@interdomestik/database/schema', () => ({
   },
 }));
 
-vi.mock('drizzle-orm', () => ({
+vi.mock('drizzle-orm', async original => ({
+  ...(await original<typeof import('drizzle-orm')>()),
   and: mocks.and,
   eq: mocks.eq,
   ne: mocks.ne,
@@ -52,6 +74,7 @@ vi.mock('nanoid', () => ({
 }));
 
 import { startPayment } from './payment';
+import { leadPaymentAttempts } from '@interdomestik/database/schema';
 import { SalesClosedError } from '@interdomestik/database/pilot-switch';
 
 function installTransactionHarness(updatedRows: Array<{ id: string }> = [{ id: 'lead-1' }]) {
@@ -59,13 +82,14 @@ function installTransactionHarness(updatedRows: Array<{ id: string }> = [{ id: '
     insert: mocks.insert,
     query: { memberLeads: { findFirst: mocks.findLead } },
     update: mocks.update,
+    select: () => ({ from: () => ({ where: mocks.existing }) }),
   };
   mocks.update.mockReturnValue({ set: mocks.set });
   mocks.set.mockReturnValue({ where: mocks.where });
   mocks.where.mockReturnValue({ returning: mocks.returning });
   mocks.returning.mockResolvedValue(updatedRows);
   mocks.insert.mockImplementation(table => ({
-    values: table === 'lead_payment_attempts' ? mocks.insertValues : mocks.auditValues,
+    values: table === leadPaymentAttempts ? mocks.insertValues : mocks.auditValues,
   }));
   mocks.insertValues.mockResolvedValue(undefined);
   mocks.auditValues.mockReturnValue({ returning: mocks.auditReturning });
@@ -78,6 +102,15 @@ function installTransactionHarness(updatedRows: Array<{ id: string }> = [{ id: '
   return tx;
 }
 
+const macedonian = {
+  id: 'sale-1',
+  governingLaw: 'MK',
+  listPriceMinor: 15_000n,
+  priceCurrency: 'EUR',
+  amountMkdMinor: 922_500n,
+  rateQuote: 'MKD',
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.findLead.mockResolvedValue({
@@ -85,6 +118,11 @@ beforeEach(() => {
     status: 'new',
   });
   mocks.nanoid.mockReturnValue('attempt-1');
+  mocks.existing.mockResolvedValue([]);
+  mocks.recordOnlySaleInTx.mockResolvedValue({
+    ok: true,
+    sale: macedonian,
+  });
   installTransactionHarness();
 });
 
@@ -97,29 +135,20 @@ describe('startPayment', () => {
   });
   const context = { authority, agentId: 'agent-1', branchId: 'branch-1' };
   const cash = {
-    amountCents: 15000,
     leadId: 'lead-1',
-    method: 'cash',
-    priceId: 'default_membership',
+    planVersionId: 'version-1',
+    termsVersion: 'terms-1',
+    rateId: 'rate-1',
+    amountMkdMinor: 922500n,
+    collectionCurrency: 'MKD',
+    channel: 'cash',
+    operationKey: 'purchase-1',
   } as const;
 
   it('carries optional agent and branch scope through payment validation and status update', async () => {
     const tx = installTransactionHarness();
-    await expect(
-      startPayment(
-        {
-          agentId: 'agent-1',
-          branchId: 'branch-1',
-          authority,
-        },
-        {
-          amountCents: 15000,
-          leadId: 'lead-1',
-          method: 'cash',
-          priceId: 'default_membership',
-        }
-      )
-    ).resolves.toEqual({
+    await expect(startPayment(context, cash)).resolves.toEqual({
+      ok: true,
       attemptId: 'pay_attempt_attempt-1',
       method: 'cash',
       status: 'pending',
@@ -128,17 +157,29 @@ describe('startPayment', () => {
     const scopedWhere = {
       op: 'and',
       args: [
-        { op: 'eq', left: 'member_leads.id', right: 'lead-1' },
         { op: 'eq', left: 'member_leads.tenant_id', right: 'tenant-1' },
-        { op: 'eq', left: 'member_leads.agent_id', right: 'agent-1' },
-        { op: 'eq', left: 'member_leads.branch_id', right: 'branch-1' },
+        {
+          op: 'and',
+          args: [
+            { op: 'eq', left: 'member_leads.id', right: 'lead-1' },
+            { op: 'eq', left: 'member_leads.agent_id', right: 'agent-1' },
+            { op: 'eq', left: 'member_leads.branch_id', right: 'branch-1' },
+          ],
+        },
       ],
     };
-    expect(mocks.withTenantContext).toHaveBeenCalledTimes(2);
-    for (const call of mocks.withTenantContext.mock.calls) {
-      expect(call[0]).toBe(authority);
-    }
-    expect(mocks.findLead).toHaveBeenCalledWith({ where: scopedWhere });
+    expect(mocks.withTenantContext).toHaveBeenCalledExactlyOnceWith(
+      authority,
+      expect.any(Function)
+    );
+    const { leadId, collectionCurrency: _, ...offer } = cash;
+    expect(mocks.recordOnlySaleInTx).toHaveBeenCalledExactlyOnceWith(
+      tx,
+      authority,
+      { ...offer, buyer: { leadId } },
+      { id: 'agent-1', tenantId: 'tenant-1', branchId: 'branch-1' }
+    );
+    expect(mocks.findLead).toHaveBeenCalledWith({ where: scopedWhere, columns: { status: true } });
     expect(mocks.assertNewSalesOpen).toHaveBeenCalledExactlyOnceWith(tx, 'tenant-1');
     expect(mocks.assertNewSalesOpen).toHaveBeenCalledBefore(mocks.update);
     expect(mocks.where).toHaveBeenCalledWith({
@@ -152,6 +193,9 @@ describe('startPayment', () => {
       expect.objectContaining({
         leadId: 'lead-1',
         tenantId: 'tenant-1',
+        saleId: 'sale-1',
+        amount: 922500,
+        currency: 'MKD',
       })
     );
     expect(mocks.auditValues).toHaveBeenCalledExactlyOnceWith({
@@ -171,9 +215,23 @@ describe('startPayment', () => {
     ['another branch', { ...context, branchId: 'branch-2' }],
     ['a missing agent scope', { authority }],
     ['a non-session authority', { ...context, authority: mintTestTenantAuthority('tenant-1') }],
-  ])('refuses %s before either transaction', async (_label, refused) => {
+  ])('refuses %s before opening the transaction', async (_label, refused) => {
     await expect(startPayment(refused, cash)).rejects.toThrow('authorized agent session');
     expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it('returns the existing linked attempt without another lead, attempt or audit write', async () => {
+    mocks.existing.mockResolvedValueOnce([
+      { id: 'first-attempt', status: 'pending', amount: 922_500, currency: 'MKD' },
+    ]);
+    await expect(startPayment(context, cash)).resolves.toEqual({
+      ok: true,
+      attemptId: 'first-attempt',
+      method: 'cash',
+      status: 'pending',
+    });
+    expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
@@ -185,15 +243,14 @@ describe('startPayment', () => {
     expect(mocks.auditValues).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves card behavior without cash maker evidence', async () => {
+  it('refuses card before opening a transaction or writing an attempt', async () => {
     const cardAuthority = mintTestTenantAuthority('tenant-1');
     await expect(
-      startPayment({ authority: cardAuthority }, { ...cash, method: 'card' })
-    ).resolves.toMatchObject({
-      method: 'card',
-      status: 'pending',
-    });
-    expect(mocks.insertValues).toHaveBeenCalledTimes(1);
+      startPayment({ authority: cardAuthority }, { ...cash, channel: 'card' })
+    ).rejects.toThrow();
+    expect(mocks.withTenantContext).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.insertValues).not.toHaveBeenCalled();
     expect(mocks.auditValues).not.toHaveBeenCalled();
   });
 
@@ -201,14 +258,7 @@ describe('startPayment', () => {
     const err = new SalesClosedError();
     mocks.assertNewSalesOpen.mockRejectedValueOnce(err);
 
-    await expect(
-      startPayment(context, {
-        amountCents: 15000,
-        leadId: 'lead-1',
-        method: 'cash',
-        priceId: 'default_membership',
-      })
-    ).rejects.toBe(err);
+    await expect(startPayment(context, cash)).rejects.toBe(err);
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.insert).not.toHaveBeenCalled();
   });
@@ -219,14 +269,7 @@ describe('startPayment', () => {
     mocks.assertNewSalesOpen.mockRejectedValueOnce(err);
 
     try {
-      await expect(
-        startPayment(context, {
-          amountCents: 15000,
-          leadId: 'lead-1',
-          method: 'cash',
-          priceId: 'default_membership',
-        })
-      ).rejects.toMatchObject({ code: 'CLOSED' });
+      await expect(startPayment(context, cash)).rejects.toMatchObject({ code: 'CLOSED' });
       expect(log).toHaveBeenCalledExactlyOnceWith('Lead sales switch read failed', err);
       expect(mocks.update).not.toHaveBeenCalled();
       expect(mocks.insert).not.toHaveBeenCalled();
@@ -238,21 +281,7 @@ describe('startPayment', () => {
   it('does not insert a payment attempt when the scoped status update no longer matches', async () => {
     installTransactionHarness([]);
 
-    await expect(
-      startPayment(
-        {
-          agentId: 'agent-1',
-          branchId: 'branch-1',
-          authority,
-        },
-        {
-          amountCents: 15000,
-          leadId: 'lead-1',
-          method: 'cash',
-          priceId: 'default_membership',
-        }
-      )
-    ).rejects.toThrow(/lead not found/i);
+    await expect(startPayment(context, cash)).rejects.toThrow(/lead not found/i);
 
     expect(mocks.insertValues).not.toHaveBeenCalled();
   });
@@ -261,14 +290,7 @@ describe('startPayment', () => {
     installTransactionHarness();
     mocks.findLead.mockResolvedValue({ id: 'lead-1', status: 'paid' });
 
-    await expect(
-      startPayment(context, {
-        amountCents: 15000,
-        leadId: 'lead-1',
-        method: 'cash',
-        priceId: 'default_membership',
-      })
-    ).rejects.toThrow(/already verified/i);
+    await expect(startPayment(context, cash)).rejects.toThrow(/already verified/i);
 
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.insertValues).not.toHaveBeenCalled();

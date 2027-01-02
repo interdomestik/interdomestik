@@ -234,13 +234,14 @@ describe('updateLeadStatus', () => {
     expectNoLookupOrMutation();
   });
 
-  it('does not start payment when payment_pending lead lookup fails', async () => {
+  it('refuses status-only payment without looking up a missing lead', async () => {
     mocks.findLead.mockResolvedValue(null);
 
-    await expect(updateLeadStatus('lead-1', 'payment_pending')).rejects.toThrow(
-      /not found or access denied/i
-    );
-    expectNoMutation();
+    await expect(updateLeadStatus('lead-1', 'payment_pending')).resolves.toMatchObject({
+      success: false,
+      code: 'VALIDATION_ERROR',
+    });
+    expectNoLookupOrMutation();
   });
 
   it('requires branch scope for agent status updates', async () => {
@@ -266,24 +267,14 @@ describe('updateLeadStatus', () => {
     expect(mocks.startPayment).not.toHaveBeenCalled();
   });
 
-  it('starts payment only after the agent-scoped lead lookup succeeds', async () => {
+  it('refuses status-only payment for an assigned lead with no effects', async () => {
     mockLead('lead-3');
 
-    await expect(updateLeadStatus('lead-3', 'payment_pending')).resolves.toEqual({
-      success: true,
+    await expect(updateLeadStatus('lead-3', 'payment_pending')).resolves.toMatchObject({
+      success: false,
+      code: 'VALIDATION_ERROR',
     });
 
-    const paymentContext = mocks.startPayment.mock.calls[0][0];
-    expect(readTenantAuthority(paymentContext.authority).tenantId).toBe('tenant-1');
-    expect(mocks.startPayment).toHaveBeenCalledWith(
-      { agentId: 'agent-1', authority: paymentContext.authority, branchId: 'branch-1' },
-      {
-        leadId: 'lead-3',
-        method: 'cash',
-        amountCents: 15000,
-        priceId: 'default_membership',
-      }
-    );
-    expect(mocks.update).not.toHaveBeenCalled();
+    expectNoLookupOrMutation();
   });
 });

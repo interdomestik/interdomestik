@@ -143,6 +143,7 @@ async function grantsCoverOnlyReadingDependencies(bench: Bench) {
   });
   const retained: [string, string, string[]][] = [
     [owner, 'claim', ['id', 'tenant_id', 'access_tenant_id']],
+    [owner, 'lead_payment_attempts', ['id', 'tenant_id', 'lead_id', 'sale_id', 'verified_by']],
     [owner, 'membership_import_lists', ['id', 'tenant_id', 'legal_entity_id']],
     [owner, 'membership_import_rows', ['id', 'tenant_id', 'legal_entity_id']],
     [owner, 'membership_payments', ['id', 'tenant_id', 'legal_entity_id', 'channel']],
@@ -162,6 +163,43 @@ async function grantsCoverOnlyReadingDependencies(bench: Bench) {
   await openAndReview(bench);
 }
 
+async function mapNamesTheSaleLink({ admin }: Bench) {
+  const gaps = () =>
+    admin.begin(async tx => {
+      await tx`set local role interdomestik_privacy_owner`;
+      await tx`set local row_security = on`;
+      return tx`select table_name, gap from public.privacy_map_gaps() order by 1, 2`;
+    });
+  assert.deepEqual([...(await gaps())], []);
+  const entry = `where table_name = 'lead_payment_attempts'`;
+  await changed(
+    admin,
+    `update privacy_map set text_columns = array_remove(text_columns, 'sale_id') ${entry}`,
+    `update privacy_map set text_columns = array_append(text_columns, 'sale_id') ${entry}`,
+    async () => {
+      assert.deepEqual(
+        [...(await gaps())],
+        [{ table_name: 'lead_payment_attempts', gap: 'text column' }]
+      );
+    }
+  );
+}
+
+async function reviewReadsTheSaleLink(bench: Bench) {
+  const { admin, operator } = bench;
+  const { number } = await openAndReview(bench);
+  const right = 'select (sale_id) on public.lead_payment_attempts';
+  await changed(
+    admin,
+    `revoke ${right} from interdomestik_privacy_owner`,
+    `grant ${right} to interdomestik_privacy_owner`,
+    async () => {
+      await assert.rejects(review(operator, number), { code: 'P1399', message: /42501/u });
+    }
+  );
+  assert.ok((await review(operator, number)).length > 0);
+}
+
 test('privacy roles see only the data they need', async t => {
   await withPrivacyBench(t, 'privacy_visibility', async bench => {
     const steps: [string, (bench: Bench) => Promise<void>][] = [
@@ -171,6 +209,8 @@ test('privacy roles see only the data they need', async t => {
         'D and 0131: the lookup role alone reads source values and policy subqueries retain their keys',
         grantsCoverOnlyReadingDependencies,
       ],
+      ['0136: the map is complete and misses the sale link without its entry', mapNamesTheSaleLink],
+      ['0136: the review needs the right to read the sale of a payment', reviewReadsTheSaleLink],
     ];
     await runSequentially(steps, async ([name, step]) => {
       await t.test(name, () => step(bench));

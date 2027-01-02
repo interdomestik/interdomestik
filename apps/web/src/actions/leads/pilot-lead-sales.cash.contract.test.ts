@@ -11,6 +11,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { insertLinkedCashAttempt } from '../../../../../packages/database/test/linked-cash-sale.fixture';
 import {
   cleanupPilotSalesTenants,
   flipPilotSales,
@@ -47,7 +48,10 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       const fixture = await seedPilotSalesTenant(dbAdmin, tenantId, true);
       const { verifyCashAttemptAction } =
         await import('@/features/admin/verification/actions/verification');
-      const target = await seedPaymentAttempt(dbAdmin, fixture, 'lost', { leadStatus: 'lost' });
+      const target = await seedPaymentAttempt(dbAdmin, fixture, 'lost', {
+        leadStatus: 'lost',
+        linked: true,
+      });
       const before = await paymentAttemptState(dbAdmin, tenantId, target);
       useSession(fixture, 'staff');
 
@@ -116,15 +120,25 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
         await import('@/features/admin/verification/actions/verification');
       const paidId = await seedLead(dbAdmin, fixture, 'paid', 'paid');
       const otherId = await seedLead(dbAdmin, fixture, 'other', 'paid');
+      const unlinkedLeadId = await seedLead(dbAdmin, fixture, 'unlinked', 'paid');
       const leadEmail = (id: string) => `${id}@example.test`;
       const admittedId = `${tenantId}-admitted`;
       const pendingId = `${tenantId}-pending`;
-      // Seed the durable approval records left when fulfillment has not run yet.
+      const unlinkedId = `${tenantId}-unlinked`;
+      // Seed the durable approval record left when fulfillment has not run yet.
+      const { saleId } = await insertLinkedCashAttempt(dbAdmin.$client, {
+        attemptId: admittedId,
+        leadId: paidId,
+        planId: fixture.planKey,
+        status: 'succeeded',
+        verifiedBy: fixture.staffId,
+      });
+      // An approval from before the sale link stays readable and gives no membership.
       await dbAdmin.insert(leadPaymentAttempts).values([
         {
-          id: admittedId,
+          id: unlinkedId,
           tenantId,
-          leadId: paidId,
+          leadId: unlinkedLeadId,
           method: 'cash',
           status: 'succeeded',
           amount: 2000,
@@ -151,6 +165,7 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       for (const [leadId, attemptId] of [
         [paidId, pendingId],
         [otherId, admittedId],
+        [unlinkedLeadId, unlinkedId],
       ]) {
         await expect(
           convertLeadToMember(fixture.staffAuthority, {
@@ -173,6 +188,16 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       ).toEqual([]);
 
       useSession(fixture, 'staff');
+      const unlinked = { leadId: unlinkedLeadId, attemptId: unlinkedId };
+      const unlinkedBefore = await paymentAttemptState(dbAdmin, tenantId, unlinked);
+      expect(
+        await verifyCashAttemptAction({
+          attemptId: unlinkedId,
+          decision: 'approve',
+          observedVersion: '2026-01-02 00:00:00.123456',
+        })
+      ).toMatchObject({ success: false, code: 'CONFLICT' });
+      expect(await paymentAttemptState(dbAdmin, tenantId, unlinked)).toEqual(unlinkedBefore);
       const result = await verifyCashAttemptAction({
         attemptId: admittedId,
         decision: 'approve',
@@ -198,10 +223,10 @@ describe.runIf(pilotSalesContractEnabled)('lead sales under a restricted Postgre
       ).toEqual([{ id: userId, email: leadEmail(paidId) }]);
       expect(
         await dbAdmin
-          .select({ userId: subscriptions.userId })
+          .select({ id: subscriptions.id, userId: subscriptions.userId })
           .from(subscriptions)
           .where(eq(subscriptions.tenantId, tenantId))
-      ).toEqual([{ userId }]);
+      ).toEqual([{ id: `sub_sale_${saleId}`, userId }]);
       // The stored cash year stops at a Skopje midnight, and the approval names its last day.
       const [stored] = await dbAdmin
         .select({

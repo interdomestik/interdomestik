@@ -22,7 +22,19 @@ import { verifyCashAttemptCore } from './verify-attempt';
 
 const pendingAttempt = {
   versionToken: '2026-11-23 09:30:00.123456',
-  attempt: { id: 'att-1', leadId: 'lead-1', status: 'pending', amount: 1000, currency: 'EUR' },
+  attempt: {
+    id: 'att-1',
+    leadId: 'lead-1',
+    saleId: 'sale-1',
+    status: 'pending',
+    amount: 1000,
+    currency: 'EUR',
+  },
+  // The same row answers the locking read of the linked sale.
+  tier: 'standard',
+  governingLaw: 'XK',
+  listPriceMinor: 1000n,
+  priceCurrency: 'EUR',
   lead: { id: 'lead-1', agentId: 'agent-1', branchId: 'branch-1', status: 'payment_pending' },
   agentEmail: 'agent@example.test',
 };

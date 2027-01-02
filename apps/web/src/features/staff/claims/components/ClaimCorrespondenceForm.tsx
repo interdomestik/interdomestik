@@ -32,6 +32,7 @@ import { validAuthorities } from './outbound-authority-options';
 import { ClaimReceivedDocumentPicker } from './ClaimReceivedDocumentPicker';
 import { ClaimRecipientProofFields } from './ClaimRecipientProofFields';
 import { useRecipientProofSelection } from './ClaimRecipientProofPanel';
+import { SECTION_AUTHORITIES } from './staff-claim-authorities-anchor';
 
 const parties = ['insurer', 'bureau', 'other'] as const;
 const channels = ['email', 'post', 'phone', 'portal', 'other'] as const;
@@ -45,21 +46,23 @@ export function ClaimCorrespondenceForm({
   inboundPilot = false,
 }: Readonly<{
   claimId: string;
-  authorities: readonly CaseAuthorityEntry[];
+  authorities: readonly CaseAuthorityEntry[] | null;
   documents: readonly RegisterDocument[];
   entries: readonly ClaimCorrespondenceEntry[];
   maxSharedDocuments: number;
   inboundPilot?: boolean;
 }>) {
   const t = useTranslations('staff-correspondence');
+  const tPicture = useTranslations('agent-claims.claims.details.picture');
   const title = useId();
   const locale = useLocale();
   const basesHint = useId();
-  const activeAuthorities = validAuthorities(authorities, Date.now());
-  const needsBases =
-    !activeAuthorities.some(entry => entry.kind === 'recovery_agreement') ||
-    !activeAuthorities.some(entry => entry.kind === 'power_of_attorney');
   const [direction, setDirection] = useState('inbound');
+  const activeAuthorities = validAuthorities(authorities ?? [], Date.now());
+  const missingBases = (['recovery_agreement', 'power_of_attorney'] as const).filter(
+    kind => !activeAuthorities.some(entry => entry.kind === kind)
+  );
+  const showMissingBases = direction === 'outbound' && authorities !== null;
   const [selectedDocuments, setSelectedDocuments] = useState<SelectedDocument[]>([]);
   const [receivedDocuments, setReceivedDocuments] = useState<RegisterDocument[]>([]);
   const [includeProof, setIncludeProof] = useState(false);
@@ -159,11 +162,11 @@ export function ClaimCorrespondenceForm({
           disabled={mutation.pending || Boolean(mutation.retry)}
           className="grid min-w-0 gap-3 sm:grid-cols-2"
         >
-          <div className="grid min-w-0 content-start gap-1">
+          <div className="col-span-full grid min-w-0 content-start gap-1">
             <RegisterSelect
               label={t('entry.directionLabel')}
               name="direction"
-              aria-describedby={needsBases ? basesHint : undefined}
+              aria-describedby={missingBases.length > 0 ? basesHint : undefined}
               value={direction}
               onChange={event => {
                 setDirection(event.currentTarget.value);
@@ -173,10 +176,28 @@ export function ClaimCorrespondenceForm({
               <option value="inbound">{t('direction.inbound')}</option>
               <option value="outbound">{t('direction.outbound')}</option>
             </RegisterSelect>
-            {needsBases && (
-              <p id={basesHint} className="text-sm">
-                {t('entry.basesRequired')}
-              </p>
+            {missingBases.length > 0 && (
+              <div id={basesHint} className="text-sm">
+                {showMissingBases ? (
+                  <>
+                    <p>{tPicture('missing')}</p>
+                    <ul className="ms-4 list-disc">
+                      {missingBases.map(kind => (
+                        <li key={kind}>{t(`authorities.kinds.${kind}`)}</li>
+                      ))}
+                    </ul>
+                    <a
+                      className="inline-flex min-h-11 items-center underline"
+                      href={`#${SECTION_AUTHORITIES}`}
+                      data-claim-row-jump
+                    >
+                      {t('authorities.title')}
+                    </a>
+                  </>
+                ) : (
+                  <p>{t('entry.basesRequired')}</p>
+                )}
+              </div>
             )}
           </div>
           <RegisterInput
