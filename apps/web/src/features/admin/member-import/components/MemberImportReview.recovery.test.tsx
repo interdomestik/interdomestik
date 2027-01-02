@@ -59,6 +59,24 @@ it('keeps empty history pending until the recorded approval is listed', async ()
   expect(row).toHaveTextContent(shared.status.approved);
 });
 
+it('does not call the history empty when it could not be read after an approval', async () => {
+  const user = await open();
+  mocks.list.mockRejectedValueOnce(new Error('connection lost'));
+  mocks.decide.mockResolvedValueOnce(recorded('approved'));
+  await user.click(screen.getByTestId('import-review-approve'));
+  await confirm(user);
+  const retry = await screen.findByTestId('import-review-uncertain');
+  expect(screen.getByTestId('import-review-result-recorded')).toBeVisible();
+  const history = screen.getByRole('region', { name: copy.history.title });
+  expect(within(history).queryByText(copy.history.empty)).not.toBeInTheDocument();
+  expect(within(history).queryByText(copy.refreshing)).not.toBeInTheDocument();
+  mocks.list.mockResolvedValueOnce(lists([], [past()]));
+  await user.click(within(retry).getByRole('button'));
+  expect(await within(history).findByTestId('import-review-history-row')).toHaveTextContent(
+    shared.status.approved
+  );
+});
+
 describe('a refused decision', () => {
   it.each([
     ['IMPORT_PROOF_STALE', 'refusedStale'],

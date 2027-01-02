@@ -90,7 +90,7 @@ export function MemberImportReviewHistory({
           {t('refreshing')}
         </p>
       )}
-      {empty && !refreshing && (
+      {empty && read === 'ready' && (
         <MemberImportEmpty testId="import-review-history-empty">
           {t('history.empty')}
         </MemberImportEmpty>

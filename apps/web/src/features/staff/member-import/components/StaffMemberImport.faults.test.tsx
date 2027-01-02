@@ -180,3 +180,41 @@ describe('late answers', () => {
     expect(screen.getByTestId('staff-import-history-row')).toHaveTextContent(copy.status.revoked);
   });
 });
+
+describe('an empty history after a recorded submission', () => {
+  const history = () => screen.getByRole('region', { name: copy.history.title });
+  const listed = imports({ submissions: [submission()] });
+
+  it('is pending until the submission is listed', async () => {
+    const user = await ready();
+    await check(user);
+    const answer = deferred();
+    mocks.list.mockReturnValueOnce(answer.promise);
+    await confirm(user);
+    expect(await screen.findByTestId('staff-import-result-recorded')).toBeVisible();
+    expect(history()).toHaveAttribute('aria-busy', 'true');
+    expect(within(history()).queryByText(copy.history.empty)).not.toBeInTheDocument();
+    expect(within(history()).getByText(copy.refreshing)).toBeVisible();
+    await settle(answer, listed);
+    expect(within(history()).queryByText(copy.refreshing)).not.toBeInTheDocument();
+    expect(within(history()).getByTestId('staff-import-history-row')).toHaveTextContent(
+      copy.status.pending
+    );
+  });
+
+  it('is not called empty when it could not be read', async () => {
+    const user = await ready();
+    await check(user);
+    mocks.list.mockRejectedValueOnce(new Error('connection lost'));
+    await confirm(user);
+    const retry = await screen.findByTestId('staff-import-uncertain');
+    expect(result()).toBeVisible();
+    expect(within(history()).queryByText(copy.history.empty)).not.toBeInTheDocument();
+    expect(within(history()).queryByText(copy.refreshing)).not.toBeInTheDocument();
+    mocks.list.mockResolvedValueOnce(listed);
+    await user.click(within(retry).getByRole('button'));
+    expect(await within(history()).findByTestId('staff-import-history-row')).toHaveTextContent(
+      copy.status.pending
+    );
+  });
+});
