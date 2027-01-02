@@ -101,7 +101,8 @@ export function StaffMemberImportHistory({
           {t('refreshing')}
         </p>
       )}
-      {empty && read === 'ready' && (
+      {/* An unresolved write may already stand on the server: nobody may call that empty. */}
+      {empty && read === 'ready' && !state.owed && (
         <MemberImportEmpty testId="staff-import-history-empty">
           {t('history.empty')}
         </MemberImportEmpty>

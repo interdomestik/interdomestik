@@ -120,6 +120,12 @@ describe('an unconfirmed decision', () => {
     expect(screen.queryByTestId('import-review-open')).not.toBeInTheDocument();
   });
 
+  it('is not beside an empty history, which would say that nothing was decided', async () => {
+    await lose();
+    expect(screen.getByTestId('import-review-unknown')).toBeVisible();
+    expect(screen.queryByTestId('import-review-history-empty')).not.toBeInTheDocument();
+  });
+
   it('renews the original request and confirms exactly that again', async () => {
     const user = await lose();
     await renew(user);

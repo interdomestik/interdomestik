@@ -54,6 +54,14 @@ describe('an unconfirmed submission', () => {
     expect(panel).not.toHaveTextContent('Nothing has been submitted yet');
   });
 
+  it('is not beside an empty history, which would say that nothing was submitted', async () => {
+    const user = await ready();
+    expect(screen.getByTestId('staff-import-history-empty')).toBeVisible();
+    await lose(user);
+    await screen.findByTestId('staff-import-check-outcome');
+    expect(screen.queryByTestId('staff-import-history-empty')).not.toBeInTheDocument();
+  });
+
   it('B3: keeps its outcome check when the renewal finds format errors', async () => {
     const user = await ready();
     await lose(user);
